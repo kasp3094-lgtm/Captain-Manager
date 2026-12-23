@@ -1,0 +1,161 @@
+# The art pipeline
+
+Everything you see aboard is built by the Python in this folder and lit by our own light baker,
+then written as compact files under `public/assets/` that the game loads. Nothing here ships to
+players except those files.
+
+```
+content/ship/*.yaml ──► rooms/base.py (walls, ceiling, deck, doors, windows)
+                         + rooms/deck*.py (what's in each room) + props/*.py (the things)
+                         ──► kit/bake.py + baker/ (light) ──► kit/export.py ──► public/assets/ship/
+graphics/*.mjs ──► signs, posters, labels, stains, display pictures ──► pictures.ktx2, screens.ktx2
+textures/build.py ──► surfaces (paint, steel, wood, wool…) ──► surfaces_*.ktx2
+people/ ──► the crew: bodies, faces, uniforms, hair        audio/ ──► sound
+```
+
+## The look
+
+A working warship, 38 years old, that a hundred people call home. Grounded near-future: real
+furniture, real materials, real wear. Think *The Expanse*, *Alien: Isolation* without the horror,
+a well-used research vessel. Warm practical light against cool screens. **Clean but used**: paint
+is worn where hands and boots touch it, not everywhere. Somebody has mended, labelled, decorated
+or personalised almost everything.
+
+- **Real sizes, always.** A door is 2.08 m, a table 0.74, a seat 0.46, a counter 0.92, a mug 95 mm.
+- **Bevel everything.** Hard edges look fake. 2–4 mm on sheet metal, 5–10 mm on furniture, more on
+  soft and moulded things.
+- **Build it as it is really built**: legs, rails, brackets, feet, seams, hinges, handles, screws,
+  a cable that goes to a socket. Parts with small gaps and overlaps, not one block.
+- **Two to four materials per thing**, muted colours, one accent at most. Saturated colour is
+  precious: use it for signs, personal belongings and warnings.
+- **Break the symmetry**: one drawer ajar, a chair turned, a cup left behind, books leaning.
+- **Tell small stories.** A half-finished chess game. A child's drawing over a bunk. A "DO NOT
+  TOUCH — Holm" note on a machine. Someone's drying socks.
+- **No fire extinguishers** anywhere (the owner asked for that).
+
+Colours by zone (the walls come from the `Style`s in `rooms/kit.py`; furniture should sit with them):
+
+| Zone | Feel | Colours |
+|---|---|---|
+| Command (deck 1) | calm, precise, a little formal | blue-greys, dark walnut, brass, amber accents |
+| Habitation (deck 2) | warm, homely | cream, sage, terracotta, natural wood, knitted and woven things |
+| Weapons & operations (deck 3) | stark, disciplined | mid greys, white, red accents, olive canvas |
+| Engineering (deck 4) | busy, oily, proud | dark greens and greys, ochre yellow, bare steel, copper |
+| Medical | bright, clean, kind | white, teal, pale wood |
+
+## Setup
+
+```sh
+python3.13 -m venv ~/art-env/venv && ~/art-env/venv/bin/pip install -r art/requirements.txt
+art/baker/build.sh          # the light baker: needs g++ and libembree-dev
+npm ci                      # previews use the game's own renderer
+```
+
+On the machine this was built on: `. /home/user/art-env/venv/bin/activate`, tools in
+`/home/user/art-env/bin`.
+
+## Looking at your work
+
+This is the most important tool. Make a thing, look at it, fix it, look again.
+
+```sh
+python art/tools/preview.py prop chair mug --out /tmp/a.png              # props in a plain room
+python art/tools/preview.py prop bunk_stack~seed=3,levels=2 --out /tmp/a.png   # with options
+python art/tools/preview.py prop console --at 0.9,2.2,1.3,-20,12 --out …  # your own camera
+python art/tools/preview.py room crew-mess --at 30,6.3,1.65,60,4 --at 45,1.5,1.65,290,2 --out /tmp/b.png
+```
+
+`--at` is x, y, height, yaw, pitch: metres (for a room, on the deck plan), yaw in degrees
+clockwise from starboard (0 looks to starboard, 90 aft, 180 to port, 270 forward), pitch
+downwards. `--q good` for smooth light, `--night 1` for the night lamps, `--ev 2` brighter.
+Judge every picture as a stranger would: *does this look like a photo of a real thing, or like a
+toy made of blocks?* If a part looks wrong, zoom in on it with `--at`.
+
+## Making a prop
+
+A prop is a function returning a `Mesh`, registered with `@prop`. Read `props/reference.py` first:
+four finished examples and what makes them work. The parts are in `kit/mesh.py`.
+
+```python
+@prop('stool', solid='box', spots=[{'x': 0, 'y': 0, 'pose': 'sit', 'seat': 0.46}])
+def stool(seat='#8a4a35'):
+    m = cushion(0.34, 0.34, 0.07).at(0, 0, 0.41).mat('leather', seat)
+    m += cyl(0.02, 0.38, 14).at(0, 0, 0.03).mat('steel')
+    m += lathe([(0, 0), (0.19, 0), (0.18, 0.018), (0.03, 0.04), (0, 0.04)], 24).mat('steel')
+    return m
+```
+
+- **Axes**: metres, Z up, standing on Z = 0. **The front faces -Y** (towards you in previews), so
+  a cabinet's doors, a chair's open side and a screen's face look along -Y. Wall-mounted things
+  have their back at Y = 0 and stick out to -Y; put their height in `z` when placing them.
+- **Lighting**: `lit='vertex'` (default) stores light at each corner: right for small or detailed
+  things. A big flat panel with only four corners needs `lit='atlas'` (tables, lockers, beds,
+  cabinets), which gives surfaces their own light texels (`density` per metre: 16–26).
+- **Colour**: `.mat('paint', '#7d8a80')`. Surfaces are listed in `kit/materials.py`; look at
+  `artifacts/art/textures/contact.png` (or run `python art/textures/build.py`). `paint_worn` is
+  chipped and scratched; `.worn(0..1)` sets how far bevelled edges have worn through.
+  Greys and colours are given as you'd see them (sRGB hex); real objects are rarely lighter than
+  `#e8e8e8` or darker than `#1a1a1a`.
+- **Glow**: `.glow('#ffd9a0', strength, 'day'|'night'|'always')`: 1.0 is as bright as a lit white
+  wall, 2–4 an indicator light, 6–9 a lamp. Glow alone doesn't light the room: return lamps too
+  (`return m, {'lamps': [Lamp(c, u, v, srgb('#ffd9a0') * 6, group)]}`; group 0 day, 1 night, 2 both).
+- **Pictures**: `decal('poster:3', w=0.42)` and `display('nav', w, h, strength)` from
+  `kit/graphics.py`. Names are in `graphics/regions.json`; ones that don't exist yet draw nothing.
+  Keep decals 1–2 mm off the surface behind them.
+- **Glass**: `.mat('glass', tint)`; single-sided sheets, sparingly.
+- **`solid`**: what the captain and crew can't walk through: `'box'` (its bounding box), a list of
+  boxes, or `None` for things on tables, walls and ceilings.
+- **`spots`**: where and how people use it. `x, y` is where their hips are over the floor (or
+  feet, standing), `turn` which way they face (0 like the prop's front, 180 facing the prop),
+  `seat` the height they sit at, `z` the height they lie at. Poses:
+  `stand sit relax type work lean lie run cycle lift stretch play read cook wash kneel guard`.
+  (`relax` is a sofa or armchair; `type` sits at a console; `work` stands with hands at a bench;
+  `play` sits at a game.) Add `'item': 'mug'|'tablet'|'book'|'cards'|'tool'` if they hold one.
+- **Options** as keyword arguments (colour, size, seed) so one function gives variety. Use
+  `np.random.default_rng(int(seed))`, never unseeded randomness.
+- **Budget**: triangles matter, since a room is drawn many times a second. Small clutter 50–400,
+  chairs and small furniture 500–2,500, big furniture and machines 2,000–8,000, one hero piece per
+  room up to 20,000. Round things: 8–12 sides for thin tubes, 16–24 for what you see up close.
+  Never model what can't be seen.
+
+## Dressing a room
+
+`rooms/base.py` builds the shell from the deck plan; `rooms/deck2.py` and friends fill it:
+
+```python
+@room('crew-mess')
+def crew_mess():
+    r = plan('crew-mess')                       # x0, y0, x1, y1 are the inside corners on the plan
+    shell(r, style, seed=11, floor_mat='vinyl') # walls, ceiling, deck, doors, windows, lamps
+    r.put('mess_table', 33, 3.2, face='port')   # plan x, y; which way its front looks
+    r.put('mug', 33.2, 3.1, z=0.745, face=40)   # degrees also work
+    on_wall(r, 'fwd', 4.0, decal('poster:2', w=0.5), z=1.2, out=0.002)
+    return r
+```
+
+- **Leave room to live**: 0.9 m walkways, nothing within 1.2 m of a door on its inside, every seat
+  and post reachable on foot. People are 0.5 m wide.
+- **Compose for the doorway**: what you see on walking in should have a focal point, something
+  tall, something bright, and something human.
+- **Light**: use `lights=[…]` to place ceiling lights where they matter, plus practicals (desk
+  lamps, under-shelf strips, screens). Leave some places dimmer than others.
+- **Layers of clutter**: big furniture, then equipment, then the things on it, then the things on
+  the walls, then the odd thing on the floor. Walls and ceilings are never empty.
+- Seeds for anything random. The same room must come out the same every time.
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `kit/mesh.py` | Modelling parts: box, cyl, lathe, pipe, sweep, extrude, cushion… |
+| `kit/materials.py` | The list of surfaces |
+| `kit/graphics.py` | Putting signs, posters and displays on things |
+| `kit/scene.py` | Props, rooms, placing things, lamps |
+| `kit/bake.py`, `baker/` | Lighting: layout of light texels, the C++ baker |
+| `kit/export.py` | The compact file format |
+| `props/*.py` | Things, by theme. `reference.py` sets the standard |
+| `rooms/kit.py`, `rooms/base.py` | The ship's architecture: walls, ribs, doors, ceilings, windows |
+| `rooms/deck*.py` | Every room, dressed |
+| `graphics/*.mjs` | Signs, posters, labels, papers, marks and displays, drawn as web pages |
+| `textures/build.py` | The seamless surface textures |
+| `tools/preview.py` | Pictures of props and rooms while you work |

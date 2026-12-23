@@ -1,175 +1,164 @@
-# Deck 2: Habitation. Where the crew eats, sleeps and washes.
-# Coordinates and codes are explained in ship.yaml.
+# Deck 2: Habitation. Where the crew eats, sleeps, washes and spends its evenings.
+# Coordinates and codes are explained in ship.yaml. `wide` doorways are open archways.
 
 deck: 2
 name: Habitation
-hull: [[0, 8], [10, 1], [80, 1], [80, 15], [10, 15]]
+hull: [[0, 8.5], [10, 0], [82, 0], [82, 17], [10, 17]]
 
 rooms:
   - id: passage-2
     name: Main passageway
     code: 2-10-0-L
     type: passage
-    rect: [10, 6.5, 70, 3]
+    rect: [10, 7, 70, 3]
 
   # Starboard side
   - id: sickbay
     name: Sickbay
     code: 2-10-1-L
     type: medical
-    fit: sickbay
-    rect: [10, 1, 12, 5.5]
-    doors: [[16, 6.5]]
+    rect: [10, 0.5, 13, 6.5]
+    doors: [[16, 7]]
     pois:
-      - { name: Surgery, kind: medical, at: [13, 3.5], prop: operating-table, facing: aft }
-      - { name: Sickbay beds, kind: medical, at: [19, 2.2], prop: medical-beds }
+      - { name: Surgery, kind: medical, at: [12.6, 3.6] }
+      - { name: Sickbay beds, kind: medical, at: [19.4, 2] }
 
   - id: ships-office
     name: Ship's Office
-    code: 2-22-1-Q
+    code: 2-23-1-Q
     type: habitation
-    fit: office
-    rect: [22, 1, 6, 5.5]
-    doors: [[25, 6.5]]
+    rect: [23, 0.5, 6, 6.5]
+    doors: [[26.2, 7]]
     pois:
-      - { name: Yeoman's desk, kind: info, at: [25, 3.2], prop: desk, facing: stbd }
+      - { name: Yeoman's desk, kind: info, at: [26, 3] }
 
   - id: crew-mess
     name: Crew Mess
-    code: 2-28-1-L
+    code: 2-29-1-L
     type: habitation
-    fit: mess
-    rect: [28, 1, 16, 5.5]
-    doors: [[32, 6.5], [40, 6.5]]
+    rect: [29, 0.5, 17, 6.5]
+    doors: [[32.5, 7, 1.8], [42.5, 7, 1.8]]
+    windows: [[32, 36.5], [38.5, 43]]
     pois:
-      - { name: Mess tables, kind: social, at: [36, 2.2] }
-      - { name: Coffee machine, kind: social, at: [29, 1.4], prop: coffee-machine }
+      - { name: Mess tables, kind: social, at: [36.5, 3.4] }
+      - { name: Coffee machine, kind: social, at: [29.8, 5.2] }
+      - { name: Serving counter, kind: social, at: [45.2, 3.6] }
 
   - id: galley
     name: Galley
-    code: 2-44-1-Q
+    code: 2-46-1-Q
     type: habitation
-    fit: galley
-    rect: [44, 1, 8, 5.5]
-    doors: [[48, 6.5]]
+    rect: [46, 0.5, 9, 6.5]
+    doors: [[52.4, 7]]
     pois:
-      - { name: Galley range, kind: station, at: [48, 1.6], prop: range }
+      - { name: Galley range, kind: station, at: [50.4, 1.4] }
 
   - id: po-berthing-a
-    name: PO Berthing A
-    code: 2-52-1-L
+    name: Petty Officers' Berthing A
+    short: PO berthing A
+    code: 2-55-1-L
     type: berthing
-    rect: [52, 1, 8, 5.5]
-    doors: [[56, 6.5]]
+    rect: [55, 0.5, 8.5, 6.5]
+    doors: [[59.2, 7]]
     racks: 12
 
   - id: po-berthing-b
-    name: PO Berthing B
-    code: 2-60-1-L
+    name: Petty Officers' Berthing B
+    short: PO berthing B
+    code: 2-64-1-L
     type: berthing
-    rect: [60, 1, 8, 5.5]
-    doors: [[64, 6.5]]
+    rect: [63.5, 0.5, 8.5, 6.5]
+    doors: [[68, 7]]
     racks: 12
 
   - id: chiefs-quarters
     name: Chiefs' Quarters & Mess
     short: Chiefs' quarters
-    code: 2-68-1-L
+    code: 2-72-1-L
     type: berthing
-    rect: [68, 1, 8, 5.5]
-    doors: [[72, 6.5]]
+    rect: [72, 0.5, 8, 6.5]
+    doors: [[76, 7]]
     racks: 6
-
-  - id: void-2-76
-    name: Void
-    code: 2-76-1-V
-    type: tank
-    rect: [76, 1, 4, 5.5]
 
   # Port side
   - id: quiet-room
     name: Quiet Room
     code: 2-10-2-Q
     type: habitation
-    fit: chapel
-    rect: [10, 9.5, 6, 5.5]
-    doors: [[13, 9.5]]
+    rect: [10, 10, 6, 6.5]
+    doors: [[13, 10]]
     pois:
-      - { name: Memorial wall, kind: info, at: [10.3, 12.2], prop: memorial }
+      - { name: Memorial wall, kind: info, at: [10.5, 13.2] }
 
   - id: laundry
     name: Laundry
     code: 2-16-2-Q
     type: habitation
-    fit: laundry
-    rect: [16, 9.5, 6, 5.5]
-    doors: [[19, 9.5]]
+    rect: [16, 10, 6, 6.5]
+    doors: [[19.6, 10]]
     pois:
-      - { name: Washers & dryers, kind: machinery, at: [19, 14.5], prop: washers }
+      - { name: Washers and dryers, kind: machinery, at: [19, 15.8] }
 
   - id: heads-fwd
     name: Crew Heads & Showers (forward)
-    short: Heads
+    short: Washroom, forward
     code: 2-24-2-L
     type: habitation
-    fit: head
-    rect: [24, 9.5, 4, 5.5]
-    doors: [[26, 9.5]]
-
-  - id: berthing-passage
-    name: Berthing Passage
-    code: 2-28-2-L
-    type: passage
-    rect: [28, 9.5, 2, 5.5]
-    doors: [[29, 9.5]]
+    rect: [24.2, 10, 5.8, 6.5]
+    doors: [[27, 10]]
 
   - id: junior-berthing-a
     name: Junior Enlisted Berthing A
     short: Junior berthing A
     code: 2-30-2-L
     type: berthing
-    rect: [30, 9.5, 10, 5.5]
-    doors: [[30, 12]]
+    rect: [30, 10, 10.5, 6.5]
+    doors: [[35.4, 10]]
     racks: 12
     hotRacked: true
     pois:
-      - { name: Racks (shared by watch), kind: rest, at: [35.2, 10] }
-      - { name: Watch bill, kind: info, at: [30.2, 10.4], prop: noticeboard }
-      - { name: Damage-control locker, kind: safety, at: [30.2, 14.2], prop: dc-locker }
-      - { name: Card table, kind: social, at: [38.4, 12.2], prop: card-table, facing: port }
-      - { name: Lockers, kind: rest, at: [36.8, 14.6] }
+      - { name: Watch bill, kind: info, at: [33.6, 10.3] }
+      - { name: Card table, kind: social, at: [35.2, 13.2] }
 
   - id: heads-aft
     name: Crew Heads & Showers (aft)
-    short: Heads
-    code: 2-40-2-L
+    short: Washroom, aft
+    code: 2-41-2-L
     type: habitation
-    fit: head
-    rect: [40, 9.5, 6, 5.5]
-    doors: [[43, 9.5]]
+    rect: [40.5, 10, 5.5, 6.5]
+    doors: [[43.6, 10]]
 
   - id: food-stores
     name: Cold & Dry Stores
     short: Food stores
     code: 2-48-2-A
     type: stores
-    fit: stores
-    rect: [48, 9.5, 8, 5.5]
-    doors: [[52, 9.5]]
+    rect: [48.2, 10, 6.8, 6.5]
+    doors: [[51.8, 10]]
 
   - id: gym
-    name: Gym & Recreation
-    short: Gym
-    code: 2-56-2-Q
+    name: Gym
+    code: 2-55-2-Q
     type: habitation
-    fit: gym
-    rect: [56, 9.5, 10, 5.5]
-    doors: [[61, 9.5]]
+    rect: [55, 10, 10.8, 6.5]
+    doors: [[61, 10]]
     pois:
-      - { name: Exercise machines, kind: social, at: [61, 13.9], prop: gym-machines }
+      - { name: Exercise machines, kind: social, at: [58, 15] }
 
+  - id: rec-room
+    name: Recreation Room
+    short: Rec room
+    code: 2-68-2-Q
+    type: habitation
+    rect: [68, 10, 12, 6.5]
+    doors: [[72, 10, 1.8]]
+    windows: [[73, 78]]
+    pois:
+      - { name: Sofas and screen, kind: social, at: [77, 13.4] }
+
+  # Aft
   - id: fresh-water-tank
     name: Fresh Water Tank
-    code: 2-68-2-W
+    code: 2-80-0-W
     type: tank
-    rect: [68, 9.5, 12, 5.5]
+    rect: [80, 0.5, 2, 16]

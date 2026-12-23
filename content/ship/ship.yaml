@@ -3,6 +3,7 @@
 # All positions are metres on a top-down plan, the same way the in-game ship map draws it:
 #   x runs from the bow (0) towards the stern, y from the starboard side (0) to the port side.
 #   A rectangle is [x, y, width, depth]; a point is [x, y].
+# Rectangles meet at the middle of the wall between two rooms.
 # Compartment codes follow the naval pattern deck-frame-position-use: frame = metres from the
 # bow, position 0 = centreline, odd = starboard, even = port; use letters: C control, L living,
 # Q other, A stores, M ammunition, E machinery, W water, F fuel, V void.
@@ -13,24 +14,27 @@ class: Sentinel-class patrol vessel # placeholder
 # Where every day starts. Every room must be reachable on foot from here (npm run validate).
 startRoom: captains-quarters
 
-# Ladders and the lift sit at the same place on every deck they serve.
-# `opening` is the point on the shaft's edge where you step on and off.
+# Metres from one deck's floor to the next.
+deckHeight: 3.5
+
+# The stairs and the lift stand at the same place on every deck they serve.
+# `opening` is the point on the shaft's edge where you step in and out.
 shafts:
   - id: ladder-fwd
-    name: Forward ladderwell
+    name: Forward stairs
     type: ladder
-    rect: [22, 9.5, 2, 4.5]
-    opening: [23, 9.5]
+    rect: [22, 10, 2.2, 4.6]
+    opening: [23.1, 10]
     decks: [1, 2, 3, 4]
   - id: lift
     name: Lift
     type: lift
-    rect: [46, 9.5, 2, 2]
-    opening: [47, 9.5]
+    rect: [46, 10, 2.2, 2.2]
+    opening: [47.1, 10]
     decks: [1, 2, 3, 4]
   - id: ladder-aft
-    name: Aft ladderwell
+    name: Aft stairs
     type: ladder
-    rect: [66, 9.5, 2, 4.5]
-    opening: [67, 9.5]
+    rect: [65.8, 10, 2.2, 4.6]
+    opening: [66.9, 10]
     decks: [2, 3, 4]

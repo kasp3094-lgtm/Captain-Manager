@@ -1,0 +1,9 @@
+bpy==5.2.6
+numpy
+scipy
+pillow
+pyyaml
+xatlas
+mapbox_earcut
+meshoptimizer
+rectpack

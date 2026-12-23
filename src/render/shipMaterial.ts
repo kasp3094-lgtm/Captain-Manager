@@ -1,0 +1,331 @@
+/**
+ * The one material of the ship's structure and furniture. Every surface (paint, steel, wood,
+ * wool…) is a page in two texture arrays, chosen per corner, so a whole room draws in one go.
+ * Edges wear through their paint and dirt gathers where things meet, from data the art pipeline
+ * bakes per corner and per light texel.
+ */
+import {
+  CustomBlending,
+  DoubleSide,
+  GLSL3,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  RawShaderMaterial,
+  Vector2,
+  Vector3,
+  Vector4,
+  type CompressedArrayTexture,
+  type Texture,
+} from 'three';
+import type { PassName } from './assets';
+import { REFLECTION, SURFACE } from './glsl';
+
+/** A row of public/assets/ship/materials.json. */
+export interface SurfaceInfo {
+  readonly name: string;
+  readonly layer: number;
+  readonly tile: number;
+  readonly edge: 'metal' | 'light' | 'none';
+}
+
+const vertex = /* glsl */ `
+precision highp float;
+precision highp int;
+uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
+uniform sampler2D uLightA, uLightB, uLightD;
+uniform vec2 uLightTop;
+in vec4 position; // place, and surface * 256 + edge wear
+in vec4 aNormal; // octahedral normal, lamp group, glow strength
+in vec2 aUv;
+in vec2 aLight;
+in vec4 aTint;
+out vec3 vPos;
+out vec3 vNormal;
+out vec2 vUv;
+out vec2 vLight;
+out vec3 vTint;
+out float vEdge;
+flat out int vLayer;
+flat out vec2 vGlow;
+flat out float vCorner;
+out vec3 vDay;
+out vec3 vNight;
+out vec4 vDir;
+
+vec3 fromOct(vec2 e) {
+  vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+  if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+  return normalize(n);
+}
+void main() {
+  vec4 world = modelMatrix * vec4(position.xyz, 1.0);
+  vPos = world.xyz;
+  vNormal = fromOct(max(aNormal.xy / 127.0, -1.0));
+  float bits = position.w < 0.0 ? position.w + 65536.0 : position.w;
+  float layer = floor(bits / 256.0);
+  vLayer = int(layer);
+  vEdge = (bits - layer * 256.0) / 255.0;
+#ifdef DECAL
+  vUv = aUv / 16384.0;
+#else
+  vUv = aUv / 512.0;
+#endif
+  vLight = aLight / 16.0;
+  vTint = pow(aTint.rgb, vec3(2.2));
+  float group = aNormal.z < 0.0 ? aNormal.z + 256.0 : aNormal.z;
+  float strength = aNormal.w < 0.0 ? aNormal.w + 256.0 : aNormal.w;
+  vCorner = group >= 128.0 ? 1.0 : 0.0;
+  vGlow = vec2(mod(group, 128.0), strength / 255.0 * 12.0);
+  vDay = vNight = vec3(0.0);
+  vDir = vec4(0.0);
+  if (vCorner > 0.5) {
+    ivec2 at = ivec2(vLight);
+    vec3 a = texelFetch(uLightA, at, 0).rgb, b = texelFetch(uLightB, at, 0).rgb;
+    vDay = a * a * uLightTop.x;
+    vNight = b * b * uLightTop.y;
+    vec4 d = texelFetch(uLightD, at, 0);
+    vDir = vec4(d.xyz * 2.0 - 1.0, d.w);
+  }
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+const fragment = /* glsl */ `
+precision highp float;
+precision highp int;
+precision highp sampler2DArray;
+uniform sampler2DArray uSurfC, uSurfS;
+uniform sampler2D uNoise, uLightA, uLightB, uLightD;
+uniform vec2 uLightTop, uLightSize;
+uniform vec3 cameraPosition;
+uniform vec2 uSurf[32]; // 1 / tile size, what worn edges show
+uniform float uGrime, uTime;
+uniform sampler2DArray uPictures;
+in vec3 vPos;
+in vec3 vNormal;
+in vec2 vUv;
+in vec2 vLight;
+in vec3 vTint;
+in float vEdge;
+flat in int vLayer;
+flat in vec2 vGlow;
+flat in float vCorner;
+in vec3 vDay;
+in vec3 vNight;
+in vec4 vDir;
+out vec4 outColor;
+${REFLECTION}
+${SURFACE}
+
+void main() {
+  if (vGlow.x > 0.5) {
+    float on = vGlow.x < 1.5 ? uLamps.x : vGlow.x < 2.5 ? uLamps.y : 1.0;
+    float rest = vGlow.x < 1.5 ? uLamps.y * 0.07 : 0.0;
+    outColor = vec4(vTint * vGlow.y * (on + rest) + vTint * 0.012, 1.0);
+    return;
+  }
+  vec3 v = normalize(cameraPosition - vPos);
+  vec3 g = normalize(vNormal);
+  if (!gl_FrontFacing) g = -g;
+  float alpha = 1.0;
+#if defined(DECAL)
+  // Signs, posters, stains: a region of a picture page, laid over a surface.
+  float page = floor(vUv.x + 1e-4);
+  vec4 c = texture(uPictures, vec3(vUv - vec2(page, 0.0), page));
+  alpha = c.a;
+  if (alpha < 0.01) discard;
+  c = vec4(c.rgb / max(alpha, 0.02), 1.0);
+  vec4 s = vec4(0.5, 0.5, 0.52, 0.0);
+  vec2 info = vec2(1.0, 0.0);
+#elif defined(GRATING)
+  // Deck grating: bars with holes between, blending to an even tone far away.
+  vec2 info = vec2(1.0, 0.0);
+  vec2 cell = vUv * vec2(26.0, 9.0);
+  vec2 q = abs(fract(cell) - 0.5), w = fwidth(cell);
+  vec2 bar2 = smoothstep(vec2(0.36, 0.44) - w, vec2(0.36, 0.44) + w, q);
+  float solid = max(bar2.x, bar2.y);
+  float far = clamp(max(w.x, w.y) * 1.2 - 0.3, 0.0, 1.0);
+  float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (mix(solid, step(noise, 0.46), far) < 0.5) discard;
+  vec4 c = texture(uSurfC, vec3(vUv, 4.0));
+  vec4 s = texture(uSurfS, vec3(vUv, 4.0));
+#elif defined(GLASS)
+  vec2 info = vec2(1.0, 0.0);
+  vec4 c = vec4(1.0), s = vec4(0.5, 0.5, 0.04, 0.0);
+#else
+  vec2 info = uSurf[vLayer];
+  vec2 uv = vUv * info.x;
+  vec4 c = texture(uSurfC, vec3(uv, float(vLayer)));
+  vec4 s = texture(uSurfS, vec3(uv, float(vLayer)));
+#endif
+
+  vec3 day, night;
+  vec4 dir;
+  if (vCorner > 0.5) {
+    day = vDay; night = vNight; dir = vDir;
+  } else {
+    vec2 at = vLight * uLightSize;
+    vec3 a = texture(uLightA, at).rgb, b = texture(uLightB, at).rgb;
+    day = a * a * uLightTop.x;
+    night = b * b * uLightTop.y;
+    dir = texture(uLightD, at);
+    dir.xyz = dir.xyz * 2.0 - 1.0;
+  }
+  float open = clamp(dir.w, 0.0, 1.0);
+
+  // Bumps, with axes taken from how the texture lies on the screen.
+  vec3 px = dFdx(vPos), py = dFdy(vPos);
+  vec2 ux = dFdx(vUv), uy = dFdy(vUv);
+  vec3 perpY = cross(py, g), perpX = cross(g, px);
+  vec3 t = perpY * ux.x + perpX * uy.x, b = perpY * ux.y + perpX * uy.y;
+  float inv = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
+  vec2 bump = s.xy * 2.0 - 1.0;
+  float fade = 1.0 - smoothstep(0.35, 0.95, vEdge);
+  vec3 n = normalize(g * sqrt(max(0.05, 1.0 - dot(bump, bump))) + (t * inv * bump.x + b * inv * bump.y) * fade);
+
+  vec3 albedo = c.rgb * mix(vec3(1.0), vTint, c.a);
+  float rough = s.z, metal = s.w;
+
+  // Wear and grime.
+  vec4 spots = texture(uNoise, vPos.xz * 0.23 + vPos.y * vec2(0.19, 0.27));
+  vec4 fine = texture(uNoise, vPos.xz * 1.7 + vPos.y * vec2(1.3, 1.9));
+  if (vEdge > 0.0) {
+    float worn = smoothstep(0.62, 0.78, vEdge * 0.55 + spots.r * 0.45 + (fine.g - 0.5) * 0.35);
+    if (info.y > 1.5) {
+      albedo = mix(albedo, vec3(0.42, 0.42, 0.41), worn);
+      metal = mix(metal, 0.9, worn);
+      rough = mix(rough, 0.34, worn);
+    } else if (info.y > 0.5) {
+      albedo = mix(albedo, albedo * 1.7 + 0.02, worn * 0.6);
+    }
+  }
+  float shutIn = 1.0 - open;
+  float dirt = smoothstep(0.30, 1.05, shutIn * 1.55 + shutIn * (spots.g - 0.5) * 1.1 + (fine.r - 0.5) * 0.22 * shutIn) * uGrime;
+  albedo *= mix(vec3(1.0), vec3(0.56, 0.51, 0.45), dirt);
+  rough = mix(rough, 0.85, dirt * 0.6);
+  metal *= 1.0 - dirt * 0.4;
+  rough = clamp(rough + (spots.b - 0.5) * 0.05, 0.05, 1.0);
+
+  vec3 light = day * uLamps.x + night * uLamps.y;
+#ifdef GLASS
+  // Clear glass: what it mirrors, plus a faint tint of its own.
+  float nv = clamp(abs(dot(n, v)), 0.0, 1.0);
+  float fresnel = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+  vec3 mirror = reflection(vPos, reflect(-v, n), 0.06);
+  outColor = vec4(mirror * fresnel + vTint * light * 0.03, clamp(fresnel + 0.06, 0.0, 1.0));
+#else
+  outColor = vec4(shade(vPos, v, n, albedo, rough, metal, light, dir.xyz, open), alpha);
+#endif
+}
+`;
+
+/** Displays: a cell of the screen sheet, lit from behind, some of them moving. */
+const display = /* glsl */ `
+precision highp float;
+precision highp int;
+precision highp sampler2DArray;
+uniform sampler2D uScreens;
+uniform vec3 cameraPosition;
+uniform float uTime;
+in vec3 vPos;
+in vec3 vNormal;
+in vec2 vUv;
+in vec3 vTint;
+flat in vec2 vGlow;
+out vec4 outColor;
+${REFLECTION}
+float line(float d, float w) { return 1.0 - smoothstep(w, w + fwidth(d) * 1.5, abs(d)); }
+void main() {
+  float cell = floor(vUv.x + 1e-3);
+  vec2 q = clamp(vec2(vUv.x - cell, vUv.y), 0.002, 0.998);
+  float kind = floor(mod(cell, 1000.0));
+  vec2 at = (vec2(mod(kind, 8.0), floor(kind / 8.0)) + vec2(q.x, 1.0 - q.y)) / vec2(8.0, 10.0);
+  vec3 c = texture(uScreens, at).rgb;
+  c = c * c;
+  vec3 v = normalize(cameraPosition - vPos), n = normalize(vNormal);
+  float face = clamp(dot(n, v), 0.0, 1.0);
+  // The picture refreshes, faintly.
+  float roll = fract(q.y * 0.7 - uTime * 0.09);
+  c *= 0.94 + 0.06 * smoothstep(0.0, 0.08, roll);
+  c *= mix(0.55, 1.0, face);
+  c += vec3(0.010, 0.012, 0.014);
+  vec3 mirror = reflection(vPos, reflect(-v, n), 0.12) * (0.035 + 0.6 * pow(1.0 - face, 5.0));
+  outColor = vec4(c * vGlow.y * vTint + mirror, 1.0);
+}
+`;
+
+const EDGE = { none: 0, light: 1, metal: 2 } as const;
+
+export interface ShipTextures {
+  readonly colour: CompressedArrayTexture;
+  readonly surface: CompressedArrayTexture;
+  readonly list: readonly SurfaceInfo[];
+  /** Pages of signs, posters and stains. */
+  readonly pictures: CompressedArrayTexture;
+  /** The sheet of display pictures, 8 x 8. */
+  readonly screens: Texture;
+  readonly noise: Texture;
+}
+
+/**
+ * Makes the ship's materials: one per room and drawing pass, all sharing the same textures,
+ * clock and lamp levels, and (since their code is the same) the same compiled program.
+ */
+export interface ShipMaterials {
+  readonly shared: {
+    readonly uLamps: { value: Vector2 };
+    readonly uTime: { value: number };
+    readonly uGrime: { value: number };
+  };
+  make(pass: PassName): RawShaderMaterial;
+}
+
+export function shipMaterials(from: ShipTextures): ShipMaterials {
+  const table = Array.from({ length: 32 }, () => new Vector2(1, 0));
+  for (const row of from.list) table[row.layer]?.set(1 / row.tile, EDGE[row.edge]);
+  const shared = {
+    uSurfC: { value: from.colour },
+    uSurfS: { value: from.surface },
+    uPictures: { value: from.pictures },
+    uScreens: { value: from.screens },
+    uNoise: { value: from.noise },
+    uSurf: { value: table },
+    uGrime: { value: 0.85 },
+    uLamps: { value: new Vector2(1, 0) },
+    uTime: { value: 0 },
+  };
+  return { shared, make: (pass) => material(pass, shared) };
+}
+
+function material(name: PassName, shared: Record<string, { value: unknown }>): RawShaderMaterial {
+  const layered = name === 'decal' || name === 'glass';
+  return new RawShaderMaterial({
+    name,
+    glslVersion: GLSL3,
+    vertexShader: vertex,
+    fragmentShader: name === 'screen' ? display : fragment,
+    defines: name === 'solid' || name === 'screen' ? {} : { [name.toUpperCase()]: '' },
+    transparent: layered,
+    depthWrite: !layered,
+    ...(name === 'decal' ? { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } : {}),
+    ...(name === 'grating' || name === 'glass' ? { side: DoubleSide } : {}),
+    ...(name === 'glass'
+      ? { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }
+      : {}),
+    uniforms: {
+      ...shared,
+      uLightA: { value: null },
+      uLightB: { value: null },
+      uLightD: { value: null },
+      uLightTop: { value: new Vector2(1, 1) },
+      uLightSize: { value: new Vector2(1, 1) },
+      uRefl: { value: null },
+      uReflInfo: { value: new Vector4(64, 5, 1, 1) },
+      uReflTop: { value: 1 },
+      uReflCount: { value: 1 },
+      uReflAt: { value: Array.from({ length: 12 }, () => new Vector3()) },
+      uBoxMin: { value: new Vector3() },
+      uBoxMax: { value: new Vector3() },
+    },
+  });
+}

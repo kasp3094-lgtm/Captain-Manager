@@ -1,0 +1,257 @@
+"""Lights a room: lays its surfaces out on a sheet of light texels, runs the baker (baker/), and
+turns the result into images the game can load.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import subprocess
+
+import numpy as np
+
+from .materials import MATERIALS, NAMES
+from .paths import BIN, PUBLIC, WORK
+from .scene import Room
+
+# Ship space (X, Y = -plan y, Z up) to the game's space (X, Y up, Z = plan y).
+TO_GAME = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
+
+NO_LIGHTMAP, GLASS, LAMP, NO_SHADOW, PER_VERTEX, TWO_SIDED = 2, 4, 8, 16, 32, 1
+GROUPS = 2  # day lamps, night lamps
+
+
+def average_colours():
+    rows = json.load(open(f'{PUBLIC}/ship/materials.json'))
+    fixed = np.array([r.get('fixed', [0, 0, 0]) for r in rows])
+    tinted = np.array([r.get('tinted', [0.8, 0.8, 0.8]) for r in rows])
+    metal = np.array([r.get('metal', 0) for r in rows])
+    return fixed, tinted, metal
+
+
+def pack_tiles(sizes, widths=(128, 256, 512, 1024, 2048)):
+    """Fits rectangles on the smallest sheet that holds them. Returns places and the size."""
+    from rectpack import newPacker, PackingMode, MaxRectsBssf, SORT_LSIDE
+
+    area = sum(w * h for w, h in sizes)
+    options = sorted(((w, h) for w in widths for h in widths if w >= h and w <= 2 * h), key=lambda s: s[0] * s[1])
+    for w, h in options:
+        if w * h < area * 1.02 or max(max(s) for s in sizes) > w:
+            continue
+        pk = newPacker(mode=PackingMode.Offline, pack_algo=MaxRectsBssf, sort_algo=SORT_LSIDE, rotation=False)
+        for i, (a, b) in enumerate(sizes):
+            pk.add_rect(a, b, i)
+        pk.add_bin(w, h)
+        pk.pack()
+        got = {r[5]: (r[1], r[2]) for r in pk.rect_list()}
+        if len(got) == len(sizes):
+            return [got[i] for i in range(len(sizes))], (w, h)
+    raise ValueError(f'light sheet full: {area} texels wanted')
+
+
+def lay_out(room: Room, scale=1.0):
+    """Every surface and prop with its place on the light sheet."""
+    sizes, items = [], []
+    for f in room.flats:
+        a, b, h = (f.mesh.p - f.o) @ f.u, (f.mesh.p - f.o) @ f.v, (f.mesh.p - f.o) @ f.n
+        d = f.density * scale
+        w, k = int(math.ceil(np.ptp(a) * d)) + 1, int(math.ceil(np.ptp(b) * d)) + 1
+        uv = np.stack([(a - a.min()) * d + 0.5, (b - b.min()) * d + 0.5], 1)
+        sizes.append((w + 2, k + 2))
+        items.append(('flat', f, uv, h))
+    for q in room.placed:
+        w, h = q.prop.tile
+        sizes.append((int(w) + (1 if q.prop.lit == 'atlas' else 0), int(h) + (1 if q.prop.lit == 'atlas' else 0)))
+        items.append(('prop', q, q.prop.uv2, None))
+    at, size = pack_tiles(sizes)
+    return [(k, o, uv + np.array(a) + (1 if k == 'flat' else 0), h, a) for (k, o, uv, h), a in zip(items, at)], size
+
+
+def bake(room: Room, quality='draft', log=print):
+    """Runs the baker. Returns the light sheets and probes, in the game's space."""
+    q = {'draft': (3, 96, 0.7, 0.8), 'good': (4, 200, 1.0, 1.0), 'final': (5, 512, 1.5, 1.0)}[quality]
+    bounces, rays, direct, scale = q
+    items, (W, H) = lay_out(room, scale)
+    fixed, tinted, metal = average_colours()
+
+    P, Nn, UV, HH, T, FL, C, M, G = [], [], [], [], [], [], [], [], []
+    PT = []
+    off = 0
+
+    def add(p, n, uv, h, t, m, c, g, flags):
+        nonlocal off
+        P.append(p), Nn.append(n), UV.append(uv), HH.append(np.zeros(len(p)) if h is None else h)
+        T.append(t + off), C.append(c), M.append(m), G.append(g), FL.append(np.full(len(t), flags))
+        off += len(p)
+
+    for kind, o, uv, h, _ in items:
+        if kind == 'flat':
+            add(o.mesh.p, o.mesh.n, uv, h, o.mesh.t, o.mesh.m, o.mesh.c, o.mesh.g, 0)
+        else:
+            me, mt = o.prop.mesh, o.m
+            p = me.p @ mt[:3, :3].T + mt[:3, 3]
+            s = np.linalg.norm(mt[:3, 0])
+            n = me.n @ mt[:3, :3].T / s
+            c = me.c if o.tint is None else me.c * o.tint
+            fl = PER_VERTEX if o.prop.lit != 'atlas' else 0
+            if fl:
+                k = (uv[:, 1].astype(int) * W + uv[:, 0].astype(int)).astype(np.uint32)
+                PT.append((p, n, k))
+            add(p, n, uv, None, me.t, me.m, c, me.g, fl)
+    for me in room.loose:
+        add(me.p, me.n, np.zeros((len(me.p), 2)), None, me.t, me.m, me.c, me.g, NO_LIGHTMAP)
+
+    p, n, uv, h = np.concatenate(P), np.concatenate(Nn), np.concatenate(UV), np.concatenate(HH)
+    t, fl = np.concatenate(T), np.concatenate(FL).astype(np.uint32)
+    c, m, g = np.concatenate(C), np.concatenate(M), np.concatenate(G)
+    tm = m[t[:, 0]]
+    tc = c[t].mean(1)
+    alb = fixed[tm] + tinted[tm] * tc
+    alb = np.minimum(alb * np.where(metal[tm] > 0.5, 0.8, 1.0)[:, None], 0.92)
+    glow, glass = MATERIALS['glow']['index'], MATERIALS['glass']['index']
+    screen, decal, grating = (MATERIALS[k]['index'] for k in ('screen', 'decal', 'grating'))
+    emi = np.zeros((len(t), 3))
+    tg = g[t[:, 0]]
+    is_glow = (tm == glow) | (tm == screen)
+    emi[is_glow] = tc[is_glow] * tg[is_glow][:, 1:2]
+    alb[is_glow] = 0.3
+    # Lamps that are on day and night count in both light sets: sampled as lamps, see below.
+    fl[is_glow] |= NO_LIGHTMAP | LAMP
+    fl[tm == glass] |= NO_LIGHTMAP | GLASS
+    alb[tm == glass] = 0.92
+    fl[tm == decal] |= NO_LIGHTMAP | NO_SHADOW
+    fl[tm == grating] |= NO_SHADOW
+
+    lamps = []
+    for l in room.lamps:
+        for grp in ((0, 1) if l.group == 2 else (l.group,)):
+            lamps.append(np.concatenate([TO_GAME @ l.c, TO_GAME @ l.u, TO_GAME @ l.v, l.rgb, [0, 0]]).astype(np.float32))
+            lamps[-1][12:].view(np.uint32)[:] = (grp, int(l.two_sided))
+    discs = []
+    for d, rad, rgb, grp in room.discs:
+        d = TO_GAME @ (np.array(d, float) * [1, -1, 1])
+        for gg in ((0, 1) if grp == 2 else (grp,)):
+            discs.append(np.concatenate([d / np.linalg.norm(d), [math.cos(math.radians(rad))], rgb, [0]]).astype(np.float32))
+            discs[-1][7:].view(np.uint32)[:] = gg
+
+    probes = room.probes_at if room.probes_at is not None else probe_grid(room)
+    refl = room.reflect_at or [((room.x0 + room.x1) / 2, (room.y0 + room.y1) / 2, 1.5)]
+    conv = lambda q: np.array([[x, room.z0 + z, y] for x, y, z in q], np.float32).reshape(-1, 3)
+    pp, rr = conv(probes), conv(refl)
+
+    pts = b''
+    npts = 0
+    if PT:
+        a = np.concatenate([x[0] for x in PT]) @ TO_GAME.T
+        b = np.concatenate([x[1] for x in PT]) @ TO_GAME.T
+        k = np.concatenate([x[2] for x in PT])
+        rec = np.zeros(len(a), np.dtype([('p', '<f4', 3), ('n', '<f4', 3), ('k', '<u4')]))
+        rec['p'], rec['n'], rec['k'] = a, b, k
+        pts, npts = rec.tobytes(), len(a)
+
+    os.makedirs(f'{WORK}/bake', exist_ok=True)
+    src, dst = f'{WORK}/bake/{room.id}.in', f'{WORK}/bake/{room.id}.out'
+    res = 64 if quality == 'draft' else 128
+    with open(src, 'wb') as f:
+        f.write(np.array([0x31424D43, len(p), len(t), len(lamps), 0, len(discs), len(pp), len(rr), GROUPS, W, H, res, npts], np.uint32).tobytes())
+        f.write(np.array(room.env, np.float32).tobytes())
+        f.write(np.concatenate([p @ TO_GAME.T, n @ TO_GAME.T, uv, h[:, None]], 1).astype(np.float32).tobytes())
+        f.write(t.astype(np.uint32).tobytes())
+        f.write(alb.astype(np.float32).tobytes())
+        f.write(emi.astype(np.float32).tobytes())
+        grp = np.where(tg[:, 0] == 2, 1, 0).astype(np.uint32)
+        f.write((fl | (grp << 8)).astype(np.uint32).tobytes())
+        for l in lamps:
+            f.write(l.tobytes())
+        for d in discs:
+            f.write(d.tobytes())
+        f.write(pts)
+        f.write(pp.tobytes())
+        f.write(rr.tobytes())
+    r = subprocess.run([f'{BIN}/baker', src, dst, str(bounces), str(rays), str(direct)], capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(r.stderr)
+    log(f'{room.id}: {r.stdout.strip()}')
+    out = read(dst)
+    mend(out, items, W)
+    out.update(items=items, size=(W, H), probes=pp, reflect=rr)
+    os.remove(src), os.remove(dst)
+    return out
+
+
+def probe_grid(room: Room, step=1.25):
+    """Points in the air where people's light is looked up."""
+    nx = max(2, int(round((room.x1 - room.x0) / step)) + 1)
+    ny = max(2, int(round((room.y1 - room.y0) / step)) + 1)
+    zs = [0.4, 1.5] if room.h < 4 else [0.4, 1.5, 3.0, room.h - 0.8]
+    xs = np.linspace(room.x0 + 0.35, room.x1 - 0.35, nx)
+    ys = np.linspace(room.y0 + 0.35, room.y1 - 0.35, ny)
+    room.grid = (nx, ny, len(zs), zs)
+    return [(x, y, z) for z in zs for y in ys for x in xs]
+
+
+def read(path):
+    b = np.fromfile(path, np.uint8)
+    hd = b[:32].view(np.uint32)
+    _, W, H, G, nP, nR, res, levels = (int(x) for x in hd)
+    at = 32
+
+    def take(n, dt):
+        nonlocal at
+        k = n * np.dtype(dt).itemsize
+        a = b[at : at + k].view(dt)
+        at += k
+        return a.copy()
+
+    N = W * H
+    light = [take(N * 3, np.float32).reshape(H, W, 3) for _ in range(G)]
+    d = take(N * 3, np.float32).reshape(H, W, 3)
+    ao = take(N, np.float32).reshape(H, W)
+    ok = take(N, np.uint8).reshape(H, W)
+    sh = take(nP * G * 12, np.float32).reshape(nP, G, 4, 3)
+    pok = take(nP, np.uint8)
+    refl = [[[take((res >> m) ** 2 * 3, np.float32).reshape(res >> m, res >> m, 3) for m in range(levels)] for _ in range(G)] for _ in range(nR)]
+    return {'light': light, 'dir': d, 'ao': ao, 'ok': ok, 'sh': sh, 'probe_ok': pok, 'refl': refl}
+
+
+def mend(out, items, W):
+    """Corners buried in other things take the light of the corners next to them."""
+    L, D, A, ok = out['light'], out['dir'], out['ao'], out['ok']
+    for kind, o, uv, _, _ in items:
+        if kind != 'prop' or o.prop.lit == 'atlas':
+            continue
+        x, y = uv[:, 0].astype(int), uv[:, 1].astype(int)
+        good = ok[y, x] > 0
+        if good.all():
+            continue
+        t = o.prop.mesh.t
+        # Corners at the same place count as one.
+        _, same = np.unique(np.round(o.prop.mesh.p / 1e-4).astype(np.int64), axis=0, return_inverse=True)
+        same = same.reshape(-1)
+        k = same.max() + 1
+        e = np.concatenate([same[t[:, [0, 1]]], same[t[:, [1, 2]]], same[t[:, [2, 0]]]])
+        e = np.concatenate([e, e[:, ::-1]])
+        vals = np.concatenate([g[y, x] for g in L] + [D[y, x], A[y, x][:, None]], 1)
+        s, w = np.zeros((k, vals.shape[1])), np.zeros(k)
+        np.add.at(s, same[good], vals[good])
+        np.add.at(w, same[good], 1)
+        have = w > 0
+        s[have] /= w[have][:, None]
+        for _ in range(60):
+            if have.all():
+                break
+            s2, w2 = np.zeros_like(s), np.zeros(k)
+            use = have[e[:, 1]] & ~have[e[:, 0]]
+            np.add.at(s2, e[use, 0], s[e[use, 1]])
+            np.add.at(w2, e[use, 0], 1)
+            new = w2 > 0
+            if not new.any():
+                break
+            s[new] = s2[new] / w2[new][:, None] * np.r_[np.full(3 * len(L), 0.8), np.ones(3), 0.8]
+            have |= new
+        bad = ~good
+        v = s[same[bad]]
+        for i, g in enumerate(L):
+            g[y[bad], x[bad]] = v[:, i * 3 : i * 3 + 3]
+        D[y[bad], x[bad]] = v[:, -4:-1]
+        A[y[bad], x[bad]] = v[:, -1]

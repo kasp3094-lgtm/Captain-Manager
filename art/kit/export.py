@@ -1,0 +1,267 @@
+"""Writes meshes, rooms and light sheets as small files the game reads (src/render/pack.ts).
+
+A pack is: 'CMP1', the length of a JSON header, the header, then blocks of data compressed with
+meshoptimizer. Every corner of a mesh takes 24 bytes:
+
+    0  int16 x3  position / `scale`          6  uint8 edge wear, uint8 material
+    8  int8 x2   normal (octahedral)        10  uint8 glow group | 128 if lit per corner
+   11  uint8     glow strength (x / 12)
+   12  int16 x2  texture coordinates (metres x 512; pictures x 16384)
+   16  uint16 x2 place on the light sheet (texels x 16)
+   20  uint8 x4  tint (sRGB), opacity
+"""
+from __future__ import annotations
+
+import json
+import os
+import struct
+
+import meshoptimizer as mo
+import numpy as np
+from PIL import Image
+
+from .bake import GROUPS, TO_GAME
+from .materials import MATERIALS
+from .mesh import Mesh
+from .paths import PUBLIC
+
+PICTURES = [MATERIALS[k]['index'] for k in ('screen', 'decal')]
+PASS = {'glass': 'glass', 'screen': 'screen', 'decal': 'decal', 'grating': 'grating'}
+
+
+def oct8(n):
+    n = n / np.maximum(1e-9, np.abs(n).sum(1, keepdims=True))
+    x, y, z = n[:, 0], n[:, 1], n[:, 2]
+    ox = np.where(z < 0, (1 - np.abs(y)) * np.where(x >= 0, 1, -1), x)
+    oy = np.where(z < 0, (1 - np.abs(x)) * np.where(y >= 0, 1, -1), y)
+    return np.clip(np.round(np.stack([ox, oy], 1) * 127), -127, 127).astype(np.int8)
+
+
+def to_srgb8(c):
+    c = np.clip(c, 0, 1)
+    return np.round(np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055) * 255).astype(np.uint8)
+
+
+DT = np.dtype([('p', '<i2', 3), ('e', 'u1'), ('m', 'u1'), ('n', 'i1', 2), ('g', 'u1'), ('s', 'u1'), ('uv', '<i2', 2), ('l', '<u2', 2), ('c', 'u1', 4)])
+
+
+def corners(m: Mesh, uv2, per_vertex, origin, scale) -> np.ndarray:
+    """A mesh's corners as 24-byte records, in the game's space."""
+    v = np.zeros(len(m.p), DT)
+    v['p'] = np.clip(np.round((m.p @ TO_GAME.T - origin) / scale), -32767, 32767)
+    v['e'] = np.round(np.clip(m.e, 0, 1) * 255)
+    v['m'] = m.m
+    v['n'] = oct8(m.n @ TO_GAME.T)
+    v['g'] = m.g[:, 0].astype(int) | (128 if per_vertex else 0)
+    v['s'] = np.round(np.clip(m.g[:, 1] / 12, 0, 1) * 255)
+    pic = np.isin(m.m, PICTURES)
+    uv = np.where(pic[:, None], m.uv * 16384, m.uv * 512)
+    # Large coordinates wrap: every surface repeats within 64 m of texture space.
+    over = np.floor((uv.min(0) + 32768) / 65536) if len(uv) else 0
+    v['uv'] = np.clip(np.round(np.where(pic[:, None], uv, uv - over * 65536)), -32768, 32767)
+    v['l'] = np.clip(np.round(uv2 * 16), 0, 65535)
+    v['c'][:, :3] = to_srgb8(m.c)
+    v['c'][:, 3] = 255
+    return v
+
+
+def tidy(v: np.ndarray, t: np.ndarray):
+    """Merges identical corners and orders triangles for the graphics card."""
+    b = np.frombuffer(v.tobytes(), np.uint8).reshape(-1, DT.itemsize)
+    _, first, inv = np.unique(b, axis=0, return_index=True, return_inverse=True)
+    t = inv.reshape(-1)[t]
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+    v = v[first]
+    if not len(t):
+        return v[:0], t
+    idx = t.reshape(-1).astype(np.uint32)
+    idx2 = np.zeros_like(idx)
+    mo.optimize_vertex_cache(idx2, idx, len(idx), len(v))
+    out = np.zeros(len(v), DT)
+    n = mo.optimize_vertex_fetch(out, idx2, v, len(idx2), len(v), DT.itemsize)
+    return out[:n], idx2.reshape(-1, 3)
+
+
+class Pack:
+    """Collects blocks of data and writes them with their description."""
+
+    def __init__(self):
+        self.head, self.blocks, self.data, self.at = {}, [], [], 0
+
+    def raw(self, b: bytes) -> int:
+        self.blocks.append({'at': self.at, 'size': len(b)})
+        pad = -len(b) % 4
+        self.data.append(b + b'\0' * pad)
+        self.at += len(b) + pad
+        return len(self.blocks) - 1
+
+    def array(self, a: np.ndarray) -> int:
+        i = self.raw(a.tobytes())
+        self.blocks[i]['type'] = a.dtype.str
+        return i
+
+    def mesh(self, v: np.ndarray, t: np.ndarray) -> dict:
+        idx = t.reshape(-1).astype(np.uint32)
+        a = self.raw(mo.encode_vertex_buffer(v, len(v), DT.itemsize))
+        b = self.raw(mo.encode_index_buffer(idx, len(idx), len(v)))
+        return {'v': a, 'i': b, 'nv': len(v), 'ni': len(idx)}
+
+    def write(self, path):
+        h = json.dumps({**self.head, 'blocks': self.blocks}, separators=(',', ':')).encode()
+        h += b' ' * (-len(h) % 4)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(b'CMP1' + struct.pack('<I', len(h)) + h)
+            for d in self.data:
+                f.write(d)
+        return os.path.getsize(path)
+
+
+def split(m: Mesh):
+    """A mesh's triangles by drawing pass: solid, glass, screens, decals, gratings."""
+    kind = m.m[m.t[:, 0]]
+    names = {v['index']: PASS.get(k, 'solid') for k, v in MATERIALS.items()}
+    label = np.array([names[int(k)] for k in kind]) if len(kind) else np.array([])
+    return {p: m.t[label == p] for p in ('solid', 'glass', 'screen', 'decal', 'grating') if (label == p).any()}
+
+
+def fit_scale(m: Mesh):
+    return max(1e-4, float(np.abs(m.p).max()) / 32000)
+
+
+def write_props(props, path):
+    """The shared library: every prop once."""
+    k = Pack()
+    k.head['props'] = {}
+    for p in sorted((p for p in props if '.' not in p.name), key=lambda p: p.name):
+        s = fit_scale(p.mesh)
+        v = corners(p.mesh, p.uv2, p.lit != 'atlas', np.zeros(3), s)
+        k.head['props'][p.name] = {'scale': s, 'tile': [int(x) for x in p.tile], 'parts': {n: k.mesh(*tidy(v, t)) for n, t in split(p.mesh).items()}}
+    return k.write(path)
+
+
+def encode_light(a: np.ndarray):
+    """Bright light into eight bits: square root, against the sheet's own ceiling."""
+    top = float(np.clip(np.percentile(a.max(-1), 99.9) * 1.15, 0.05, 40))
+    return np.round(np.clip(np.sqrt(np.clip(a, 0, None) / top), 0, 1) * 255).astype(np.uint8), top
+
+
+def write_room(room, out, folder=None, meta=None):
+    """Everything about one room: surfaces, where its props stand, light sheets, probes."""
+    folder = folder or f'{PUBLIC}/ship/rooms'
+    os.makedirs(folder, exist_ok=True)
+    k = Pack()
+    c = TO_GAME @ np.array([(room.x0 + room.x1) / 2, -(room.y0 + room.y1) / 2, room.z0])
+    reach = max(room.x1 - room.x0, room.y1 - room.y0) / 2 + 3
+    scale = max(reach, room.h + 2) / 32000
+    parts = {}
+    vs, ts = [], []
+    off = 0
+    own = lambda o: o.prop.name.startswith(f'{room.id}.')
+    for kind, o, uv, h, _ in out['items']:
+        if kind == 'flat':
+            vs.append(corners(o.mesh, uv, False, c, scale)), ts.append((o.mesh, off))
+            off += len(o.mesh.p)
+        elif own(o) and o.tag != 'ghost':
+            # One-off pieces travel with the room rather than in the shared library.
+            me = o.prop.mesh.copy()
+            me.p = me.p @ o.m[:3, :3].T + o.m[:3, 3]
+            vs.append(corners(me, uv, o.prop.lit != 'atlas', c, scale)), ts.append((me, off))
+            off += len(me.p)
+    for me in room.loose:
+        vs.append(corners(me, np.zeros((len(me.p), 2)), False, c, scale)), ts.append((me, off))
+        off += len(me.p)
+    if vs:
+        v = np.concatenate(vs)
+        by = {}
+        for me, o in ts:
+            for n, t in split(me).items():
+                by.setdefault(n, []).append(t + o)
+        parts = {n: k.mesh(*tidy(v, np.concatenate(t))) for n, t in by.items()}
+    inst = []
+    for kind, o, _, _, at in out['items']:
+        if kind != 'prop' or o.tag == 'ghost' or own(o):
+            continue
+        m = np.eye(4)
+        m[:3, :3] = TO_GAME @ o.m[:3, :3] @ TO_GAME.T
+        m[:3, 3] = TO_GAME @ o.m[:3, 3]
+        r = {'p': o.prop.name, 'm': [round(float(x), 4) for x in m[:3].reshape(-1)], 'l': [int(at[0]), int(at[1])]}
+        if o.tint is not None:
+            r['c'] = [int(x) for x in to_srgb8(np.array(o.tint))]
+        if o.tag:
+            r['tag'] = o.tag
+        inst.append(r)
+    W, H = out['size']
+    tops = []
+    for g, s in zip(range(GROUPS), 'ab'):
+        img, top = encode_light(out['light'][g])
+        tops.append(top)
+        Image.fromarray(img).save(f'{folder}/{room.id}_{s}.webp', quality=88, method=5)
+    d = np.concatenate([np.clip(out['dir'] * 0.5 + 0.5, 0, 1), np.clip(out['ao'], 0, 1)[..., None]], -1)
+    Image.fromarray(np.round(d * 255).astype(np.uint8)).save(f'{folder}/{room.id}_d.webp', quality=88, method=5)
+    k.head.update(
+        id=room.id, name=room.name, centre=[round(float(x), 4) for x in c], scale=scale, parts=parts, props=inst,
+        light={'size': [W, H], 'top': tops}, box=[room.x0, room.y0, room.z0, room.x1, room.y1, room.z0 + room.h],
+        solids=[[round(float(x), 3) for x in b] for b in room.solids], uses=room.uses, screens=room.screens, doors=room.doors,
+        **(meta or {}),
+    )
+    if getattr(room, 'grid', None):
+        nx, ny, nz, zs = room.grid
+        sh, ok = fill_probes(out['sh'], out['probe_ok'], (nz, ny, nx))
+        k.head['probes'] = {'n': [nx, ny, nz], 'z': zs, 'inset': 0.35, 'sh': k.array(sh.astype(np.float16))}
+    k.head['reflect'] = {'at': [[float(x) for x in p] for p in out['reflect']], 'file': f'{room.id}_r.webp', 'res': len(out['refl'][0][0][0]), 'levels': len(out['refl'][0][0])}
+    k.head['reflect']['top'] = write_reflection(out['refl'], f'{folder}/{room.id}_r.webp')
+    return k.write(f'{folder}/{room.id}.bin')
+
+
+def fill_probes(sh, ok, shape):
+    """Probes that fell inside walls or furniture take their neighbours' light."""
+    nz, ny, nx = shape
+    a = sh.reshape(nz, ny, nx, -1).copy()
+    good = ok.reshape(nz, ny, nx) > 0
+    for _ in range(8):
+        if good.all():
+            break
+        s, w = np.zeros_like(a), np.zeros(good.shape)
+        for ax in range(3):
+            for d in (1, -1):
+                g = np.roll(good, d, ax)
+                edge = [slice(None)] * 3
+                edge[ax] = 0 if d == 1 else -1
+                g[tuple(edge)] = False
+                s += np.roll(a, d, ax) * g[..., None]
+                w += g
+        new = ~good & (w > 0)
+        a[new] = s[new] / w[new][:, None]
+        good |= new
+    return a.reshape(sh.shape), good
+
+
+def write_reflection(refl, path):
+    """Reflections as one picture: a column per level, a row per probe and light group."""
+    res, levels = len(refl[0][0][0]), len(refl[0][0])
+    top = float(np.clip(np.percentile(np.concatenate([g[0].max(-1).ravel() for p in refl for g in p]), 99.7), 0.5, 30))
+    rows = []
+    for p in refl:
+        for g in p:
+            row = np.zeros((res + 2, sum((res >> m) + 2 for m in range(levels)), 3), np.float32)
+            x = 0
+            for m in range(levels):
+                r = res >> m
+                row[: r + 2, x : x + r + 2] = gutter(g[m])
+                x += r + 2
+            rows.append(row)
+    img = np.concatenate(rows)
+    Image.fromarray(np.round(np.clip(np.sqrt(np.clip(img, 0, None) / top), 0, 1) * 255).astype(np.uint8)).save(path, quality=90, method=5)
+    return top
+
+
+def gutter(a):
+    """A border of one texel that continues the octahedral map past its edges."""
+    r = len(a)
+    b = np.zeros((r + 2, r + 2, 3), a.dtype)
+    b[1:-1, 1:-1] = a
+    b[0, 1:-1], b[-1, 1:-1] = a[0, ::-1], a[-1, ::-1]
+    b[1:-1, 0], b[1:-1, -1] = a[::-1, 0], a[::-1, -1]
+    b[0, 0], b[0, -1], b[-1, 0], b[-1, -1] = a[-1, -1], a[-1, 0], a[0, -1], a[0, 0]
+    return b

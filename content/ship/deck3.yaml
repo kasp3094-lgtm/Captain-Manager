@@ -1,133 +1,141 @@
-# Deck 3: Weapons and operations. Guns, magazines, marines, the brig and the boarding cutter.
+# Deck 3: Weapons and operations. Guns, magazines, marines, the brig and the hangar.
 # Coordinates and codes are explained in ship.yaml.
 
 deck: 3
 name: Weapons & Operations
-hull: [[0, 8], [10, 1], [80, 1], [80, 15], [10, 15]]
+hull: [[0, 8.5], [10, 0], [82, 0], [82, 17], [10, 17]]
 
 rooms:
   - id: passage-3
     name: Main passageway
     code: 3-10-0-L
     type: passage
-    rect: [10, 6.5, 70, 3]
+    rect: [10, 7, 70, 3]
 
   # Starboard side
   - id: railgun-room
     name: Railgun Room
     code: 3-10-1-M
     type: weapons
-    fit: railgun
-    rect: [10, 1, 14, 5.5]
-    doors: [[17, 6.5]]
+    rect: [10, 0.5, 14, 6.5]
+    doors: [[19, 7]]
     pois:
-      - { name: Railgun breech, kind: weapon, at: [14.6, 4], prop: railgun, facing: aft }
-      - { name: Capacitor bank, kind: machinery, at: [23.4, 4], prop: capacitor-bank }
+      - { name: Railgun breech, kind: weapon, at: [15, 3.4] }
+      - { name: Capacitor bank, kind: machinery, at: [22.8, 3] }
 
   - id: junior-berthing-b
     name: Junior Enlisted Berthing B
     short: Junior berthing B
     code: 3-24-1-L
     type: berthing
-    rect: [24, 1, 10, 5.5]
-    doors: [[29, 6.5]]
+    rect: [24, 0.5, 10.5, 6.5]
+    doors: [[29.5, 7]]
     racks: 12
     hotRacked: true
 
   - id: pd-control
     name: Point-Defence Control
-    short: PD control
+    short: Point defence
     code: 3-34-1-C
     type: weapons
-    fit: operations
-    rect: [34, 1, 6, 5.5]
-    doors: [[37, 6.5]]
+    rect: [34.5, 0.5, 6.5, 6.5]
+    doors: [[37.8, 7]]
     pois:
-      - { name: Turret consoles, kind: station, at: [37, 1.8], prop: console-pair }
+      - { name: Turret consoles, kind: station, at: [37.8, 1.8] }
 
   - id: missile-magazine
     name: Missile Magazine
     short: Magazine
-    code: 3-40-1-M
+    code: 3-41-1-M
     type: weapons
-    fit: magazine
-    rect: [40, 1, 12, 5.5]
-    doors: [[46, 6.5]]
+    rect: [41, 0.5, 9, 6.5]
+    doors: [[45.2, 7]]
     pois:
-      - { name: Launch cells, kind: weapon, at: [46, 2], prop: launch-cells }
+      - { name: Launch cells, kind: weapon, at: [45.4, 1.8] }
 
-  - id: armory
-    name: Armory
-    code: 3-52-1-M
-    type: weapons
-    fit: armory
-    rect: [52, 1, 6, 5.5]
-    doors: [[55, 6.5]]
-    pois:
-      - { name: Small arms, kind: weapon, at: [55, 1.4], prop: weapon-racks }
+  # The top half of the reactor hall below: seen through windows, no way in.
+  - id: reactor-upper
+    name: Reactor hall (upper part)
+    code: 3-50-1-V
+    type: tank
+    rect: [50, 0.5, 12, 6.5]
+    partOf: reactor
 
   - id: marine-berthing
     name: Marine Berthing & Ready Room
     short: Marine berthing
-    code: 3-58-1-L
+    code: 3-62-1-L
     type: berthing
-    rect: [58, 1, 10, 5.5]
-    doors: [[63, 6.5]]
+    rect: [62, 0.5, 10, 6.5]
+    doors: [[67.6, 7]]
     racks: 12
 
   - id: brig
     name: Brig
-    code: 3-68-1-Q
+    code: 3-72-1-Q
     type: weapons
-    fit: brig
-    rect: [68, 1, 6, 5.5]
-    doors: [[71, 6.5]]
-
-  - id: dc-central
-    name: Damage-Control Central
-    short: DC central
-    code: 3-74-1-C
-    type: command
-    fit: operations
-    rect: [74, 1, 6, 5.5]
-    doors: [[77, 6.5]]
-    pois:
-      - { name: Damage board, kind: safety, at: [77, 1.2], prop: damage-board }
+    rect: [72, 0.5, 8, 6.5]
+    doors: [[76, 7]]
 
   # Port side
   - id: forward-stores
     name: Forward Stores
     code: 3-10-2-A
     type: stores
-    fit: stores
-    rect: [10, 9.5, 12, 5.5]
-    doors: [[16, 9.5]]
+    rect: [10, 10, 12, 6.5]
+    doors: [[16, 10]]
 
+  # Two decks high: you come in on a gallery, and stairs lead down to the cutter's bay.
   - id: hangar
     name: Hangar & Boarding Airlock
     short: Hangar
     code: 3-24-2-Q
     type: command
-    fit: hangar
-    rect: [24, 9.5, 22, 5.5]
-    doors: [[35, 9.5]]
+    rect: [24.2, 10, 21.8, 6.5]
+    height: 2.9
+    sunken: [24.2, 12.1, 21.8, 4.4]
+    doors: [[35, 10, 1.8]]
     pois:
-      - { name: Boarding cutter, kind: station, at: [32, 12.8], prop: cutter, facing: stbd }
-      - { name: Boarding airlock, kind: safety, at: [42, 14.5], prop: airlock }
+      - { name: Boarding cutter, kind: station, at: [33, 14.4] }
+      - { name: Boarding airlock, kind: safety, at: [44.6, 14.4] }
+
+  - id: armory
+    name: Armory
+    code: 3-48-2-M
+    type: weapons
+    rect: [48.2, 10, 6.8, 6.5]
+    doors: [[51.8, 10]]
+    pois:
+      - { name: Small arms, kind: weapon, at: [51.6, 15.8] }
 
   - id: stores
     name: Stores
-    code: 3-48-2-A
+    code: 3-55-2-A
     type: stores
-    fit: stores
-    rect: [48, 9.5, 18, 5.5]
-    doors: [[52, 9.5], [62, 9.5]]
+    rect: [55, 10, 10.8, 6.5]
+    doors: [[57.4, 10], [63.4, 10]]
     pois:
-      - { name: Spare parts, kind: machinery, at: [56, 12] }
-      - { name: Munitions overflow, kind: weapon, at: [62, 12.5] }
+      - { name: Spare parts, kind: machinery, at: [57.4, 14] }
+      - { name: Munitions overflow, kind: weapon, at: [63.4, 14.5] }
+
+  - id: dc-central
+    name: Damage-Control Central
+    short: Damage control
+    code: 3-68-2-C
+    type: command
+    rect: [68, 10, 7.2, 6.5]
+    doors: [[71.6, 10]]
+    pois:
+      - { name: Damage board, kind: safety, at: [71.6, 15.9] }
 
   - id: fuel-tank
     name: Fuel Tank
-    code: 3-68-2-F
+    code: 3-75-2-F
     type: tank
-    rect: [68, 9.5, 12, 5.5]
+    rect: [75.2, 10, 4.8, 6.5]
+
+  - id: void-3-80
+    name: Void
+    code: 3-80-0-V
+    type: tank
+    rect: [80, 0.5, 2, 16]

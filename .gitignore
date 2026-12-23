@@ -6,3 +6,6 @@ playwright-report/
 test-results/
 *.log
 .DS_Store
+# Art previews
+public/assets/ship/_*
+public/assets/ship/rooms/_*

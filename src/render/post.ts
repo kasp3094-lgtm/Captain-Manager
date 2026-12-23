@@ -1,0 +1,368 @@
+/**
+ * What happens to the picture between the 3D scene and the screen: soft contact shadows, glow
+ * round bright lights, exposure and film-like colour, a trace of grain, and smooth edges.
+ */
+import {
+  DepthTexture,
+  GLSL3,
+  HalfFloatType,
+  LinearFilter,
+  Matrix4,
+  Mesh,
+  NearestFilter,
+  NoBlending,
+  OrthographicCamera,
+  PlaneGeometry,
+  RawShaderMaterial,
+  RedFormat,
+  RGBAFormat,
+  Scene,
+  UnsignedByteType,
+  UnsignedInt248Type,
+  DepthStencilFormat,
+  Vector2,
+  Vector3,
+  WebGLRenderTarget,
+  type PerspectiveCamera,
+  type Texture,
+  type WebGLRenderer,
+} from 'three';
+
+const quad = /* glsl */ `
+precision highp float;
+in vec3 position;
+out vec2 vUv;
+void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+
+const HEAD = /* glsl */ `precision highp float;
+precision highp sampler2D;
+in vec2 vUv;
+out vec4 outColor;
+`;
+
+/** Contact shadows from the depth of the picture: how much of the sky above a point is shut out. */
+const occlusion = `${HEAD}
+uniform sampler2D uDepth;
+uniform mat4 uUnproject;
+uniform vec2 uPixel;
+uniform vec4 uProj; // projection scale x, y, near, far
+uniform float uFrame;
+vec3 at(vec2 uv) {
+  float d = texture(uDepth, uv).r;
+  vec4 p = uUnproject * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0);
+  return p.xyz / p.w;
+}
+void main() {
+  float d = texture(uDepth, vUv).r;
+  if (d >= 1.0) { outColor = vec4(1.0); return; }
+  vec3 p = at(vUv);
+  vec3 dx1 = at(vUv + vec2(uPixel.x, 0.0)) - p, dx2 = p - at(vUv - vec2(uPixel.x, 0.0));
+  vec3 dy1 = at(vUv + vec2(0.0, uPixel.y)) - p, dy2 = p - at(vUv - vec2(0.0, uPixel.y));
+  vec3 n = normalize(cross(abs(dx1.z) < abs(dx2.z) ? dx1 : dx2, abs(dy1.z) < abs(dy2.z) ? dy1 : dy2));
+  float reach = 0.38;
+  vec2 radius = reach * uProj.xy * 0.5 / max(0.2, -p.z);
+  radius = min(radius, vec2(0.16));
+  float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+  float sum = 0.0;
+  const int N = 10;
+  for (int i = 0; i < N; i++) {
+    float r = sqrt((float(i) + 0.5) / float(N)), a = spin + float(i) * 2.39996;
+    vec3 q = at(vUv + vec2(cos(a), sin(a)) * r * radius) - p;
+    float l2 = dot(q, q), l = sqrt(l2);
+    float up = dot(q, n) / max(l, 1e-4);
+    sum += max(0.0, up - 0.08) * max(0.0, 1.0 - l2 / (reach * reach));
+  }
+  outColor = vec4(clamp(1.0 - sum * 2.1 / float(N), 0.0, 1.0), -p.z / 100.0, 0.0, 1.0);
+}
+`;
+
+const smoothAo = `${HEAD}
+uniform sampler2D uMap;
+uniform vec2 uStep;
+void main() {
+  vec2 c = texture(uMap, vUv).rg;
+  float s = c.r * 0.2, w = 0.2;
+  for (int i = 1; i <= 3; i++) for (int k = -1; k <= 1; k += 2) {
+    vec2 q = texture(uMap, vUv + uStep * float(i * k)).rg;
+    float g = 0.2 * exp(-float(i * i) * 0.16) * max(0.0, 1.0 - abs(q.g - c.g) * 100.0 * 9.0);
+    s += q.r * g; w += g;
+  }
+  outColor = vec4(s / w, c.g, 0.0, 1.0);
+}
+`;
+
+const down = `${HEAD}
+uniform sampler2D uMap;
+uniform vec2 uPixel;
+uniform float uFirst;
+vec3 tap(vec2 o) { return min(texture(uMap, vUv + o * uPixel).rgb, vec3(24.0)); }
+void main() {
+  vec3 a = tap(vec2(-1.0, -1.0)), b = tap(vec2(1.0, -1.0)), c = tap(vec2(-1.0, 1.0)), d = tap(vec2(1.0, 1.0));
+  vec3 m = tap(vec2(0.0));
+  vec3 e = tap(vec2(-2.0, 0.0)) + tap(vec2(2.0, 0.0)) + tap(vec2(0.0, -2.0)) + tap(vec2(0.0, 2.0));
+  vec3 s = (a + b + c + d) * 0.14 + m * 0.2 + e * 0.06;
+  if (uFirst > 0.5) {
+    float l = max(s.r, max(s.g, s.b));
+    s *= smoothstep(0.75, 2.4, l);
+  }
+  outColor = vec4(s, 1.0);
+}
+`;
+
+const up = `${HEAD}
+uniform sampler2D uMap, uBase;
+uniform vec2 uPixel;
+uniform float uMix;
+void main() {
+  vec3 s = vec3(0.0);
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++)
+    s += texture(uMap, vUv + vec2(x, y) * uPixel).rgb * (x == 0 ? 2.0 : 1.0) * (y == 0 ? 2.0 : 1.0);
+  outColor = vec4(mix(texture(uBase, vUv).rgb, s / 16.0, uMix), 1.0);
+}
+`;
+
+const finish = `${HEAD}
+uniform sampler2D uMap, uAo, uBloom, uDepth;
+uniform float uExposure, uBloomAmount, uAoOn, uTime, uVignette, uFade, uFocus, uBlur;
+uniform vec3 uShadowTint, uLightTint;
+uniform vec2 uPixel;
+uniform vec4 uProj;
+
+/** Film-like response: bright lights roll off gently and keep their colour. */
+vec3 film(vec3 x) {
+  // Hue-preserving mix of a per-channel curve and a brightness curve.
+  const float a = 2.35, b = 0.04, c = 2.25, d = 0.62, e = 0.14;
+  vec3 per = clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+  float l = max(dot(x, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
+  float ll = clamp((l * (a * l + b)) / (l * (c * l + d) + e), 0.0, 1.0);
+  vec3 keep = min(x * (ll / l), vec3(1.0));
+  return mix(per, keep, 0.35);
+}
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  vec2 q = vUv - 0.5;
+  vec3 c = texture(uMap, vUv).rgb;
+  if (uBlur > 0.001) {
+    float z = texture(uDepth, vUv).r;
+    float dist = uProj.z * uProj.w / (uProj.w - z * (uProj.w - uProj.z));
+    float coc = clamp(abs(dist - uFocus) / max(dist, 0.1) * 1.6 - 0.12, 0.0, 1.0) * uBlur;
+    if (coc > 0.02) {
+      vec3 s = c; float w = 1.0;
+      for (int i = 0; i < 28; i++) {
+        float r = sqrt((float(i) + 0.5) / 28.0), a = float(i) * 2.39996;
+        vec2 o = vec2(cos(a), sin(a)) * r * coc * uPixel * 13.0;
+        float zz = texture(uDepth, vUv + o).r;
+        float dd = uProj.z * uProj.w / (uProj.w - zz * (uProj.w - uProj.z));
+        float k = dd < uFocus * 1.15 && dist > uFocus * 1.2 ? 0.0 : 1.0;
+        s += min(texture(uMap, vUv + o).rgb, vec3(8.0)) * k; w += k;
+      }
+      c = s / w;
+    }
+  }
+  if (uAoOn > 0.5) {
+    float ao = texture(uAo, vUv).r;
+    float l = dot(c, vec3(0.333));
+    c *= mix(mix(vec3(ao), vec3(1.0), vec3(0.10, 0.06, 0.04) * (1.0 - ao)), vec3(1.0), smoothstep(1.2, 3.0, l));
+  }
+  c += (texture(uBloom, vUv).rgb - 0.0) * uBloomAmount;
+  c *= uExposure * (1.0 - dot(q, q) * uVignette);
+  c = film(c);
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c *= mix(uShadowTint, uLightTint, smoothstep(0.0, 0.85, l));
+  c = mix(vec3(l), c, 1.06);
+  c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+  c += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * (0.018 * (1.0 - l) + 0.006);
+  outColor = vec4(c * uFade, dot(c, vec3(0.299, 0.587, 0.114)));
+}
+`;
+
+/** Fast approximate anti-aliasing on the finished picture. */
+const edges = `${HEAD}
+uniform sampler2D uMap;
+uniform vec2 uPixel;
+void main() {
+  float nw = texture(uMap, vUv + vec2(-1.0, -1.0) * uPixel).a, ne = texture(uMap, vUv + vec2(1.0, -1.0) * uPixel).a;
+  float sw = texture(uMap, vUv + vec2(-1.0, 1.0) * uPixel).a, se = texture(uMap, vUv + vec2(1.0, 1.0) * uPixel).a;
+  vec4 m = texture(uMap, vUv);
+  float lo = min(m.a, min(min(nw, ne), min(sw, se))), hi = max(m.a, max(max(nw, ne), max(sw, se)));
+  if (hi - lo < max(0.045, hi * 0.11)) { outColor = vec4(m.rgb, 1.0); return; }
+  vec2 dir = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
+  float r = max((nw + ne + sw + se) * 0.03125, 0.0078125);
+  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + r), -8.0, 8.0) * uPixel;
+  vec3 a = 0.5 * (texture(uMap, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture(uMap, vUv + dir * (2.0 / 3.0 - 0.5)).rgb);
+  vec3 b = a * 0.5 + 0.25 * (texture(uMap, vUv - dir * 0.5).rgb + texture(uMap, vUv + dir * 0.5).rgb);
+  float lb = dot(b, vec3(0.299, 0.587, 0.114));
+  outColor = vec4(lb < lo || lb > hi ? a : b, 1.0);
+}
+`;
+
+export interface PostSettings {
+  samples: number;
+  occlusion: boolean;
+  bloom: boolean;
+  smooth: boolean;
+}
+
+function pass(fragment: string, uniforms: Record<string, unknown>): RawShaderMaterial {
+  return new RawShaderMaterial({
+    glslVersion: GLSL3,
+    vertexShader: quad,
+    fragmentShader: fragment,
+    depthTest: false,
+    depthWrite: false,
+    blending: NoBlending,
+    uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])),
+  });
+}
+
+const LEVELS = 6;
+
+export class Post {
+  exposure = 1;
+  bloom = 0.055;
+  vignette = 0.55;
+  fade = 1;
+  /** Depth of field for conversations: how strong, and the distance in focus. */
+  blur = 0;
+  focus = 2;
+  readonly shadowTint = new Vector3(0.96, 0.99, 1.05);
+  readonly lightTint = new Vector3(1.02, 1.0, 0.975);
+
+  private readonly scene = new Scene();
+  private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private readonly screen = new Mesh(new PlaneGeometry(2, 2));
+  private main!: WebGLRenderTarget;
+  private aoA!: WebGLRenderTarget;
+  private aoB!: WebGLRenderTarget;
+  private last!: WebGLRenderTarget;
+  private readonly downs: WebGLRenderTarget[] = [];
+  private readonly ups: WebGLRenderTarget[] = [];
+  private readonly unproject = new Matrix4();
+  private readonly ao = pass(occlusion, { uDepth: null, uUnproject: this.unproject, uPixel: new Vector2(), uProj: null, uFrame: 0 });
+  private readonly soft = pass(smoothAo, { uMap: null, uStep: new Vector2() });
+  private readonly down = pass(down, { uMap: null, uPixel: new Vector2(), uFirst: 0 });
+  private readonly up = pass(up, { uMap: null, uBase: null, uPixel: new Vector2(), uMix: 0.6 });
+  private readonly end = pass(finish, {
+    uMap: null, uAo: null, uBloom: null, uDepth: null, uExposure: 1, uBloomAmount: 0, uAoOn: 0, uTime: 0,
+    uVignette: 0, uFade: 1, uFocus: 2, uBlur: 0, uShadowTint: this.shadowTint, uLightTint: this.lightTint, uPixel: new Vector2(), uProj: null,
+  });
+  private readonly edge = pass(edges, { uMap: null, uPixel: new Vector2() });
+  private readonly proj = { x: 1, y: 1, z: 0.1, w: 100, isVector4: true };
+  private size = new Vector2();
+
+  constructor(
+    private readonly renderer: WebGLRenderer,
+    readonly settings: PostSettings,
+  ) {
+    this.scene.add(this.screen);
+    this.screen.frustumCulled = false;
+    this.resize();
+  }
+
+  /** (Re)makes the off-screen pictures at the renderer's current size. */
+  resize(): void {
+    const { x: w, y: h } = this.renderer.getDrawingBufferSize(this.size);
+    for (const t of [this.main, this.aoA, this.aoB, this.last, ...this.downs, ...this.ups]) t?.dispose();
+    this.downs.length = this.ups.length = 0;
+    const depth = new DepthTexture(w, h, UnsignedInt248Type);
+    depth.format = DepthStencilFormat;
+    depth.minFilter = depth.magFilter = NearestFilter;
+    this.main = new WebGLRenderTarget(w, h, {
+      type: HalfFloatType,
+      format: RGBAFormat,
+      samples: this.settings.samples,
+      depthTexture: depth,
+      stencilBuffer: true,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+    });
+    const plain = (pw: number, ph: number, half: boolean) =>
+      new WebGLRenderTarget(Math.max(1, pw), Math.max(1, ph), {
+        type: half ? HalfFloatType : UnsignedByteType,
+        depthBuffer: false,
+        minFilter: LinearFilter,
+        magFilter: LinearFilter,
+      });
+    this.aoA = plain(w >> 1, h >> 1, true);
+    this.aoB = plain(w >> 1, h >> 1, true);
+    this.last = plain(w, h, false);
+    for (let i = 1; i <= LEVELS; i++) {
+      this.downs.push(plain(w >> i, h >> i, true));
+      this.ups.push(plain(w >> i, h >> i, true));
+    }
+    void RedFormat;
+  }
+
+  private draw(material: RawShaderMaterial, to: WebGLRenderTarget | null): void {
+    this.screen.material = material;
+    this.renderer.setRenderTarget(to);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  render(scene: Scene, camera: PerspectiveCamera, time: number): void {
+    const { renderer, settings } = this;
+    renderer.setRenderTarget(this.main);
+    renderer.clear();
+    renderer.render(scene, camera);
+    const depth = this.main.depthTexture as Texture;
+    this.proj.x = camera.projectionMatrix.elements[0]!;
+    this.proj.y = camera.projectionMatrix.elements[5]!;
+    this.proj.z = camera.near;
+    this.proj.w = camera.far;
+    if (settings.occlusion) {
+      this.unproject.copy(camera.projectionMatrixInverse);
+      this.ao.uniforms['uDepth']!.value = depth;
+      this.ao.uniforms['uProj']!.value = this.proj;
+      this.ao.uniforms['uPixel']!.value.set(1 / this.main.width, 1 / this.main.height);
+      this.draw(this.ao, this.aoA);
+      this.soft.uniforms['uMap']!.value = this.aoA.texture;
+      this.soft.uniforms['uStep']!.value.set(1 / this.aoA.width, 0);
+      this.draw(this.soft, this.aoB);
+      this.soft.uniforms['uMap']!.value = this.aoB.texture;
+      this.soft.uniforms['uStep']!.value.set(0, 1 / this.aoA.height);
+      this.draw(this.soft, this.aoA);
+    }
+    if (settings.bloom) {
+      let from = this.main;
+      this.downs.forEach((to, i) => {
+        this.down.uniforms['uMap']!.value = from.texture;
+        this.down.uniforms['uPixel']!.value.set(1 / from.width, 1 / from.height);
+        this.down.uniforms['uFirst']!.value = i === 0 ? 1 : 0;
+        this.draw(this.down, to);
+        from = to;
+      });
+      let above = this.downs[LEVELS - 1]!;
+      for (let i = LEVELS - 2; i >= 0; i--) {
+        this.up.uniforms['uMap']!.value = above.texture;
+        this.up.uniforms['uBase']!.value = this.downs[i]!.texture;
+        this.up.uniforms['uPixel']!.value.set(1 / above.width, 1 / above.height);
+        this.draw(this.up, this.ups[i]!);
+        above = this.ups[i]!;
+      }
+    }
+    const u = this.end.uniforms;
+    u['uMap']!.value = this.main.texture;
+    u['uAo']!.value = this.aoA.texture;
+    u['uDepth']!.value = depth;
+    u['uBloom']!.value = this.ups[0]!.texture;
+    u['uBloomAmount']!.value = settings.bloom ? this.bloom : 0;
+    u['uAoOn']!.value = settings.occlusion ? 1 : 0;
+    u['uExposure']!.value = this.exposure;
+    u['uVignette']!.value = this.vignette;
+    u['uFade']!.value = this.fade;
+    u['uBlur']!.value = this.blur;
+    u['uFocus']!.value = this.focus;
+    u['uTime']!.value = time;
+    u['uProj']!.value = this.proj;
+    u['uPixel']!.value.set(1 / this.main.width, 1 / this.main.height);
+    if (settings.smooth) {
+      this.draw(this.end, this.last);
+      this.edge.uniforms['uMap']!.value = this.last.texture;
+      this.edge.uniforms['uPixel']!.value.set(1 / this.last.width, 1 / this.last.height);
+      this.draw(this.edge, null);
+    } else {
+      this.draw(this.end, null);
+    }
+  }
+}

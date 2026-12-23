@@ -1,0 +1,99 @@
+/**
+ * Shader code shared by everything drawn inside the ship: reading the baked light, the local
+ * reflections, and how a surface answers both.
+ */
+
+/** Baked reflections: octahedral maps in one picture, a column per roughness, a row per probe. */
+export const REFLECTION = /* glsl */ `
+#define MAX_PROBES 12
+uniform sampler2D uRefl;
+uniform vec4 uReflInfo; // face size, levels, 1/width, 1/height
+uniform float uReflTop;
+uniform int uReflCount;
+uniform vec3 uReflAt[MAX_PROBES];
+uniform vec3 uBoxMin, uBoxMax;
+uniform vec2 uLamps; // how much of the day and night lamps are on
+
+vec2 octUv(vec3 d) {
+  d /= abs(d.x) + abs(d.y) + abs(d.z);
+  vec2 p = d.z < 0.0 ? (1.0 - abs(d.yx)) * vec2(d.x >= 0.0 ? 1.0 : -1.0, d.y >= 0.0 ? 1.0 : -1.0) : d.xy;
+  return p * 0.5 + 0.5;
+}
+vec3 reflTap(vec3 d, float level, float row) {
+  float size = uReflInfo.x * exp2(-level);
+  float x0 = 2.0 * uReflInfo.x * (1.0 - exp2(-level)) + 2.0 * level;
+  vec2 px = vec2(x0, row * (uReflInfo.x + 2.0)) + 1.0 + octUv(d) * size;
+  vec3 c = texture(uRefl, px * uReflInfo.zw).rgb;
+  return c * c * uReflTop;
+}
+vec3 reflProbe(vec3 d, float level, int probe) {
+  float l0 = floor(level), f = level - l0;
+  float row = float(probe * 2);
+  vec3 day = reflTap(d, l0, row), night = vec3(0.0);
+  if (f > 0.01) day = mix(day, reflTap(d, l0 + 1.0, row), f);
+  if (uLamps.y > 0.001) night = reflTap(d, floor(level + 0.5), row + 1.0);
+  return day * uLamps.x + night * uLamps.y;
+}
+/** What a surface at p mirrors along r: the room's walls, as seen from the nearest probes. */
+vec3 reflection(vec3 p, vec3 r, float rough) {
+  float level = rough * (uReflInfo.y - 1.0);
+  vec3 inv = 1.0 / (r + vec3(1e-5));
+  vec3 far = max((uBoxMax - p) * inv, (uBoxMin - p) * inv);
+  float t = max(0.0, min(far.x, min(far.y, far.z)));
+  vec3 hit = p + r * t;
+  int a = 0, b = 0;
+  float da = 1e9, db = 1e9;
+  for (int i = 0; i < uReflCount; i++) {
+    vec3 q = uReflAt[i] - p;
+    float d = dot(q, q);
+    if (d < da) { db = da; b = a; da = d; a = i; } else if (d < db) { db = d; b = i; }
+  }
+  vec3 c = reflProbe(normalize(hit - uReflAt[a]), level, a);
+  if (uReflCount > 1) {
+    float w = clamp((sqrt(db) - sqrt(da)) / 1.5, 0.0, 1.0) * 0.5 + 0.5;
+    if (w < 0.98) c = mix(reflProbe(normalize(hit - uReflAt[b]), level, b), c, w);
+  }
+  return c;
+}
+`;
+
+/** The surface model: diffuse from baked light, shine from reflections. */
+export const SURFACE = /* glsl */ `
+float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+
+/** How much a rough, tilted surface mirrors (split-sum fit). */
+vec2 envBrdf(float rough, float nv) {
+  vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022), c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+  vec4 r = rough * c0 + c1;
+  float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+  return vec2(-1.04, 1.04) * a + r.zw;
+}
+
+/**
+ * Light leaving a surface. light: baked light (see art/baker); dir: where most of it comes
+ * from, times two; open: 0 in tight corners to 1 in the clear.
+ */
+vec3 shade(vec3 p, vec3 v, vec3 n, vec3 albedo, float rough, float metal, vec3 light, vec3 dir, float open) {
+  float side = max(0.06, 1.0 + 2.0 * dot(dir, n));
+  vec3 e = light * side;
+  float nv = clamp(dot(n, v), 0.02, 1.0);
+  vec3 f0 = mix(vec3(0.04), albedo, metal);
+  vec2 ab = envBrdf(rough, nv);
+  vec3 r = reflect(-v, n);
+  vec3 mirror = reflection(p, r, rough);
+  // Reflections are caught in the open; scale them to the light that really reaches here.
+  float here = lum(e), there = lum(reflection(p, n, 1.0));
+  float fit = clamp(here / max(there, 1e-3), 0.0, 1.7);
+  float shut = clamp(pow(nv + open, exp2(-16.0 * rough - 1.0)) - 1.0 + open, 0.0, 1.0);
+  vec3 spec = mirror * (f0 * ab.x + ab.y) * fit * mix(1.0, shut, 0.8);
+  // The main light itself, as a highlight the bumps can catch.
+  float strength = clamp(length(dir) * 1.4, 0.0, 1.0);
+  vec3 l = normalize(dir + n * 1e-3), h = normalize(l + v);
+  float a = max(rough * rough, 0.02), a2 = a * a;
+  float nh = clamp(dot(n, h), 0.0, 1.0), nl = clamp(dot(n, l), 0.0, 1.0);
+  float d = a2 / (3.14159 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0));
+  vec3 fr = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
+  spec += light * strength * strength * fr * min(d, 12.0) * nl * 0.35;
+  return albedo * (1.0 - metal) * e + spec;
+}
+`;
