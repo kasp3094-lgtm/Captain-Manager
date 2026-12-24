@@ -38,6 +38,18 @@ export interface Act {
   readonly asleep?: boolean;
 }
 
+/** A flight of stairs under someone's feet, in metres and steps (src/ship/map.ts, `onFlight`). */
+export interface Climb {
+  readonly step: number;
+  readonly count: number;
+  readonly rise: number;
+  readonly going: number;
+  /** 1 going up, -1 going down. */
+  readonly way: 1 | -1;
+  /** How high they are above the foot of the flight. */
+  readonly above: number;
+}
+
 /** Pelvis joint above the seat they sit on, on the average body. */
 const CUSHION = 0.095;
 const TAU = Math.PI * 2;
@@ -99,7 +111,9 @@ const smooth = (t: number) => {
 const close = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
+const STRIKES = new Map<Clip, readonly [number, number]>();
 const P3 = new Float32Array(3);
+const P6 = new Float32Array(6);
 const Q4 = new Float32Array(8);
 const THERE = new Float32Array(3);
 const THEN = new Float32Array(3);
@@ -119,6 +133,10 @@ export class Actor {
   private readonly gesturePose: Pose;
   private gesture: { clip: Clip; time: number; strength: number } | null = null;
   private readonly arms: readonly [Arm, Arm];
+  /** The stairs they are on, or were on last; and how much their feet are on them (0 to 1). */
+  private stairs: Climb | null = null;
+  private onStairs = false;
+  private climbing = 0;
   private clock: number;
   private stay = 8;
   private readonly rng: Rng;
@@ -228,7 +246,14 @@ export class Actor {
     }
     const natural =
       (this.clip.travel * this.person.bones.rest[4]! * this.person.stance.scale) / this.clip.length;
-    this.rate = clamp(speed / natural, 0.5, 1.6);
+    const short = this.onStairs ? this.shorter(this.stairs!) : 1;
+    this.rate = clamp(speed / (natural * short), 0.5, 1.6);
+  }
+
+  /** On a flight of stairs: a foot on every step. Null on level ground. */
+  climb(stairs: Climb | null): void {
+    this.onStairs = stairs !== null;
+    if (stairs) this.stairs = stairs;
   }
 
   /** Makes one gesture with the arms: a move of kind 'talk'. */
@@ -276,7 +301,9 @@ export class Actor {
     const { pose, bones } = person;
     const lying = this.clip.kind === 'lie';
     this.clock += dt;
+    this.climbing += ((this.onStairs ? 1 : 0) - this.climbing) * close(7, dt);
     this.time += dt * (this.clip.kind === 'gait' ? this.rate : 1);
+    if (this.onStairs && this.clip.kind === 'gait') this.inStep(dt);
     // Every so often, another way of standing or sitting.
     if (this.clip.kind !== 'gait' && !lying && !act.move) {
       this.stay -= dt;
@@ -305,6 +332,7 @@ export class Actor {
     pose.rest();
     sample(clip, this.time, rest, pose);
     this.ankles(feet);
+    if (this.climbing > 0.01 && clip.kind === 'gait') this.treads();
     if (clip.kind === 'sit') {
       const height = rest[4]!;
       const seat = (act.seat ?? 0.45) / person.stance.scale;
@@ -377,6 +405,64 @@ export class Actor {
       out[i * 3 + 1] = rest[s.foot * 3 + 1]! + (out[i * 3 + 1]! - average[s.foot * 3 + 1]!) * size;
       out[i * 3 + 2]! *= size;
     });
+  }
+
+  /** How much shorter than on the level a step is on these stairs. */
+  private shorter({ going }: Climb): number {
+    const { person, clip } = this;
+    const step = (clip.travel * person.bones.rest[4]! * person.stance.scale) / 2;
+    return going / step;
+  }
+
+  /** When in its cycle a way of walking puts the left foot down, and how far ahead of them. */
+  private strike(clip: Clip): readonly [number, number] {
+    let found = STRIKES.get(clip);
+    if (!found) {
+      const { pose, bones } = this.person;
+      found = [0, -1];
+      for (let i = 0; i < 32; i++) {
+        pose.rest();
+        sample(clip, (i / 32) * clip.length, bones.rest, pose);
+        this.ankles(P6);
+        if (P6[2]! > found[1]) found = [i / 32, P6[2]!];
+      }
+      STRIKES.set(clip, found);
+    }
+    return found;
+  }
+
+  /** Brings their walk in time with the stairs, so that every footfall is in the middle of a step. */
+  private inStep(dt: number): void {
+    const { clip, person } = this;
+    const { step, going, way } = this.stairs!;
+    const [when, ahead] = this.strike(clip);
+    const reach = (ahead * this.shorter(this.stairs!) * person.stance.scale) / going;
+    // One step is half a cycle; where the foot comes down is at a half: the middle of a step.
+    const wanted = when + (way * step + reach - way * 0.5) / 2;
+    const off = (wanted - this.time / clip.length) * 2;
+    this.time += ((off - Math.round(off)) / 2) * clip.length * close(9, dt);
+  }
+
+  /** Feet on the steps instead of on the level, and the body carried up or down with them. */
+  private treads(): void {
+    const { person, feet } = this;
+    const { pose, bones, stance } = person;
+    const { step, count, rise, going, way, above } = this.stairs!;
+    const w = this.climbing;
+    const short = 1 + (this.shorter(this.stairs!) - 1) * w;
+    // A line through the middles of the steps: a foot on its way to the next follows it.
+    const height = (at: number) => clamp(at + 0.5, 0, count) * rise - above;
+    SIDES.forEach((s, i) => {
+      const ankle = bones.rest[s.foot * 3 + 1]!;
+      const z = feet[i * 3 + 2]! * short;
+      const up = feet[i * 3 + 1]! - ankle;
+      const ground = height(step + (way * z * stance.scale) / going) / stance.scale;
+      feet[i * 3 + 1] = ankle + up * (1 + (way > 0 ? 0.6 : 0.15) * w) + ground * w;
+      feet[i * 3 + 2] = z;
+    });
+    pose.hips[1]! += ((height(step) - (way > 0 ? 0.03 : 0.045)) / stance.scale) * w;
+    pose.add(BONE.pelvis, 1, 0, 0, (way > 0 ? 0.09 : -0.02) * w);
+    pose.add(BONE.neck, 1, 0, 0, (way > 0 ? -0.02 : 0.16) * w);
   }
 
   private legs(): void {

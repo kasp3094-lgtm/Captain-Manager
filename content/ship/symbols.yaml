@@ -1,0 +1,146 @@
+# The symbol of every room, for the lit signs by the doors and for the ship map.
+
+rooms:
+  bridge: helm
+  cic: radar
+  captains-quarters: star
+  xo-cabin: bed
+  wardroom: cup
+  observation: lookout
+  ready-room: table
+  comms-room: aerial
+  stateroom-1: bed
+  stateroom-2: bed
+  stateroom-3: bed
+  stateroom-4: bed
+  officers-head: shower
+  officers-stores: box
+  sickbay: cross
+  ships-office: paper
+  crew-mess: meal
+  galley: pot
+  po-berthing-a: bed
+  po-berthing-b: bed
+  chiefs-quarters: bed
+  quiet-room: candle
+  laundry: shirt
+  heads-fwd: shower
+  junior-berthing-a: bed
+  heads-aft: shower
+  food-stores: fruit
+  gym: weights
+  rec-room: screen
+  railgun-room: target
+  junior-berthing-b: bed
+  pd-control: shield
+  missile-magazine: rocket
+  marine-berthing: bed
+  brig: bars
+  forward-stores: box
+  hangar: shuttle
+  armory: rifle
+  stores: box
+  dc-central: flame
+  aux-machinery: fan
+  workshop: spanner
+  engineering-stores: box
+  main-engineering: gear
+  reactor: atom
+  jump-drive: spiral
+  electrical: bolt
+  coolant-pumps: drop
+  shaft-alley: shaft
+  drive-room: thrust
+  ladder-fwd: steps
+  ladder-aft: steps
+  lift: updown
+
+# The drawings, as SVG paths in a box of 24 by 24: `line` is drawn with a thick pen, `fill` is filled in.
+symbols:
+  helm:
+    line: 'M12 6.4a5.6 5.6 0 1 0 .01 0Z M14.2 12L21.6 12 M13.56 13.56L18.79 18.79 M12 14.2L12 21.6 M10.44 13.56L5.21 18.79 M9.8 12L2.4 12 M10.44 10.44L5.21 5.21 M12 9.8L12 2.4 M13.56 10.44L18.79 5.21'
+    fill: 'M12 10a2 2 0 1 0 .01 0Z'
+  radar:
+    line: 'M12 3.2a8.8 8.8 0 1 0 .01 0Z M12 8a4 4 0 1 0 .01 0Z M12 12l6.2-6.2'
+    fill: 'M7.6 15.2a1.5 1.5 0 1 0 .01 0Z'
+  star:
+    fill: 'M12 2.6l2.8 5.9 6.5.9-4.7 4.5 1.2 6.4L12 17.2l-5.8 3.1 1.2-6.4-4.7-4.5 6.5-.9Z'
+  table:
+    line: 'M6 8.7h12v6.6H6Z'
+    fill: 'M8 3.6a1.6 1.6 0 1 0 .01 0Z M12 3.6a1.6 1.6 0 1 0 .01 0Z M16 3.6a1.6 1.6 0 1 0 .01 0Z M8 17.2a1.6 1.6 0 1 0 .01 0Z M12 17.2a1.6 1.6 0 1 0 .01 0Z M16 17.2a1.6 1.6 0 1 0 .01 0Z'
+  aerial:
+    line: 'M12 9.5V21 M8 21h8 M8.3 13a5.3 5.3 0 0 1 0-7.5 M15.7 5.5a5.3 5.3 0 0 1 0 7.5 M5.3 16a9.5 9.5 0 0 1 0-13.5 M18.7 2.5a9.5 9.5 0 0 1 0 13.5'
+    fill: 'M12 7.4a1.9 1.9 0 1 0 .01 0Z'
+  bed:
+    line: 'M3 5.5v13.5 M3 15.5h18 M21 19v-4.5a3.5 3.5 0 0 0-3.5-3.5H10.5v4.5'
+    fill: 'M6.8 9.5a2 2 0 1 0 .01 0Z'
+  cup:
+    line: 'M4.5 9h12v5.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5Z M16.5 10.5h1.3a2.6 2.6 0 0 1 0 5.2h-1.5 M8 3v3 M12.5 3v3'
+  lookout:
+    line: 'M2.5 12c2.6-4.2 5.8-6.3 9.5-6.3s6.9 2.1 9.5 6.3c-2.6 4.2-5.8 6.3-9.5 6.3S5.1 16.2 2.5 12Z'
+    fill: 'M12 9a3 3 0 1 0 .01 0Z'
+  shower:
+    line: 'M4.5 21V7a4 4 0 0 1 8-.4V8 M8.5 11.5a4 4 0 0 1 8 0Z M9.5 14.7v1.6 M12.5 14.7v1.6 M15.5 14.7v1.6 M9.5 19v1.6 M12.5 19v1.6 M15.5 19v1.6'
+  box:
+    line: 'M3.5 7.6 12 3.3l8.5 4.3v8.8L12 20.7l-8.5-4.3Z M3.5 7.6 12 12l8.5-4.4 M12 12v8.7'
+  cross:
+    fill: 'M9.3 3h5.4v6.3H21v5.4h-6.3V21H9.3v-6.3H3V9.3h6.3Z'
+  candle:
+    line: 'M9 11.5h6V20H9Z M5.5 20.5h13'
+    fill: 'M12 2c2 2.4 2.8 3.8 2.8 5a2.8 2.8 0 0 1-5.6 0c0-1.2.8-2.6 2.8-5Z'
+  shirt:
+    line: 'M8.7 3.5 3 6.5l2 5 2.5-1v10h9v-10l2.5 1 2-5-5.7-3a3.3 3.3 0 0 1-6.6 0Z'
+  paper:
+    line: 'M5.5 3h9L18.5 7v14h-13Z M9 11h6 M9 14.5h6 M9 7.5h2.5'
+  meal:
+    line: 'M4.5 3v4.5a3.2 3.2 0 0 0 6.4 0V3 M7.7 3v18 M17.3 13.5v7.5 M17.3 13.5V3.3c-2.8 1.2-3.8 4.7-3.8 10.2Z'
+  pot:
+    line: 'M5 10.5h14V17a3.5 3.5 0 0 1-3.5 3.5h-7A3.5 3.5 0 0 1 5 17Z M2.5 12.5H5 M19 12.5h2.5 M4 7.3h16 M10.3 4.5h3.4'
+  weights:
+    line: 'M8.5 12h7 M6.5 6.5v11 M17.5 6.5v11 M3.2 9.2v5.6 M20.8 9.2v5.6'
+  screen:
+    line: 'M3 5h18v11.5H3Z M8 20.5h8'
+    fill: 'M10.2 7.9l5 2.85-5 2.85Z'
+  target:
+    line: 'M12 4.2a7.8 7.8 0 1 0 .01 0Z M12 1.8v5.2 M12 17v5.2 M1.8 12h5.2 M17 12h5.2'
+    fill: 'M12 10.5a1.5 1.5 0 1 0 .01 0Z'
+  rocket:
+    line: 'M12 2.5c2.5 2.2 3.5 5 3.5 8V17h-7v-6.5c0-3 1-5.8 3.5-8Z M8.5 12.5 5 16.5V20l3.5-3 M15.5 12.5l3.5 4V20l-3.5-3 M12 19.5V22'
+    fill: 'M12 7.7a1.5 1.5 0 1 0 .01 0Z'
+  shield:
+    line: 'M12 2.8l7.8 2.7v5.7c0 5-3.2 8.3-7.8 10.3-4.6-2-7.8-5.3-7.8-10.3V5.5Z M12 8v7 M8.5 11.5h7'
+  rifle:
+    fill: 'M2 9.2h13.3V7.7h2V9.2H22v2.1h-5.3v1.5h-3.2l-1 4.2H9.7l.6-4.2H8.2L5 16.6H2Z'
+  shuttle:
+    fill: 'M12 2c2 1.7 2.7 4.2 2.7 6.8l7 5.9v2.9l-7-1.7v2.8l2 1.7v1.3H7.3v-1.3l2-1.7v-2.8l-7 1.7v-2.9l7-5.9C9.3 6.2 10 3.7 12 2Z'
+  bars:
+    line: 'M3.5 4h17 M3.5 20h17 M6 4v16 M10 4v16 M14 4v16 M18 4v16'
+  flame:
+    line: 'M12.3 2.5c.4 3.5 5.9 5.7 5.9 11.4a6.2 6.2 0 0 1-12.4 0c0-2.5 1.2-4.2 2.4-5.5.2 1.5.9 2.4 1.9 2.8-.4-3.2.2-6.3 2.2-8.7Z M12 20c-1.7 0-2.6-1.2-2.6-2.6 0-1.5 1.2-2.4 2.6-4 1.4 1.6 2.6 2.5 2.6 4 0 1.4-.9 2.6-2.6 2.6Z'
+  gear:
+    line: 'M18.65 10.16L21.07 10.44L21.07 13.56L18.65 13.84L18 15.4L19.51 17.31L17.31 19.51L15.4 18L13.84 18.65L13.56 21.07L10.44 21.07L10.16 18.65L8.6 18L6.69 19.51L4.49 17.31L6 15.4L5.35 13.84L2.93 13.56L2.93 10.44L5.35 10.16L6 8.6L4.49 6.69L6.69 4.49L8.6 6L10.16 5.35L10.44 2.93L13.56 2.93L13.84 5.35L15.4 6L17.31 4.49L19.51 6.69L18 8.6Z M12 9.2a2.8 2.8 0 1 0 .01 0Z'
+  bolt:
+    fill: 'M14 2 4.8 13.6h6L9.5 22l9.7-12.2h-6.3Z'
+  drop:
+    line: 'M12 2.7c3.8 4.6 6.3 7.9 6.3 11.5a6.3 6.3 0 0 1-12.6 0c0-3.6 2.5-6.9 6.3-11.5Z M9 14.5a3.2 3.2 0 0 0 3 3.2'
+  atom:
+    line: 'M2.8 12a9.2 3.7 0 1 0 18.4 0a9.2 3.7 0 1 0-18.4 0 M7.4 4.03a9.2 3.7 60 1 0 9.2 15.94a9.2 3.7 60 1 0-9.2-15.94 M16.6 4.03a9.2 3.7 120 1 0-9.2 15.94a9.2 3.7 120 1 0 9.2-15.94'
+    fill: 'M12 10.3a1.7 1.7 0 1 0 .01 0Z'
+  spanner:
+    line: 'M6.3 15.4a2.7 2.7 0 1 0 .01 0Z M8.3 16.1l5-5.3 M20.3 7.2a4.4 4.4 0 0 1-6.7 3.6 4.4 4.4 0 0 1 2.9-7.7l-.6 3.2 1.4 1.4Z'
+  fan:
+    line: 'M12 2.3a9.7 9.7 0 1 0 .01 0Z'
+    fill: 'M12 11.06C8.41 9.66 8.57 4.51 11.69 4.67C14.03 4.82 13.72 8.88 12 11.06Z M12.81 12.47C15.82 10.07 20.2 12.77 18.51 15.39C17.2 17.34 13.84 15.05 12.81 12.47Z M11.19 12.47C11.77 16.27 7.23 18.72 5.81 15.94C4.77 13.83 8.44 12.07 11.19 12.47Z'
+  spiral:
+    line: 'M13 12L13.1 12.31L13.09 12.67L12.96 13.05L12.7 13.39L12.31 13.67L11.83 13.83L11.29 13.84L10.73 13.69L10.21 13.36L9.77 12.87L9.48 12.24L9.38 11.52L9.48 10.76L9.81 10.03L10.36 9.38L11.1 8.9L11.98 8.64L12.94 8.63L13.9 8.89L14.78 9.44L15.5 10.23L15.98 11.23L16.18 12.36L16.05 13.54L15.59 14.67L14.81 15.66L13.75 16.42L12.49 16.87L11.12 16.95L9.74 16.65L8.46 15.96L7.4 14.91L6.64 13.58L6.27 12.06L6.34 10.46L6.86 8.9L7.81 7.51L9.13 6.41L10.74 5.7L12.52 5.46L14.34 5.72L16.05 6.49L17.51 7.72L18.6 9.34L19.21 11.23L19.29 13.25L18.79 15.26L17.75 17.08L16.21 18.58L14.29 19.61L12.13 20.09L9.88 19.95L7.71 19.19L5.81 17.84L4.33 15.99L3.4 13.77L3.1 11.34L3.49 8.88L4.56 6.59'
+  thrust:
+    line: 'M9 2.8h6V7l3.7 6H5.3L9 7Z M8 16.5v2 M12 16.5v5 M16 16.5v2'
+  shaft:
+    line: 'M2 12h5.5 M16.5 12H22 M7.5 7.5h9v9h-9Z M10.5 7.5v9 M13.5 7.5v9 M4.5 9v6 M19.5 9v6'
+  fruit:
+    line: 'M12 8.3C10.2 6.2 4.8 6.2 4.8 12.3c0 4.5 2.7 8.7 5 8.7 1 0 1.3-.6 2.2-.6s1.2.6 2.2.6c2.3 0 5-4.2 5-8.7C19.2 6.2 13.8 6.2 12 8.3Z M12 8c0-2.3 1-4.3 3.2-5'
+  steps:
+    line: 'M3 19.5h4.7V15h4.6v-4.5H17V6h4'
+  updown:
+    line: 'M5 2.8h14v18.4H5Z'
+    fill: 'M12 6l2.9 4H9.1Z M12 18l-2.9-4h5.8Z'

@@ -5,108 +5,150 @@ Where each part of the game lives, and what it is for. The design docs in [`docs
 ## How it fits together
 
 ```
-index.html → main.tsx ─┬─ Game (game.ts) ── every frame: move the captain → run ship's time and the
-                       │      │                crew's day → play walk-by dialog → find what the captain
-                       │      │                can use → render → tell the interface what's going on
-                       │      ├─ world/    the 3D view (Babylon.js): the ship built from the deck
-                       │      │            plans, the captain, ladders and the lift, the crew
+index.html → main.tsx ─┬─ Game (play/game.ts) ── every frame: move the captain → run ship's time and the
+                       │      │                   crew's day → play walk-by dialog → find whom the captain
+                       │      │                   could talk to → aim the camera → draw → sounds → tell the
+                       │      │                   interface what is going on
+                       │      ├─ ship/     the ship as people move through it: floors, doors, ways (pure)
+                       │      ├─ crew/     who is where, doing what, saying what (pure)
+                       │      ├─ render/   the picture (Three.js): rooms, people, sky, light and lens
+                       │      ├─ sound/    everything heard, made in the browser (Web Audio)
                        │      ├─ content/  data from content/*.yaml, checked against schemas
-                       │      └─ sim/      pure game rules: random numbers, ship layout queries, the
-                       │                   crew roster and their day, dialog matching
-                       └─ App (ui/App.tsx) ── the React interface on top: start and pause screens
-                                              (with saving and loading), HUD with the minimap and speech,
-                                              the ship map (M), the lift
+                       │      └─ sim/      game rules: ship's time, the crew's day, command meters, events,
+                       │                   dialog matching, saved games (pure)
+                       └─ App (ui/App.tsx) ── the React interface on top: title, HUD, scenes, the
+                                              captain's tablet, pause menu, settings
 
-content/ship/*.yaml → world/ship/layout.ts + fits.ts (pure: walls, doors, cells, furniture)
-                    → world/ship/build.ts + props.ts (Babylon meshes, lights, colliders)
-content/crew/*.yaml → sim/crew.ts (the roster) + sim/schedule.ts (everyone's day)
-                    → world/crew/life.ts (pure: who walks where, on walkgrid.ts and spots.ts)
-                    → world/crew/crowd.ts + body.ts (people drawn as posed boxes, lit per cell)
-content/dialog/*.yaml → sim/dialog.ts (pure: read, check, match) → world/crew/chatter.ts (who
-                    says what, when) → ui/Speech.tsx (speech bubbles)
-content/events/** → content/ink.ts (Ink compiled at build time) → sim/events.ts (when) +
-                    sim/narrative.ts (the scene) + sim/command.ts (the meters) → eventPlayer.ts
-                    → ui/EventPanel.tsx (the dialogue and its choices)
-saving: sim/clock.ts + sim/command.ts + sim/events.ts → sim/save.ts (pure: the save file, checked
-                    and migrated) → saveSlots.ts (the browser's localStorage) → ui/SaveSlots.tsx
+content/ship/*.yaml → art/ (Python, by hand: rooms, props, baked light) → public/assets/ship/*
+                      plan.json: what was measured on the finished rooms (floors, furniture, seats)
+                    → ship/map.ts → where the captain and the crew can go
+                    → render/ship.ts + room.ts → the rooms on screen
+                    → ui/map/ → the ship map
+content/ship/sounds.yaml → sound/mix.ts (how loud what is where) → sound/steady.ts + strikes.ts
+content/crew/*.yaml → sim/crew.ts (the roster) + sim/schedule.ts (everyone's day) + sim/outfit.ts
+                    → crew/life.ts (who walks where, who sits where)
+                    → render/crowd.ts + render/crew/ (bodies, clothes, movement)
+content/dialog/*.yaml → sim/dialog.ts (read, check, match) → crew/chatter.ts (who says what, when)
+                    → play/bubble.ts → ui/Hud.tsx (speech bubbles) and sound/voice.ts
+content/events/**   → content/ink.ts (Ink compiled at build time) → sim/events.ts (when) +
+                      sim/narrative.ts (the scene) + sim/command.ts (the meters)
+                    → play/eventPlayer.ts → play/scene.ts + shots.ts (who stands where, the camera)
+                      and ui/SceneView.tsx (words and choices)
+saving:               sim/clock.ts + command.ts + events.ts → sim/save.ts (the save file, checked and
+                      migrated) → saveSlots.ts (the browser's localStorage) → ui/SaveSlots.tsx
 ```
 
-- `game.ts` is the only file that touches all of `world/`, `sim/`, `content/` and `ui/` (with `eventPlayer.ts`, which it owns, for events).
-- `sim/` never imports `world/`, `ui/`, Babylon.js, React or browser globals, so it runs headless in Node for tests and tools. ESLint enforces this.
-- The game writes to small stores in `ui/state.ts`; React components read from them. Nothing in `ui/` reaches into the 3D scene.
-- Numbers a designer might tune, and anything about specific rooms, live in [`content/`](../content/), not in code.
-- The ship's layout planner (`world/ship/coords.ts`, `layout.ts`, `fits.ts`, `walkgrid.ts`, `spots.ts`) and the crew's movement, bodies and dialog (`world/crew/life.ts`, `body.ts`, `chatter.ts`) are plain maths without Babylon.js, so `npm run validate` and the unit tests run them in Node. ESLint enforces it. Only `world/crew/crowd.ts` draws people.
+- `play/game.ts` is the one place where everything meets. It writes to small stores in `ui/state.ts`; React components and the sound read from them. Nothing in `ui/` reaches into the 3D scene.
+- `sim/`, `ship/` and `crew/` are plain maths and rules: no Three.js, no React, no browser globals. The unit tests and `npm run validate` run them in Node. ESLint enforces it.
+- `render/` draws what it is told and decides nothing about the game. Files in `render/crew/` that only compute (poses, holds, bones) have no Three.js in them either.
+- The 3D rooms, props, people and textures are built ahead of time by the scripts in [`art/`](../art/) and stored in `public/assets/`; the game only loads them.
+- Numbers a designer might tune, and anything about specific rooms or people, live in [`content/`](../content/), not in code.
+
+Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up (metres). In the 3D scene that is (x, z, y). A heading (`yaw`) is in degrees clockwise on the plan from starboard: 90 faces aft, 180 port, 270 forward.
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `main.tsx` | Entry point: reads URL parameters, starts the Game, mounts the interface |
-| `game.ts` | The Game: engine, scene, frame loop, modes (start, playing, paused, map, lift, event), ship's time, the crew and their dialog, the command meters and events, using things (E), trips between decks, speech bubbles on screen, saving (autosave and slots) and loading in place, and the test hook for end-to-end tests |
-| `eventPlayer.ts` | Plays events in the game: the ship-wide call, the objective, summoned crew, and the dialogue panel scene by scene |
+| `main.tsx` | Entry point: reads URL parameters, shows the interface at once, loads the Game and hands the two to each other |
 | `saveSlots.ts` | The save slots in the browser's localStorage: the autosave and three of the player's own |
+| **play/** | **The running game** |
+| `play/game.ts` | The Game: frame loop, modes (title, walking, scene, tablet, pause), ship's time, saving and loading, what every button does |
+| `play/world.ts` | The ship with the captain in it: walking, doors and lift, camera, the finished picture. Knows nothing of crew, story or interface |
+| `play/captain.ts` | The captain seen from inside: walking, looking, eye height |
+| `play/input.ts` | Keyboard and mouse state while walking |
+| `play/target.ts` | Whom the captain is looking at, close enough to talk to |
+| `play/bubble.ts` | Where on the page a line of walk-by dialog shows: over the speaker's head, or as a subtitle |
+| `play/eventPlayer.ts` | Plays events: the ship-wide call, where the captain is wanted, the crew walking there, the scene line by line, the outcome |
+| `play/scene.ts` | A scene as it is shown: everyone put in place in the dark, looking at whoever speaks |
+| `play/shots.ts` | The camera in a scene: close on whoever speaks, wide for the rest |
+| `play/pad.ts` | What the captain's tablet says about the ship, the crew and the log (texts only) |
+| `play/marks.ts` | Places to jump to by name (`?cam=`, tests, screenshots): every room, `<shaft>-deck<N>`, `spawn` |
+| `play/params.ts` | URL parameters: `?debug`, `?seed`, `?cam`, `?autostart`, `?noui`, `?time`, `?timescale`, `?dialog`, `?event`, `?quality`, `?scale` |
+| `play/settings.ts` | The player's settings, kept in the browser |
+| `play/quality.ts` | What each picture quality switches on |
+| `play/governor.ts` | Keeps the game smooth: fewer pixels when frames take too long, more when there is time to spare |
+| `play/hook.ts` | What tests and screenshots may ask of the running game (`window.__captain`) |
+| **ship/** | **The ship to walk through (pure)** |
+| `ship/map.ts` | Every room, passage, stairwell and the lift as a place with floors, stairs, furniture and doorways |
+| `ship/ground.ts` | Where the captain's feet can go: walls, furniture, steps, people |
+| `ship/grid.ts` | Where a person can stand in one place, and paths across it (A*, straightened) |
+| `ship/routes.ts` | The crew's way from anywhere to anywhere: doorways, stairs, keeping to the right |
+| `ship/wayfinding.ts` | The captain's way to a room: how far, the next doorway, a word on changing decks |
+| `ship/sight.ts` | Which places show from where the captain stands, through doors, arches, windows and stairwells |
+| `ship/doors.ts` | The sliding doors: open for whoever walks up, shut behind them |
+| `ship/lift.ts` | The lift: comes when called, waits, takes the captain to another deck |
+| `ship/check.ts` | Checks that the finished 3D rooms still match the deck plans and the crew |
+| **crew/** | **The crew's life (pure)** |
+| `crew/life.ts` | Everyone going about their day: setting off on time, walking, taking a seat, a post or a bunk, making way |
+| `crew/spots.ts` | Where people can be in each room and what they do there |
+| `crew/chatter.ts` | Walk-by dialog as it happens: overheard conversations, remarks to the captain, answers when spoken to |
+| `crew/staging.ts` | Who stands where in a scene |
+| **render/** | **The picture (Three.js)** |
+| `render/ship.ts` | The whole ship as drawn: loads rooms near the captain, draws those in sight, sets the exposure |
+| `render/room.ts` | One room: a mesh per drawing pass, baked light, reflections, the light in its air |
+| `render/roomWorker.ts`, `merge.ts`, `pack.ts` | Fetch a room and put it together in a worker; read the art pipeline's files |
+| `render/refine.ts` | Smooths the baked light sheets as they load |
+| `render/shipMaterial.ts`, `glsl.ts` | The one material of structure and furniture, and shader code shared inside the ship |
+| `render/air.ts` | The light in the air of a room, for people and moving things |
+| `render/doors.ts` | The door leaves |
+| `render/sky.ts` | Outside the windows: planet, sun, stars, the Belt |
+| `render/post.ts` | From the 3D scene to the screen: contact shadows, glow, depth of field, exposure, film-like colour, smooth edges |
+| `render/assets.ts` | Loads the shared textures and the prop library |
+| `render/crowd.ts` | The crew on screen: who is made ready, who is drawn, and what they act out |
+| `render/studio.ts` | Takes the portraits for the crew files and for voices from elsewhere |
+| `render/crew/person.ts` | One person: two meshes, a pose, the light around them, eyes and expression |
+| `render/crew/actor.ts` | Makes one person move: recorded movements, feet on the floor and on stairs, hands on things, breath, glances, speech |
+| `render/crew/acts.ts` | What people do with their bodies at each kind of spot |
+| `render/crew/holds.ts` | What hands do: where each wrist is, how the fingers curl |
+| `render/crew/moves.ts` | The recorded movements (`moves.bin`) |
+| `render/crew/skeleton.ts`, `turns.ts` | Bones, limbs that reach for a place, and quaternion maths (no Three.js) |
+| `render/crew/recipe.ts` | From how someone is described to the parts, shapes and colours they are made of |
+| `render/crew/compose.ts`, `bodyWorker.ts`, `parts.ts` | Put a person together from the parts in `crew.bin`, in a worker |
+| `render/crew/material.ts` | How skin, cloth, eyes and hair look |
+| `render/crew/shadows.ts` | The shadows people cast on the floor |
+| **sound/** | **What is heard (Web Audio, no recordings)** |
+| `sound/sound.ts` | Follows the captain, the crew and the interface, and plays what belongs to them |
+| `sound/mix.ts` | How loud what is where, how it sounds from over there, syllables of a line (pure, unit-tested) |
+| `sound/desk.ts` | The mixing desk: a channel per kind of sound, the room's echo, one way to make any short sound |
+| `sound/steady.ts` | What sounds all the time: the drive, air, pumps, fans, the reactor |
+| `sound/strikes.ts` | Every short sound as a recipe: steps, doors, the lift, the interface |
+| `sound/voice.ts` | People's voices as a murmur along with the words |
+| `sound/music.ts` | The title's music |
 | **content/** | **Content schemas and loading** |
-| `content/balance.ts` | Schema for `content/balance.yaml` (movement, ship's time and crew tuning) |
-| `content/crew.ts` | Schemas for `content/crew/`: billets (every job aboard), the named characters, name lists, the daily routine |
-| `content/dialog.ts` | Schema for the walk-by dialog files in `content/dialog/` |
-| `content/events.ts` | Schema for the event records in `content/events/` |
-| `content/ink.ts` | Compiles the events' Ink scripts (at build time, and for the validator and tests), declaring the game's functions for them |
-| `content/ship.ts` | Schema and types for the deck plans in `content/ship/`, including furniture templates (`fit`) and props |
-| `content/registry.ts` | Which schema checks which content file, plus checks that span files (the ship layout and furnishing it, the crew and their schedules, the dialog, the events) |
+| `content/registry.ts` | Which schema checks which content file, plus checks that span files |
 | `content/gameContent.ts` | Loads content at build time and checks it at startup |
-| **sim/** | **Rules, no 3D** |
+| `content/ship.ts` | Deck plans and the ship as a whole (`content/ship/`) |
+| `content/sounds.ts` | How loud each kind of sound is in each room (`content/ship/sounds.yaml`) |
+| `content/crew.ts` | Billets, named characters, name lists, uniforms, the daily routine (`content/crew/`) |
+| `content/dialog.ts` | Walk-by dialog (`content/dialog/`) |
+| `content/events.ts` | Event records (`content/events/`) |
+| `content/ink.ts` | Compiles the events' Ink scripts, declaring the game's functions for them |
+| `content/balance.ts` | `content/balance.yaml`: movement, ship's time, crew tuning, starting meters |
+| **sim/** | **Rules (pure)** |
 | `sim/rng.ts` | Seeded random numbers: same seed, same game |
-| `sim/ship.ts` | Ship layout: room at a point, nearest point of interest, and the layout rules (inside the hull, doors lead somewhere, every room reachable, enough racks) |
-| `sim/crew.ts` | The roster of 99 (plus the captain): named characters and seeded generated crew, watch sections, racks and rack-mates |
-| `sim/schedule.ts` | Everyone's day from the watch bill and the routine: duty, patrols, meals, leisure, washing, sleep; the schedule rules |
-| `sim/clock.ts` | Ship's time: day and minute, running at the rate in `balance.yaml` |
-| `sim/dialog.ts` | Walk-by dialog: reads and checks the scripts, finds entries that can never happen, matches entries to people, places and times, fills in names |
-| `sim/command.ts` | The command meters (budget, readiness, crew, High Command, fatigue, a relation per named character) and flags: effects within range, a log of every change and why, tiers, requirements |
-| `sim/narrative.ts` | Plays an event's Ink script: lines and speakers, choices with costs and locks, effects and the notices they make |
-| `sim/events.ts` | When events happen: due by ship's time, called, started in their room, moved by `#goto`, done; who they summoned; saving and restoring them between scenes; and the content check for their scripts |
-| `sim/save.ts` | Save files: what one holds (ship's time, the captain's position, the command state, the events), making one and putting it back, and reading one back: checked, and brought up to date by migrations |
-| **world/** | **The 3D view** |
-| `world/babylon.ts` | The only door to Babylon.js, imported module by module |
-| `world/scene.ts` | Scene-wide look: background, contrast, vignette, glow |
-| `world/palette.ts` | Colour palette: swatches for props, wall and light colours for each kind of room |
-| `world/builder.ts` | Builds geometry from boxes, prisms and rings straight into big vertex-coloured meshes |
-| `world/painted.ts` | Painted panels (signs, noticeboards, clocks, screens, stars) packed into one texture per deck; deck plating |
-| `world/ship/coords.ts` | Plan ↔ world coordinates, the ship's standard heights, rectangle maths |
-| `world/ship/layout.ts` | Plans each deck from the deck plans: walls and doorways, lighting cells, signs, ladders and the lift, blockers, viewpoints (pure, unit-tested) |
-| `world/ship/fits.ts` | Furnishes rooms: a template per kind of room, plus each point of interest's prop (pure, unit-tested) |
-| `world/ship/props.ts` | What every piece of furniture and equipment looks like |
-| `world/ship/build.ts` | Turns the plan into meshes per lighting cell, lights, colliders and things to use, plus an empty mesh per cell to draw its people in; one node per deck |
-| `world/ship/walkgrid.ts` | Where a person can stand, as a grid, and paths across a deck (A*, straightened) (pure, unit-tested) |
-| `world/ship/spots.ts` | Every place a person can be: seats, racks, consoles, machines, open floor (pure, unit-tested) |
-| `world/crew/life.ts` | The crew going about their day: setting off on time, walking, ladders and the lift, taking spots, making way for the captain; starting the day over when a game is loaded (pure, unit-tested) |
-| `world/crew/body.ts` | A person as posed boxes: standing, walking, sitting, working, lying, running, talking, eating; uniform colours (pure, unit-tested) |
-| `world/crew/crowd.ts` | Draws everyone on the captain's deck as thin instances per lighting cell, and the invisible boxes to bump into and talk to |
-| `world/crew/chatter.ts` | Plays walk-by dialog: overheard conversations, remarks to the captain, answers when spoken to (pure, unit-tested) |
-| `world/player/controller.ts` | The captain's body and eyes: walking, collisions, camera |
-| `world/player/input.ts` | Keyboard and mouse state |
-| `world/player/movement.ts` | Movement maths (pure, unit-tested) |
-| `world/player/interaction.ts` | What the captain is looking at and can use (a ray from the eyes) |
-| **ui/** | **The interface** |
-| `ui/App.tsx` | Picks what to show for the current mode; the fade to black between decks |
-| `ui/screens.tsx` | Start (take command, continue, load), pause (resume, save, load) and error screens |
-| `ui/SaveSlots.tsx` | The list of save slots to save in or load: day, time and place of each save, and how long ago |
-| `ui/Hud.tsx` | In-game HUD: minimap, crosshair, what E would do, speech, ship-wide calls, the objective, key hints |
-| `ui/Speech.tsx` | What the crew are saying: a bubble over the speaker, or a subtitle when they're out of view |
-| `ui/EventPanel.tsx` | An event's dialogue: lines, numbered choices (locked ones greyed with the reason), notices, and the outcome card |
-| `ui/LiftPanel.tsx` | The lift's deck buttons |
+| `sim/ship.ts` | Finding rooms and stairs on the deck plans, and the rules every plan must follow |
+| `sim/crew.ts` | The roster: named characters and generated crew, watch sections, racks |
+| `sim/schedule.ts` | Everyone's day from the watch bill and the routine; the schedule rules |
+| `sim/outfit.ts` | What someone has on: the first rule in `uniforms.yaml` that fits |
+| `sim/clock.ts` | Ship's time: day and minute |
+| `sim/dialog.ts` | Walk-by dialog: reads and checks scripts, matches entries to people, places and times |
+| `sim/command.ts` | The command meters and flags: effects, a log of every change and why, requirements |
+| `sim/events.ts` | When events happen, whom they need, `#goto`, and restoring them between scenes |
+| `sim/narrative.ts` | Plays an event's Ink script: speakers, choices with costs and locks, effects and notices |
+| `sim/save.ts` | Save files: what one holds, making one, putting it back, migrations |
+| **ui/** | **The interface (React)** |
+| `ui/App.tsx` | Picks what to show for what the game is doing |
+| `ui/Menus.tsx` | Title, loading, pause and error screens, and the pages they share |
+| `ui/SaveSlots.tsx`, `ui/SettingsPage.tsx` | Saved games; settings |
+| `ui/Hud.tsx` | While walking: where the captain is wanted, whom they could talk to, speech, the lift, the small map |
+| `ui/SceneView.tsx` | A scene: words, choices, notices, the outcome |
+| `ui/pad/Pad.tsx` | The captain's tablet, with its pages: `MapPage`, `CrewPage`, `StatusPage`, `LogPage`; `Portrait` shows a crew member's picture |
+| `ui/map/DeckPlan.tsx`, `MiniMap.tsx`, `labels.ts` | A deck drawn as a plan, the small map, and fitting names into rooms |
+| `ui/icons.tsx` | The interface's own line drawings |
 | `ui/DebugPanel.tsx` | Debug figures, with `?debug` |
-| `ui/map/DeckPlan.tsx` | Draws one deck (rooms, doors, ladders, lift, names, points of interest) and the captain's marker |
-| `ui/map/MiniMap.tsx` | The always-on minimap: deck, room, ship's time, nearest point of interest |
-| `ui/map/ShipMap.tsx` | The full ship map (M): deck tabs, legend, hover to identify |
-| `ui/map/poi.tsx` | Point-of-interest symbols, one shape per kind |
-| `ui/map/labels.ts` | Fits room names inside rooms on the map |
-| `ui/state.ts` | The state the game shares with the interface: the game's state, the captain's position, speech, the event being played and the save slots |
-| `ui/store.ts` | The tiny store behind `state.ts` |
-| `ui/styles.css` | All interface styling, in labelled sections |
-| **debug/** | |
-| `debug/params.ts` | URL parameters: `?debug`, `?seed`, `?cam`, `?autostart`, `?noui`, `?time`, `?timescale`, `?dialog`, `?event` |
-| **types/** | |
-| `types/yaml.d.ts` | Lets TypeScript import `.yaml` files |
-| `types/ink.d.ts` | Lets TypeScript import `.ink` files (compiled stories) |
+| `ui/state.ts`, `store.ts` | The state the game shares with the interface, and the tiny store behind it |
+| `ui/styles/` | One style sheet per part: `base` (type, colours, shared pieces), `hud`, `map`, `scene`, `menus`, `pad` |
+| **types/** | Lets TypeScript import `.yaml` and `.ink` files |
 
-Outside `src/`: [`tests/`](../tests/) holds unit tests (`unit/`, including every branch of every event), browser tests (`e2e/`, including the walk from the captain's quarters to engineering and back, the crew's change of watch and dialog, the first mission played through, and saving and loading) and screenshot scripts (`shots/`); [`tools/`](../tools/) holds the content validator.
+Outside `src/`: [`art/`](../art/) builds everything in `public/assets/` (its README explains how); [`tests/`](../tests/) holds unit tests (`unit/`, including every branch of every event), browser tests (`e2e/`: the walk from the captain's quarters to engineering and back, the crew's change of watch and dialog, the first mission played through, the map and tablet, saving and loading) and the screenshot script (`shots/`); [`tools/`](../tools/) holds the content validator.

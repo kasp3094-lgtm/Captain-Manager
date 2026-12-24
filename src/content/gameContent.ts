@@ -11,6 +11,7 @@ import routineData from '../../content/crew/routine.yaml';
 import uniformsData from '../../content/crew/uniforms.yaml';
 import shipData from '../../content/ship/ship.yaml';
 import soundsData from '../../content/ship/sounds.yaml';
+import symbolsData from '../../content/ship/symbols.yaml';
 import { readDialog, type DialogEntry } from '../sim/dialog';
 import type { GameEvent } from '../sim/events';
 import { BalanceSchema, type Balance } from './balance';
@@ -26,6 +27,7 @@ import { DialogFileSchema } from './dialog';
 import { EventSchema } from './events';
 import { DeckSchema, ShipInfoSchema, assembleShip, type Ship } from './ship';
 import { SoundsSchema, type Sounds } from './sounds';
+import { SymbolsSchema, type RoomSymbol } from './symbols';
 
 const deckData = import.meta.glob<unknown>('../../content/ship/deck*.yaml', {
   eager: true,
@@ -56,6 +58,12 @@ export const ship: Ship = assembleShip(
 
 /** What each room sounds like (content/ship/sounds.yaml). */
 export const sounds: Sounds = SoundsSchema.parse(soundsData);
+
+/** The small drawing that stands for a room, a stairwell or the lift (content/ship/symbols.yaml). */
+export const symbolOf: (place: string) => RoomSymbol | undefined = (() => {
+  const { rooms, symbols } = SymbolsSchema.parse(symbolsData);
+  return (place: string) => symbols[rooms[place] ?? ''];
+})();
 
 /** Who is aboard and how their day runs (content/crew/). */
 export const crew: CrewContent = {

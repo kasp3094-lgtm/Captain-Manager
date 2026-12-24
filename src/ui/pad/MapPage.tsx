@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { Room, Ship } from '../../content/ship';
-import { DeckPlan, PlayerMarker, RoomNames, Wanted } from '../map/DeckPlan';
+import { DeckPlan, PlaceSymbol, PlayerMarker, RoomNames, Wanted } from '../map/DeckPlan';
 import { gameUi, padUi, playerPose, type CrewCard } from '../state';
 import { useStore } from '../store';
 
@@ -87,6 +87,9 @@ export function MapPage({ ship }: { ship: Ship }) {
           {room ? (
             <>
               <h3>
+                <svg className="room-symbol" viewBox="0 0 24 24" aria-hidden="true">
+                  <PlaceSymbol place={room.id} x={12} y={12} size={24} />
+                </svg>
                 {room.name}
                 {room.id === here?.id && <span className="tag">You are here</span>}
                 {room.id === goal && <span className="tag wanted">You are wanted here</span>}
@@ -123,7 +126,7 @@ export function MapPage({ ship }: { ship: Ship }) {
           </li>
           <li>
             <svg viewBox="-1 -1 2 2">
-              <path className="map-stairs" d="M-.7 .6h.45v-.45h.45v-.45h.45V-.75" />
+              <PlaceSymbol place={ship.shafts[0]!.id} x={0} y={0} size={1.8} />
             </svg>
             Stairs, lift
           </li>

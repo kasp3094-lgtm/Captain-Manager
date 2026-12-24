@@ -56,16 +56,18 @@
   stroke: rgb(var(--cream) / 0.4);
   stroke-width: 0.08;
 }
-.map-stairs {
+.map-symbol {
+  pointer-events: none;
+}
+.map-symbol-line {
   fill: none;
   stroke: var(--paper);
-  stroke-width: 0.17;
+  stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.map-shaft[data-type='lift'] .map-stairs {
+.map-symbol-fill {
   fill: var(--paper);
-  stroke-width: 0.05;
 }
 
 .map-label {

@@ -142,6 +142,16 @@
     margin-bottom: 0.15rem;
     font-size: 1.45rem;
   }
+  & .room-symbol {
+    width: 1.35rem;
+    height: 1.35rem;
+    margin-right: 0.55rem;
+    vertical-align: -0.18em;
+
+    &:not(:has(path)) {
+      display: none;
+    }
+  }
 }
 .tag {
   margin-left: 0.7rem;

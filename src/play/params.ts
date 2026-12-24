@@ -1,5 +1,5 @@
 /**
- * Launch parameters read from the page URL, e.g. `?debug=colliders&seed=42&cam=bridge&autostart`.
+ * Launch parameters read from the page URL, e.g. `?debug&seed=42&cam=bridge&autostart`.
  *
  * - `debug`      Show the debug panel.
  * - `seed`       Integer seed for the simulation's random number generator.

@@ -310,6 +310,51 @@ export function heightOn(sheet: Sheet, x: number, y: number): number {
   return sheet.from + (sheet.to - sheet.from) * Math.min(1, Math.max(0, t));
 }
 
+/** Someone on a flight of stairs. */
+export interface OnStairs {
+  /** How far up, counted in steps: the middle of the first is at 0.5. */
+  readonly step: number;
+  readonly count: number;
+  /** Metres: how high a step is, and how deep. */
+  readonly rise: number;
+  readonly going: number;
+  /** Height of the foot of the flight. */
+  readonly foot: number;
+  /** The way up, on the plan. */
+  readonly ux: number;
+  readonly uy: number;
+}
+
+/** About how high steps are (art/rooms/shafts.py). */
+const RISE = 0.175;
+
+/** Which flight of stairs someone is on, if any. */
+export function onFlight(place: Place, x: number, y: number, z: number): OnStairs | null {
+  if (place.kind !== 'stairs') return null;
+  for (const sheet of place.sheets) {
+    if (sheet.from === sheet.to) continue;
+    if (x < sheet.x0 || x > sheet.x1 || y < sheet.y0 || y > sheet.y1) continue;
+    if (Math.abs(heightOn(sheet, x, y) - z) > 0.4) continue;
+    const up = sheet.to > sheet.from;
+    const [at, from, to] = sheet.axis === 'x' ? [x, sheet.x0, sheet.x1] : [y, sheet.y0, sheet.y1];
+    const total = Math.abs(sheet.to - sheet.from);
+    // The last rise ends on the landing, so there is one step fewer than there are rises.
+    const count = Math.max(2, Math.round(total / RISE));
+    const going = (to - from) / (count - 1);
+    const way = up ? 1 : -1;
+    return {
+      step: (up ? at - from : to - at) / going,
+      count,
+      rise: total / count,
+      going,
+      foot: Math.min(sheet.from, sheet.to),
+      ux: sheet.axis === 'x' ? way : 0,
+      uy: sheet.axis === 'x' ? 0 : way,
+    };
+  }
+  return null;
+}
+
 function sheetsOf({ box, floors, ramps, solids }: RoomPlan): Sheet[] {
   const [x0, y0, z0, x1, y1] = box;
   const out: Sheet[] = (floors ?? [[x0, y0, x1, y1, 0] as const]).map(([a, b, c, d, h]) => ({

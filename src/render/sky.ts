@@ -53,11 +53,13 @@ vec3 stars(vec3 d, float size, float density) {
   if (h < density) {
     // Never smaller than a pixel or so, or it would twinkle; and kept clear of its cell's edges,
     // or it would be cut into a cross. Where the picture is too coarse for that, it fades away.
-    float w = max(0.040, px * 1.25);
+    float w = max(0.026, px * 0.85);
     vec3 at = cell + 0.5 + (vec3(hash(cell + 1.1), hash(cell + 2.2), hash(cell + 3.3)) - 0.5) * 2.0 * max(0.5 - 2.1 * w, 0.0);
+    // On the face of the cube that these cells tile, or it would shift out of its cell.
+    at = mix(at, q, step(m - 1e-5, a));
     float r = distance(normalize(q), normalize(at)) * size;
     float bright = pow(hash(cell + 5.5), 9.0) * clamp((0.34 - w) / 0.14, 0.0, 1.0);
-    sum = exp(-r * r / (w * w)) * mix(vec3(1.0, 0.78, 0.55), vec3(0.72, 0.84, 1.0), hash(cell + 9.9)) * (0.04 + 4.0 * bright) * min(1.0, 0.045 / w + 0.10);
+    sum = exp(-r * r / (w * w)) * mix(vec3(1.0, 0.78, 0.55), vec3(0.72, 0.84, 1.0), hash(cell + 9.9)) * (0.06 + 2.2 * bright) * min(1.0, 0.045 / w + 0.10);
   }
   return sum;
 }
@@ -96,7 +98,7 @@ void main() {
   vec3 haze = mix(vec3(0.006, 0.014, 0.026), vec3(0.075, 0.046, 0.050), smoothstep(0.42, 0.68, dust));
   haze = mix(haze, vec3(0.020, 0.060, 0.066), smoothstep(0.52, 0.72, cloudy(d * 1.2 + 9.0)) * 0.7);
   c += band * haze * (0.25 + 1.5 * dust) * (1.0 - 0.85 * veil * band);
-  c += stars(d, 60.0, 0.045) + stars(d.yzx, 110.0, 0.05) * 0.6 + stars(d.zxy, 170.0, 0.03 + 0.12 * band) * 0.4;
+  c += stars(d, 60.0, 0.05) + stars(d.yzx, 110.0, 0.09) * 0.7 + stars(d.zxy, 170.0, 0.08 + 0.22 * band) * 0.55;
 
   // The edge of the Belt, ahead: a few rocks near enough to have a shape, and a drift of small ones.
   if (d.x < -0.3) {

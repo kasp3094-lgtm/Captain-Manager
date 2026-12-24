@@ -1,5 +1,5 @@
-"""People in bed: three ways to lie, and a blanket drawn over each: cloth pulled tight over the body, sagging
-a little between its high points and tucked in at the edges of the bed.
+"""People in bed: three ways to lie, and a blanket drawn over each: thick cloth that rounds off what is under it,
+falls to the mattress close beside the body and is tucked in at the edges of the bed.
 
 A lying person's own space has its origin in the middle of the bed on top of the mattress: y up, z towards
 the feet, and x to their left when they lie on their back.
@@ -125,7 +125,14 @@ def to_rest(G, hips, x, bone):
     return (x - at[B[bone]]) @ G[B[bone]] + REST[B[bone]]
 
 
-WIDE, END = 0.776, 0.965  # the bed: how wide, and where its foot end is
+def _soft(y, n, grow=True):
+    """Rounded off over `n` cells; `grow`: spread first, so that high points stay as high."""
+    from scipy.ndimage import gaussian_filter, maximum_filter
+
+    return gaussian_filter(maximum_filter(y, 2 * n + 1) if grow else y, n * 0.85, mode='nearest')
+
+
+WIDE, END = 0.745, 0.965  # the blanket: how wide (clear of the bunk's curtain), and where its foot end is
 FROM = CROWN + 0.32  # the blanket's upper edge: at the shoulders
 
 
@@ -154,12 +161,19 @@ def blanket(name):
     edge = np.clip((WIDE / 2 - np.abs(gx)) / 0.035, 0, 1)
     foot = np.clip((END - gz) / 0.04, 0, 1)
     rim = np.minimum(edge, foot)
-    # Cloth under tension: every point as high as its neighbours pull it, less a little weight.
+    # A thick blanket rounds off knees, elbows and feet; and weighs them down, more so away from the shoulders,
+    # where the body shows. (What is under it isn't drawn.)
+    press = 1 - 0.30 * np.clip((gz - FROM - 0.05) / 0.35, 0, 1) ** 0.8
+    floor = 0.060 + (_soft(floor, 3) - 0.060) * press
+    # Low towards the edges, where the curtain hangs.
+    floor = np.minimum(floor, 0.075 + 2.1 * (WIDE / 2 - np.abs(gx)))
+    # Cloth under tension: every point as high as its neighbours pull it, less its weight.
     y = np.full(gx.shape, floor.max())
     for _ in range(900):
         p = np.pad(y, 1, mode='edge')
-        y = np.maximum((p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) / 4 - 0.00042, floor)
+        y = np.maximum((p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) / 4 - 0.00115, floor)
         y = np.where(rim < 0.03, 0.0, y)
+    y = np.where(rim < 1, y, _soft(y, 2, False))
     # Folds: fine creases everywhere, and bigger ones that run down the slopes to the edge.
     g = np.random.default_rng({'lie-1': 4, 'lie-2': 7, 'lie-3': 9}[name])
     loose = np.clip((y - floor) / 0.02, 0, 1)
@@ -169,7 +183,7 @@ def blanket(name):
         a, f, q = g.uniform(-0.6, 0.6), g.uniform(38, 75), g.uniform(0, 6.3)
         way = gz * np.cos(a) + np.abs(gx) * np.sin(a) * np.sign(g.uniform(-1, 1)) + 0.03 * np.sin(gx * 9 + q * 2) + 0.02 * np.sin(gz * 7 + q)
         folds += np.abs(np.sin(way * f + q)) ** 0.6 * g.uniform(0.5, 1)
-    folds = (folds / 5 - 0.35) * (0.008 + 0.018 * np.minimum(slope, 1)) * (0.35 + 0.65 * loose)
+    folds = (folds / 5 - 0.35) * (0.007 + 0.015 * np.minimum(slope, 1)) * (0.35 + 0.65 * loose)
     for k in range(4):
         a, f, q = g.uniform(0, 3.1), g.uniform(60, 120), g.uniform(0, 6.3, 2)
         folds += 0.0016 * np.sin((gz * np.cos(a) + gx * np.sin(a)) * f + q[0] + 2 * np.sin(gz * 13 + gx * 8 + q[1])) * (0.4 + loose)
@@ -195,4 +209,4 @@ def blanket(name):
 if __name__ == '__main__':
     for nm in poses():
         (q, _), _ = blanket(nm)
-        print(f'{nm}: hips {poses()[nm][1].round(2)}, blanket up to {q[..., 1].max():.2f} m')
+        print(f'{nm}: hips {poses()[nm][1].round(2)}, blanket up to {q[..., 1].max():.2f} m, by its edges {q[:, [2, -3], 1].max():.2f} m')

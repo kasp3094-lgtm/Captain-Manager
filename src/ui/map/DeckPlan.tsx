@@ -4,10 +4,14 @@
  * are wanted in. The small map and the tablet's map share it; each sets its own viewBox.
  */
 import { memo } from 'react';
+import { symbolOf } from '../../content/gameContent';
 import type { Deck, Room, Shaft, Ship } from '../../content/ship';
 import { shaftsOnDeck } from '../../sim/ship';
 import type { PlayerPose } from '../state';
 import { LINE_HEIGHT, placeLabel } from './labels';
+
+/** How large a room's symbol is, in metres on the plan. */
+const SYMBOL = 1.7;
 
 interface DeckPlanProps {
   readonly ship: Ship;
@@ -107,37 +111,74 @@ function DoorMark({ room, x, y, width }: { room: Room; x: number; y: number; wid
   );
 }
 
-/** Stairs (steps) or the lift (up and down). */
+/** Stairs or the lift, marked with the same symbol as its sign aboard. */
 function ShaftMark({ shaft }: { shaft: Shaft }) {
   const [x, y, width, height] = shaft.rect;
-  const cx = x + width / 2;
-  const cy = y + Math.min(height, 2.4) / 2;
-  const icon =
-    shaft.type === 'ladder'
-      ? `M${cx - 0.75} ${cy + 0.7}h.5v-.45h.5v-.45h.5v-.45h.4`
-      : `M${cx - 0.42} ${cy - 0.15}h.84l-.42 -.6Z M${cx - 0.42} ${cy + 0.15}h.84l-.42 .6Z`;
   return (
     <g className="map-shaft" data-type={shaft.type}>
       <rect x={x + 0.06} y={y} width={width - 0.12} height={height} rx={0.2} />
-      <path className="map-stairs" d={icon} />
+      <PlaceSymbol
+        place={shaft.id}
+        x={x + width / 2}
+        y={y + Math.min(height, 2.4) / 2}
+        size={Math.min(width - 0.4, 1.6)}
+      />
     </g>
   );
 }
 
-/** A room's name, sized to fit inside it; left out if nothing legible fits. */
+/** The symbol of a room, a stairwell or the lift: the one on its lit sign aboard. */
+export function PlaceSymbol({
+  place,
+  x,
+  y,
+  size,
+}: {
+  place: string;
+  x: number;
+  y: number;
+  size: number;
+}) {
+  const symbol = symbolOf(place);
+  if (!symbol) return null;
+  const scale = size / 24;
+  return (
+    <g
+      className="map-symbol"
+      transform={`translate(${x - size / 2} ${y - size / 2}) scale(${scale})`}
+    >
+      {symbol.line && <path className="map-symbol-line" d={symbol.line} />}
+      {symbol.fill && <path className="map-symbol-fill" d={symbol.fill} />}
+    </g>
+  );
+}
+
+/** A room's name, sized to fit inside it, under its symbol; either is left out if it can't fit. */
 function RoomLabel({ room }: { room: Room }) {
   if (room.type === 'passage') return null;
-  const label = placeLabel(room.short ?? room.name, room.rect);
-  if (!label) return null;
+  const [x, y, width, depth] = room.rect;
+  const icon = symbolOf(room.id) ? Math.min(SYMBOL, width - 0.5) : 0;
+  const label = placeLabel(room.short ?? room.name, [x, y, width, depth - icon]);
+  if (!label)
+    return <PlaceSymbol place={room.id} x={x + width / 2} y={y + depth / 2} size={icon} />;
   const lineStep = label.size * LINE_HEIGHT;
-  const top = label.y - ((label.lines.length - 1) * lineStep) / 2;
+  const height = label.lines.length * lineStep;
+  const top = y + (depth - height - icon) / 2;
   return (
-    <text className="map-label" data-type={room.type} fontSize={label.size} textAnchor="middle">
-      {label.lines.map((line, index) => (
-        <tspan key={index} x={label.x} y={top + index * lineStep} dominantBaseline="central">
-          {line}
-        </tspan>
-      ))}
-    </text>
+    <>
+      <PlaceSymbol place={room.id} x={label.x} y={top + icon / 2} size={icon} />
+      <text className="map-label" data-type={room.type} fontSize={label.size} textAnchor="middle">
+        {label.lines.map((line, index) => (
+          <tspan
+            key={index}
+            x={label.x}
+            y={top + icon + (index + 0.5) * lineStep}
+            dominantBaseline="central"
+          >
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </>
   );
 }

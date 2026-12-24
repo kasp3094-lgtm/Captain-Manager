@@ -7,12 +7,12 @@ import { Group, Vector4, type PerspectiveCamera, type WebGLRenderer } from 'thre
 import type { Doing, Uniforms } from '../content/crew';
 import type { CrewView } from '../crew/life';
 import type { Eye, Frame } from '../ship/sight';
-import type { ShipMap } from '../ship/map';
+import { onFlight, type ShipMap } from '../ship/map';
 import { hash } from '../sim/crew';
 import { outfitFor } from '../sim/outfit';
 import { loadCrewTextures } from './assets';
 import { actAt, standing } from './crew/acts';
-import { Actor } from './crew/actor';
+import { Actor, type Climb } from './crew/actor';
 import type { BodyReply, BodyRequest } from './crew/bodyWorker';
 import type { Made, Recipe } from './crew/compose';
 import { CrewMaterials, type CrewTextures } from './crew/material';
@@ -58,6 +58,8 @@ interface Body {
   /** What they were doing when last told (CrewView.stint). */
   stint: number;
   shown: boolean;
+  /** Whether the light of a room has reached them yet. */
+  lit: boolean;
   /** Seconds since their body last moved, and since they were last wanted. */
   owed: number;
   idle: number;
@@ -204,6 +206,7 @@ export class Crowd {
       stance.facing = Math.PI - (view.yaw * Math.PI) / 180;
       person.detail(pixels > 520 ? 0 : pixels > 170 ? 1 : 2);
       if (body.stint !== view.stint) this.act(body, was ? undefined : 0.01);
+      actor.climb(this.stairs(view));
       if (view.pose === 'walk') actor.walk(Math.max(0.35, view.speed));
       this.attend(body, dt, captain);
       // The smaller on screen, the coarser the steps they move in.
@@ -214,13 +217,11 @@ export class Crowd {
       }
       person.place();
       const room = this.ship.room(view.space);
-      if (room)
-        person.light(
-          { air: room.air, mirror: room.mirror, deck: room.head.box[2] },
-          day,
-          night,
-          was ? 1 - Math.exp(-7 * dt) : 1,
-        );
+      if (room) {
+        const around = { air: room.air, mirror: room.mirror, deck: room.head.box[2] };
+        person.light(around, day, night, was && body.lit ? 1 - Math.exp(-7 * dt) : 1);
+        body.lit = true;
+      }
       if (view.pose !== 'lie' && pixels > 90 && this.onFlat(view))
         this.shadows.add(person, Math.min(1, (pixels - 90) / 60));
     }
@@ -361,6 +362,7 @@ export class Crowd {
       outfit,
       stint: -1,
       shown: false,
+      lit: false,
       owed: 0.5,
       idle: 0,
       rest: random(id, 'glance') * 6,
@@ -385,6 +387,17 @@ export class Crowd {
     } else if (view.settled) {
       actor.do(standing(pick, view.activity === 'duty' || view.activity === 'patrol'), seconds);
     } else actor.do({ body: 'stand' }, seconds);
+  }
+
+  /** The stairs under someone's feet, if they are on any. */
+  private stairs(view: CrewView): Climb | null {
+    const place = this.map.places.get(view.space);
+    const flight = place && onFlight(place, view.x, view.y, view.z);
+    if (!flight) return null;
+    const { step, count, rise, going, foot, ux, uy } = flight;
+    const a = (view.yaw * Math.PI) / 180;
+    const way = Math.sin(a) * ux - Math.cos(a) * uy >= 0 ? 1 : -1;
+    return { step, count, rise, going, way, above: view.z - foot };
   }
 
   /** Eyes and voice: on whoever they talk to, or now and then on the captain passing by. */

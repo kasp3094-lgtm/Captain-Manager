@@ -31,6 +31,7 @@ import {
   type ShipInfo,
 } from './ship';
 import { SoundsSchema, type Sounds } from './sounds';
+import { SymbolsSchema, checkSymbols, type Symbols } from './symbols';
 
 /** A kind of file in content/ and the schema every file of that kind must match. */
 export interface ContentKind {
@@ -53,6 +54,7 @@ export const CONTENT_KINDS: readonly ContentKind[] = [
   { name: 'ship', pattern: /^ship\/ship\.yaml$/, schema: ShipInfoSchema },
   { name: 'deck plan', pattern: DECK_FILE, schema: DeckSchema },
   { name: 'sounds', pattern: /^ship\/sounds\.yaml$/, schema: SoundsSchema },
+  { name: 'symbols', pattern: /^ship\/symbols\.yaml$/, schema: SymbolsSchema },
   { name: 'billets', pattern: /^crew\/billets\.yaml$/, schema: BilletsSchema },
   { name: 'characters', pattern: /^crew\/characters\.yaml$/, schema: CharactersSchema },
   { name: 'names', pattern: /^crew\/names\.yaml$/, schema: NamesSchema },
@@ -119,6 +121,16 @@ export const CONTENT_CHECKS: readonly ContentCheck[] = [
       return Object.keys(sounds.rooms)
         .filter((id) => !known.has(id))
         .map((id) => `ship/sounds.yaml: rooms: there is no room "${id}" in the deck plans`);
+    },
+  },
+  {
+    name: 'symbols',
+    files: 'ship/symbols.yaml',
+    run(data) {
+      const ship = shipFrom(data);
+      const symbols = data.get('ship/symbols.yaml') as Symbols | undefined;
+      if (!ship || !symbols) return ['ship/ship.yaml and ship/symbols.yaml are both needed'];
+      return checkSymbols(symbols, ship).map((problem) => `ship/symbols.yaml: ${problem}`);
     },
   },
   {

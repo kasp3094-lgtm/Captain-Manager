@@ -78,13 +78,15 @@ const TURN = 260;
 const SEAT = 0.95;
 const BUNK = 1.6;
 /** On stairs people go slower. */
-const STAIRS = 0.62;
+const STAIRS = 0.42;
 /** How much faster someone an event needs comes while they are out of sight. */
 const CALLED = 3;
 /** How long someone waits for the captain to move before they walk round them. */
 const PATIENCE = 1.2;
 /** At most this many people plan a walk per update; the rest wait for the next. */
 const PLANS = 2;
+/** People keep this far behind whoever walks in front of them, in metres. */
+const FOLLOW = 0.95;
 /** People open doors this far ahead of them, in metres. */
 const AHEAD = 1.25;
 
@@ -134,6 +136,8 @@ class Walker implements CrewView {
 
   constructor(
     readonly member: CrewMember,
+    /** Their place among everyone aboard. */
+    readonly number: number,
     readonly pace: number,
     /** How far they stray from the usual line in a passage. */
     readonly lane: number,
@@ -213,10 +217,10 @@ export class CrewLife {
     private readonly onDoor: (gate: Gate) => void = () => {},
   ) {
     this.spots = new Spots(map, routes, routine);
-    this.walkers = members.map((member) => {
+    this.walkers = members.map((member, i) => {
       const rng = Rng.fromSeed((hash(member.id) ^ seed) | 0);
       const pace = tuning.walkSpeed * (0.88 + rng.next() * 0.24);
-      return new Walker(member, pace, rng.next() * 2 - 1, rng, routine);
+      return new Walker(member, i, pace, rng.next() * 2 - 1, rng, routine);
     });
     this.byId = new Map(this.walkers.map((walker) => [walker.member.id, walker]));
     this.people = this.walkers;
@@ -625,7 +629,8 @@ export class CrewLife {
     let far = points[walker.next]!;
     const steep = Math.abs(far[2] - walker.z) > 0.3;
     const called = walker.override !== null && !this.seen(walker.member.id);
-    const goal = walker.pace * (steep ? STAIRS : 1) * (called ? CALLED : 1);
+    const pace = walker.pace * (steep ? STAIRS : 1);
+    const goal = called ? pace * CALLED : Math.min(pace, this.behind(walker));
     walker.speed += (goal - walker.speed) * (1 - Math.exp(-5 * seconds));
     let left = walker.speed * seconds;
     let [x, y] = walker.onLine;
@@ -665,6 +670,27 @@ export class CrewLife {
     walker.deck = this.map.deckAt(z);
     this.openDoors(walker);
     if (walker.next >= points.length) this.arrive(walker);
+  }
+
+  /** How fast someone can go without walking into whoever goes the same way in front of them. */
+  private behind(walker: Walker): number {
+    const a = (walker.yaw * Math.PI) / 180;
+    const [fx, fy] = [Math.sin(a), -Math.cos(a)];
+    let most = Infinity;
+    for (const other of this.walkers) {
+      if (other === walker || other.space !== walker.space || other.pose !== 'walk') continue;
+      const dx = other.x - walker.x;
+      const dy = other.y - walker.y;
+      const gap = Math.hypot(dx, dy);
+      if (gap > FOLLOW * 1.6 || Math.abs(other.z - walker.z) > 1.2) continue;
+      const b = (other.yaw * Math.PI) / 180;
+      const same = Math.sin(b) * fx - Math.cos(b) * fy > 0.5;
+      // Side by side is fine; two in the same place: the one with the smaller number goes first.
+      const ahead = dx * fx + dy * fy;
+      const first = gap > 0.12 ? ahead > gap * 0.7 : other.number < walker.number;
+      if (same && first) most = Math.min(most, other.speed * Math.max(0, gap / FOLLOW));
+    }
+    return most;
   }
 
   /** How far to the right (or left, if below 0) someone steps to get past whoever is in front. */
