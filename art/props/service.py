@@ -310,7 +310,10 @@ def mug_rack(n=10, seed=1, w=0.8):
 def serving_counter(w=3.0, d=0.8, seed=1):
     """Hot counter: food in wells under heat lamps, a sneeze guard, a tray rail in front."""
     g = rng(seed)
-    m = slab(-w / 2, -d / 2 + 0.05, 0.12, w / 2, d / 2, 0.88, 0.006).mat('steel', STEEL)
+    m = slab(-w / 2, -d / 2 + 0.05, 0.12, w / 2, d / 2, 0.80, 0.006).mat('steel', STEEL)
+    m += slab(-w / 2 + 0.01, -d / 2 + 0.055, 0.79, w / 2 - 0.01, -d / 2 + 0.07, 0.89, 0.002).mat('steel', STEEL) + slab(-w / 2 + 0.01, d / 2 - 0.02, 0.79, w / 2 - 0.01, d / 2 - 0.005, 0.89, 0.002).mat('steel', STEEL)
+    for s in (-1, 1):
+        m += slab(s * (w / 2 - 0.0125) - 0.0075, -d / 2 + 0.055, 0.79, s * (w / 2 - 0.0125) + 0.0075, d / 2 - 0.005, 0.89, 0.002).mat('steel', STEEL)
     m += slab(-w / 2 + 0.03, -d / 2 + 0.10, 0, w / 2 - 0.03, d / 2 - 0.05, 0.12, 0).mat('steel_dark')
     k = max(2, round(w / 0.9))
     for i in range(k):
@@ -325,12 +328,12 @@ def serving_counter(w=3.0, d=0.8, seed=1):
         gw = w / n - 0.09
 
         def f(u, v, g=rng(seed * 31 + i)):
-            z = 0.850 + 0.02 * np.sin(u * 9 + i) * np.sin(v * 7 + i * 2) + 0.012 * np.sin(u * 31 + v * 27)
+            z = 0.868 + 0.02 * np.sin(u * 9 + i) * np.sin(v * 7 + i * 2) + 0.012 * np.sin(u * 31 + v * 27)
             return x + (u - 0.5) * gw, 0.05 + (v - 0.5) * 0.39, z
 
         m += grid(f, 9, 9, both=False).mat('leather', a)
         for _ in range(12):
-            m += box(0.03, 0.022, 0.018, 0.007).rz(g.uniform(0, 180)).rx(g.uniform(-20, 20)).at(x + g.uniform(-0.4, 0.4) * gw, 0.05 + g.uniform(-0.15, 0.15), 0.862).mat('leather', b)
+            m += box(0.03, 0.022, 0.018, 0.007).rz(g.uniform(0, 180)).rx(g.uniform(-20, 20)).at(x + g.uniform(-0.4, 0.4) * gw, 0.05 + g.uniform(-0.15, 0.15), 0.882).mat('leather', b)
         if g.random() < 0.7:
             m += pipe([(x + 0.02, 0.0, 0.875), (x + 0.10, 0.18, 1.02)], 0.005, 0, 6).mat('steel')
     # Tray rail.
@@ -415,7 +418,7 @@ def washer(tint='#dfe3e2', seed=1, dryer=0, stacked=0):
     g = rng(seed)
     for lv in range(1 + int(stacked)):
         z = lv * 0.93
-        m += slab(-0.33, -0.33, z + 0.03, 0.33, 0.35, z + 0.92, 0.012).mat('paint_worn', tint).worn(0.5)
+        m += slab(-0.33, -0.33, z + 0.03, 0.33, 0.35, z + 0.92, 0.012).mat('paint', tint).worn(0.3)
         m += slab(-0.31, -0.30, z, 0.31, 0.33, z + 0.03, 0).mat('steel_dark')
         m += torus(0.205, 0.026, 28, 8).rx(90).at(0, -0.335, z + 0.44).mat('steel')
         load = heap(0.30, 0.22, 0.10, seed + lv, ['#5d6b52', '#39434d', '#d8d4c8'][int(g.integers(3))]).rx(35).at(0, -0.285, z + 0.35)

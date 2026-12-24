@@ -161,11 +161,12 @@ def paint(seed=1):
 def paint_worn(seed=20):
     col, mask, h, r, m = paint(seed)
     big = noise(seed + 9, 3, 90, 1.1) + 0.55 * noise(seed + 10, 60, 400, 0.6)
-    chips = ss(2.25, 2.4, big)
-    rim = ss(1.95, 2.25, big) * (1 - chips)
-    scr = lines(seed + 11, 60, (40, 420), 1.6, 0.04)
-    bare = np.clip(chips + ss(0.45, 0.8, scr), 0, 1)
-    steel = flat('#7e8082') * (1 + 0.08 * noise(seed + 12, 40, 400, 0.4))[..., None]
+    chips = ss(2.55, 2.7, big)
+    rim = ss(2.2, 2.55, big) * (1 - chips)
+    # A few short scratches: long curved ones read as veins in marble on dark paint.
+    scr = lines(seed + 11, 16, (16, 110), 1.2, 0.01)
+    bare = np.clip(chips + ss(0.45, 0.8, scr) * 0.7, 0, 1)
+    steel = flat('#77797b') * (1 + 0.08 * noise(seed + 12, 40, 400, 0.4))[..., None]
     grime = ss(0.2, 2.4, noise(seed + 13, 2, 30, 1.6))
     col = mix(col, col * np.array([0.72, 0.70, 0.66]), grime * 0.55)
     col = mix(col, col * 0.7, rim * 0.6)

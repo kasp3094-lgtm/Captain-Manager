@@ -220,6 +220,45 @@ class Mesh:
         self.t = inv2.reshape(-1, 3)
         return self
 
+    def split(self, limit=0.75) -> 'Mesh':
+        """Cuts edges longer than `limit` in half until none are left, so that light stored at the
+        corners can change along a long pipe or panel. Things that glow are left alone."""
+        for _ in range(8):
+            t = self.t
+            if not len(t):
+                break
+            lit = self.g[t[:, 0], 0] == 0
+            e = np.stack([np.linalg.norm(self.p[t[:, i]] - self.p[t[:, (i + 1) % 3]], axis=1) > limit for i in range(3)], 1) & lit[:, None]
+            if not e.any():
+                break
+            pairs = np.sort(np.stack([t, np.roll(t, -1, 1)], 2)[e], axis=1)
+            uniq, idx = np.unique(pairs, axis=0, return_inverse=True)
+            k = len(self.p)
+            a, b = uniq[:, 0], uniq[:, 1]
+            n = self.n[a] + self.n[b]
+            n = np.where(np.linalg.norm(n, axis=1, keepdims=True) > 1e-6, _unit(n), self.n[a])
+            mid = np.full(e.shape, -1)
+            mid[e] = k + idx.reshape(-1)
+            self.p = np.concatenate([self.p, (self.p[a] + self.p[b]) / 2])
+            self.n = np.concatenate([self.n, n])
+            self.uv = np.concatenate([self.uv, (self.uv[a] + self.uv[b]) / 2])
+            self.e = np.concatenate([self.e, (self.e[a] + self.e[b]) / 2])
+            for f in ('m', 'c', 'g'):
+                v = getattr(self, f)
+                setattr(self, f, np.concatenate([v, v[a]]))
+            out = [t[~e.any(1)]]
+            cnt = e.sum(1)
+            for i in range(3):
+                j, l = (i + 1) % 3, (i + 2) % 3
+                q = (cnt == 1) & e[:, i]
+                out += [np.stack([t[q, i], mid[q, i], t[q, l]], 1), np.stack([mid[q, i], t[q, j], t[q, l]], 1)]
+                q = (cnt == 2) & ~e[:, i]  # the two edges that meet at corner l are cut
+                out += [np.stack([t[q, l], mid[q, l], mid[q, j]], 1), np.stack([mid[q, l], t[q, i], t[q, j]], 1), np.stack([mid[q, l], t[q, j], mid[q, j]], 1)]
+            q = cnt == 3
+            out += [np.stack([t[q, 0], mid[q, 0], mid[q, 2]], 1), np.stack([mid[q, 0], t[q, 1], mid[q, 1]], 1), np.stack([mid[q, 2], mid[q, 1], t[q, 2]], 1), np.stack([mid[q, 0], mid[q, 1], mid[q, 2]], 1)]
+            self.t = np.concatenate(out)
+        return self
+
     # ---- Measuring
 
     @property
@@ -336,9 +375,19 @@ def slab(x0, y0, z0, x1, y1, z1, r=0.006, seg=1) -> Mesh:
 # ---- Turned and swept shapes ------------------------------------------------------------------
 
 
+def _steps(points, limit=0.5) -> np.ndarray:
+    """Puts extra points along straight runs longer than `limit`, so light can change along them."""
+    p = np.array(points, F)
+    out = [p[:1]]
+    for a, b in zip(p[:-1], p[1:]):
+        n = max(1, int(math.ceil(np.linalg.norm(b - a) / limit - 0.05)))
+        out.append(a + (b - a) * (np.arange(1, n + 1) / n)[:, None])
+    return np.concatenate(out)
+
+
 def lathe(profile, seg: int = 24, angle=35.0, arc=360.0) -> Mesh:
     """Turns a profile [(radius, height), …] (bottom to top along the outside) round the Z axis."""
-    pr = np.array(profile, F)
+    pr = _steps(profile)
     closed = abs(arc) >= 359.9
     k = seg if closed else seg + 1
     th = np.radians(arc) * np.arange(seg + 1) / seg
@@ -433,7 +482,7 @@ def rounded(points, radius: float, step=5) -> np.ndarray:
 
 def sweep(path, profile, closed_profile=True, caps=True, up=None, angle=40.0) -> Mesh:
     """Drags a 2D profile [(side, up), …] along a path."""
-    path = np.array(path, F)
+    path = _steps(path)
     pr = np.array(profile, F)
     _, sides, ups = _frames(path, up)
     # Mitre: widen the profile where the path turns.

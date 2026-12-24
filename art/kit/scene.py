@@ -79,6 +79,7 @@ def build_prop(name: str, **kw) -> Prop:
     if p.lit == 'atlas':
         unwrap(p)
     else:
+        p.mesh = p.mesh.copy().split()
         corner_tiles(p)
     _built[key] = p
     return p
@@ -220,6 +221,7 @@ class Room:
         if lit == 'atlas':
             unwrap(p)
         else:
+            p.mesh.split()
             corner_tiles(p)
         e = np.eye(4)
         e[:3, 3] = c
