@@ -8,6 +8,7 @@
  */
 import type {
   Billet,
+  Character,
   CrewContent,
   Department,
   Group,
@@ -32,6 +33,9 @@ export interface Look {
   readonly style: HairStyle;
   readonly height: number;
   readonly build: number;
+  /** The shape of their body: -1 a woman's, 1 a man's, or anything between. */
+  readonly frame: number;
+  readonly age: number;
   readonly beard: boolean;
   readonly wear: Wear | null;
 }
@@ -144,7 +148,7 @@ export function buildRoster(content: CrewContent, ship: Ship): Roster {
         family,
         rank: character.rank,
         named: true,
-        look: { ...base, ...character.look, wear: character.look?.wear ?? base.wear },
+        look: namedLook(base, character.look),
         pinned: character.berth ?? null,
       });
     }
@@ -166,6 +170,14 @@ export function buildRoster(content: CrewContent, ship: Ship): Roster {
   problems.push(...checkPlaces(content, rooms));
   assignBerths(members, content, rooms, problems);
   return { members, problems };
+}
+
+/** What characters.yaml says about someone, over a look that is otherwise drawn at random. */
+function namedLook(base: Look, given: Character['look']): Look {
+  if (!given) return base;
+  const { figure, ...rest } = given;
+  const frame = figure ? FIGURES[figure] : base.frame;
+  return { ...base, beard: false, ...rest, frame, wear: given.wear ?? base.wear };
 }
 
 interface MutableMember extends CrewMember {
@@ -341,25 +353,63 @@ const HAIR: readonly [HairColour, number][] = [
   ['blonde', 0.13],
   ['grey', 0.07],
 ];
-const STYLES: readonly [HairStyle, number][] = [
-  ['short', 0.3],
-  ['buzz', 0.18],
-  ['bun', 0.13],
-  ['ponytail', 0.1],
-  ['long', 0.07],
-  ['curly', 0.13],
-  ['bald', 0.09],
-];
+/** Hair styles for women's, in-between and men's figures. */
+const STYLES: Record<'woman' | 'between' | 'man', readonly [HairStyle, number][]> = {
+  woman: [
+    ['bun', 0.36],
+    ['ponytail', 0.24],
+    ['short', 0.12],
+    ['curly', 0.12],
+    ['long', 0.12],
+    ['buzz', 0.04],
+  ],
+  between: [
+    ['short', 0.5],
+    ['bun', 0.2],
+    ['buzz', 0.15],
+    ['curly', 0.15],
+  ],
+  man: [
+    ['short', 0.6],
+    ['buzz', 0.24],
+    ['curly', 0.1],
+    ['bald', 0.06],
+  ],
+};
+const AGES: Record<Group, readonly [number, number]> = {
+  officer: [25, 46],
+  chief: [36, 57],
+  'petty-officer': [24, 41],
+  junior: [18, 29],
+  marine: [20, 37],
+};
+const FIGURES = { woman: -0.88, between: 0, man: 0.88 } as const;
 
 function randomLook(rng: Rng, billet: Billet): Look {
-  const style = weighted(rng, STYLES);
+  const figure = weighted(rng, [
+    ['woman', 0.45],
+    ['between', 0.06],
+    ['man', 0.49],
+  ] as const);
+  const [from, to] = AGES[billet.group];
+  const age = rng.int(from, to);
+  const skin = rng.int(0, 5);
+  let style = weighted(rng, STYLES[figure]);
+  if (style === 'bald' && age < 34) style = 'buzz';
+  let hair = weighted(rng, HAIR);
+  if (skin >= 3 && hair !== 'dark-brown' && hair !== 'grey') hair = 'black';
+  if (skin === 2 && (hair === 'blonde' || hair === 'auburn')) hair = 'dark-brown';
+  if (hair === 'grey' && age < 45) hair = 'brown';
+  const beards = style === 'short' || style === 'buzz' || style === 'bald';
   return {
-    skin: rng.int(0, 5),
-    hair: weighted(rng, HAIR),
+    skin,
+    hair,
     style,
-    height: 0.92 + rng.next() * 0.16,
+    height: 0.95 + rng.next() * 0.1,
     build: 0.9 + rng.next() * 0.25,
-    beard: (style === 'short' || style === 'buzz' || style === 'bald') && rng.chance(0.22),
+    frame: FIGURES[figure] + (rng.next() - 0.5) * 0.24,
+    age,
+    beard: beards && figure === 'man' && rng.chance(0.26),
     wear: billet.wear ?? null,
   };
 }

@@ -1,0 +1,95 @@
+/**
+ * The light in the air of a room, for lighting people and anything else that moves: probes baked
+ * on a grid (art/kit/bake.py), each saying how much light of each colour comes from every side,
+ * by day and by night.
+ */
+import type { Pack } from './pack';
+
+export interface ProbeHead {
+  /** How many probes along the ship, across it, and in height. */
+  readonly n: readonly [number, number, number];
+  /** Heights above the deck. */
+  readonly z: readonly number[];
+  readonly inset: number;
+  readonly sh: number;
+}
+
+/** Numbers per lookup: an even part and three slopes, three colours each. */
+export const AIR = 12;
+
+export class Air {
+  private readonly data: Float32Array;
+
+  constructor(
+    pack: Pack<{ readonly probes: ProbeHead }>,
+    private readonly box: readonly [number, number, number, number, number, number],
+  ) {
+    this.probes = pack.head.probes;
+    const half = new Uint16Array(pack.array(this.probes.sh).buffer);
+    this.data = Float32Array.from(half, fromHalf);
+  }
+
+  private readonly probes: ProbeHead;
+
+  /**
+   * Light at a place on the plan (x from the bow, y across), one height layer of the grid:
+   * `day` and `night` say how much of each set of lamps is on. Adds `weight` times it to `out`.
+   */
+  at(
+    x: number,
+    y: number,
+    layer: number,
+    day: number,
+    night: number,
+    out: Float32Array,
+    start = 0,
+    weight = 1,
+  ): void {
+    const { n, inset } = this.probes;
+    const [nx, ny, nz] = n;
+    const [x0, y0, , x1, y1] = this.box;
+    const u = clamp((x - x0 - inset) / Math.max(0.01, x1 - x0 - 2 * inset), 0, 1) * (nx - 1);
+    const v = clamp((y - y0 - inset) / Math.max(0.01, y1 - y0 - 2 * inset), 0, 1) * (ny - 1);
+    const i = Math.min(nx - 2, Math.floor(u));
+    const j = Math.min(ny - 2, Math.floor(v));
+    const fu = u - i;
+    const fv = v - j;
+    const base = Math.min(nz - 1, layer) * ny * nx;
+    for (let q = 0; q < 4; q++) {
+      const w = (q & 1 ? fu : 1 - fu) * (q & 2 ? fv : 1 - fv) * weight;
+      if (w === 0) continue;
+      const o = (base + (j + (q >> 1)) * nx + i + (q & 1)) * AIR * 2;
+      for (let k = 0; k < AIR; k++)
+        out[start + k]! += w * (this.data[o + k]! * day + this.data[o + AIR + k]! * night);
+    }
+  }
+
+  /** Light at a height above the deck, between two layers of the grid. */
+  between(
+    x: number,
+    y: number,
+    height: number,
+    day: number,
+    night: number,
+    out: Float32Array,
+    start = 0,
+    weight = 1,
+  ): void {
+    const { z } = this.probes;
+    let k = 0;
+    while (k < z.length - 2 && height > z[k + 1]!) k++;
+    const t = clamp((height - z[k]!) / (z[k + 1]! - z[k]!), 0, 1);
+    if (t < 1) this.at(x, y, k, day, night, out, start, weight * (1 - t));
+    if (t > 0) this.at(x, y, k + 1, day, night, out, start, weight * t);
+  }
+}
+
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+
+function fromHalf(h: number): number {
+  const s = h & 0x8000 ? -1 : 1;
+  const e = (h >> 10) & 31;
+  const m = h & 1023;
+  if (e === 0) return s * 2 ** -14 * (m / 1024);
+  return s * 2 ** (e - 15) * (1 + m / 1024);
+}

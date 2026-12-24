@@ -5,7 +5,7 @@
  * Pure functions on the data from content/ship/ (types in src/content/ship.ts). No 3D and no
  * browser code, so the game, the map, the tests and the content validator all share it.
  */
-import type { Deck, Poi, Point, Rect, Room, Shaft, Ship } from '../content/ship';
+import type { Deck, Door, Poi, Point, Rect, Room, Shaft, Ship } from '../content/ship';
 
 /** The design calls for at least this many racks aboard (Act 1 spec §3.1). */
 export const MIN_RACKS = 50;
@@ -223,7 +223,7 @@ function unreachableRooms(ship: Ship): string[] {
  * `undefined` when the point isn't on the edge (or is too near a corner), `null` when nothing is
  * on the other side.
  */
-function roomBeyond(deck: Deck, rect: Rect, point: Point, self?: Room): Room | null | undefined {
+function roomBeyond(deck: Deck, rect: Rect, point: Point | Door, self?: Room): Room | null | undefined {
   const normal = outwardNormal(rect, point);
   if (!normal) return undefined;
   const x = point[0] + normal[0] * STEP_THROUGH;
@@ -235,7 +235,7 @@ function roomBeyond(deck: Deck, rect: Rect, point: Point, self?: Room): Room | n
 }
 
 /** The way out of a rectangle through a point on its edge, or null if the point isn't on an edge. */
-function outwardNormal([x, y, width, depth]: Rect, [px, py]: Point): Point | null {
+function outwardNormal([x, y, width, depth]: Rect, [px, py]: Point | Door): Point | null {
   const alongTop =
     px >= x + CORNER_CLEARANCE - EPSILON && px <= x + width - CORNER_CLEARANCE + EPSILON;
   const alongSide =

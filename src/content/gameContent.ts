@@ -8,6 +8,7 @@ import billetsData from '../../content/crew/billets.yaml';
 import charactersData from '../../content/crew/characters.yaml';
 import namesData from '../../content/crew/names.yaml';
 import routineData from '../../content/crew/routine.yaml';
+import uniformsData from '../../content/crew/uniforms.yaml';
 import shipData from '../../content/ship/ship.yaml';
 import { readDialog, type DialogEntry } from '../sim/dialog';
 import type { GameEvent } from '../sim/events';
@@ -17,6 +18,7 @@ import {
   CharactersSchema,
   NamesSchema,
   RoutineSchema,
+  UniformsSchema,
   type CrewContent,
 } from './crew';
 import { DialogFileSchema } from './dialog';
@@ -56,6 +58,7 @@ export const crew: CrewContent = {
   characters: CharactersSchema.parse(charactersData),
   names: NamesSchema.parse(namesData),
   routine: RoutineSchema.parse(routineData),
+  uniforms: UniformsSchema.parse(uniformsData),
 };
 
 /**

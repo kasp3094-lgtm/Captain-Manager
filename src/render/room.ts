@@ -12,7 +12,8 @@ import {
   type RawShaderMaterial,
   type Texture,
 } from 'three';
-import { loadData, type PassName, type PropLibrary } from './assets';
+import { Air, type ProbeHead } from './air';
+import { loadData, type PassName, type PropInfo, type PropLibrary } from './assets';
 import { Pack, STRIDE, type MeshRef } from './pack';
 import type { ShipMaterials } from './shipMaterial';
 
@@ -33,7 +34,13 @@ export interface RoomHead {
   readonly scale: number;
   readonly parts: Partial<Record<PassName, MeshRef>>;
   readonly props: readonly PlacedProp[];
-  readonly light: { readonly size: readonly [number, number]; readonly top: readonly [number, number] };
+  /** Props only this room has; the others are in the shared library. */
+  readonly lib: Readonly<Record<string, PropInfo>>;
+  readonly probes: ProbeHead;
+  readonly light: {
+    readonly size: readonly [number, number];
+    readonly top: readonly [number, number];
+  };
   readonly box: readonly [number, number, number, number, number, number];
   /** How far the eye opens in this room, by day and by night (1 = an evenly lit room). */
   readonly exposure: readonly [number, number];
@@ -71,14 +78,31 @@ class Batch {
   }
 
   /** Copies a prop in, moved to its place in the room. */
-  place(corners: Uint8Array, index: Uint32Array, scale: number, prop: PlacedProp, head: RoomHead): void {
+  place(
+    corners: Uint8Array,
+    index: Uint32Array,
+    scale: number,
+    prop: PlacedProp,
+    head: RoomHead,
+  ): void {
     const count = corners.length / STRIDE;
     const at = this.nv * STRIDE;
     this.corners.set(corners, at);
     const from = new DataView(corners.buffer, corners.byteOffset, corners.byteLength);
     const to = new DataView(this.corners.buffer, at);
     const [a, b, c, tx, d, e, f, ty, g, h, i, tz] = prop.m as [
-      number, number, number, number, number, number, number, number, number, number, number, number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
     ];
     const k = scale / head.scale;
     const [cx, cy, cz] = head.centre;
@@ -168,12 +192,16 @@ export class RoomView {
   readonly group = new Group();
   readonly materials: RawShaderMaterial[] = [];
   triangles = 0;
+  /** The light in the air, for people. */
+  readonly air: Air;
 
   private constructor(
     readonly head: RoomHead,
-    readonly pack: Pack<RoomHead>,
+    pack: Pack<RoomHead>,
     private readonly maps: readonly Texture[],
-  ) {}
+  ) {
+    this.air = new Air(pack, head.box);
+  }
 
   static async load(
     base: string,
@@ -192,19 +220,20 @@ export class RoomView {
     const head = pack.head;
     const room = new RoomView(head, pack, [day, night, direction, mirror]);
     const library = new Map<MeshRef, { corners: Uint8Array; index: Uint32Array }>();
-    const take = (ref: MeshRef) => {
+    const find = (name: string) => head.lib[name] ?? props.head.props[name];
+    const take = (name: string, ref: MeshRef) => {
       let mesh = library.get(ref);
-      if (!mesh) library.set(ref, (mesh = props.mesh(ref)));
+      if (!mesh) library.set(ref, (mesh = (name in head.lib ? pack : props).mesh(ref)));
       return mesh;
     };
     for (const pass of PASSES) {
       const own = head.parts[pass];
-      const here = head.props.filter((placed) => props.head.props[placed.p]?.parts[pass]);
+      const here = head.props.filter((placed) => find(placed.p)?.parts[pass]);
       if (!own && here.length === 0) continue;
       let nv = own?.nv ?? 0;
       let ni = own?.ni ?? 0;
       for (const placed of here) {
-        const ref = props.head.props[placed.p]!.parts[pass]!;
+        const ref = find(placed.p)!.parts[pass]!;
         nv += ref.nv;
         ni += ref.ni;
       }
@@ -214,8 +243,8 @@ export class RoomView {
         batch.add(corners, index);
       }
       for (const placed of here) {
-        const info = props.head.props[placed.p]!;
-        const { corners, index } = take(info.parts[pass]!);
+        const info = find(placed.p)!;
+        const { corners, index } = take(placed.p, info.parts[pass]!);
         batch.place(corners, index, info.scale, placed, head);
       }
       const material = materials.make(pass);
@@ -227,7 +256,12 @@ export class RoomView {
       u['uLightSize']!.value.set(1 / head.light.size[0], 1 / head.light.size[1]);
       const image = mirror.image as ImageBitmap;
       u['uRefl']!.value = mirror;
-      u['uReflInfo']!.value.set(head.reflect.res, head.reflect.levels, 1 / image.width, 1 / image.height);
+      u['uReflInfo']!.value.set(
+        head.reflect.res,
+        head.reflect.levels,
+        1 / image.width,
+        1 / image.height,
+      );
       u['uReflTop']!.value = head.reflect.top;
       u['uReflCount']!.value = head.reflect.at.length;
       head.reflect.at.forEach((p, i) => (u['uReflAt']!.value as Vector3[])[i]?.set(...p));

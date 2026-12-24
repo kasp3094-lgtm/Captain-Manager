@@ -1,0 +1,111 @@
+# What the crew wear (design doc §8: a working warship, not a parade). Two lists:
+#
+#   uniforms: what each outfit is made of. A piece is a part, and after the slash whose cloth it
+#             shows (art/people/wear.py paints them): suit/coverall. Colours are '#rrggbb', or
+#             `department` for the colour of the wearer's department.
+#   wear:     who puts on what. The first rule that fits someone decides; leave a condition out
+#             if it doesn't matter. `doing`: duty, patrol, eat, leisure, exercise, wash or sleep.
+#             Several uniforms: everyone has their own favourite of them.
+#
+# Something extra from billets.yaml or characters.yaml (`wear: glasses`) goes on top.
+
+departments:
+  command: '#b48a3e'
+  operations: '#3f6f9c'
+  weapons: '#98463a'
+  engineering: '#b8702f'
+  supply: '#66804e'
+  medical: '#3f8d88'
+  marines: '#5c6148'
+
+uniforms:
+  coverall:
+    pieces: [suit/coverall, stand-collar/coverall, boots]
+    colours: { main: '#46586b', second: department, trim: department, boots: '#231e1b' }
+  engineer:
+    pieces: [suit/coverall, stand-collar/coverall, boots]
+    colours: { main: '#7d6a50', second: department, trim: department, boots: '#2b231d' }
+  working:
+    pieces: [suit-long/shirt, shirt-collar/shirt, belt, shoes]
+    split: true
+    colours:
+      {
+        main: '#93a7b8',
+        legs: '#2b3646',
+        second: '#7f94a6',
+        trim: department,
+        boots: '#1d1a19',
+        white: '#23211f',
+      }
+  sweater:
+    pieces: [jacket/sweater, trousers-tucked/shirt, jacket-rib/sweater, boots]
+    colours:
+      { main: '#2f3d4f', legs: '#2b3646', second: '#26313f', trim: department, boots: '#231e1b' }
+  tunic:
+    pieces: [jacket/tunic, trousers/tunic, jacket-collar/tunic, boards, shoes]
+    colours:
+      {
+        main: '#2a3850',
+        legs: '#232d3f',
+        trim: department,
+        boots: '#171516',
+        white: '#1b1a1a',
+        dark: '#1a2130',
+      }
+  chief:
+    pieces: [jacket/tunic, trousers/tunic, jacket-collar/tunic, boards, shoes]
+    colours:
+      {
+        main: '#75684f',
+        legs: '#4e4636',
+        trim: department,
+        boots: '#2a211b',
+        white: '#241f1b',
+        dark: '#40392c',
+      }
+  fatigues:
+    pieces: [suit/fatigues, stand-collar/fatigues, belt, boots]
+    colours: { main: '#74735a', second: '#555a45', trim: '#353a2f', boots: '#2a2520' }
+  galley:
+    pieces: [jacket/whites, trousers/whites, jacket-collar/whites, apron, galley-cap, shoes]
+    colours:
+      { main: '#e8e3d8', legs: '#d5d0c5', second: '#4a525c', white: '#ece8df', boots: '#26231f' }
+  scrubs:
+    pieces: [tee/scrubs, trousers/scrubs, arms, shoes]
+    colours:
+      { main: '#3f8d88', legs: '#3f8d88', trim: '#2c6864', second: '#2c6864', boots: '#dcd8cf' }
+  coat:
+    pieces: [jacket/shirt, trousers/scrubs, coat-collar/shirt, shoes]
+    colours:
+      { main: '#e6e3dc', legs: '#2f5f60', second: '#e6e3dc', trim: '#3f8d88', boots: '#2b2725' }
+  off-duty:
+    pieces: [tee/tee, trousers/scrubs, rib-collar/tee, arms, shoes]
+    colours:
+      { main: '#8b9499', legs: '#39424e', second: '#7b8489', trim: department, boots: '#8c867a' }
+  off-duty-dark:
+    pieces: [tee/tee, trousers/shirt, rib-collar/tee, arms, shoes]
+    colours:
+      { main: '#3d4854', legs: '#6b6455', second: '#36414d', trim: department, boots: '#3a3a3d' }
+  gym:
+    pieces: [tee/tee, shorts/tee, rib-collar/tee, arms, shins, shoes]
+    colours:
+      { main: '#a3a8a6', legs: '#2f3947', second: '#8f9593', trim: department, boots: '#c9c4b8' }
+
+wear:
+  - { doing: [exercise], put-on: [gym] }
+  - { doing: [sleep], put-on: [gym] }
+  - {
+      doing: [leisure, wash],
+      groups: [petty-officer, junior, marine],
+      put-on: [off-duty, off-duty-dark, off-duty],
+    }
+  - { billets: [cook, mess-cook], put-on: [galley] }
+  - { billets: [surgeon], put-on: [coat] }
+  - { departments: [medical], put-on: [scrubs] }
+  - { departments: [marines], put-on: [fatigues] }
+  - { groups: [officer], put-on: [tunic] }
+  - { groups: [chief], departments: [engineering], put-on: [engineer] }
+  - { groups: [chief], put-on: [chief] }
+  - { departments: [engineering], put-on: [engineer, engineer, coverall] }
+  - { departments: [weapons, supply], put-on: [coverall, coverall, sweater] }
+  - { put-on: [working, working, sweater] }

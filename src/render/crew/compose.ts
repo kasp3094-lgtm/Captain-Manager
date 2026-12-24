@@ -1,0 +1,268 @@
+/**
+ * Puts a person together: takes the parts they wear, blends them to their body and face, colours
+ * them, and packs everything into two meshes (solid things and hair) that share their corners.
+ * Faces can be blended again every frame, for blinking and talking.
+ */
+import { BufferAttribute, BufferGeometry } from 'three';
+import { MATERIAL, UNIT, type CrewParts, type Move, type PartData, type Slot } from './parts';
+
+/** sRGB, 0 to 255. */
+export type Colour = readonly [number, number, number];
+
+export interface Piece {
+  readonly part: string;
+  /** Which outfit's sheet its cloth shows. */
+  readonly sheet?: string;
+  /** Shirt and trousers in one: takes the colour of the legs below the belt. */
+  readonly split?: boolean;
+}
+
+export interface Recipe {
+  /** How much of every body and face shape. */
+  readonly shapes: Readonly<Record<string, number>>;
+  readonly pieces: readonly Piece[];
+  readonly tint: Readonly<Record<Slot, Colour>>;
+}
+
+/** Parts that move when the face does; they come first in the buffers. */
+const FACE_PARTS = new Set(['head', 'face', 'lashes']);
+
+export const LEVELS = 3;
+/** Height of the belt on the average body. */
+const BELT = 0.972 * UNIT;
+
+export interface Body {
+  readonly solid: BufferGeometry;
+  readonly hair: BufferGeometry;
+  /** Per level of detail: where its indices start, and how many. */
+  readonly solidRanges: readonly (readonly [number, number])[];
+  readonly hairRanges: readonly (readonly [number, number])[];
+  /** Joint places at rest. */
+  readonly joints: Float32Array;
+  readonly face: Face;
+  dispose(): void;
+}
+
+export function compose(parts: CrewParts, recipe: Recipe): Body {
+  const pieces = [...recipe.pieces].sort(
+    (a, b) => Number(FACE_PARTS.has(b.part)) - Number(FACE_PARTS.has(a.part)),
+  );
+  const data = pieces.map((piece) => parts.get(piece.part));
+  const count = data.reduce((sum, part) => sum + part.count, 0);
+  const p = new Float32Array(count * 3);
+  const n = new Float32Array(count * 3);
+  const place = new Int16Array(count * 4);
+  const normal = new Int8Array(count * 4);
+  const uv = new Int16Array(count * 2);
+  const joints = new Uint8Array(count * 4);
+  const weights = new Uint8Array(count * 4);
+  const tint = new Uint8Array(count * 4);
+  const slots = parts.head.slots;
+
+  let at = 0;
+  let faceEnd = 0;
+  const starts: number[] = [];
+  pieces.forEach((piece, i) => {
+    const part = data[i]!;
+    starts.push(at);
+    for (let k = 0; k < part.count * 3; k++) {
+      p[at * 3 + k] = part.p[k]!;
+      n[at * 3 + k] = part.n[k]! / 127;
+    }
+    for (const [shape, amount] of Object.entries(recipe.shapes)) {
+      const move = part.moves.get(shape);
+      if (move && Math.abs(amount) > 1e-3) apply(p, n, at, move, amount);
+    }
+    const sheet = Math.max(0, piece.sheet ? parts.head.wear.indexOf(piece.sheet) : 0);
+    uv.set(part.uv, at * 2);
+    joints.set(part.joints, at * 4);
+    weights.set(part.weights, at * 4);
+    for (let k = 0; k < part.count; k++) {
+      const slot = slots[part.slot[k]!]!;
+      const material = part.material[k]!;
+      const colour =
+        material === MATERIAL.mouth
+          ? (MOUTH[slot] ?? MOUTH.skin)
+          : recipe.tint[piece.split && part.p[k * 3 + 1]! < BELT ? 'legs' : slot];
+      const o = (at + k) * 4;
+      tint[o] = colour[0];
+      tint[o + 1] = colour[1];
+      tint[o + 2] = colour[2];
+      tint[o + 3] = sheet;
+      place[o + 3] = part.open[k]! * 128;
+      normal[o + 3] = material;
+    }
+    at += part.count;
+    if (FACE_PARTS.has(piece.part)) faceEnd = at;
+  });
+
+  write(p, n, place, normal, 0, count);
+  const solid = new BufferGeometry();
+  const hair = new BufferGeometry();
+  const streams = {
+    position: new BufferAttribute(place, 4),
+    aNormal: new BufferAttribute(normal, 4),
+    aUv: new BufferAttribute(uv, 2),
+    aJoints: new BufferAttribute(joints, 4),
+    aWeights: new BufferAttribute(weights, 4, true),
+    aTint: new BufferAttribute(tint, 4),
+  };
+  for (const [name, stream] of Object.entries(streams)) {
+    solid.setAttribute(name, stream);
+    hair.setAttribute(name, stream);
+  }
+  const isHair = (part: PartData) => part.material[0] === MATERIAL.cards;
+  const solidRanges = index(solid, data, starts, count, (part) => !isHair(part));
+  const hairRanges = index(hair, data, starts, count, isHair);
+
+  const looks = pieces.flatMap((piece, i) =>
+    FACE_PARTS.has(piece.part) ? [{ part: data[i]!, start: starts[i]! }] : [],
+  );
+  return {
+    solid,
+    hair,
+    solidRanges,
+    hairRanges,
+    joints: jointsFor(parts, recipe.shapes),
+    face: new Face(looks, faceEnd, p, n, streams.position, streams.aNormal),
+    dispose() {
+      solid.dispose();
+      hair.dispose();
+    },
+  };
+}
+
+/** The inside of the mouth isn't the colour of the skin. */
+const MOUTH: Partial<Record<Slot, Colour>> & { skin: Colour } = {
+  skin: [96, 38, 36],
+  trim: [150, 82, 80],
+  white: [222, 214, 198],
+};
+
+/** Where a shaped body's joints are at rest. */
+export function jointsFor(
+  parts: CrewParts,
+  shapes: Readonly<Record<string, number>>,
+): Float32Array {
+  const { joints, jointMoves } = parts.head;
+  const out = Float32Array.from(joints.flat());
+  for (const [shape, moves] of Object.entries(jointMoves)) {
+    const amount = shapes[shape] ?? 0;
+    if (amount) moves.forEach((move, i) => move.forEach((v, k) => (out[i * 3 + k]! += v * amount)));
+  }
+  return out;
+}
+
+function apply(p: Float32Array, n: Float32Array, start: number, move: Move, amount: number): void {
+  const { at, count } = move;
+  const turn = amount / 64;
+  for (let k = 0; k < 3; k++) {
+    for (let i = 0; i < count; i++) {
+      const o = (start + (at ? at[i]! : i)) * 3 + k;
+      p[o]! += move.p[k * count + i]! * amount;
+      n[o]! += move.n[k * count + i]! * turn;
+    }
+  }
+}
+
+function write(
+  p: Float32Array,
+  n: Float32Array,
+  place: Int16Array,
+  normal: Int8Array,
+  from: number,
+  to: number,
+): void {
+  for (let i = from; i < to; i++) {
+    place[i * 4] = Math.round(p[i * 3]!);
+    place[i * 4 + 1] = Math.round(p[i * 3 + 1]!);
+    place[i * 4 + 2] = Math.round(p[i * 3 + 2]!);
+    const x = n[i * 3]!;
+    const y = n[i * 3 + 1]!;
+    const z = n[i * 3 + 2]!;
+    const s = 127 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    normal[i * 4] = Math.round(x * s);
+    normal[i * 4 + 1] = Math.round(y * s);
+    normal[i * 4 + 2] = Math.round(z * s);
+  }
+}
+
+function index(
+  geometry: BufferGeometry,
+  data: readonly PartData[],
+  starts: readonly number[],
+  corners: number,
+  wanted: (part: PartData) => boolean,
+): [number, number][] {
+  const ranges: [number, number][] = [];
+  const total = data.reduce(
+    (sum, part) => sum + (wanted(part) ? part.levels.reduce((s, level) => s + level.length, 0) : 0),
+    0,
+  );
+  const out = corners < 65536 ? new Uint16Array(total) : new Uint32Array(total);
+  let at = 0;
+  for (let level = 0; level < LEVELS; level++) {
+    const from = at;
+    data.forEach((part, i) => {
+      if (!wanted(part)) return;
+      const start = starts[i]!;
+      for (const k of part.levels[level]!) out[at++] = k + start;
+    });
+    ranges.push([from, at - from]);
+  }
+  geometry.setIndex(new BufferAttribute(out, 1));
+  return ranges;
+}
+
+/** The part of a body that changes with its expression. */
+export class Face {
+  private readonly p: Float32Array;
+  private readonly n: Float32Array;
+  private readonly workP: Float32Array;
+  private readonly workN: Float32Array;
+  private last = '';
+
+  constructor(
+    private readonly looks: readonly { readonly part: PartData; readonly start: number }[],
+    private readonly count: number,
+    p: Float32Array,
+    n: Float32Array,
+    private readonly place: BufferAttribute,
+    private readonly normal: BufferAttribute,
+  ) {
+    this.p = p.slice(0, count * 3);
+    this.n = n.slice(0, count * 3);
+    this.workP = new Float32Array(count * 3);
+    this.workN = new Float32Array(count * 3);
+  }
+
+  /** Shows an expression: how much of each look, 0 to 1. */
+  show(look: Readonly<Record<string, number>>): void {
+    const key = Object.entries(look)
+      .map(([k, v]) => (Math.abs(v) < 0.01 ? '' : `${k}${v.toFixed(2)}`))
+      .join('');
+    if (key === this.last) return;
+    this.last = key;
+    this.workP.set(this.p);
+    this.workN.set(this.n);
+    for (const { part, start } of this.looks) {
+      for (const [shape, amount] of Object.entries(look)) {
+        const move = part.moves.get(shape);
+        if (move && Math.abs(amount) >= 0.01) apply(this.workP, this.workN, start, move, amount);
+      }
+    }
+    write(
+      this.workP,
+      this.workN,
+      this.place.array as Int16Array,
+      this.normal.array as Int8Array,
+      0,
+      this.count,
+    );
+    for (const stream of [this.place, this.normal]) {
+      stream.clearUpdateRanges();
+      stream.addUpdateRange(0, this.count * 4);
+      stream.needsUpdate = true;
+    }
+  }
+}

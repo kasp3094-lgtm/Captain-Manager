@@ -2,15 +2,18 @@
  * Schemas and types for the ship's layout: content/ship/ship.yaml (the ship as a whole, with its
  * ladders and lift) and content/ship/deck*.yaml (one deck plan each).
  *
- * The deck plans are the single source for the ship map and the 3D ship. Positions are metres on
- * a top-down plan: x from the bow towards the stern, y from starboard to port. The rules that
- * span files (rooms inside the hull, doors that lead somewhere, every room reachable) live in
- * src/sim/ship.ts; how a room is furnished in 3D lives in src/world/ship/fits.ts.
+ * The deck plans are the single source for the ship map and the 3D ship: the art pipeline
+ * (art/rooms/) builds every room from them. Positions are metres on a top-down plan: x from the
+ * bow towards the stern, y from starboard to port. The rules that span files (rooms inside the
+ * hull, doors that lead somewhere, every room reachable) live in src/sim/ship.ts.
  */
 import { z } from 'zod';
 
 /** [x, y] in metres. */
 const PointSchema = z.tuple([z.number(), z.number()]);
+
+/** [x, y] of a door's middle, and how wide the opening is if it isn't the usual 1.1 m. */
+const DoorSchema = z.tuple([z.number(), z.number(), z.number().positive().optional()]);
 
 /** [x, y, width, depth] in metres. */
 const RectSchema = z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()]);
@@ -40,98 +43,10 @@ export const POI_KINDS = [
   'machinery',
 ] as const;
 
-/** Directions on the plan: towards the bow, towards the stern, to starboard, to port. */
-export const FACINGS = ['fwd', 'aft', 'stbd', 'port'] as const;
-
-/**
- * How a room is furnished in 3D. Each fit is a template in src/world/ship/fits.ts that fills the
- * room around its doors and its points of interest. Passages and berthing have defaults.
- */
-export const FITS = [
-  'empty',
-  'passage',
-  'berthing',
-  'stateroom',
-  'cabin',
-  'captain',
-  'bridge',
-  'operations',
-  'wardroom',
-  'briefing',
-  'equipment',
-  'head',
-  'stores',
-  'sickbay',
-  'office',
-  'mess',
-  'galley',
-  'chapel',
-  'laundry',
-  'gym',
-  'railgun',
-  'magazine',
-  'armory',
-  'brig',
-  'hangar',
-  'machinery',
-  'workshop',
-  'reactor',
-  'drive',
-  'crawlway',
-] as const;
-
-/**
- * Objects a point of interest can stand for in 3D, built where the point is (sizes and shapes
- * in src/world/ship/fits.ts and props.ts). A point without one marks something its room's fit
- * builds anyway, such as the racks in a berthing.
- */
-export const PROPS = [
-  'airlock',
-  'bunk',
-  'capacitor-bank',
-  'card-table',
-  'coffee-machine',
-  'command-chair',
-  'console',
-  'console-bank',
-  'console-pair',
-  'cutter',
-  'damage-board',
-  'dc-locker',
-  'desk',
-  'dining-table',
-  'equipment-racks',
-  'gym-machines',
-  'helm',
-  'holotable',
-  'jump-core',
-  'launch-cells',
-  'lathe',
-  'life-support',
-  'main-drive',
-  'medical-beds',
-  'memorial',
-  'noticeboard',
-  'operating-table',
-  'pumps',
-  'railgun',
-  'range',
-  'reactor',
-  'switchboards',
-  'wall-screen',
-  'washers',
-  'water-reclaimer',
-  'weapon-racks',
-] as const;
-
 const PoiSchema = z.strictObject({
   name: z.string().min(1),
   kind: z.enum(POI_KINDS),
   at: PointSchema,
-  /** What to build here in 3D. Within 0.8 m of a wall it stands with its back to that wall. */
-  prop: z.enum(PROPS).optional(),
-  /** Which way the prop's front faces. Defaults to away from the nearest wall. */
-  facing: z.enum(FACINGS).optional(),
 });
 
 const RoomSchema = z.strictObject({
@@ -142,11 +57,19 @@ const RoomSchema = z.strictObject({
   /** Naval compartment number, deck-frame-position-use, e.g. 2-30-2-L. */
   code: z.string().regex(/^\d-\d+-\d+-[A-Z]$/, 'expected deck-frame-position-use, e.g. 2-30-2-L'),
   type: z.enum(ROOM_TYPES),
-  /** How the room is furnished in 3D; see FITS. */
-  fit: z.enum(FITS).optional(),
   rect: RectSchema,
+  /** Floor to ceiling, metres. */
+  height: z.number().min(2).max(8).default(2.8),
   /** Door centres, each on the room's edge. */
-  doors: z.array(PointSchema).default([]),
+  doors: z.array(DoorSchema).default([]),
+  /** Windows in the hull: [from, to] along the ship. */
+  windows: z.array(z.tuple([z.number(), z.number()])).default([]),
+  /** Glass in the wall to the next room: [x, y of its middle, width]. */
+  panes: z.array(z.tuple([z.number(), z.number(), z.number().positive()])).default([]),
+  /** The room this space belongs to: the machines seen from there; not a place of its own. */
+  partOf: z.string().optional(),
+  /** The part of the room whose floor lies one deck lower, reached by stairs inside it. */
+  sunken: RectSchema.optional(),
   /** Bunks in the room. */
   racks: z.number().int().positive().optional(),
   /** True when two sailors on different watches share each rack. */
@@ -177,15 +100,15 @@ export const ShipInfoSchema = z.strictObject({
   class: z.string().min(1),
   /** The room every day starts in; every room must be reachable from it. */
   startRoom: z.string().min(1),
+  /** Metres from one deck's floor to the next. */
+  deckHeight: z.number().positive(),
   shafts: z.array(ShaftSchema),
 });
 
 export type Point = z.infer<typeof PointSchema>;
+export type Door = z.infer<typeof DoorSchema>;
 export type Rect = z.infer<typeof RectSchema>;
 export type PoiKind = (typeof POI_KINDS)[number];
-export type Facing = (typeof FACINGS)[number];
-export type Fit = (typeof FITS)[number];
-export type Prop = (typeof PROPS)[number];
 export type Poi = z.infer<typeof PoiSchema>;
 export type Room = z.infer<typeof RoomSchema>;
 export type Deck = z.infer<typeof DeckSchema>;

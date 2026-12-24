@@ -15,6 +15,7 @@ import {
   CharactersSchema,
   NamesSchema,
   RoutineSchema,
+  UniformsSchema,
   type CrewContent,
 } from './crew';
 import { DialogFileSchema, type DialogFile } from './dialog';
@@ -53,6 +54,7 @@ export const CONTENT_KINDS: readonly ContentKind[] = [
   { name: 'characters', pattern: /^crew\/characters\.yaml$/, schema: CharactersSchema },
   { name: 'names', pattern: /^crew\/names\.yaml$/, schema: NamesSchema },
   { name: 'routine', pattern: /^crew\/routine\.yaml$/, schema: RoutineSchema },
+  { name: 'uniforms', pattern: /^crew\/uniforms\.yaml$/, schema: UniformsSchema },
   { name: 'dialog', pattern: DIALOG_FILE, schema: DialogFileSchema },
   { name: 'event', pattern: EVENT_FILE, schema: EventSchema },
   { name: 'event script', pattern: SCRIPT_FILE, schema: z.string(), text: true },
@@ -82,8 +84,9 @@ export function crewFrom(data: ReadonlyMap<string, unknown>): CrewContent | null
   const characters = data.get('crew/characters.yaml');
   const names = data.get('crew/names.yaml');
   const routine = data.get('crew/routine.yaml');
-  if (!billets || !characters || !names || !routine) return null;
-  return { billets, characters, names, routine } as CrewContent;
+  const uniforms = data.get('crew/uniforms.yaml');
+  if (!billets || !characters || !names || !routine || !uniforms) return null;
+  return { billets, characters, names, routine, uniforms } as CrewContent;
 }
 
 export const CONTENT_CHECKS: readonly ContentCheck[] = [

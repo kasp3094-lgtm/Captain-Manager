@@ -98,8 +98,6 @@ class Part:
         if self.soft:
             q = relax(q, np.c_[t, t[:, 2]], m, self.soft)
         n = tri_normals(q, t)[k]
-        if self.soft and p is not None:
-            pass
         return n
 
     def normal_change(self, name):
@@ -252,10 +250,22 @@ def garment(name: str):
     return on, after - on @ average_body(), q2, cuv, np.repeat(panel[which], 16)
 
 
-def cloth(name, source, keep=None, slot='main', soft=14) -> Part:
-    """A garment as a part. `keep`: which quads, from their centres (after draping) and panels."""
+def cloth(name, source, keep=None, slot='main', soft=14, tucked=False) -> Part:
+    """A garment as a part. `keep`: which quads, from their centres (after draping) and panels.
+    `tucked`: the trousers go into the boots."""
     on, off, q, uv, panel = garment(source)
     p = on @ average_body() + off
+    if tucked:
+        t = np.clip((0.222 - p[:, 1]) / 0.052, 0, 1)
+        t = (t * t * (3 - 2 * t))[:, None]
+        for s in 'lr':
+            a, b = rest_joints()[f'foot_{s}'], rest_joints()[f'calf_{s}']
+            k = (p[:, 0] > 0) == (s == 'l')
+            mid = a + (b - a) * ((p[k, 1:2] - a[1]) / (b[1] - a[1])) + [-0.004 if s == 'l' else 0.004, 0, -0.004]
+            q2 = mid + (p[k] - mid) * (1 - 0.50 * t[k])
+            q2[:, 1] = p[k, 1] - 0.012 * np.sin(np.pi * t[k, 0])  # hangs over the edge a little
+            p[k] = q2
+        off = p - on @ average_body()
     if keep is not None:
         k = keep(p[q].mean(1), panel)
         q, uv = q[k], uv[k]

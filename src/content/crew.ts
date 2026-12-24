@@ -1,8 +1,8 @@
 /**
  * Schemas and types for the crew files in content/crew/: billets.yaml (every job aboard and how
- * many people hold it), characters.yaml (the named crew), names.yaml (names for everyone else)
- * and routine.yaml (how the day is spent: watches, meals, where each group sleeps, eats and
- * relaxes). src/sim/crew.ts builds the roster from them and src/sim/schedule.ts the day.
+ * many people hold it), characters.yaml (the named crew), names.yaml (names for everyone else),
+ * uniforms.yaml (what they wear) and routine.yaml (how the day is spent: watches, meals, where
+ * each group sleeps, eats and relaxes). src/sim/crew.ts builds the roster from them and src/sim/schedule.ts the day.
  */
 import { z } from 'zod';
 
@@ -22,6 +22,8 @@ export const DEPARTMENTS = [
 
 export const HAIR_COLOURS = ['black', 'dark-brown', 'brown', 'auburn', 'blonde', 'grey'] as const;
 export const HAIR_STYLES = ['short', 'buzz', 'long', 'bun', 'ponytail', 'curly', 'bald'] as const;
+/** What someone can be doing, as far as their clothes are concerned. */
+export const DOINGS = ['duty', 'patrol', 'eat', 'leisure', 'exercise', 'wash', 'sleep'] as const;
 /** Something worn over the uniform. */
 export const WEAR = ['apron', 'coat', 'beret', 'cap', 'headset', 'glasses'] as const;
 
@@ -70,6 +72,9 @@ const LookSchema = z.strictObject({
   /** 1 is average. */
   height: z.number().min(0.88).max(1.12).optional(),
   build: z.number().min(0.85).max(1.3).optional(),
+  /** The shape of their body: a woman's, a man's, or in between. */
+  figure: z.enum(['woman', 'man', 'between']).optional(),
+  age: z.number().int().min(18).max(80).optional(),
   beard: z.boolean().optional(),
   wear: z.enum(WEAR).optional(),
 });
@@ -97,6 +102,43 @@ export const CharactersSchema = z.strictObject({
 export const NamesSchema = z.strictObject({
   given: z.array(z.string().min(1)).min(20),
   family: z.array(z.string().min(1)).min(20),
+});
+
+const Colour = z.string().regex(/^#[0-9a-f]{6}$/, 'a colour like "#46586b"');
+/** A colour, or the colour of the wearer's department. */
+const UniformColour = z.union([Colour, z.literal('department')]);
+
+const UniformSchema = z.strictObject({
+  /** Parts of public/assets/crew/crew.bin, each with the sheet its cloth shows: suit/coverall. */
+  pieces: z.array(z.string().regex(/^[a-z-]+(\/[a-z]+)?$/)).min(1),
+  colours: z.strictObject({
+    main: UniformColour,
+    legs: UniformColour.optional(),
+    second: UniformColour.optional(),
+    trim: UniformColour.optional(),
+    boots: UniformColour.optional(),
+    white: UniformColour.optional(),
+    dark: UniformColour.optional(),
+    metal: UniformColour.optional(),
+  }),
+  /** Shirt and trousers are one piece that changes colour at the belt. */
+  split: z.boolean().optional(),
+});
+
+export const UniformsSchema = z.strictObject({
+  departments: z.record(z.enum(DEPARTMENTS), Colour),
+  uniforms: z.record(z.string().regex(/^[a-z-]+$/), UniformSchema),
+  wear: z
+    .array(
+      z.strictObject({
+        doing: z.array(z.enum(DOINGS)).optional(),
+        groups: z.array(z.enum(GROUPS)).optional(),
+        departments: z.array(z.enum(DEPARTMENTS)).optional(),
+        billets: z.array(Id).optional(),
+        'put-on': z.array(z.string()).min(1),
+      }),
+    )
+    .min(1),
 });
 
 const Activity = z.enum(['duty', 'sleep', 'off']);
@@ -150,6 +192,10 @@ export type Character = z.infer<typeof CharacterSchema>;
 export type Characters = z.infer<typeof CharactersSchema>;
 export type Names = z.infer<typeof NamesSchema>;
 export type Routine = z.infer<typeof RoutineSchema>;
+export type Uniform = z.infer<typeof UniformSchema>;
+export type Uniforms = z.infer<typeof UniformsSchema>;
+export type Doing = (typeof DOINGS)[number];
+export type FigureKind = z.infer<typeof LookSchema>['figure'];
 
 /** Everything in content/crew/. */
 export interface CrewContent {
@@ -157,6 +203,7 @@ export interface CrewContent {
   readonly characters: Characters;
   readonly names: Names;
   readonly routine: Routine;
+  readonly uniforms: Uniforms;
 }
 
 /** "08:30" → minutes after midnight. */

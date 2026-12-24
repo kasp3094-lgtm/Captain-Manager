@@ -17,6 +17,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import type { CrewTextures } from './crew/material';
 import { Pack, type MeshRef } from './pack';
 import type { ShipTextures, SurfaceInfo } from './shipMaterial';
 
@@ -64,6 +65,36 @@ export async function loadTextures(renderer: WebGLRenderer, base: string): Promi
     screens,
     noise: noiseTile(),
     list,
+  };
+}
+
+/** The sheets that colour people (art/people/build.py). */
+export async function loadCrewTextures(
+  renderer: WebGLRenderer,
+  base: string,
+): Promise<CrewTextures> {
+  const loader = new KTX2Loader()
+    .setTranscoderPath(`${base}basis/`)
+    .setWorkerLimit(2)
+    .detectSupport(renderer);
+  const load = (name: string) => loader.loadAsync(`${base}assets/crew/${name}.ktx2`);
+  const [wearN, wearM, skin, skinN, strands] = await Promise.all(
+    ['wear_n', 'wear_m', 'skin', 'skin_n', 'hair'].map(load),
+  );
+  for (const map of [wearN, wearM, skin, skinN, strands]) {
+    map!.colorSpace = NoColorSpace;
+    map!.minFilter = LinearMipmapLinearFilter;
+    map!.magFilter = LinearFilter;
+    map!.anisotropy = 4;
+    map!.needsUpdate = true;
+  }
+  loader.dispose();
+  return {
+    wearN: wearN as CompressedArrayTexture,
+    wearM: wearM as CompressedArrayTexture,
+    skin: skin as CompressedArrayTexture,
+    skinN: skinN!,
+    strands: strands!,
   };
 }
 

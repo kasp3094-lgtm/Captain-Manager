@@ -1,0 +1,127 @@
+/**
+ * One person on screen: their two meshes, the pose they are in, the light around them, their
+ * eyes and expression. Where they are and what they do is decided elsewhere; this only shows it.
+ */
+import {
+  Group,
+  Mesh,
+  type BufferGeometry,
+  type Texture,
+  type Vector2,
+  type Vector3,
+  type Vector4,
+} from 'three';
+import type { Air } from '../air';
+import { compose, type Body, type Colour } from './compose';
+import type { CrewMaterial, CrewMaterials } from './material';
+import type { CrewParts } from './parts';
+import type { Portrait } from './recipe';
+import { Bones, Pose, type Stance } from './skeleton';
+
+/** What a person needs to know about the room they are in. */
+export interface Surroundings {
+  readonly air: Air;
+  /** The room material's uniforms for reflections. */
+  readonly mirror: Readonly<Record<string, { value: unknown }>>;
+  /** Height of the floor the probes are measured from. */
+  readonly deck: number;
+}
+
+export class Person {
+  readonly group = new Group();
+  readonly pose: Pose;
+  readonly bones: Bones;
+  readonly stance: Stance = { x: 0, y: 0, z: 0, facing: 0, scale: 1 };
+  readonly body: Body;
+  private readonly material: CrewMaterial;
+  private readonly solid: Mesh;
+  private readonly hair: Mesh;
+  private level = -1;
+
+  constructor(parts: CrewParts, materials: CrewMaterials, look: Portrait) {
+    this.body = compose(parts, look.recipe);
+    this.material = materials.make();
+    this.stance.scale = look.scale;
+    const n = parts.head.bones.length;
+    this.pose = new Pose(n);
+    this.bones = new Bones(
+      parts.head.bones.map((bone) => bone.parent),
+      this.body.joints,
+    );
+    this.pose.hips.set(this.body.joints.subarray(3, 6));
+    const u = this.material.uniforms;
+    u.uBones.value = this.bones.rows;
+    colour(u.uHair.value, look.hair);
+    colour(u.uTrim.value, look.trim);
+    colour(u.uSecond.value, look.second);
+    colour(u.uIris.value, look.iris);
+    u.uFace.value.set(...look.face);
+    u.uHead.value.set(...look.head);
+    u.uCoat.value.set(look.coat[0], look.coat[1], 0, 0);
+    this.solid = mesh(this.body.solid, this.material.solid);
+    this.hair = mesh(this.body.hair, this.material.hair);
+    this.group.add(this.solid, this.hair);
+    this.detail(0);
+  }
+
+  /** Level of detail: 0 close up, 2 far away. */
+  detail(level: number): void {
+    if (level === this.level) return;
+    this.level = level;
+    this.body.solid.setDrawRange(...this.body.solidRanges[level]!);
+    this.body.hair.setDrawRange(...this.body.hairRanges[level]!);
+    this.hair.visible = this.body.hairRanges[level]![1] > 0;
+  }
+
+  get triangles(): number {
+    return (this.body.solidRanges[this.level]![1] + this.body.hairRanges[this.level]![1]) / 3;
+  }
+
+  /** Works out the bones from the pose. */
+  follow(): void {
+    this.bones.follow(this.pose, this.stance);
+  }
+
+  /** Lights them as the air of the room is lit where they stand. */
+  light(room: Surroundings, day: number, night: number): void {
+    const u = this.material.uniforms;
+    const air = u.uAir.value;
+    air.fill(0);
+    const { x, y, z } = this.stance;
+    const height = y - room.deck;
+    room.air.between(x, z, height + 0.4, day, night, air, 0);
+    room.air.between(x, z, height + 1.5, day, night, air, 12);
+    u.uFloor.value.set(y, 1 / 1.1);
+    const m = room.mirror;
+    u.uRefl.value = m['uRefl']!.value as Texture;
+    (u.uReflInfo.value as Vector4).copy(m['uReflInfo']!.value as Vector4);
+    u.uReflTop.value = m['uReflTop']!.value as number;
+    u.uReflCount.value = m['uReflCount']!.value as number;
+    u.uReflAt.value = m['uReflAt']!.value as Vector3[];
+    u.uBoxMin.value = m['uBoxMin']!.value as Vector3;
+    u.uBoxMax.value = m['uBoxMax']!.value as Vector3;
+  }
+
+  /** Where the eyes look, relative to the head: radians to their left, and up. */
+  gaze(left: number, up: number): void {
+    (this.material.uniforms.uGaze.value as Vector2).set(left, up);
+  }
+
+  dispose(): void {
+    this.body.dispose();
+    this.material.solid.dispose();
+    this.material.hair.dispose();
+  }
+}
+
+function mesh(geometry: BufferGeometry, material: CrewMaterial['solid']): Mesh {
+  const out = new Mesh(geometry, material);
+  // The corners are placed by the bones, so three.js can't tell where they are.
+  out.frustumCulled = false;
+  out.matrixAutoUpdate = false;
+  return out;
+}
+
+function colour(into: Vector3, [r, g, b]: Colour): void {
+  into.set((r / 255) ** 2.2, (g / 255) ** 2.2, (b / 255) ** 2.2);
+}
