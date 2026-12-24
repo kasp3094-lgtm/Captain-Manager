@@ -1,6 +1,6 @@
 /**
- * Reads the compact files the art pipeline writes (art/kit/export.py): a JSON header followed by
- * blocks of data, meshes among them compressed with meshoptimizer. Also turns a room's surfaces
+ * Reads the compact files the art pipeline writes (art/kit/export.py): gzipped, a JSON header
+ * followed by blocks of data, meshes among them compressed with meshoptimizer. Also turns a room's surfaces
  * and the props standing in it into one mesh per drawing pass.
  */
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
@@ -19,6 +19,9 @@ export interface MeshRef {
   readonly ni: number;
 }
 
+/** 'CMPZ', read as a number. */
+const MAGIC = 0x5a504d43;
+
 /** Bytes per corner; the layout is described in art/kit/export.py. */
 export const STRIDE = 24;
 
@@ -30,19 +33,21 @@ export class Pack<Head> {
 
   static async load<Head>(url: string, signal?: AbortSignal): Promise<Pack<Head>> {
     const response = await fetch(url, signal ? { signal } : {});
-    if (!response.ok) throw new Error(`${url}: ${response.status}`);
-    await MeshoptDecoder.ready;
-    return Pack.parse<Head>(await response.arrayBuffer());
+    if (!response.ok || !response.body) throw new Error(`${url}: ${response.status}`);
+    const [bytes] = await Promise.all([response.arrayBuffer(), MeshoptDecoder.ready]);
+    if (new DataView(bytes).getUint32(0, true) !== MAGIC) throw new Error(`${url}: not a pack`);
+    const packed = new Blob([new Uint8Array(bytes, 4)]).stream();
+    const plain = packed.pipeThrough(new DecompressionStream('gzip'));
+    return Pack.parse<Head>(await new Response(plain).arrayBuffer());
   }
 
+  /** Reads the unpacked contents: the length of the header, the header, the blocks. */
   static parse<Head>(buffer: ArrayBuffer): Pack<Head> {
-    const view = new DataView(buffer);
-    if (view.getUint32(0, true) !== 0x31504d43) throw new Error('not a pack');
-    const length = view.getUint32(4, true);
-    const text = new TextDecoder().decode(new Uint8Array(buffer, 8, length));
+    const length = new DataView(buffer).getUint32(0, true);
+    const text = new TextDecoder().decode(new Uint8Array(buffer, 4, length));
     return new Pack(
       JSON.parse(text) as Head & { blocks: Block[] },
-      new Uint8Array(buffer, 8 + length),
+      new Uint8Array(buffer, 4 + length),
     );
   }
 

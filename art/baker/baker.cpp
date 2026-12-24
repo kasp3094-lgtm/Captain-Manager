@@ -248,7 +248,8 @@ static void direct(V3 p, V3 n, bool surface, uint32_t seed, float quality,
 
 static void parallel(size_t n, size_t chunk, const std::function<void(size_t, size_t)> &fn) {
   std::atomic<size_t> next{0};
-  unsigned k = std::max(1u, std::thread::hardware_concurrency());
+  const char* wanted = std::getenv("BAKER_THREADS");
+  unsigned k = wanted ? std::max(1, std::atoi(wanted)) : std::max(1u, std::thread::hardware_concurrency());
   std::vector<std::thread> pool;
   for (unsigned i = 0; i < k; i++)
     pool.emplace_back([&] {
@@ -308,6 +309,7 @@ static void rasterise() {
   }
 }
 
+static std::vector<std::vector<float>> noisy; // [group][texel]: how uncertain the gathered light is (variance)
 static std::vector<V3> dirL1; // luminance-weighted direction, per texel
 static std::vector<float> dirL0;
 
@@ -336,9 +338,11 @@ static void gather(const std::vector<std::vector<V3>> &from, std::vector<std::ve
                    int rays, bool last) {
   parallel((size_t)W * H, 1024, [&](size_t a, size_t b) {
     std::vector<V3> got(G), sum(G);
+    std::vector<double> squares(G);
     for (size_t i = a; i < b; i++) {
       Texel &t = texels[i];
       if (!t.used) continue;
+      std::fill(squares.begin(), squares.end(), 0.0);
       V3 tx, ty; basis(t.n, tx, ty);
       V3 o = t.p + t.ng * 2e-3f;
       float r1 = hashF((uint32_t)i * 2 + 1), r2 = hashF((uint32_t)i * 2 + 2);
@@ -364,11 +368,18 @@ static void gather(const std::vector<std::vector<V3>> &from, std::vector<std::ve
         } else {
           for (uint32_t g = 0; g < G; g++) got[g] += environment(g) * h.tint;
         }
-        for (uint32_t g = 0; g < G; g++) sum[g] += got[g];
+        for (uint32_t g = 0; g < G; g++) { sum[g] += got[g]; float y = lum(got[g]); squares[g] += (double)y * y; }
         // Radiance times solid angle for a cosine-weighted ray is L * pi / (N cos).
         if (last && z > 0.02f) addDirection(i, got[0] * (PI / (rays * z)), d);
       }
-      for (uint32_t g = 0; g < G; g++) to[g][i] = sum[g] * (1.f / rays);
+      for (uint32_t g = 0; g < G; g++) {
+        to[g][i] = sum[g] * (1.f / rays);
+        if (last) {
+          float mean = lum(to[g][i]);
+          // Evenly spread rays do better than chance: about half the variance of random ones.
+          noisy[g][i] = (float)std::max(0.0, squares[g] / rays - (double)mean * mean) / rays * 0.5f;
+        }
+      }
       if (last && back > rays * 0.35f) t.valid = 0;
       if (last) t.ao = 1 - closed / rays;
     }
@@ -440,6 +451,86 @@ static void smooth(std::vector<std::vector<V3>> &map, int rounds, float keep) {
                 w += k;
               }
             if (w > 0) map[g][i] = s * (1 / w);
+          }
+      });
+    }
+  }
+}
+
+/** Whether two texels belong to the same piece of surface, near enough to share their light. */
+static inline bool together(const Texel &t, const Texel &q, float far) {
+  if (q.used != 1 || q.valid == 0 || dot(q.n, t.n) < 0.95f) return false;
+  V3 d = q.p - t.p;
+  float l = len(d);
+  return l < far && std::fabs(dot(d, t.n)) < 0.02f + 0.1f * l;
+}
+
+/**
+ * Cleans up the gathered light. Each texel knows how uncertain it is, so differences smaller than
+ * the noise are averaged away over a widening area and larger ones (contact shadows, the edges of
+ * light) are kept. Then the colour alone is smoothed further: the eye forgives soft colour, not
+ * coloured blotches.
+ */
+static void clean(std::vector<std::vector<V3>> &map) {
+  static const float K[3] = {0.375f, 0.25f, 0.0625f};
+  for (uint32_t g = 0; g < G; g++) {
+    std::vector<float> &var = noisy[g];
+    for (int round = 0; round < 5; round++) {
+      int step = 1 << round;
+      std::vector<V3> src = map[g];
+      std::vector<float> v0 = var;
+      parallel(H, 8, [&](size_t y0, size_t y1) {
+        for (size_t y = y0; y < y1; y++)
+          for (size_t x = 0; x < W; x++) {
+            size_t i = y * W + x;
+            const Texel &t = texels[i];
+            if (t.used != 1 || t.valid == 0) continue;
+            float vb = 0, wb = 0;
+            for (int dy = -1; dy <= 1; dy++)
+              for (int dx = -1; dx <= 1; dx++) {
+                int nx = (int)x + dx, ny = (int)y + dy;
+                if (nx < 0 || ny < 0 || nx >= (int)W || ny >= (int)H) continue;
+                size_t j = (size_t)ny * W + nx;
+                if (texels[j].used != 1 || texels[j].valid == 0) continue;
+                float k = (dx ? 0.5f : 1.f) * (dy ? 0.5f : 1.f);
+                vb += v0[j] * k; wb += k;
+              }
+            float here = lum(src[i]), sigma = 2.2f * std::sqrt(vb / std::max(wb, 1e-6f)) + 0.006f * here + 1e-5f;
+            V3 s{}; float w = 0, w2 = 0;
+            for (int dy = -2; dy <= 2; dy++)
+              for (int dx = -2; dx <= 2; dx++) {
+                int nx = (int)x + dx * step, ny = (int)y + dy * step;
+                if (nx < 0 || ny < 0 || nx >= (int)W || ny >= (int)H) continue;
+                size_t j = (size_t)ny * W + nx;
+                if (!together(t, texels[j], 0.9f)) continue;
+                float k = K[std::abs(dx)] * K[std::abs(dy)] * std::exp(-std::fabs(lum(src[j]) - here) / sigma);
+                s += src[j] * k; w += k; w2 += k * k * v0[j];
+              }
+            if (w > 0) { map[g][i] = s * (1 / w); var[i] = w2 / (w * w); }
+          }
+      });
+    }
+    for (int round = 0; round < 4; round++) {
+      int step = 2 << round;
+      std::vector<V3> src = map[g];
+      parallel(H, 8, [&](size_t y0, size_t y1) {
+        for (size_t y = y0; y < y1; y++)
+          for (size_t x = 0; x < W; x++) {
+            size_t i = y * W + x;
+            const Texel &t = texels[i];
+            if (t.used != 1 || t.valid == 0) continue;
+            float here = lum(src[i]);
+            V3 s{};
+            for (int dy = -2; dy <= 2; dy++)
+              for (int dx = -2; dx <= 2; dx++) {
+                int nx = (int)x + dx * step, ny = (int)y + dy * step;
+                if (nx < 0 || ny < 0 || nx >= (int)W || ny >= (int)H) continue;
+                size_t j = (size_t)ny * W + nx;
+                if (!together(t, texels[j], 1.1f)) continue;
+                s += src[j] * (K[std::abs(dx)] * K[std::abs(dy)]);
+              }
+            float y1l = lum(s);
+            if (y1l > 1e-7f) map[g][i] = s * (here / y1l);
           }
       });
     }
@@ -544,6 +635,7 @@ int main(int argc, char **argv) {
   size_t N = (size_t)W * H;
   dirL1.assign(N, {}); dirL0.assign(N, 0);
   light.assign(G, std::vector<V3>(N));
+  noisy.assign(G, std::vector<float>(N, 0));
   if (N) rasterise();
   size_t used = 0;
   for (auto &t : texels) used += t.used;
@@ -556,7 +648,7 @@ int main(int argc, char **argv) {
   for (int b = 0; b < bounces && N; b++) {
     bool last = b == bounces - 1;
     gather(light, bounced, last ? rays : 40, last);
-    if (last) { despeckle(bounced); despeckle(bounced); smooth(bounced, 3, 24.f); }
+    if (last) { despeckle(bounced); clean(bounced); }
     for (uint32_t g = 0; g < G; g++)
       for (size_t i = 0; i < N; i++) light[g][i] = lamps[g][i] + bounced[g][i];
   }

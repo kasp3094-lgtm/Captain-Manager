@@ -1,7 +1,7 @@
 """Writes meshes, rooms and light sheets as small files the game reads (src/render/pack.ts).
 
-A pack is: 'CMP1', the length of a JSON header, the header, then blocks of data compressed with
-meshoptimizer. Every corner of a mesh takes 24 bytes:
+A pack is 'CMPZ' and then, gzipped: the length of a JSON header, the header, and blocks of data,
+meshes among them compressed with meshoptimizer. Every corner of a mesh takes 24 bytes:
 
     0  int16 x3  position / `scale`          6  uint8 edge wear, uint8 material
     8  int8 x2   normal (octahedral)        10  uint8 glow group | 128 if lit per corner
@@ -12,6 +12,7 @@ meshoptimizer. Every corner of a mesh takes 24 bytes:
 """
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import struct
@@ -114,9 +115,7 @@ class Pack:
         h += b' ' * (-len(h) % 4)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'wb') as f:
-            f.write(b'CMP1' + struct.pack('<I', len(h)) + h)
-            for d in self.data:
-                f.write(d)
+            f.write(b'CMPZ' + gzip.compress(struct.pack('<I', len(h)) + h + b''.join(self.data), 9, mtime=0))
         return os.path.getsize(path)
 
 
@@ -137,10 +136,14 @@ def write_props(props, path):
     k = Pack()
     k.head['props'] = {}
     for p in sorted((p for p in props if '.' not in p.name), key=lambda p: p.name):
-        s = fit_scale(p.mesh)
-        v = corners(p.mesh, p.uv2, p.lit != 'atlas', np.zeros(3), s)
-        k.head['props'][p.name] = {'scale': s, 'tile': [int(x) for x in p.tile], 'parts': {n: k.mesh(*tidy(v, t)) for n, t in split(p.mesh).items()}}
+        k.head['props'][p.name] = write_prop(k, p)
     return k.write(path)
+
+
+def write_prop(k: Pack, p) -> dict:
+    s = fit_scale(p.mesh)
+    v = corners(p.mesh, p.uv2, p.lit != 'atlas', np.zeros(3), s)
+    return {'scale': s, 'tile': [int(x) for x in p.tile], 'parts': {n: k.mesh(*tidy(v, t)) for n, t in split(p.mesh).items()}}
 
 
 def encode_light(a: np.ndarray):
@@ -149,8 +152,9 @@ def encode_light(a: np.ndarray):
     return np.round(np.clip(np.sqrt(np.clip(a, 0, None) / top), 0, 1) * 255).astype(np.uint8), top
 
 
-def write_room(room, out, folder=None, meta=None):
-    """Everything about one room: surfaces, where its props stand, light sheets, probes."""
+def write_room(room, out, folder=None, meta=None, shared=None):
+    """Everything about one room: surfaces, where its props stand, light sheets, probes. Props that
+    aren't in the `shared` library (a set of names; None: all are) travel in the room's own file."""
     folder = folder or f'{PUBLIC}/ship/rooms'
     os.makedirs(folder, exist_ok=True)
     k = Pack()
@@ -181,7 +185,7 @@ def write_room(room, out, folder=None, meta=None):
             for n, t in split(me).items():
                 by.setdefault(n, []).append(t + o)
         parts = {n: k.mesh(*tidy(v, np.concatenate(t))) for n, t in by.items()}
-    inst = []
+    inst, lib = [], {}
     for kind, o, _, _, at in out['items']:
         if kind != 'prop' or o.tag == 'ghost' or own(o):
             continue
@@ -194,6 +198,8 @@ def write_room(room, out, folder=None, meta=None):
         if o.tag:
             r['tag'] = o.tag
         inst.append(r)
+        if shared is not None and o.prop.name not in shared and o.prop.name not in lib:
+            lib[o.prop.name] = write_prop(k, o.prop)
     W, H = out['size']
     tops = []
     for g, s in zip(range(GROUPS), 'ab'):
@@ -201,9 +207,9 @@ def write_room(room, out, folder=None, meta=None):
         tops.append(top)
         Image.fromarray(img).save(f'{folder}/{room.id}_{s}.webp', quality=88, method=5)
     d = np.concatenate([np.clip(out['dir'] * 0.5 + 0.5, 0, 1), np.clip(out['ao'], 0, 1)[..., None]], -1)
-    Image.fromarray(np.round(d * 255).astype(np.uint8)).save(f'{folder}/{room.id}_d.webp', quality=88, method=5)
+    Image.fromarray(np.round(d * 255).astype(np.uint8)).save(f'{folder}/{room.id}_d.webp', quality=80, alpha_quality=70, method=5)
     k.head.update(
-        id=room.id, name=room.name, centre=[round(float(x), 4) for x in c], scale=scale, parts=parts, props=inst,
+        id=room.id, name=room.name, centre=[round(float(x), 4) for x in c], scale=scale, parts=parts, props=inst, lib=lib,
         light={'size': [W, H], 'top': tops}, box=[room.x0, room.y0, room.z0, room.x1, room.y1, room.z0 + room.h],
         solids=[[round(float(x), 3) for x in b] for b in room.solids], uses=room.uses, screens=room.screens, doors=room.doors, floors=room.floors, ramps=room.ramps,
         **(meta or {}),

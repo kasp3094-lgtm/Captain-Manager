@@ -88,9 +88,21 @@ def openings(r: Room, side):
         for a, b in r.plan.get('windows', []):
             p, q = sorted((at(a, 0), at(b, 0)))
             out.append((p, q, 0.86, 2.18, 'window', (p + q) / 2, q - p))
+    # Glass between two rooms, listed on one of them in the plan: [x, y, width].
+    for q in ship()[1][r.deck]['rooms'] if hasattr(r, 'deck') else []:
+        for px, py, w in q.get('panes', []):
+            if on_side(r, side, px, py):
+                c = at(px, py)
+                out.append((c - w / 2, c + w / 2, 0.95, 2.35, 'pane', c, w, q['id'] == r.id))
     for o in getattr(r, 'holes', {}).get(side, []):
         out.append(o)
     return sorted(out)
+
+
+def on_side(r: Room, side, x, y) -> bool:
+    """Whether a plan point lies on one of the room's walls."""
+    d = {'stbd': abs(y - (r.y0 - WALL)), 'port': abs(y - (r.y1 + WALL)), 'fwd': abs(x - (r.x0 - WALL)), 'aft': abs(x - (r.x1 + WALL))}[side]
+    return d < 0.05 and r.x0 - 0.2 < x < r.x1 + 0.2 and r.y0 - 0.2 < y < r.y1 + 0.2
 
 
 def spans(L, cuts):
@@ -120,8 +132,8 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
     high_mat = high_mat or style.wall_mat
     top = H - 0.24
     # Backing, with holes where the openings are.
-    for a, b in spans(L, [(o[0] + 0.03, o[1] - 0.03) for o in ops]):
-        m += slab(a, 0.036, 0, b, 0.045, H + 0.02, 0).mat('steel_dark').behind()
+    for a, b in spans(L, [(o[0] + 0.03, o[1] - 0.03) for o in ops]):  # past the ends, so corners are shut
+        m += slab(a - 0.045 * (a < 0.001), 0.036, 0, b + 0.045 * (b > L - 0.001), 0.045, H + 0.02, 0).mat('steel_dark').behind()
     for o in ops:
         if o[3] < H:
             m += slab(o[0] + 0.03, 0.036, o[3] - 0.03, o[1] - 0.03, 0.045, H + 0.02, 0).mat('steel_dark').behind()
@@ -204,14 +216,16 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
             r.wall(f.at(c, 0, o[2]), x, y, face)
         elif o[4] == 'window':
             window(r, side, style, o)
+        elif o[4] == 'pane':
+            window(r, side, style, o, deep=0.142, glass=o[7])
 
 
-def window(r: Room, side, style: Style, o) -> None:
-    """A wide armoured window in the hull: deep frame, mullions, glass, space outside."""
+def window(r: Room, side, style: Style, o, deep=0.42, glass=True) -> None:
+    """A wide armoured window in the hull: deep frame, mullions, glass, space outside. Between two
+    rooms each side builds half of a shallower one, and one of them hangs the glass."""
     x, y, face, L, _ = wall_frame(r, side)
     a, b, z0, z1 = o[:4]
     w, h = b - a, z1 - z0
-    deep = 0.42
     m = Mesh()
     f = 0.09
     n = max(1, round(w / 1.6))
@@ -234,13 +248,15 @@ def window(r: Room, side, style: Style, o) -> None:
     m += ring.mat('paint_worn', style.frame).worn(0.7)
     for i in range(1, n):
         xx = -w / 2 + w * i / n
-        m += slab(xx - 0.035, deep - 0.12, -h / 2 + 0.06, xx + 0.035, deep + 0.02, h / 2 - 0.06, 0.012).mat('paint_worn', style.frame).worn(0.6)
+        m += slab(xx - 0.035, deep - min(0.12, deep * 0.6), -h / 2 + 0.06, xx + 0.035, deep + 0.02 * glass, h / 2 - 0.06, 0.012).mat('paint_worn', style.frame).worn(0.6)
     m += slab(-w / 2 + 0.04, 0.03, -h / 2 + 0.004, w / 2 - 0.04, deep, -h / 2 + 0.028, 0.004).mat('steel').worn(0.5)
     from kit.scene import matrix
 
     q = matrix(x, y, r.z0, face)
     m.at((a + b) / 2, 0, (z0 + z1) / 2)._rot(q[:3, :3]).at(*q[:3, 3])
     r.add(m, lit='atlas', density=22)
+    if not glass:
+        return
     g = sheet(w - 0.12, h - 0.12).mat('glass', '#dbe9ec').at((a + b) / 2, deep - 0.02, z0 + 0.06)
     r.loose.append(g._rot(q[:3, :3]).at(*q[:3, 3]))
 
@@ -335,7 +351,8 @@ def floor(r: Room, style: Style, mat=None, tint=None, border='steel', holes=(), 
             continue
         nx, ny = max(1, int((x1 - x0) / 1.5)), max(1, int((y1 - y0) / 1.5))
         p = plane(x1 - x0, y1 - y0, nx, ny).at((x0 + x1) / 2, -(y0 + y1) / 2, z)
-        p.uv = p.p[:, :2].copy()
+        # Measured from the room's middle: far from it, texture coordinates would run out.
+        p.uv = p.p[:, :2] - np.round([(r.x0 + r.x1) / 2, -(r.y0 + r.y1) / 2])
         m += p.mat(mat or style.floor, tint or style.floor_tint)
     for x0, y0, x1, y1 in ((r.x0, r.y0, r.x1, r.y0 + b), (r.x0, r.y1 - b, r.x1, r.y1), (r.x0, r.y0 + b, r.x0 + b, r.y1 - b), (r.x1 - b, r.y0 + b, r.x1, r.y1 - b)):
         n = max(1, int(max(x1 - x0, y1 - y0) / 1.5))

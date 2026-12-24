@@ -212,7 +212,7 @@ void main() {
   float nv = clamp(abs(dot(n, v)), 0.0, 1.0);
   float fresnel = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
   vec3 mirror = reflection(vPos, reflect(-v, n), 0.06);
-  outColor = vec4(min(mirror, vec3(4.0)) * fresnel, clamp(fresnel + 0.03, 0.0, 1.0));
+  outColor = vec4(min(mirror, vec3(1.2)) * fresnel * 0.7, clamp(fresnel * 0.8 + 0.03, 0.0, 1.0));
 #else
   outColor = vec4(shade(vPos, v, n, albedo, rough, metal, light, dir.xyz, open), alpha);
 #endif

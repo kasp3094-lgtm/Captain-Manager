@@ -3,6 +3,8 @@ turns the result into images the game can load.
 """
 from __future__ import annotations
 
+import glob
+import hashlib
 import json
 import math
 import os
@@ -54,7 +56,7 @@ def lay_out(room: Room, scale=1.0):
     sizes, items = [], []
     for f in room.flats:
         a, b, h = (f.mesh.p - f.o) @ f.u, (f.mesh.p - f.o) @ f.v, (f.mesh.p - f.o) @ f.n
-        d = f.density * scale
+        d = min(f.density * scale, 2040 / max(np.ptp(a), np.ptp(b)))  # long passages must fit the sheet too
         w, k = int(math.ceil(np.ptp(a) * d)) + 1, int(math.ceil(np.ptp(b) * d)) + 1
         uv = np.stack([(a - a.min()) * d + 0.5, (b - b.min()) * d + 0.5], 1)
         sizes.append((w + 2, k + 2))
@@ -67,8 +69,9 @@ def lay_out(room: Room, scale=1.0):
     return [(k, o, uv + np.array(a) + (1 if k == 'flat' else 0), h, a) for (k, o, uv, h), a in zip(items, at)], size
 
 
-def bake(room: Room, quality='draft', log=print):
-    """Runs the baker. Returns the light sheets and probes, in the game's space."""
+def bake(room: Room, quality='draft', log=print, threads=0, keep=False):
+    """Runs the baker. Returns the light sheets and probes, in the game's space. With `keep`, the
+    result is kept, and a room whose shapes, colours and lamps haven't changed isn't lit again."""
     q = {'draft': (3, 96, 0.7, 0.8), 'good': (4, 200, 1.0, 1.0), 'final': (5, 512, 1.5, 1.0)}[quality]
     bounces, rays, direct, scale = q
     items, (W, H) = lay_out(room, scale)
@@ -177,14 +180,32 @@ def bake(room: Room, quality='draft', log=print):
         f.write(pts)
         f.write(pp.tobytes())
         f.write(rr.tobytes())
-    r = subprocess.run([f'{BIN}/baker', src, dst, str(bounces), str(rays), str(direct)], capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError(r.stderr)
-    log(f'{room.id}: {r.stdout.strip()}')
-    out = read(dst)
+    kept = None
+    if keep:
+        with open(src, 'rb') as f, open(f'{BIN}/baker', 'rb') as g:
+            key = hashlib.blake2b(f.read() + g.read() + repr(q).encode(), digest_size=8).hexdigest()
+        os.makedirs(f'{WORK}/baked', exist_ok=True)
+        kept = f'{WORK}/baked/{room.id}.{key}.out'
+    if kept and os.path.exists(kept):
+        log(f'{room.id}: light unchanged')
+        out = read(kept)
+        os.remove(src)
+    else:
+        env = {**os.environ, **({'BAKER_THREADS': str(threads)} if threads else {})}
+        r = subprocess.run([f'{BIN}/baker', src, dst, str(bounces), str(rays), str(direct)], capture_output=True, text=True, env=env)
+        if r.returncode:
+            raise RuntimeError(r.stderr)
+        log(f'{room.id}: {r.stdout.strip()}')
+        out = read(dst)
+        os.remove(src)
+        if kept:
+            for old in glob.glob(f'{WORK}/baked/{room.id}.*.out'):
+                os.remove(old)
+            os.replace(dst, kept)
+        else:
+            os.remove(dst)
     mend(out, items, W)
     out.update(items=items, size=(W, H), probes=pp, reflect=rr)
-    os.remove(src), os.remove(dst)
     return out
 
 

@@ -32,8 +32,9 @@ def rifle(tint='#2c2f31', furniture='#4b5240'):
 
 
 @prop('rifle', solid=None)
-def rifle_prop():
-    return rifle()
+def rifle_prop(lying=0):
+    """Standing on its butt, or lying on its left side, muzzle to +X."""
+    return rifle().ry(90).rx(90).at(-0.43, 0, 0.026) if lying else rifle()
 
 
 @prop('rifle_rack', lit='atlas', density=20)

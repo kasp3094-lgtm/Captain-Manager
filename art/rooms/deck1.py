@@ -6,7 +6,7 @@ from rooms.dress import Dress
 from rooms.kit import COMMAND, HAB, MEDICAL, handrail
 from rooms.registry import room
 
-WALNUT = '#a4693f'
+WALNUT = '#8a5f42'
 
 
 @room('bridge')
@@ -103,9 +103,9 @@ def bridge():
 def cic():
     """Dark, so the screens can be read: the holotable, and everybody who feeds it."""
     r = plan('cic')
-    style = replace(COMMAND, low='#36414a', high='#5d6a73', rib='#4d5963', ceiling='#4a545b', frame='#2c343a', light='#bcd2ff')
+    style = replace(COMMAND, low='#465460', high='#7c8a94', rib='#64717c', ceiling='#66727a', frame='#333c43', light='#cfdeff')
     lights = [(x, y, True, 0.9) for x in (24.0, 27.0, 30.0) for y in (2.5, 5.9)]
-    shell(r, style, 31, lights=lights, strength=6.5, floor_mat='rubber', floor_tint='#4a535a', low_mat='perf', high_mat='perf')
+    shell(r, style, 31, lights=lights, strength=8.5, floor_mat='rubber', floor_tint='#5b656d', low_mat='perf', high_mat='perf')
     d = Dress(r)
     d.put('holotable', 27.0, 4.75, 'fwd')
     for x, pics in ((23.45, 'sensors|trace|scope'), (25.85, 'tactical|sensors|trace'), (28.25, 'weapons|turrets|status'), (30.6, 'comms|text|damage')):

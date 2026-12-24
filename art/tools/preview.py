@@ -74,19 +74,32 @@ def studio(names):
 
 
 def overview(r):
-    """Two views when none is asked for: from the door, and back from the far corner."""
+    """Four views when none is asked for: from the door, and back from two corners, each from the
+    nearest place a person could stand."""
     import math
 
     cx, cy = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2
+    up = getattr(r, 'door_z', 0.0)
     x, y = r.plan['doors'][0][:2] if r.plan.get('doors') else (r.x0 + 0.6, cy)
-    x, y = min(max(x, r.x0 + 0.45), r.x1 - 0.45), min(max(y, r.y0 + 0.45), r.y1 - 0.45)
-    corner = (r.x0 + 0.5 if x > cx else r.x1 - 0.5, r.y0 + 0.5 if y > cy else r.y1 - 0.5)
-    corner2 = (r.x1 - 0.5 if x > cx else r.x0 + 0.5, r.y1 - 0.5 if y > cy else r.y0 + 0.5)
 
-    def look(a, b):
-        return f'{a[0]:.2f},{a[1]:.2f},1.65,{math.degrees(math.atan2(b[0] - a[0], -(b[1] - a[1]))) % 360:.0f},9'
+    def clear(x, y, z):
+        return r.x0 + 0.3 < x < r.x1 - 0.3 and r.y0 + 0.3 < y < r.y1 - 0.3 and not any(
+            s[0] - 0.25 < x < s[3] + 0.25 and s[1] - 0.25 < y < s[4] + 0.25 and s[2] < r.z0 + z + 1.8 and s[5] > r.z0 + z + 0.5 for s in r.solids)
 
-    return [look((x, y), (corner[0], cy)), look(corner, (x, y)), look((x, y), (corner2[0], cy)), look((corner2[0], corner[1]), (cx, cy + (y - cy) * 0.6))]
+    def near(x, y, z=0.0):
+        n = 24
+        at = [(r.x0 + (r.x1 - r.x0) * i / n, r.y0 + (r.y1 - r.y0) * j / n) for i in range(n + 1) for j in range(n + 1)]
+        at = sorted(at, key=lambda p: math.dist(p, (x, y)))
+        return next((p for p in at if clear(*p, z)), (cx, cy))
+
+    door = near(x, y, up)
+    a = near(r.x0 if x > cx else r.x1, r.y0 if y > cy else r.y1)
+    b = near(r.x1 if x > cx else r.x0, r.y0 if y > cy else r.y1)
+
+    def look(p, q, z=0.0, pitch=9):
+        return f'{p[0]:.2f},{p[1]:.2f},{z + 1.65:.2f},{math.degrees(math.atan2(q[0] - p[0], -(q[1] - p[1]))) % 360:.0f},{pitch}'
+
+    return [look(door, (r.x0, cy), up, 9 + 12 * (up > 0)), look(a, (x, y)), look(door, (r.x1, cy), up, 9 + 12 * (up > 0)), look(b, (cx, cy + (y - cy) * 0.6))]
 
 
 def server():
@@ -126,7 +139,7 @@ if __name__ == '__main__':
         import rooms
 
         for m in pkgutil.iter_modules(rooms.__path__):
-            if m.name.startswith('deck') or m.name == 'passages':
+            if m.name.startswith('deck') or m.name in ('passages', 'shafts'):
                 importlib.import_module(f'rooms.{m.name}')
         from rooms.registry import ROOMS
 

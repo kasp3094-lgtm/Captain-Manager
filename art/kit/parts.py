@@ -411,7 +411,8 @@ def coat(tint='#39434d', seed=1, h=0.78, mat='cloth') -> Mesh:
         m += loft(arm[::-1], True, 70)
     m.mat(mat, tint)
     # Collar, zip.
-    m += slab(-0.003, -0.165, -0.95 * h, 0.003, -0.140, -0.2 * h, 0).mat('steel_dark')
+    zipper = [min(q, key=lambda z: z[1] + abs(z[0]) * 0.2) * (0, 1, 1) + (0, 0.0005, 0) for q in rings[2:]]
+    m += pipe([tuple(q) for q in zipper], 0.0035, 0, 5).mat('steel_dark')
     m += torus(0.052, 0.015, 14, 6).scale(1.15, 0.8, 1).at(0, -0.075, -0.045).mat(mat, tint)
     return m
 

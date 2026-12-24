@@ -85,8 +85,8 @@ def junior_berthing_b():
 def pd_control():
     """Three seats, three turrets, and the worst nerves on the ship."""
     r = plan('pd-control')
-    style = replace(WEAPONS, low='#4a5054', high='#7f8584', rib='#5f6668', ceiling='#6f7574', light='#dfe6f0')
-    shell(r, style, 321, lights=[(36.2, 4.6, True, 1.1), (39.3, 4.6, True, 1.1)], strength=8, floor_mat='rubber', floor_tint='#6a7074', high_mat='perf')
+    style = replace(WEAPONS, low='#56616a', high='#a3aba9', rib='#6f777a', ceiling='#8b9290', light='#e6ebf2')
+    shell(r, style, 321, lights=[(36.2, 4.6, True, 1.3), (39.3, 4.6, True, 1.3), (37.75, 2.9, True, 1.1)], strength=10, floor_mat='rubber', floor_tint='#6a7074', high_mat='perf')
     d = Dress(r)
     for i, x in enumerate((35.75, 37.75, 39.75)):
         c = d.at(x, 1.62, 'port')
@@ -156,7 +156,7 @@ def marine_berthing():
         d.put('bench', 66.4, 4.45 - s * 0.62, f, w=1.6, pad='#5d6b52')
     d.lay(d.at(66.4, 4.45, 'port'), 0.742, [('tools', -0.45, 0.05, 0, dict(n=5, seed=4)), ('mug', 0.20, 0.22, 0, dict(color='#5d6b52')), ('cap', 0.62, -0.10, 30, dict(tint='#4d5a4c')), ('mug', 0.75, 0.20, 0, dict(color='#e8e4d8'))])
     q = d.at(66.4, 4.45, 'port')
-    q.put('rifle', 0.05, -0.18, 0.765, 90)
+    q.put('rifle', 0.05, -0.18, 0.742, 4, lying=1)
     d.put('punchbag', 69.7, 5.55, 'stbd', top=r.h - 0.05)
     d.put('dumbbells', 63.6, 6.45, 'stbd', w=1.2, seed=5)
     d.hang('port', 64.6, 1.25, 'whiteboard', w=1.3, h=0.85, pic='board:1')
@@ -230,6 +230,7 @@ def forward_stores():
     d.at(10.75, 13.35, 'aft').put('crate', 0, 0, 0, 4, label='box:4', lid=1)
     d.lay(d.at(10.75, 13.35, 'aft'), 0.335, [('radio', -0.10, 0.02, 0, {}), ('mug', 0.18, 0.02, 0, dict(color='#a8473a'))])
     d.at(10.65, 14.4, 'aft').put('books', 0, 0, 0, 10, n=6, seed=44)
+    d.put('floor_lamp', 10.55, 10.75, 'aft')
     d.poster('fwd', 12.6, 1.25, 'poster:film-long-dark', w=0.46, tilt=-1.5)
     d.poster('fwd', 11.7, 1.35, 'photo:15', w=0.18, tilt=4)
     r.put('string_lights', 11.35, 12.3, 'aft', z=2.35, w=3.2, n=14, drop=0.16, seed=95)
@@ -260,7 +261,7 @@ def armory():
     d.at(54.45, 14.85, 'fwd').put('armour', 0, 0, 0, -4, seed=8, visor=0)
     d.put('mess_table', 51.7, 13.0, 'port', w=1.6, d=0.75, top='#7b8287')
     q = d.at(51.7, 13.0, 'port')
-    q.put('rifle', -0.10, 0.10, 0.765, 90)
+    q.put('rifle', -0.10, 0.10, 0.742, -6, lying=1)
     d.lay(q, 0.742, [('tools', 0.35, -0.12, 8, dict(n=4, seed=6)), ('clipboard', -0.58, -0.16, 12, {}), ('mug', 0.70, 0.22, 0, dict(color='#5d6b52'))])
     d.label('stbd', 50.2, 1.45, 'sign:restricted', w=0.40)
     d.poster('stbd', 53.8, 1.30, 'poster:recruit', w=0.42)

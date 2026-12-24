@@ -47,6 +47,7 @@ rooms:
     type: engineering
     rect: [37, 0.5, 13, 6.5]
     doors: [[43.5, 7]]
+    panes: [[50, 3.5, 4.0]] # the glass wall onto the reactor hall
     pois:
       - { name: Reactor and drive control, kind: station, at: [43.5, 2] }
 
