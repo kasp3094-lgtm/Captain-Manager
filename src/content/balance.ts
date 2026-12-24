@@ -39,8 +39,14 @@ const TimeSchema = z.strictObject({
 const CrewTuningSchema = z.strictObject({
   /** Metres per second; each person walks a little faster or slower. */
   walkSpeed: z.number().positive().max(4),
-  /** Seconds to climb one deck by ladder (out of sight). */
-  climbSeconds: z.number().min(0).max(30),
+});
+
+/** When the ship's lamps go from night to day and back. */
+const LampsSchema = z.strictObject({
+  day: CLOCK_TIME,
+  night: CLOCK_TIME,
+  /** Ship minutes the change takes. */
+  fade: z.number().positive().max(120),
 });
 
 /** Where the command meters start (design doc §5). */
@@ -59,6 +65,7 @@ export const BalanceSchema = z.strictObject({
   player: PlayerTuningSchema,
   time: TimeSchema,
   crew: CrewTuningSchema,
+  lamps: LampsSchema,
   command: CommandStartSchema,
 });
 

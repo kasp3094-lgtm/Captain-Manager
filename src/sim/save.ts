@@ -18,13 +18,15 @@ import type { Command, CommandSnapshot, Target } from './command';
 import type { EventDirector, EventsSnapshot } from './events';
 import { DAY } from './schedule';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** Where the captain stands on the plan (metres) and which way they look (degrees). */
 export interface CaptainPose {
   readonly deck: number;
   readonly x: number;
   readonly y: number;
+  /** Height of the floor under them above the lowest deck; null: the deck's own floor. */
+  readonly z: number | null;
   readonly yaw: number;
   readonly pitch: number;
 }
@@ -56,6 +58,7 @@ const SaveSchema: z.ZodType<SaveFile> = z.strictObject({
     deck: z.number().int(),
     x: z.number(),
     y: z.number(),
+    z: z.number().nullable(),
     yaw: z.number(),
     pitch: z.number(),
   }),
@@ -91,8 +94,11 @@ const SaveSchema: z.ZodType<SaveFile> = z.strictObject({
 /** Turns a save of one version into a save of the next. */
 export type Migration = (save: Record<string, unknown>) => Record<string, unknown>;
 
-/** MIGRATIONS[n] brings a version n save up to version n + 1. None yet: version 1 is the first. */
-const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+/** MIGRATIONS[n] brings a version n save up to version n + 1. */
+const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  // Version 2 knows how high the captain stands: there are stairs to stand on now.
+  1: (save) => ({ ...save, captain: { ...(save['captain'] as object), z: null } }),
+};
 
 export type ReadResult = { readonly save: SaveFile } | { readonly error: string };
 

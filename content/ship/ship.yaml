@@ -13,6 +13,17 @@ class: Sentinel-class patrol vessel # placeholder
 
 # Where every day starts. Every room must be reachable on foot from here (npm run validate).
 startRoom: captains-quarters
+# Where the captain stands there when a new game begins, and which way they look: degrees
+# clockwise on the plan from starboard (0: starboard, 90: aft, 180: port, 270: forward).
+start: { at: [40.2, 5.6], yaw: 318, pitch: 3 }
+
+# What shows behind the title screen: the view glides from one place to another and back (each
+# [x, y, height above the floor]), looking at a point that moves along with it.
+title:
+  room: bridge
+  from: [20.9, 5.4, 1.75]
+  to: [20.4, 10.4, 1.95]
+  look: [[11.0, 9.4, 1.25], [10.6, 7.8, 1.2]]
 
 # Metres from one deck's floor to the next.
 deckHeight: 3.5

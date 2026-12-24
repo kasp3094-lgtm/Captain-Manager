@@ -177,7 +177,9 @@ void main() {
   c = mix(vec3(l), c, 0.92);
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
   c += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * (0.018 * (1.0 - l) + 0.006);
-  outColor = vec4(c * uFade, dot(c, vec3(0.299, 0.587, 0.114)));
+  // The brightness, for smoothing edges; stars are left alone, or they'd turn into crosses.
+  float sky = step(1.0, texture(uDepth, vUv).r);
+  outColor = vec4(c * uFade, dot(c, vec3(0.299, 0.587, 0.114)) * (1.0 - sky));
 }
 `;
 

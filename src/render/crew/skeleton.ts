@@ -312,6 +312,16 @@ export class Bones {
     this.store(pose, c);
   }
 
+  /** Where a joint is in the game's space. */
+  where(stance: Stance, bone: number, out: Floats, o = 0): void {
+    const c = Math.cos(stance.facing) * stance.scale;
+    const s = Math.sin(stance.facing) * stance.scale;
+    const [x, y, z] = [this.at[bone * 3]!, this.at[bone * 3 + 1]!, this.at[bone * 3 + 2]!];
+    out[o] = c * x + s * z + stance.x;
+    out[o + 1] = stance.scale * y + stance.y;
+    out[o + 2] = c * z - s * x + stance.z;
+  }
+
   /** Puts the bones in the game's space, for the shader. */
   place(stance: Stance): void {
     const { turn, at, rows, rest } = this;

@@ -173,6 +173,11 @@ export class RoomView {
     this.triangles += part.index.length / 3;
   }
 
+  /** What people in the room need to mirror it (Person.light). */
+  get mirror(): RawShaderMaterial['uniforms'] {
+    return this.materials[0]!.uniforms;
+  }
+
   /** Lets something else in the room (a door) mirror it as the room itself does. */
   mirrorInto(material: RawShaderMaterial): void {
     const from = this.materials[0]!.uniforms;

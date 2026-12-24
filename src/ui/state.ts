@@ -1,72 +1,96 @@
 /**
- * The state the game shares with the interface. The game (src/game.ts) writes it; React
- * components read it through `useStore`. Separate stores, so that what changes every frame (the
- * player's position, speech) doesn't make the rest of the interface re-render.
+ * The state the game shares with the interface. The game (src/play/game.ts) writes it; React
+ * components read it through `useStore`. Separate stores, so that what changes every frame (where
+ * the captain is, speech, the marker) doesn't make the rest of the interface draw again.
  */
 import type { PoiKind } from '../content/ship';
 import type { SlotId, SlotSummary } from '../saveSlots';
 import { createStore } from './store';
 
 /**
- * loading → start screen → playing ⇄ paused, playing ⇄ map (the full ship map),
- * playing ⇄ lift (choosing a deck in the lift), and playing ⇄ event (a scene of an event, with
- * its dialogue and choices).
+ * loading → title → playing ⇄ paused; playing ⇄ pad (the captain's tablet: map, status, crew,
+ * log); playing ⇄ lift (choosing a deck); playing ⇄ event (a scene, with its choices).
  */
-export type GameMode = 'loading' | 'start' | 'playing' | 'paused' | 'map' | 'lift' | 'event';
+export type GameMode = 'loading' | 'title' | 'playing' | 'paused' | 'pad' | 'lift' | 'event';
 
-export interface CurrentRoom {
+export const PAD_TABS = ['map', 'status', 'crew', 'log'] as const;
+export type PadTab = (typeof PAD_TABS)[number];
+
+/** The room, passage or stairwell the captain is in. */
+export interface Here {
   readonly id: string;
-  /** Naval compartment number, e.g. 2-30-2-L; empty in ladderwells and the lift. */
-  readonly code: string;
   readonly name: string;
+  /** Naval compartment number, e.g. 2-30-2-L; empty in stairwells and the lift. */
+  readonly code: string;
   readonly deck: number;
+  /** The deck's name: Habitation. */
+  readonly zone: string;
 }
 
-export interface NearbyPoi {
-  readonly name: string;
-  readonly kind: PoiKind;
-  /** Metres, rounded to 0.1. */
-  readonly distance: number;
+/** What the captain can use where they look. */
+export interface TargetView {
+  /** What E does: "Talk to PO2 Barros". */
+  readonly label: string;
+  /** More about it: "Helmsman, on watch". */
+  readonly note: string | null;
+}
+
+/** Where the captain is wanted. */
+export interface Objective {
+  /** "Go to the bridge". */
+  readonly text: string;
+  readonly room: string;
+  /** "Deck 1 · 42 m": filled in as the captain walks. */
+  readonly where: string;
+  /** The next step of the way, if it isn't on this deck: "Take the forward stairs up". */
+  readonly hint: string | null;
 }
 
 export interface GameUiState {
   readonly mode: GameMode;
-  /** The room the captain is standing in, from the deck plan. */
-  readonly room: CurrentRoom | null;
-  /** The closest point of interest within a few metres, shown on the minimap. */
-  readonly nearbyPoi: NearbyPoi | null;
-  /** What pressing E would do, e.g. "Climb down to Deck 2"; null when nothing is in reach. */
-  readonly prompt: string | null;
-  /** True while the view fades to black for a trip between decks. */
+  /** How far loading is, 0 to 1. */
+  readonly loading: number;
+  readonly tab: PadTab;
+  readonly here: Here | null;
+  readonly target: TargetView | null;
+  /** True while the view fades to black. */
   readonly fading: boolean;
-  /** Ship's time, "0752", and the day aboard (0 is the first). */
+  /** Ship's time, "07:52", and the day aboard (0 is the first). */
   readonly time: string;
   readonly day: number;
-  /** A ship-wide call ("Now hear this: Captain to the bridge."), new key per call. */
+  /** A ship-wide call ("Captain to the bridge."), a new key per call. */
   readonly call: { readonly key: number; readonly text: string } | null;
-  /** Where the captain is wanted: "Go to the bridge (deck 1)". */
-  readonly objective: string | null;
+  readonly objective: Objective | null;
+  /** A short word on something done: "Game saved". */
+  readonly toast: { readonly key: number; readonly text: string } | null;
+  /** There is a game to go on with (a new one was begun or a saved one loaded). */
+  readonly started: boolean;
+  readonly locked: boolean;
   /** Debug panel figures. */
   readonly fps: number;
   readonly drawCalls: number;
+  readonly scale: number;
   readonly seed: number;
-  readonly pointerLocked: boolean;
 }
 
 export const gameUi = createStore<GameUiState>({
   mode: 'loading',
-  room: null,
-  nearbyPoi: null,
-  prompt: null,
+  loading: 0,
+  tab: 'map',
+  here: null,
+  target: null,
   fading: false,
   time: '',
   day: 0,
   call: null,
   objective: null,
+  toast: null,
+  started: false,
+  locked: false,
   fps: 0,
   drawCalls: 0,
+  scale: 1,
   seed: 0,
-  pointerLocked: false,
 });
 
 /** A line the crew are saying, placed on screen by the game every frame. */
@@ -78,14 +102,13 @@ export interface SpeechBubble {
   readonly text: string;
   /** Said to the captain, rather than overheard. */
   readonly toCaptain: boolean;
-  /** Above the speaker's head, in CSS pixels; null when they're off screen (shown as a subtitle). */
+  /** Above the speaker's head, in CSS pixels; null when they're out of sight (a subtitle then). */
   readonly x: number | null;
   readonly y: number | null;
   /** 1 close by, fainter further off. */
   readonly opacity: number;
 }
 
-/** What's being said; its own store, since it moves every frame. */
 export const speech = createStore<{ readonly bubble: SpeechBubble | null }>({ bubble: null });
 
 /** Where the captain is on the deck plan: metres from the bow (x) and from starboard (y). */
@@ -94,18 +117,39 @@ export interface PlayerPose {
   readonly x: number;
   readonly y: number;
   /** Heading in degrees, clockwise on the map; 0 points to starboard (the top of the map). */
-  readonly yawDegrees: number;
+  readonly yaw: number;
 }
 
-export const playerPose = createStore<PlayerPose>({ deck: 1, x: 0, y: 0, yawDegrees: 0 });
+export const playerPose = createStore<PlayerPose>({ deck: 1, x: 0, y: 0, yaw: 0 });
 
-/** A line of an event's scene: who says it (none for narration) and what. */
+/** Points the way to the objective: the next door or stairs, in CSS pixels. */
+export interface Marker {
+  readonly x: number;
+  readonly y: number;
+  /** Off the picture: the marker sits at its edge, turned this way (radians, 0 is right). */
+  readonly edge: number | null;
+  readonly metres: number;
+  /** 0 to 1. */
+  readonly opacity: number;
+}
+
+export const marker = createStore<{ readonly at: Marker | null }>({ at: null });
+
+/** A line of an event's scene: who says it (nobody for narration) and what. */
 export interface EventLine {
   readonly key: number;
-  readonly speaker: { readonly name: string; readonly role: string } | null;
+  readonly speaker: EventSpeaker | null;
   readonly text: string;
   /** The captain's own choice, repeated in the transcript. */
   readonly captain?: boolean;
+}
+
+export interface EventSpeaker {
+  readonly id: string;
+  readonly name: string;
+  readonly role: string;
+  /** On the radio or the intercom rather than in the room. */
+  readonly away: boolean;
 }
 
 export interface EventChoice {
@@ -124,34 +168,99 @@ export interface EventNotice {
   readonly tone: 'up' | 'down' | 'even';
 }
 
-/** The event being played, as the dialogue panel shows it. */
+/** One thing an event changed, for its outcome card. */
+export interface OutcomeLine {
+  readonly key: number;
+  /** "Budget", "Crew morale", "Lt. Cmdr. Okafor". */
+  readonly label: string;
+  /** "+₡2,000", "▲". */
+  readonly change: string;
+  /** Where it stands now: "₡8,000", "Steady". */
+  readonly now: string;
+  readonly tone: 'up' | 'down' | 'even';
+}
+
+/** The event being played, as the interface shows it. */
 export interface EventUiState {
   readonly title: string;
   readonly lines: readonly EventLine[];
   /** The choices to make now; null while a line waits for Continue. */
   readonly choices: readonly EventChoice[] | null;
   readonly notices: readonly EventNotice[];
-  /** When it's over: what it changed, for the outcome card. */
-  readonly outcome: readonly EventNotice[] | null;
+  /** When it's over: what it changed. */
+  readonly outcome: readonly OutcomeLine[] | null;
 }
 
-export const eventUi = createStore<EventUiState>({
+export const NO_EVENT: EventUiState = {
   title: '',
   lines: [],
   choices: null,
   notices: [],
   outcome: null,
-});
+};
+export const eventUi = createStore<EventUiState>(NO_EVENT);
+
+/** A bar on the status page: where one of the captain's meters stands. */
+export interface MeterView {
+  readonly id: string;
+  readonly label: string;
+  /** What it means, in a line. */
+  readonly about: string;
+  /** "₡6,000", "52 %", "Steady". */
+  readonly value: string;
+  /** 0 to 1 along its bar; null: no bar. */
+  readonly share: number | null;
+  /** Good, bad or neither to be where it is. */
+  readonly tone: 'up' | 'down' | 'even';
+}
+
+/** Someone aboard, for the crew list. */
+export interface CrewCard {
+  readonly id: string;
+  readonly name: string;
+  readonly fullName: string;
+  readonly job: string;
+  readonly department: string;
+  readonly named: boolean;
+  /** "On watch in the bridge", "Asleep". */
+  readonly doing: string;
+  readonly deck: number;
+  readonly watch: string;
+  /** How they stand with the captain, for named characters: "Trusted". */
+  readonly relation: string | null;
+}
+
+export interface LogLine {
+  readonly key: number;
+  readonly text: string;
+  readonly cause: string;
+  readonly tone: 'up' | 'down' | 'even';
+}
+
+/** What the captain's tablet shows; filled when it is opened. */
+export const padUi = createStore<{
+  readonly meters: readonly MeterView[];
+  readonly crew: readonly CrewCard[];
+  readonly log: readonly LogLine[];
+  readonly events: readonly { readonly title: string; readonly done: boolean }[];
+}>({ meters: [], crew: [], log: [], events: [] });
 
 /** What's in the save slots, for the save and load lists. */
 export const savesUi = createStore<{ readonly slots: readonly SlotSummary[] }>({ slots: [] });
 
+export type { PoiKind };
+
 /** What the interface may ask the game to do. */
 export interface GameControls {
+  /** Begin a new game. */
+  newGame(): void;
   /** Hand control to the player (locks the mouse pointer where the browser allows it). */
-  requestPlay(): void;
-  /** Open or close the full ship map. */
-  toggleMap(): void;
+  resume(): void;
+  /** Back to the title screen; the game is saved first. */
+  toTitle(): void;
+  /** Open the tablet on a page, or close it. */
+  openPad(tab?: PadTab): void;
+  closePad(): void;
   /** In the lift: go to a deck, or stay (null). */
   chooseDeck(deck: number | null): void;
   /** In an event: show the next line. */
@@ -164,4 +273,6 @@ export interface GameControls {
   saveGame(slot: SlotId): string;
   /** Load a slot and play on from there. Null when it loaded; otherwise why it didn't. */
   loadGame(slot: SlotId): string | null;
+  /** A picture of someone aboard for the crew list; null if it can't be made. */
+  portrait(id: string): Promise<string | null>;
 }

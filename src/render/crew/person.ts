@@ -12,13 +12,14 @@ import {
   type Vector4,
 } from 'three';
 import type { Air } from '../air';
-import { carry, compose, type Body, type Colour } from './compose';
+import { assemble, carry, compose, type Body, type Colour, type Made } from './compose';
 import type { CrewMaterial, CrewMaterials } from './material';
 import type { CrewParts } from './parts';
 import type { Portrait } from './recipe';
 import { BONE, Bones, Pose, type Stance } from './skeleton';
 
 const NECK = BONE.neck;
+const AIR24 = new Float32Array(24);
 
 /** What a person needs to know about the room they are in. */
 export interface Surroundings {
@@ -47,8 +48,10 @@ export class Person {
     private readonly parts: CrewParts,
     materials: CrewMaterials,
     look: Portrait,
+    /** Their body, if a worker has made it already. */
+    made?: Made,
   ) {
-    this.body = compose(parts, look.recipe);
+    this.body = made ? assemble(parts, made) : compose(parts, look.recipe);
     this.material = materials.make();
     this.stance.scale = look.scale;
     const n = parts.head.bones.length;
@@ -118,15 +121,19 @@ export class Person {
     this.material.uniforms.uMouth.value = Math.min(1, mouth * 1.6);
   }
 
-  /** Lights them as the air of the room is lit where they stand. */
-  light(room: Surroundings, day: number, night: number): void {
+  /**
+   * Lights them as the air of the room is lit where they stand; `ease` moves only part of the way
+   * there, so the light doesn't jump when they walk from one room into the next.
+   */
+  light(room: Surroundings, day: number, night: number, ease = 1): void {
     const u = this.material.uniforms;
-    const air = u.uAir.value;
-    air.fill(0);
     const { x, y, z } = this.stance;
     const height = y - room.deck;
-    room.air.between(x, z, height + 0.4, day, night, air, 0);
-    room.air.between(x, z, height + 1.5, day, night, air, 12);
+    AIR24.fill(0);
+    room.air.between(x, z, height + 0.4, day, night, AIR24, 0);
+    room.air.between(x, z, height + 1.5, day, night, AIR24, 12);
+    const air = u.uAir.value;
+    for (let k = 0; k < 24; k++) air[k]! += (AIR24[k]! - air[k]!) * ease;
     u.uFloor.value.set(y, 1 / 1.1);
     const m = room.mirror;
     u.uRefl.value = m['uRefl']!.value as Texture;
@@ -136,6 +143,11 @@ export class Person {
     u.uReflAt.value = m['uReflAt']!.value as Vector3[];
     u.uBoxMin.value = m['uBoxMin']!.value as Vector3;
     u.uBoxMax.value = m['uBoxMax']!.value as Vector3;
+  }
+
+  /** The light around them: the numbers of uAir (material.ts). */
+  get air(): Readonly<Float32Array> {
+    return this.material.uniforms.uAir.value;
   }
 
   /** Where the eyes look, relative to the head: radians to their left, and up. */

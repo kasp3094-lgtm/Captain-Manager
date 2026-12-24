@@ -15,6 +15,9 @@ const PointSchema = z.tuple([z.number(), z.number()]);
 /** [x, y] of a door's middle, and how wide the opening is if it isn't the usual 1.1 m. */
 const DoorSchema = z.tuple([z.number(), z.number(), z.number().positive().optional()]);
 
+/** A point in a room: [x, y, height above the floor]. */
+const Point3Schema = z.tuple([z.number(), z.number(), z.number()]);
+
 /** [x, y, width, depth] in metres. */
 const RectSchema = z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()]);
 
@@ -100,6 +103,15 @@ export const ShipInfoSchema = z.strictObject({
   class: z.string().min(1),
   /** The room every day starts in; every room must be reachable from it. */
   startRoom: z.string().min(1),
+  /** Where the captain stands when a new game begins, and which way they look (degrees). */
+  start: z.strictObject({ at: PointSchema, yaw: z.number(), pitch: z.number().default(0) }),
+  /** The view behind the title screen: it glides between two places, looking at a moving point. */
+  title: z.strictObject({
+    room: z.string().min(1),
+    from: Point3Schema,
+    to: Point3Schema,
+    look: z.tuple([Point3Schema, Point3Schema]),
+  }),
   /** Metres from one deck's floor to the next. */
   deckHeight: z.number().positive(),
   shafts: z.array(ShaftSchema),

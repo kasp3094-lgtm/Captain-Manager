@@ -52,7 +52,55 @@ export interface Body {
   dispose(): void;
 }
 
+/** A body as plain lists of numbers, so that a worker can make it (bodyWorker.ts). */
+export interface Made {
+  /** Places and what is open to the light; normals and material; and so on, per corner. */
+  readonly place: Int16Array;
+  readonly normal: Int8Array;
+  readonly uv: Int16Array;
+  readonly joints: Uint8Array;
+  readonly weights: Uint8Array;
+  readonly tint: Uint8Array;
+  readonly solid: Triangles;
+  readonly hair: Triangles;
+  /** Where its own joints are at rest. */
+  readonly own: Float32Array;
+  readonly belt: number;
+  /** The parts of the face, where they start, and their corners before any expression. */
+  readonly looks: readonly { readonly part: string; readonly start: number }[];
+  readonly faceP: Float32Array;
+  readonly faceN: Float32Array;
+}
+
+interface Triangles {
+  readonly index: Uint16Array | Uint32Array;
+  readonly ranges: readonly (readonly [number, number])[];
+}
+
+/** Everything of a body that would be copied on its way from a worker. */
+export function listsOf(made: Made): Transferable[] {
+  const lists = [
+    made.place,
+    made.normal,
+    made.uv,
+    made.joints,
+    made.weights,
+    made.tint,
+    made.solid.index,
+    made.hair.index,
+    made.own,
+    made.faceP,
+    made.faceN,
+  ];
+  return lists.map((list) => list.buffer);
+}
+
 export function compose(parts: CrewParts, recipe: Recipe): Body {
+  return assemble(parts, make(parts, recipe));
+}
+
+/** The heavy part of the work: blending every corner of what someone is made of. */
+export function make(parts: CrewParts, recipe: Recipe): Made {
   const pieces = [...recipe.pieces].sort(
     (a, b) => Number(FACE_PARTS.has(b.part)) - Number(FACE_PARTS.has(a.part)),
   );
@@ -112,36 +160,59 @@ export function compose(parts: CrewParts, recipe: Recipe): Body {
     for (let k = 0; k < corners; k++) sum += p[(start + k) * 3 + 1]!;
     belt = sum / corners / UNIT;
   }
+  const isHair = ({ material: [first] }: PartData) =>
+    first === MATERIAL.cards || first === MATERIAL.fur;
+  return {
+    place,
+    normal,
+    uv,
+    joints,
+    weights,
+    tint,
+    solid: triangles(data, starts, count, (part) => !isHair(part)),
+    hair: triangles(data, starts, count, isHair),
+    own,
+    belt,
+    looks: pieces.flatMap((piece, i) =>
+      FACE_PARTS.has(piece.part) ? [{ part: piece.part, start: starts[i]! }] : [],
+    ),
+    faceP: p.slice(0, faceEnd * 3),
+    faceN: n.slice(0, faceEnd * 3),
+  };
+}
+
+/** Makes meshes of it. */
+export function assemble(parts: CrewParts, made: Made): Body {
   const solid = new BufferGeometry();
   const hair = new BufferGeometry();
   const streams = {
-    position: new BufferAttribute(place, 4),
-    aNormal: new BufferAttribute(normal, 4),
-    aUv: new BufferAttribute(uv, 2),
-    aJoints: new BufferAttribute(joints, 4),
-    aWeights: new BufferAttribute(weights, 4, true),
-    aTint: new BufferAttribute(tint, 4),
+    position: new BufferAttribute(made.place, 4),
+    aNormal: new BufferAttribute(made.normal, 4),
+    aUv: new BufferAttribute(made.uv, 2),
+    aJoints: new BufferAttribute(made.joints, 4),
+    aWeights: new BufferAttribute(made.weights, 4, true),
+    aTint: new BufferAttribute(made.tint, 4),
   };
   for (const [name, stream] of Object.entries(streams)) {
     solid.setAttribute(name, stream);
     hair.setAttribute(name, stream);
   }
-  const isHair = ({ material: [first] }: PartData) =>
-    first === MATERIAL.cards || first === MATERIAL.fur;
-  const solidRanges = index(solid, data, starts, count, (part) => !isHair(part));
-  const hairRanges = index(hair, data, starts, count, isHair);
-
-  const looks = pieces.flatMap((piece, i) =>
-    FACE_PARTS.has(piece.part) ? [{ part: data[i]!, start: starts[i]! }] : [],
-  );
+  solid.setIndex(new BufferAttribute(made.solid.index, 1));
+  hair.setIndex(new BufferAttribute(made.hair.index, 1));
   return {
     solid,
     hair,
-    solidRanges,
-    hairRanges,
-    joints: own,
-    belt,
-    face: new Face(looks, faceEnd, p, n, streams.position, streams.aNormal),
+    solidRanges: made.solid.ranges,
+    hairRanges: made.hair.ranges,
+    joints: made.own,
+    belt: made.belt,
+    face: new Face(
+      made.looks.map(({ part, start }) => ({ part: parts.get(part), start })),
+      made.faceP,
+      made.faceN,
+      streams.position,
+      streams.aNormal,
+    ),
     dispose() {
       solid.dispose();
       hair.dispose();
@@ -248,13 +319,12 @@ function write(
   }
 }
 
-function index(
-  geometry: BufferGeometry,
+function triangles(
   data: readonly PartData[],
   starts: readonly number[],
   corners: number,
   wanted: (part: PartData) => boolean,
-): [number, number][] {
+): Triangles {
   const ranges: [number, number][] = [];
   const total = data.reduce(
     (sum, part) => sum + (wanted(part) ? part.levels.reduce((s, level) => s + level.length, 0) : 0),
@@ -271,30 +341,27 @@ function index(
     });
     ranges.push([from, at - from]);
   }
-  geometry.setIndex(new BufferAttribute(out, 1));
-  return ranges;
+  return { index: out, ranges };
 }
 
 /** The part of a body that changes with its expression. */
 export class Face {
-  private readonly p: Float32Array;
-  private readonly n: Float32Array;
+  private readonly count: number;
   private readonly workP: Float32Array;
   private readonly workN: Float32Array;
   private last = '';
 
   constructor(
     private readonly looks: readonly { readonly part: PartData; readonly start: number }[],
-    private readonly count: number,
-    p: Float32Array,
-    n: Float32Array,
+    /** Its corners before any expression. */
+    private readonly p: Float32Array,
+    private readonly n: Float32Array,
     private readonly place: BufferAttribute,
     private readonly normal: BufferAttribute,
   ) {
-    this.p = p.slice(0, count * 3);
-    this.n = n.slice(0, count * 3);
-    this.workP = new Float32Array(count * 3);
-    this.workN = new Float32Array(count * 3);
+    this.count = p.length / 3;
+    this.workP = new Float32Array(p.length);
+    this.workN = new Float32Array(p.length);
   }
 
   /** Shows an expression: how much of each look, 0 to 1. */
