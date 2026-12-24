@@ -16,7 +16,8 @@ concurrency:
 jobs:
   shots:
     name: Screenshots for review
-    runs-on: ubuntu-latest
+    # The same as in ci.yml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
