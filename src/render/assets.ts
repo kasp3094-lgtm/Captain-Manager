@@ -29,19 +29,37 @@ export interface PropInfo {
   readonly parts: Partial<Record<PassName, MeshRef>>;
 }
 
+/** One decoder for all compressed textures, let go of when nobody is loading any more. */
+let decoder: KTX2Loader | null = null;
+let users = 0;
+
+async function decoding<T>(
+  renderer: WebGLRenderer,
+  load: (loader: KTX2Loader) => Promise<T>,
+): Promise<T> {
+  decoder ??= new KTX2Loader().setWorkerLimit(3).detectSupport(renderer);
+  users++;
+  try {
+    return await load(decoder);
+  } finally {
+    if (--users === 0) {
+      decoder?.dispose();
+      decoder = null;
+    }
+  }
+}
+
 export async function loadTextures(renderer: WebGLRenderer, base: string): Promise<ShipTextures> {
-  const loader = new KTX2Loader()
-    .setTranscoderPath(`${base}basis/`)
-    .setWorkerLimit(2)
-    .detectSupport(renderer);
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const [colour, surface, pictures, screens, list] = await Promise.all([
-    loader.loadAsync(`${base}assets/ship/surfaces_c.ktx2`),
-    loader.loadAsync(`${base}assets/ship/surfaces_s.ktx2`),
-    loader.loadAsync(`${base}assets/ship/pictures.ktx2`),
-    loader.loadAsync(`${base}assets/ship/screens.ktx2`),
-    fetch(`${base}assets/ship/materials.json`).then((r) => r.json() as Promise<SurfaceInfo[]>),
-  ]);
+  const [colour, surface, pictures, screens, list] = await decoding(renderer, (loader) =>
+    Promise.all([
+      loader.loadAsync(`${base}assets/ship/surfaces_c.ktx2`),
+      loader.loadAsync(`${base}assets/ship/surfaces_s.ktx2`),
+      loader.loadAsync(`${base}assets/ship/pictures.ktx2`),
+      loader.loadAsync(`${base}assets/ship/screens.ktx2`),
+      fetch(`${base}assets/ship/materials.json`).then((r) => r.json() as Promise<SurfaceInfo[]>),
+    ]),
+  );
   for (const map of [colour, surface]) {
     map.wrapS = map.wrapT = RepeatWrapping;
     map.minFilter = LinearMipmapLinearFilter;
@@ -57,7 +75,6 @@ export async function loadTextures(renderer: WebGLRenderer, base: string): Promi
   screens.colorSpace = NoColorSpace;
   screens.minFilter = LinearMipmapLinearFilter;
   screens.anisotropy = 4;
-  loader.dispose();
   return {
     colour: colour as CompressedArrayTexture,
     surface: surface as CompressedArrayTexture,
@@ -73,13 +90,12 @@ export async function loadCrewTextures(
   renderer: WebGLRenderer,
   base: string,
 ): Promise<CrewTextures> {
-  const loader = new KTX2Loader()
-    .setTranscoderPath(`${base}basis/`)
-    .setWorkerLimit(2)
-    .detectSupport(renderer);
-  const load = (name: string) => loader.loadAsync(`${base}assets/crew/${name}.ktx2`);
-  const [wearN, wearM, skin, skinN, strands] = await Promise.all(
-    ['wear_n', 'wear_m', 'skin', 'skin_n', 'hair'].map(load),
+  const [wearN, wearM, skin, skinN, strands] = await decoding(renderer, (loader) =>
+    Promise.all(
+      ['wear_n', 'wear_m', 'skin', 'skin_n', 'hair'].map((name) =>
+        loader.loadAsync(`${base}assets/crew/${name}.ktx2`),
+      ),
+    ),
   );
   for (const map of [wearN, wearM, skin, skinN, strands]) {
     map!.colorSpace = NoColorSpace;
@@ -88,7 +104,6 @@ export async function loadCrewTextures(
     map!.anisotropy = 4;
     map!.needsUpdate = true;
   }
-  loader.dispose();
   return {
     wearN: wearN as CompressedArrayTexture,
     wearM: wearM as CompressedArrayTexture,

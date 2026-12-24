@@ -1,28 +1,22 @@
-/** Debug figures, shown with `?debug`: frame rate, draw calls, position, ship's time, seed. */
+/** The debug panel (`?debug`): how fast the game draws, where the captain is, and the seed. */
 import { gameUi, playerPose } from './state';
 import { useStore } from './store';
 
 export function DebugPanel() {
-  const fps = useStore(gameUi, (state) => state.fps);
-  const drawCalls = useStore(gameUi, (state) => state.drawCalls);
-  const seed = useStore(gameUi, (state) => state.seed);
-  const time = useStore(gameUi, (state) => state.time);
-  const day = useStore(gameUi, (state) => state.day);
-  const locked = useStore(gameUi, (state) => state.pointerLocked);
+  const { fps, drawCalls, scale, seed, mode, here } = useStore(gameUi, (state) => state);
   const pose = useStore(playerPose, (state) => state);
   return (
-    <div className="debug-panel" data-testid="debug-panel">
-      <div>fps {fps}</div>
-      <div>draw calls {drawCalls}</div>
-      <div>
-        deck {pose.deck} · x {pose.x.toFixed(1)} y {pose.y.toFixed(1)} ·{' '}
-        {pose.yawDegrees.toFixed(0)}°
-      </div>
-      <div>
-        day {day} · {time}
-      </div>
-      <div>seed {seed}</div>
-      <div>pointer {locked ? 'locked' : 'free'}</div>
-    </div>
+    <aside className="debug" aria-label="Debug">
+      <span>
+        {fps} fps · {drawCalls} draws · ×{scale.toFixed(2)}
+      </span>
+      <span>
+        {here?.id} · deck {pose.deck} · {pose.x.toFixed(1)}, {pose.y.toFixed(1)} ·{' '}
+        {Math.round(((pose.yaw % 360) + 360) % 360)}°
+      </span>
+      <span>
+        {mode} · seed {seed}
+      </span>
+    </aside>
   );
 }

@@ -51,7 +51,8 @@ const load = async (name) => {
   return existsSync(file) ? (await import(pathToFileURL(file).href)).default : [];
 };
 const pictures = [];
-for (const name of ['signs', 'labels', 'posters', 'papers', 'marks']) pictures.push(...(await load(name)));
+for (const name of ['signs', 'labels', 'posters', 'papers', 'marks'])
+  pictures.push(...(await load(name)));
 const screens = await load('screens');
 
 // ---- Packing: tallest first on shelves, across as many pages as needed.
@@ -62,7 +63,8 @@ const boxes = pictures.map((p) => {
 boxes.sort((a, b) => b.h - a.h || b.w - a.w);
 const pages = [];
 for (const b of boxes) {
-  if (b.w + PAD * 2 > PAGE || b.h + PAD * 2 > PAGE) throw new Error(`${b.p.id} is too big for a page`);
+  if (b.w + PAD * 2 > PAGE || b.h + PAD * 2 > PAGE)
+    throw new Error(`${b.p.id} is too big for a page`);
   let done = false;
   for (const page of pages) {
     for (const shelf of page.shelves) {
@@ -84,7 +86,11 @@ for (const b of boxes) {
     if (done) break;
   }
   if (!done) {
-    const page = { n: pages.length, shelves: [{ x: PAD * 2 + b.w + PAD, y: PAD, h: b.h }], y: PAD + b.h + PAD * 2 };
+    const page = {
+      n: pages.length,
+      shelves: [{ x: PAD * 2 + b.w + PAD, y: PAD, h: b.h }],
+      y: PAD + b.h + PAD * 2,
+    };
     pages.push(page);
     Object.assign(b, { page: page.n, x: PAD, y: PAD });
   }
@@ -118,21 +124,37 @@ const draw = async (html, w, h, file, clear) => {
 for (const page of pages) {
   const body = boxes
     .filter((b) => b.page === page.n)
-    .map((b) => `<div class="item" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><div class="in" style="width:${b.p.w}px;height:${b.p.h}px;transform:scale(${b.k})">${b.p.html}</div></div>`)
+    .map(
+      (b) =>
+        `<div class="item" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><div class="in" style="width:${b.p.w}px;height:${b.p.h}px;transform:scale(${b.k})">${b.p.html}</div></div>`,
+    )
     .join('');
   await draw(wrap(body, PAGE, PAGE), PAGE, PAGE, join(work, `page${page.n}.png`), true);
 }
 const sheet = screens
-  .map((s, i) => `<div class="item" style="left:${(i % GRID[0]) * CELL[0]}px;top:${Math.floor(i / GRID[0]) * CELL[1]}px;width:${CELL[0]}px;height:${CELL[1]}px;background:#04080a"><div class="in" style="width:${CELL[0]}px;height:${CELL[1]}px;color:#cfe8ea">${s.html}</div></div>`)
+  .map(
+    (s, i) =>
+      `<div class="item" style="left:${(i % GRID[0]) * CELL[0]}px;top:${Math.floor(i / GRID[0]) * CELL[1]}px;width:${CELL[0]}px;height:${CELL[1]}px;background:#04080a"><div class="in" style="width:${CELL[0]}px;height:${CELL[1]}px;color:#cfe8ea">${s.html}</div></div>`,
+  )
   .join('');
-await draw(wrap(sheet, CELL[0] * GRID[0], CELL[1] * GRID[1]), CELL[0] * GRID[0], CELL[1] * GRID[1], join(work, 'screens.png'), false);
+await draw(
+  wrap(sheet, CELL[0] * GRID[0], CELL[1] * GRID[1]),
+  CELL[0] * GRID[0],
+  CELL[1] * GRID[1],
+  join(work, 'screens.png'),
+  false,
+);
 await browser.close();
 
 writeFileSync(
   join(here, 'regions.json'),
   JSON.stringify(
     {
-      pictures: Object.fromEntries(boxes.map((b) => [b.p.id, [b.page, b.x, b.y, b.w, b.h, b.p.w / 1000, b.p.h / 1000]]).sort((a, b) => (a[0] < b[0] ? -1 : 1))),
+      pictures: Object.fromEntries(
+        boxes
+          .map((b) => [b.p.id, [b.page, b.x, b.y, b.w, b.h, b.p.w / 1000, b.p.h / 1000]])
+          .sort((a, b) => (a[0] < b[0] ? -1 : 1)),
+      ),
       screens: Object.fromEntries(screens.map((s, i) => [s.id, i])),
     },
     null,
@@ -143,5 +165,9 @@ console.log(`${pictures.length} pictures on ${pages.length} page(s), ${screens.l
 
 if (process.argv.includes('--pack')) {
   mkdirSync(out, { recursive: true });
-  execFileSync(process.env.ART_PYTHON ?? '/home/user/art-env/venv/bin/python', [join(here, 'pack.py'), work, out, String(pages.length)], { stdio: 'inherit' });
+  execFileSync(
+    process.env.ART_PYTHON ?? '/home/user/art-env/venv/bin/python',
+    [join(here, 'pack.py'), work, out, String(pages.length)],
+    { stdio: 'inherit' },
+  );
 }

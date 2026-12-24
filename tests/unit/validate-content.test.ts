@@ -68,7 +68,7 @@ describe('validateContent', () => {
     const root = mkdtempSync(join(tmpdir(), 'captain-content-'));
     cpSync(contentRoot, root, { recursive: true });
     const deck2 = join(root, 'ship/deck2.yaml');
-    writeFileSync(deck2, readFileSync(deck2, 'utf8').replace('doors: [[30, 12]]', 'doors: []'));
+    writeFileSync(deck2, readFileSync(deck2, 'utf8').replace('doors: [[35.4, 10]]', 'doors: []'));
     expect(validateContent(root).problems).toEqual([
       {
         file: 'ship/*.yaml',

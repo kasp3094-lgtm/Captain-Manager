@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { parseDocument } from 'yaml';
+import type { ShipPlan } from '../src/ship/map';
 import {
   CONTENT_CHECKS,
   CONTENT_KINDS,
@@ -24,6 +25,8 @@ export interface ContentReport {
 }
 
 const IGNORED = /(^|\/)README\.md$/;
+/** What was measured on the finished 3D rooms (art/tools/plan.py). */
+const PLAN = new URL('../public/assets/ship/plan.json', import.meta.url);
 
 function listFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -79,8 +82,9 @@ export function validateContent(
 
   // Cross-file rules only make sense once every file is well-formed on its own.
   if (problems.length === 0) {
+    const plan = JSON.parse(readFileSync(PLAN, 'utf8')) as ShipPlan;
     for (const check of checks) {
-      for (const message of check.run(data)) problems.push({ file: check.files, message });
+      for (const message of check.run(data, plan)) problems.push({ file: check.files, message });
     }
   }
 

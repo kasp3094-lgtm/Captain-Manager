@@ -1,0 +1,384 @@
+/* The captain's tablet: src/ui/pad/. */
+.pad-back {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(var(--ink) / 0.45);
+  backdrop-filter: blur(0.3rem);
+  animation: appear 0.15s;
+}
+
+.pad {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  width: min(94vw, 92rem);
+  height: min(90vh, 56rem);
+  overflow: hidden;
+  border: 0.55rem solid #0b0e10;
+  border-radius: 1.6rem;
+  background: #171d21;
+  box-shadow:
+    0 0 0 1px rgb(var(--cream) / 0.22),
+    0 2rem 5rem rgb(0 0 0 / 0.55);
+  animation: rise 0.22s;
+}
+
+.pad-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1.4rem 0.8rem 1rem;
+  background: #10151880;
+
+  & button {
+    padding: 0.65rem 0.9rem;
+    border-radius: var(--round);
+    color: rgb(var(--cream) / 0.85);
+
+    & > .icon:first-child {
+      margin-right: 0.55rem;
+    }
+    &:hover {
+      background: var(--faint);
+    }
+    &[aria-selected='true'] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+  }
+  & .pad-close {
+    margin-top: auto;
+    color: var(--quiet);
+  }
+}
+.pad-ship {
+  padding: 0 0.9rem 1rem;
+  font: 600 1.35rem / 1.15 var(--condensed);
+
+  & small {
+    display: block;
+    margin-top: 0.2rem;
+    color: var(--quiet);
+    font: 400 0.95rem Barlow;
+  }
+}
+.pad-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 1.4rem 1.8rem;
+
+  & h2 {
+    margin-bottom: 0.8rem;
+    font-size: 1.7rem;
+  }
+}
+
+/* The map. */
+.decks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.42rem 1rem;
+    border-radius: 2rem;
+    background: rgb(var(--cream) / 0.09);
+
+    &:hover {
+      background: rgb(var(--cream) / 0.18);
+    }
+    &[aria-selected='true'] {
+      background: var(--paper);
+      color: rgb(var(--ink));
+    }
+  }
+}
+.here-dot,
+.goal-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: currentcolor;
+}
+.goal-dot {
+  border-radius: 0;
+  rotate: 45deg;
+  background: var(--accent);
+}
+[aria-selected='true'] > .goal-dot {
+  background: #d97706;
+}
+.map {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin: 1rem 0;
+}
+.map .map-room {
+  cursor: default;
+
+  &:hover {
+    filter: brightness(1.3);
+  }
+}
+.map-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  min-height: 5.4rem;
+}
+.map-room-info {
+  align-self: flex-start;
+
+  & h3 {
+    margin-bottom: 0.15rem;
+    font-size: 1.45rem;
+  }
+}
+.tag {
+  margin-left: 0.7rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 1rem;
+  background: rgb(var(--cream) / 0.16);
+  font: 500 0.88rem Barlow;
+  vertical-align: middle;
+
+  &.wanted {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.2rem 1.1rem;
+  color: var(--quiet);
+  font-size: 0.95rem;
+  font-weight: 400;
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+  & svg {
+    width: 1.15rem;
+    height: 1.15rem;
+  }
+}
+
+/* How we stand. */
+.status {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  align-items: start;
+  gap: 2.6rem;
+}
+.meters {
+  display: grid;
+  gap: 1.25rem;
+
+  & li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.1rem 1rem;
+  }
+  & .muted {
+    grid-column: 1 / -1;
+  }
+}
+.meter-name {
+  font-size: 1.12rem;
+  font-weight: 600;
+}
+.meter-value {
+  color: var(--tone);
+  font: 600 1.35rem / 1.1 var(--condensed);
+}
+.meter-bar {
+  grid-column: 1 / -1;
+  height: 0.45rem;
+  margin: 0.3rem 0 0.25rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--faint);
+
+  & span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--tone);
+  }
+}
+.people li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--faint);
+  line-height: 1.25;
+}
+.people-name {
+  font-weight: 600;
+}
+
+.portrait {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.1rem;
+  height: 3.1rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: rgb(var(--cream) / 0.1);
+  color: rgb(var(--cream) / 0.35);
+
+  & img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: appear 0.25s;
+  }
+}
+
+/* The crew. */
+.crew-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  gap: 2rem;
+  min-height: 0;
+  height: 100%;
+}
+.crew-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.8rem;
+
+  & input {
+    width: 18rem;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid rgb(var(--cream) / 0.25);
+    border-radius: var(--round);
+    background: rgb(var(--ink) / 0.6);
+    user-select: text;
+
+    &::placeholder {
+      color: rgb(var(--cream) / 0.5);
+    }
+  }
+}
+.crew-scroll {
+  padding-right: 0.8rem;
+
+  & h3 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.5rem 0 0.35rem;
+    background: #171d21;
+    color: var(--accent);
+    font-size: 1.15rem;
+  }
+  & li {
+    content-visibility: auto;
+    contain-intrinsic-height: 3.4rem;
+  }
+  & button {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 0.9rem;
+    width: 100%;
+    padding: 0.3rem 0.8rem 0.3rem 0.4rem;
+    border-radius: var(--round);
+    line-height: 1.25;
+
+    &:hover {
+      background: rgb(var(--cream) / 0.08);
+    }
+    &[aria-pressed='true'] {
+      background: rgb(255 174 74 / 0.18);
+    }
+    & .portrait {
+      width: 2.6rem;
+      height: 2.6rem;
+    }
+    & strong {
+      font-weight: 600;
+    }
+    & small {
+      display: block;
+      color: var(--quiet);
+      font-size: 0.92rem;
+      font-weight: 400;
+    }
+  }
+  & .crew-doing {
+    text-align: right;
+  }
+}
+.crew-card {
+  & .portrait {
+    width: 100%;
+    height: auto;
+    margin-bottom: 1rem;
+    aspect-ratio: 1;
+    border-radius: var(--round);
+    font-size: 4rem;
+  }
+  & h2 {
+    margin-bottom: 0.1rem;
+  }
+  & dl {
+    margin-top: 0.9rem;
+
+    & div {
+      display: grid;
+      grid-template-columns: 6.5rem 1fr;
+      gap: 0.6rem;
+      padding: 0.4rem 0;
+      border-top: 1px solid var(--faint);
+    }
+    & dt {
+      color: var(--quiet);
+      font-weight: 400;
+    }
+  }
+}
+
+/* The log. */
+.log {
+  display: grid;
+  align-content: start;
+  gap: 2rem;
+
+  & li {
+    display: flex;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--faint);
+  }
+}
+.log-lines li > :first-child {
+  padding-left: 0.7rem;
+  border-left: 0.2rem solid var(--tone);
+}

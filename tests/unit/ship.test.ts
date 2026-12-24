@@ -1,46 +1,56 @@
 import { describe, expect, it } from 'vitest';
 import { ship } from '../../src/content/gameContent';
-import { assembleShip, type Deck, type Ship } from '../../src/content/ship';
-import { MIN_RACKS, checkShip, findRoom, nearestPoi, rackCount, roomAt } from '../../src/sim/ship';
+import { DeckSchema, assembleShip, type Deck, type Ship } from '../../src/content/ship';
+import { MIN_RACKS, checkShip, rackCount } from '../../src/sim/ship';
 
 /** Two decks of one cabin and a passage each, joined by a ladder. Sound as built. */
 function tinyShip(): Ship {
-  const deck = (n: number): Deck => ({
-    deck: n,
-    name: `Deck ${n}`,
-    hull: [
-      [0, 0],
-      [20, 0],
-      [20, 10],
-      [0, 10],
-    ],
-    rooms: [
-      {
-        id: `passage-${n}`,
-        name: 'Passage',
-        code: `${n}-0-0-L`,
-        type: 'passage',
-        rect: [0, 4, 20, 2],
-        doors: [],
-        pois: [],
-      },
-      {
-        id: `cabin-${n}`,
-        name: 'Cabin',
-        code: `${n}-2-1-L`,
-        type: 'berthing',
-        rect: [2, 0, 6, 4],
-        doors: [[5, 4]],
-        racks: 30,
-        pois: [{ name: 'Bunk', kind: 'rest', at: [3, 1] }],
-      },
-    ],
-  });
+  const deck = (n: number): Deck =>
+    DeckSchema.parse({
+      deck: n,
+      name: `Deck ${n}`,
+      hull: [
+        [0, 0],
+        [20, 0],
+        [20, 10],
+        [0, 10],
+      ],
+      rooms: [
+        {
+          id: `passage-${n}`,
+          name: 'Passage',
+          code: `${n}-0-0-L`,
+          type: 'passage',
+          rect: [0, 4, 20, 2],
+          doors: [],
+        },
+        {
+          id: `cabin-${n}`,
+          name: 'Cabin',
+          code: `${n}-2-1-L`,
+          type: 'berthing',
+          rect: [2, 0, 6, 4],
+          doors: [[5, 4]],
+          racks: 30,
+        },
+      ],
+    });
   return assembleShip(
     {
       name: 'Test',
       class: 'Test',
       startRoom: 'cabin-1',
+      start: { at: [5, 2], yaw: 0, pitch: 0 },
+      title: {
+        room: 'cabin-1',
+        from: [3, 1, 1.6],
+        to: [7, 1, 1.6],
+        look: [
+          [5, 4, 1.2],
+          [5, 4, 1.2],
+        ],
+      },
+      deckHeight: 3.5,
       shafts: [
         {
           id: 'ladder',
@@ -85,25 +95,6 @@ describe('the real ship', () => {
 
   it('has four decks, top to bottom', () => {
     expect(ship.decks.map((deck) => deck.deck)).toEqual([1, 2, 3, 4]);
-  });
-});
-
-describe('layout queries', () => {
-  const deck2 = findRoom(ship, 'junior-berthing-a')!.deck;
-
-  it('finds the room at a point', () => {
-    expect(roomAt(deck2, 35, 12)?.id).toBe('junior-berthing-a');
-    expect(roomAt(deck2, 35, 8)?.id).toBe('passage-2');
-    expect(roomAt(deck2, 70, 12)).toBeNull(); // the fresh water tank: not walkable
-  });
-
-  it('puts a doorway threshold in the room, not the passage outside', () => {
-    expect(roomAt(deck2, 30, 12)?.id).toBe('junior-berthing-a');
-  });
-
-  it('finds the nearest point of interest within range', () => {
-    expect(nearestPoi(deck2, 30.8, 13.8, 3)?.poi.name).toBe('Damage-control locker');
-    expect(nearestPoi(deck2, 35, 8, 0.5)).toBeNull();
   });
 });
 
@@ -155,11 +146,6 @@ describe('checkShip catches', () => {
   it('ids used twice', () => {
     const problems = checkShip(brokenShip((s) => (cabin(s, 2).id = 'cabin-1')));
     expect(problems.join('\n')).toMatch(/id "cabin-1" is already used/);
-  });
-
-  it('points of interest outside their room', () => {
-    const problems = checkShip(brokenShip((s) => (cabin(s, 1).pois[0]!.at = [15, 1])));
-    expect(problems.join('\n')).toMatch(/"Bunk" at \[15,1\] is outside the room/);
   });
 
   it('a start room that does not exist', () => {

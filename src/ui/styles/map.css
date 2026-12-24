@@ -1,0 +1,111 @@
+/* Deck plans, in the corner of the HUD and on the tablet: src/ui/map/. */
+.map-hull {
+  fill: rgb(var(--cream) / 0.07);
+  stroke: rgb(var(--cream) / 0.35);
+  stroke-width: 0.14;
+  stroke-linejoin: round;
+}
+
+.map-room {
+  fill: var(--room);
+
+  &[data-type='command'] {
+    --room: #3d6b8c;
+  }
+  &[data-type='habitation'] {
+    --room: #56794f;
+  }
+  &[data-type='berthing'] {
+    --room: #58619a;
+  }
+  &[data-type='medical'] {
+    --room: #3f8a86;
+  }
+  &[data-type='weapons'] {
+    --room: #964f45;
+  }
+  &[data-type='engineering'] {
+    --room: #94692b;
+  }
+  &[data-type='stores'] {
+    --room: #63686c;
+  }
+  &[data-type='passage'] {
+    --room: #30383d;
+  }
+  &[data-type='tank'] {
+    --room: #262c30;
+  }
+  &[data-here] {
+    stroke: var(--paper);
+    stroke-width: 0.16;
+  }
+  &[data-goal] {
+    stroke: var(--accent);
+    stroke-width: 0.22;
+  }
+}
+
+.map-door {
+  stroke: rgb(var(--cream) / 0.85);
+  stroke-width: 0.22;
+}
+
+.map-shaft rect {
+  fill: #1b2125;
+  stroke: rgb(var(--cream) / 0.4);
+  stroke-width: 0.08;
+}
+.map-stairs {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 0.17;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map-shaft[data-type='lift'] .map-stairs {
+  fill: var(--paper);
+  stroke-width: 0.05;
+}
+
+.map-label {
+  fill: var(--paper);
+  font-family: Barlow, sans-serif;
+  font-weight: 600;
+  pointer-events: none;
+
+  &[data-type='tank'] {
+    fill: rgb(var(--cream) / 0.45);
+  }
+}
+
+.map-player,
+.map-goal,
+.map-crew {
+  pointer-events: none;
+}
+.map-player-cone {
+  fill: rgb(255 174 74 / 0.3);
+}
+.map-player-arrow {
+  fill: var(--accent);
+  stroke: #1b1206;
+  stroke-width: 0.12;
+  stroke-linejoin: round;
+}
+.map-goal path {
+  fill: var(--accent);
+  stroke: #1b1206;
+  stroke-width: 0.12;
+  animation: beat 1.6s infinite ease-in-out;
+}
+
+.map-crew {
+  fill: var(--paper);
+  stroke: rgb(var(--ink) / 0.75);
+  stroke-width: 0.09;
+
+  &[data-asleep] {
+    fill: #8f9bd4;
+  }
+}

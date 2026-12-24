@@ -29,8 +29,9 @@ cast:                            # voices from off the ship
 ```
 
 When the event falls due, the ship makes the call, an objective tells the captain where to go,
-and the summoned crew walk there. The scene opens when the captain arrives. One event runs at a
-time, and each happens once.
+and the summoned crew walk there. The scene opens when the captain arrives: the summoned stand
+before them, and the camera turns to whoever speaks. One event runs at a time, and each happens
+once.
 
 ## The script
 
@@ -59,7 +60,8 @@ They report a dead drive coupling and a coolant leak. #speaker:ashford
 
 | Tag | Where | What it does |
 |---|---|---|
-| `#speaker:<id>` | a line | Who says it: a named character (`okafor`), a job (`quartermaster`: whoever holds it, on duty if possible), or one of the event's `cast` |
+| `#speaker:<id>` | a line | Who says it: a named character (`okafor`), a job (`quartermaster`: whoever holds it, on duty if possible), or one of the event's `cast`. The camera is on them if they are in the room; otherwise they come over the intercom |
+| `#cut` | a line of narration | Time passes: the picture goes dark, the line stands alone, and the scene goes on when the next one comes. People the script has sent for or sent away meanwhile have come or gone |
 | `#goto:<room>` | a line | After this line the panel closes and the captain must walk to the room (an objective says where); the scene goes on there |
 | `#req:<requirement>` | a choice | The choice is locked, and shown greyed out with the reason, unless the requirement is met |
 | `#cost:budget:<credits>` | a choice | Shows the cost and locks the choice if the budget can't pay it. Take the money with `fx("budget", -…)` in the choice |
@@ -76,7 +78,8 @@ stays hidden until the flag is set: a secret that earlier decisions open up.
 | `~ flag("wren_seized")` | Remembers something for later events |
 | `{has("wren_seized")}` | True if a flag is set |
 | `{meter("readiness")}`, `{tier("rel.holm")}` | A meter's value, or its tier (`trusted`, `steady`…) |
-| `~ summon("mensah", "hangar")` | Sends a named crew member to a room to wait for the captain |
+| `~ summon("mensah", "hangar")` | Sends a named crew member to a room to wait for the captain. In a scene they are there from the next `#cut` |
+| `~ leave("mensah")` | Lets them go about their day again; after the next `#cut` they are gone, and speak over the radio |
 | `{name("okafor")}`, `{last("okafor")}` | A person's rank and name, or surname: names are placeholders, so use these |
 | `{ship()}` | The ship's name as the crew say it |
 

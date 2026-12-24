@@ -20,9 +20,7 @@ rooms:
     type: engineering
     rect: [10, 0.5, 12, 6.5]
     doors: [[16, 7]]
-    pois:
-      - { name: Life support, kind: machinery, at: [13, 2] }
-      - { name: Water recycling, kind: machinery, at: [19.4, 2] }
+    has: [Life support, Water recycling]
 
   - id: workshop
     name: Workshop
@@ -30,8 +28,7 @@ rooms:
     type: engineering
     rect: [22, 0.5, 9, 6.5]
     doors: [[26.5, 7]]
-    pois:
-      - { name: Machine tools, kind: machinery, at: [26.5, 3.4] }
+    has: [Machine tools]
 
   - id: engineering-stores
     name: Engineering Stores
@@ -48,8 +45,7 @@ rooms:
     rect: [37, 0.5, 13, 6.5]
     doors: [[43.5, 7]]
     panes: [[50, 3.5, 4.0]] # the glass wall onto the reactor hall
-    pois:
-      - { name: Reactor and drive control, kind: station, at: [43.5, 2] }
+    has: [Reactor and drive control]
 
   # Two decks high.
   - id: reactor
@@ -60,8 +56,7 @@ rooms:
     rect: [50, 0.5, 12, 6.5]
     height: 6.3
     doors: [[56, 7]]
-    pois:
-      - { name: Fusion reactor, kind: machinery, at: [56, 3.2] }
+    has: [Fusion reactor]
 
   - id: jump-drive
     name: Jump Drive Room
@@ -70,8 +65,7 @@ rooms:
     type: engineering
     rect: [62, 0.5, 6, 6.5]
     doors: [[65, 7]]
-    pois:
-      - { name: Jump drive core, kind: machinery, at: [65, 3.2] }
+    has: [Jump drive core]
 
   # Port side
   - id: ballast-tank-fwd
@@ -94,8 +88,7 @@ rooms:
     type: engineering
     rect: [48.2, 10, 7.8, 4.6]
     doors: [[52, 10]]
-    pois:
-      - { name: Switchboards, kind: machinery, at: [52, 13.8] }
+    has: [Switchboards]
 
   - id: coolant-pumps
     name: Coolant Pump Room
@@ -104,8 +97,7 @@ rooms:
     type: engineering
     rect: [56, 10, 9.8, 4.6]
     doors: [[61, 10]]
-    pois:
-      - { name: Coolant pumps, kind: machinery, at: [60, 12.6] }
+    has: [Coolant pumps]
 
   - id: shaft-alley
     name: Shaft Alley
@@ -123,5 +115,4 @@ rooms:
     rect: [68, 0.5, 13, 16]
     height: 3.2
     doors: [[68, 8.5]]
-    pois:
-      - { name: Main drives, kind: machinery, at: [76.5, 8.5] }
+    has: [Main drives]

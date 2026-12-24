@@ -224,6 +224,10 @@ export class EventDirector {
         active.summoned.set(who, room);
         host.summon(who, room);
       },
+      leave: (who) => {
+        active.summoned.delete(who);
+        host.leave(who);
+      },
     };
   }
 }
@@ -294,6 +298,9 @@ export function checkEventScript(
     for (const [, who, room] of line.matchAll(/\bsummon\(\s*"([^"]*)"\s*,\s*"([^"]*)"/g)) {
       if (!characters.has(who!)) at(`summon("${who}"): not a named character`);
       if (!rooms.has(room!)) at(`summon(…, "${room}"): there is no room "${room}"`);
+    }
+    for (const [, who] of line.matchAll(/\bleave\(\s*"([^"]*)"/g)) {
+      if (!characters.has(who!)) at(`leave("${who}"): not a named character`);
     }
     for (const [, who] of line.matchAll(/\b(?:name|last)\(\s*"([^"]*)"/g)) {
       if (!speakers.has(who!)) at(`name("${who}"): not a character id, a job or one of the cast`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLaunchParams } from '../../src/debug/params';
+import { parseLaunchParams } from '../../src/play/params';
 
 describe('parseLaunchParams', () => {
   it('defaults to a normal game', () => {
@@ -14,8 +14,9 @@ describe('parseLaunchParams', () => {
       timeScale: 1,
       dialog: null,
       event: null,
+      quality: null,
+      scale: null,
     });
-    expect(params.debugFlags.size).toBe(0);
   });
 
   it('reads a start time on the 24-hour clock', () => {
@@ -46,7 +47,6 @@ describe('parseLaunchParams', () => {
   it('turns debug on with or without a value', () => {
     expect(parseLaunchParams('?debug').debug).toBe(true);
     expect(parseLaunchParams('?debug=1').debug).toBe(true);
-    expect(parseLaunchParams('?debug=true').debugFlags.size).toBe(0);
   });
 
   it('treats off-values as absent', () => {
@@ -57,10 +57,15 @@ describe('parseLaunchParams', () => {
     }
   });
 
-  it('keeps known debug flags and drops unknown ones', () => {
-    const params = parseLaunchParams('?debug=colliders,warp-drive');
-    expect(params.debug).toBe(true);
-    expect([...params.debugFlags]).toEqual(['colliders']);
+  it('reads a picture quality and scale', () => {
+    expect(parseLaunchParams('?quality=low&scale=0.4')).toMatchObject({
+      quality: 'low',
+      scale: 0.4,
+    });
+    expect(parseLaunchParams('?quality=toString&scale=0')).toMatchObject({
+      quality: null,
+      scale: null,
+    });
   });
 
   it('reads integer seeds only', () => {
@@ -72,7 +77,7 @@ describe('parseLaunchParams', () => {
     expect(parseLaunchParams('?seed=99999999999999999999').seed).toBeNull();
   });
 
-  it('reads camera bookmarks as safe lower-case names', () => {
+  it('reads viewpoints as safe lower-case names', () => {
     expect(parseLaunchParams('?cam=Racks').cam).toBe('racks');
     expect(parseLaunchParams('?cam=../etc').cam).toBeNull();
     expect(parseLaunchParams('?cam=').cam).toBeNull();

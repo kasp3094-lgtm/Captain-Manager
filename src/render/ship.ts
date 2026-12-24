@@ -86,7 +86,7 @@ export class ShipView {
     textures: ShipTextures,
     moving: PropLibrary,
     paints: ReadonlyMap<number, DoorPaint>,
-    private readonly quality: ShipQuality,
+    public quality: ShipQuality,
   ) {
     this.loader = new RoomLoader(base);
     this.materials = shipMaterials(textures, { soft: quality.soft });
@@ -106,12 +106,15 @@ export class ShipView {
     return this.room(id) !== null;
   }
 
-  /** How many of the places within reach on foot (metres) are ready, for the loading screen. */
+  /**
+   * How many of the places within reach on foot (metres) are ready, for the loading screen: of
+   * those that fit in what we keep, and one that can't be had doesn't hold up the rest.
+   */
   progress(from: Place, eye: Eye, reach: number): number {
-    const near = byNearness(this.map, from, eye).filter(([, far]) => far <= reach);
-    // One that can't be had doesn't keep the captain from the rest.
-    const done = near.filter(([id]) => this.ready(id) || this.slots.get(id)?.again);
-    return done.length / near.length;
+    const near = new Map(byNearness(this.map, from, eye));
+    const wanted = this.choose(from, eye).filter((id) => near.get(id)! <= reach);
+    const done = wanted.filter((id) => this.ready(id) || this.slots.get(id)?.again);
+    return done.length / Math.max(1, wanted.length);
   }
 
   /**

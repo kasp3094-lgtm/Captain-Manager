@@ -79,7 +79,7 @@ There isn't a big one. Captain, there is nothing wrong with that drive that a sp
 -> boarding_party
 
 === helped ===
-The cutter floats the crates across. Twenty minutes later, the Wren's drive lights up.
+The cutter floats the crates across. Twenty minutes later, the Wren's drive lights up. #cut
 Full burn, Captain, on a coupling we handed them twenty minutes ago. That drive was never dead. #speaker:holm
 Second drive plume, bearing zero-four-zero! Something was sitting behind that rock, and it's leaving with her. #speaker:ashford
 ~ fx("highCommand", -1)
@@ -106,14 +106,14 @@ Small, fast, no transponder. The Wren isn't going anywhere, Captain, but that on
     -> boarding_party
 
 === chase ===
-The {ship()} comes about at full burn. The runner is faster, and her pilot knows the Belt. Forty minutes later the plot shows nothing but rock.
+The {ship()} comes about at full burn. The runner is faster, and her pilot knows the Belt. Forty minutes later the plot shows nothing but rock. #cut
 Lost her, Captain. But I have her drive signature now. If she ever shows herself again, we'll know her. #speaker:sethi
 ~ flag("runner_signature")
 And the Wren has had forty minutes on her own. #speaker:okafor
 -> boarding_party
 
 === contact_quiet ===
-Three hours of silent running. Then the passive array picks up two hulls, not one.
+Three hours of silent running. Then the passive array picks up two hulls, not one. #cut
 The Wren, Captain, and something else, sitting cold in the shadow of that rock. Small. No transponder. #speaker:sensor-supervisor
 There's a tether between them. They're moving cargo across. #speaker:sensor-supervisor
 They don't know we're here. #speaker:okafor
@@ -134,7 +134,7 @@ They don't know we're here. #speaker:okafor
 
 === ignored ===
 Logged and passed to Fort Marrow, Captain. #speaker:ashford
-An hour later, comms catches a tight beam from the Wren's position, meant for someone else. #speaker:comms-rating
+An hour later, comms catches a tight beam from the Wren's position, meant for someone else. #cut
 "Navy's gone. Bring her in." #speaker:varga
 ~ flag("wren_ignored")
 By the book, Captain. Nobody can fault us for that. #speaker:okafor
@@ -165,9 +165,13 @@ Before we go: rules of engagement? #speaker:mensah
     ~ fx("rel.moreau", 5)
     ~ fx("readiness", -1)
     ~ flag("moreau_boarded")
-    I'm here. Give me two minutes to grab a kit. #speaker:moreau
+    On my way. Give me two minutes to grab a kit. #speaker:moreau
 
-- The cutter launches. The hangar goes quiet, and you wait by the airlock with the deck crew.
+- (launched)
+~ leave("mensah")
+~ leave("strand")
+~ leave("moreau")
+The cutter launches. The hangar goes quiet, and you wait by the airlock with the deck crew. #cut
 The radio crackles.
 Captain, {last("strand")}. Three crew aboard, like they said. No resistance. #speaker:strand
 Every crate in the hold says "mining equipment". They aren't. Power couplings, military grade, serial numbers ground off. Sixty crates. #speaker:strand
@@ -218,7 +222,10 @@ The coupling really is going. The boy got burned trying to fix it. #speaker:varg
     -> covered
 
 === seized ===
-Sixty crates of military couplings are logged, sealed and stowed in the {ship()}'s hold. Fort Marrow acknowledges, and asks for the Wren to be brought in.
+{ has("moreau_boarded"):
+    ~ summon("moreau", "hangar")
+}
+Sixty crates of military couplings are logged, sealed and stowed in the {ship()}'s hold. Fort Marrow acknowledges, and asks for the Wren to be brought in. #cut
 High Command will want to know where they came from, Captain. So will I. #speaker:okafor
 { has("moreau_boarded"):
     They'll take her ship, and the boy goes with his mother to a cell. I hope the couplings were worth it. #speaker:moreau
@@ -226,19 +233,20 @@ High Command will want to know where they came from, Captain. So will I. #speake
 -> END
 
 === let_go ===
-The crates go into the {ship()}'s hold. The Wren gets a new coupling and her life back, minus a cargo she never owned.
+The crates go into the {ship()}'s hold. The Wren gets a new coupling and her life back, minus a cargo she never owned. #cut
 Varga doesn't thank you. But at the cutter's hatch, she looks back once.
 Fort Marrow will ask why we let a smuggler go, Captain. I'd like to have an answer ready. #speaker:okafor
 -> END
 
 === fined ===
-Two thousand credits change hands, and the log says "routine inspection, minor irregularities". The cargo stays where it is.
+~ summon("mensah", "hangar")
+Two thousand credits change hands, and the log says "routine inspection, minor irregularities". The cargo stays where it is. #cut
 Understood, Captain. #speaker:okafor
 My marines will remember what they carried back, Captain. And what they didn't. #speaker:mensah
 -> END
 
 === covered ===
-The Wren's coupling is replaced at the Navy's expense, and her cargo goes on its way with her. The log says "assistance rendered".
+The Wren's coupling is replaced at the Navy's expense, and her cargo goes on its way with her. The log says "assistance rendered". #cut
 Thank you, Captain. You didn't have to. #speaker:varga
 No. We didn't. #speaker:okafor
 -> END

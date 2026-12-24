@@ -1,11 +1,11 @@
 /**
- * The ship's layout as the game uses it: which room is at a point, the nearest point of interest,
- * and the rules every deck plan must follow (checked by `npm run validate` and the unit tests).
+ * The ship's layout: finding rooms and stairs on the deck plans, and the rules every plan must
+ * follow (checked by `npm run validate` and the unit tests).
  *
  * Pure functions on the data from content/ship/ (types in src/content/ship.ts). No 3D and no
  * browser code, so the game, the map, the tests and the content validator all share it.
  */
-import type { Deck, Door, Poi, Point, Rect, Room, Shaft, Ship } from '../content/ship';
+import type { Deck, Door, Point, Rect, Room, Shaft, Ship } from '../content/ship';
 
 /** The design calls for at least this many racks aboard (Act 1 spec §3.1). */
 export const MIN_RACKS = 50;
@@ -17,19 +17,8 @@ const STEP_THROUGH = 0.1;
 const CORNER_CLEARANCE = 0.5;
 
 /** Rooms you can walk into. Tanks and voids are drawn on the map but never entered. */
-function isWalkable(room: Room): boolean {
+export function isWalkable(room: Room): boolean {
   return room.type !== 'tank';
-}
-
-/** The room on this deck at (x, y). On a doorway's threshold the room wins over the passage. */
-export function roomAt(deck: Deck, x: number, y: number): Room | null {
-  let passage: Room | null = null;
-  for (const room of deck.rooms) {
-    if (!isWalkable(room) || !rectContains(room.rect, x, y)) continue;
-    if (room.type !== 'passage') return room;
-    passage ??= room;
-  }
-  return passage;
 }
 
 /** Finds a room anywhere aboard by id. */
@@ -46,27 +35,6 @@ export function shaftsOnDeck(ship: Ship, deck: number): Shaft[] {
   return ship.shafts.filter((shaft) => shaft.decks.includes(deck));
 }
 
-export interface PoiHit {
-  readonly poi: Poi;
-  readonly room: Room;
-  /** Metres from the query point. */
-  readonly distance: number;
-}
-
-/** The closest point of interest on this deck within `maxDistance` metres, if any. */
-export function nearestPoi(deck: Deck, x: number, y: number, maxDistance: number): PoiHit | null {
-  let best: PoiHit | null = null;
-  for (const room of deck.rooms) {
-    for (const poi of room.pois) {
-      const distance = Math.hypot(poi.at[0] - x, poi.at[1] - y);
-      if (distance <= maxDistance && (!best || distance < best.distance)) {
-        best = { poi, room, distance };
-      }
-    }
-  }
-  return best;
-}
-
 /** Bunks aboard, across every deck. */
 export function rackCount(ship: Ship): number {
   return ship.decks.reduce(
@@ -78,8 +46,7 @@ export function rackCount(ship: Ship): number {
 /**
  * Every problem with the layout, as sentences a designer can act on. Empty when the ship is
  * sound: unique ids, rooms inside the hull and not overlapping, doors and shaft openings that
- * lead into a room, points of interest inside their room, enough racks, and every room
- * reachable on foot from the start room.
+ * lead into a room, enough racks, and every room reachable on foot from the start room.
  */
 export function checkShip(ship: Ship): string[] {
   const problems: string[] = [];
@@ -123,9 +90,8 @@ export function checkShip(ship: Ship): string[] {
         if (rectsOverlap(room.rect, shaft.rect)) problems.push(`${where}: overlaps ${shaft.id}`);
       }
 
-      if (!isWalkable(room) && (room.doors.length > 0 || room.racks || room.pois.length > 0)) {
-        problems.push(`${where}: tanks and voids can't have doors, racks or points of interest`);
-      }
+      if (!isWalkable(room) && (room.doors.length > 0 || room.racks))
+        problems.push(`${where}: tanks and voids can't have doors or racks`);
       if (room.hotRacked && !room.racks) problems.push(`${where}: hotRacked needs racks`);
 
       for (const door of room.doors) {
@@ -136,12 +102,6 @@ export function checkShip(ship: Ship): string[] {
           );
         } else if (beyond === null) {
           problems.push(`${where}: door at [${door}] leads nowhere`);
-        }
-      }
-
-      for (const poi of room.pois) {
-        if (!rectContains(room.rect, poi.at[0], poi.at[1])) {
-          problems.push(`${where}: "${poi.name}" at [${poi.at}] is outside the room`);
         }
       }
     });
@@ -223,7 +183,12 @@ function unreachableRooms(ship: Ship): string[] {
  * `undefined` when the point isn't on the edge (or is too near a corner), `null` when nothing is
  * on the other side.
  */
-function roomBeyond(deck: Deck, rect: Rect, point: Point | Door, self?: Room): Room | null | undefined {
+function roomBeyond(
+  deck: Deck,
+  rect: Rect,
+  point: Point | Door,
+  self?: Room,
+): Room | null | undefined {
   const normal = outwardNormal(rect, point);
   if (!normal) return undefined;
   const x = point[0] + normal[0] * STEP_THROUGH;

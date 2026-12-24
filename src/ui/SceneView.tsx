@@ -1,0 +1,159 @@
+/**
+ * A scene: what is said and by whom, along the bottom of the picture while the camera is on the
+ * speaker; the captain's choices, locked ones with the reason and costly ones with the price; short
+ * notices of who noticed; and at the end a card with what came of it.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { Icon, Key } from './icons';
+import { eventUi, type EventLine, type GameControls } from './state';
+import { useStore } from './store';
+
+export function SceneView({ game }: { game: GameControls }) {
+  const { title, lines, choices, notices, outcome } = useStore(eventUi, (state) => state);
+  const [history, setHistory] = useState(false);
+  const last = lines.at(-1);
+  // After a choice the captain's own words stand until the next line.
+  const line = last?.captain ? null : last;
+
+  if (outcome) return <Outcome game={game} title={title} />;
+  return (
+    <div className="scene" data-testid="event" data-cut={line?.cut ? '' : undefined}>
+      <div className="scene-bar" />
+      {line && (
+        <header className="scene-title">
+          <span>{title}</span>
+          <button type="button" onClick={() => setHistory(!history)} aria-expanded={history}>
+            <Icon name="log" /> {history ? 'Back' : 'What was said'}
+          </button>
+        </header>
+      )}
+      <ul className="notices" aria-live="polite">
+        {notices.map((notice) => (
+          <li key={notice.key} data-tone={notice.tone}>
+            {notice.text}
+          </li>
+        ))}
+      </ul>
+      {history ? (
+        <History lines={lines} />
+      ) : (
+        <div className="scene-foot" data-choosing={choices ? '' : undefined}>
+          {line && (
+            <Said key={line.key} line={line} waiting={!choices} onNext={game.continueEvent} />
+          )}
+          {choices && (
+            <ol className="event-choices" aria-label="Your orders">
+              {choices.map((choice, i) => (
+                <li key={choice.index}>
+                  <button
+                    type="button"
+                    disabled={choice.locked !== null}
+                    onClick={() => game.chooseOption(choice.index)}
+                  >
+                    {choice.locked ? <Icon name="lock" /> : <Key>{i + 1}</Key>}
+                    <span className="choice-text">
+                      {choice.text}
+                      {choice.locked && <small>{choice.locked}</small>}
+                    </span>
+                    {choice.cost && <span className="choice-cost">{choice.cost}</span>}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One line: who says it, and what. A click anywhere on it goes on. */
+function Said({
+  line,
+  waiting,
+  onNext,
+}: {
+  line: EventLine;
+  waiting: boolean;
+  onNext: () => void;
+}) {
+  const { speaker, text } = line;
+  return (
+    <button
+      type="button"
+      className="said"
+      data-narrator={speaker ? undefined : ''}
+      onClick={onNext}
+      disabled={!waiting}
+    >
+      {speaker && (
+        <span className="said-who">
+          <span className="said-name">{speaker.name}</span>
+          <span className="said-role">{speaker.role}</span>
+          {speaker.away && (
+            <span className="said-away" title="Over the intercom">
+              <Icon name="radio" />
+              <span className="wave">
+                {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                  <i key={i} style={{ animationDelay: `${i * -0.37}s` }} />
+                ))}
+              </span>
+            </span>
+          )}
+        </span>
+      )}
+      <span className="said-text">{text}</span>
+      {waiting && (
+        <span className="said-next">
+          <Key>Space</Key>
+          <Icon name="next" />
+        </span>
+      )}
+    </button>
+  );
+}
+
+function History({ lines }: { lines: readonly EventLine[] }) {
+  const end = useRef<HTMLLIElement>(null);
+  useEffect(() => end.current?.scrollIntoView(), []);
+  return (
+    <ol className="history">
+      {lines.map((line) => (
+        <li key={line.key} data-captain={line.captain ? '' : undefined}>
+          {(line.speaker || line.captain) && (
+            <span className="speech-name">{line.captain ? 'You' : line.speaker!.name}</span>
+          )}
+          {line.text}
+        </li>
+      ))}
+      <li ref={end} />
+    </ol>
+  );
+}
+
+/** What came of it: every meter and person it changed. */
+function Outcome({ game, title }: { game: GameControls; title: string }) {
+  const outcome = useStore(eventUi, (state) => state.outcome) ?? [];
+  return (
+    <div className="scene" data-testid="event">
+      <div className="scene-bar" />
+      <section className="outcome" data-testid="event-outcome" aria-labelledby="outcome-title">
+        <p className="eyebrow">What came of it</p>
+        <h2 id="outcome-title">{title}</h2>
+        {outcome.length === 0 && <p className="muted">Nothing changed that anyone would notice.</p>}
+        <ul>
+          {outcome.map((line, i) => (
+            <li key={line.key} data-tone={line.tone} style={{ animationDelay: `${i * 0.07}s` }}>
+              <span>{line.label}</span>
+              <strong>{line.change}</strong>
+              <span className="muted">{line.now}</span>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="button primary" onClick={game.closeOutcome} autoFocus>
+          Back to the ship <Key>Space</Key>
+        </button>
+      </section>
+    </div>
+  );
+}

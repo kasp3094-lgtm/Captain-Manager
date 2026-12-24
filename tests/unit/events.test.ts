@@ -39,6 +39,7 @@ function host(command: Command, summons: string[] = []): NarrativeHost {
       return guest ? { id, name: guest.name, role: guest.role } : null;
     },
     summon: (who, room) => summons.push(`${who}@${room}`),
+    leave: () => {},
   };
 }
 

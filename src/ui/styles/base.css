@@ -1,0 +1,389 @@
+/*
+ * Fonts, colours and the pieces every screen shares. The type is the one on the ship's own signs
+ * (Barlow, open licence; the browser only fetches the letters a page needs); panels are dark glass, text is warm white, and orange marks what the
+ * player can do or should look at. All sizes are in rem, and --text (the player's setting)
+ * scales the root, so everything grows together.
+ */
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  src: url('@fontsource/barlow/files/barlow-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20C0;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  src: url('@fontsource/barlow/files/barlow-latin-400-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122,
+    U+2212;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  font-style: italic;
+  src: url('@fontsource/barlow/files/barlow-latin-ext-400-italic.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20C0;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  font-style: italic;
+  src: url('@fontsource/barlow/files/barlow-latin-400-italic.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122,
+    U+2212;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 500;
+  src: url('@fontsource/barlow/files/barlow-latin-ext-500-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20C0;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 500;
+  src: url('@fontsource/barlow/files/barlow-latin-500-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122,
+    U+2212;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 600;
+  src: url('@fontsource/barlow/files/barlow-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20C0;
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 600;
+  src: url('@fontsource/barlow/files/barlow-latin-600-normal.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122,
+    U+2212;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 500;
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-500-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20C0;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 500;
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-500-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122,
+    U+2212;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 600;
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-ext-600-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20C0;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 600;
+  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122,
+    U+2212;
+}
+
+:root {
+  --text: 1;
+  --ink: 13 17 20;
+  --cream: 244 240 230;
+  --paper: rgb(var(--cream));
+  --quiet: rgb(var(--cream) / 0.7);
+  --faint: rgb(var(--cream) / 0.14);
+  --glass: rgb(var(--ink) / 0.74);
+  --accent: #ffae4a;
+  --accent-ink: #1d1204;
+  --good: #93d7a4;
+  --bad: #ff957f;
+  --round: 0.6rem;
+  --condensed: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  color-scheme: dark;
+  font:
+    500 calc(clamp(14px, 0.5vw + 8.6px, 24px) * var(--text)) / 1.4 Barlow,
+    'Segoe UI',
+    sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+  color: var(--paper);
+}
+
+#game-canvas {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+#ui-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--condensed);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+button,
+input,
+.menu,
+.pad-back,
+.scene,
+.loading {
+  pointer-events: auto;
+}
+
+:focus-visible {
+  outline: 0.15rem solid var(--accent);
+  outline-offset: 0.12rem;
+}
+
+.icon {
+  flex: none;
+  vertical-align: -0.28em;
+}
+
+.muted {
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.eyebrow {
+  color: var(--accent);
+  font: 600 0.95rem / 1.2 var(--condensed);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  padding: 0 0.45em;
+  border: 1px solid rgb(var(--cream) / 0.45);
+  border-bottom-width: 2px;
+  border-radius: 0.35em;
+  background: rgb(var(--ink) / 0.5);
+  font: 600 0.88em / 1 var(--condensed);
+  letter-spacing: 0.02em;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem 1.15rem;
+  border-radius: var(--round);
+  background: var(--faint);
+  font-weight: 600;
+
+  &:hover {
+    background: rgb(var(--cream) / 0.24);
+  }
+
+  &.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+
+    & .key {
+      border-color: rgb(29 18 4 / 0.45);
+      background: none;
+    }
+
+    &:hover {
+      background: #ffc071;
+    }
+  }
+
+  &.quiet {
+    background: none;
+    color: var(--quiet);
+    font-weight: 500;
+
+    &:hover {
+      color: var(--paper);
+    }
+  }
+}
+
+[data-tone='up'] {
+  --tone: var(--good);
+}
+[data-tone='down'] {
+  --tone: var(--bad);
+}
+[data-tone='even'] {
+  --tone: var(--accent);
+}
+
+.relation {
+  --tone: var(--quiet);
+  color: var(--tone);
+  font-weight: 600;
+  white-space: nowrap;
+
+  &[data-relation='trusted'],
+  &[data-relation='loyal'] {
+    --tone: var(--good);
+  }
+  &[data-relation='strained'],
+  &[data-relation='hostile'] {
+    --tone: var(--bad);
+  }
+}
+
+/* Scrolling parts. */
+.crew-scroll,
+.history,
+.settings,
+.log,
+.status,
+.slots,
+.crew-card {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--cream) / 0.3) transparent;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.waiting {
+  position: absolute;
+  right: 2rem;
+  bottom: 2rem;
+  display: flex;
+  gap: 0.45rem;
+  animation: appear 0.4s 0.9s both;
+
+  & span {
+    width: 0.55rem;
+    height: 0.55rem;
+    rotate: 45deg;
+    background: var(--accent);
+    animation: beat 1.2s infinite ease-in-out;
+  }
+  & span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  & span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes beat {
+  0%,
+  70%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+.debug {
+  position: absolute;
+  top: 0.4rem;
+  left: 50%;
+  display: flex;
+  gap: 1.2rem;
+  padding: 0.15rem 0.7rem;
+  translate: -50% 0;
+  border-radius: 0.3rem;
+  background: var(--glass);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01s !important;
+    transition-duration: 0.01s !important;
+  }
+}

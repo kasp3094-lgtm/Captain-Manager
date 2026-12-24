@@ -14,11 +14,7 @@ rooms:
     rect: [8, 1.5, 14, 14]
     height: 3.6
     doors: [[22, 8.5]]
-    pois:
-      - { name: Helm and navigation, kind: station, at: [11.6, 8.5] }
-      - { name: Captain's chair, kind: station, at: [16.2, 8.5] }
-      - { name: Sensor consoles, kind: station, at: [16.5, 3] }
-      - { name: Comms consoles, kind: station, at: [16.5, 14] }
+    has: [Helm and navigation, Captain's chair, Sensor consoles, Comms consoles]
 
   - id: passage-1
     name: Main passageway
@@ -34,8 +30,7 @@ rooms:
     type: command
     rect: [22, 1.5, 10, 5.5]
     doors: [[25.5, 7]]
-    pois:
-      - { name: Holotable, kind: station, at: [27, 4.2] }
+    has: [Holotable]
 
   - id: captains-quarters
     name: Captain's Quarters
@@ -45,9 +40,7 @@ rooms:
     doors: [[35, 7]]
     windows: [[34.4, 38.4]]
     racks: 1
-    pois:
-      - { name: Your desk, kind: info, at: [36.4, 3] }
-      - { name: Your bunk, kind: rest, at: [41.6, 2.7] }
+    has: [Your desk, Your bunk]
 
   - id: xo-cabin
     name: XO's Cabin
@@ -64,8 +57,7 @@ rooms:
     rect: [47.5, 1.5, 12.5, 5.5]
     doors: [[50, 7]]
     windows: [[50.2, 57.4]]
-    pois:
-      - { name: Officers' table, kind: social, at: [53.8, 4.2] }
+    has: [Officers' table]
 
   - id: observation
     name: Observation Lounge
@@ -75,8 +67,7 @@ rooms:
     rect: [60, 1.5, 4, 5.5]
     doors: [[62, 7]]
     windows: [[60.5, 63.5]]
-    pois:
-      - { name: The big window, kind: social, at: [62, 2.2] }
+    has: [The big window]
 
   # Port side
   - id: ready-room
@@ -85,8 +76,7 @@ rooms:
     type: command
     rect: [24.2, 10, 8, 5.5]
     doors: [[27.5, 10]]
-    pois:
-      - { name: Briefing screen, kind: info, at: [31.6, 12.8] }
+    has: [Briefing screen]
 
   - id: comms-room
     name: Comms Equipment Room
@@ -95,8 +85,7 @@ rooms:
     type: command
     rect: [32.2, 10, 5.8, 5.5]
     doors: [[35.4, 10]]
-    pois:
-      - { name: Signal racks, kind: station, at: [35, 14.8] }
+    has: [Signal racks]
 
   - id: stateroom-1
     name: Stateroom 1

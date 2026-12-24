@@ -286,12 +286,22 @@ export class Post {
     this.resize();
   }
 
-  /** (Re)makes the off-screen pictures at the renderer's current size. */
-  resize(): void {
-    const { x: w, y: h } = this.renderer.getDrawingBufferSize(this.size);
+  dispose(): void {
+    this.release();
+    for (const one of [this.ao, this.soft, this.down, this.up, this.end, this.edge]) one.dispose();
+  }
+
+  private release(): void {
+    this.main?.depthTexture?.dispose();
     for (const t of [this.main, this.aoA, this.aoB, this.last, ...this.downs, ...this.ups])
       t?.dispose();
     this.downs.length = this.ups.length = 0;
+  }
+
+  /** (Re)makes the off-screen pictures at the renderer's current size. */
+  resize(): void {
+    const { x: w, y: h } = this.renderer.getDrawingBufferSize(this.size);
+    this.release();
     const depth = new DepthTexture(w, h, UnsignedInt248Type);
     depth.format = DepthStencilFormat;
     depth.minFilter = depth.magFilter = NearestFilter;

@@ -1,170 +1,125 @@
 /**
- * Draws one deck as SVG, in deck-plan metres: hull, rooms coloured by type, doors, ladders and
- * the lift, room names and points of interest, plus the captain's marker. Shared by the minimap
- * and the full ship map; each sets its own SVG viewBox to choose what part of the deck shows.
- * Colours live in styles.css (the "Ship map" section).
+ * Draws one deck as SVG, in deck-plan metres: hull, rooms coloured by what they are for, doors,
+ * stairs and the lift, and room names; plus the captain's marker and the sign over the room they
+ * are wanted in. The small map and the tablet's map share it; each sets its own viewBox.
  */
 import { memo } from 'react';
-import type { Deck, Point, Poi, Room, Shaft, Ship } from '../../content/ship';
+import type { Deck, Room, Shaft, Ship } from '../../content/ship';
 import { shaftsOnDeck } from '../../sim/ship';
 import type { PlayerPose } from '../state';
 import { LINE_HEIGHT, placeLabel } from './labels';
-import { PoiIcon } from './poi';
-
-/** What the pointer is over on the full map. */
-export type MapHover =
-  | { readonly kind: 'room'; readonly room: Room }
-  | { readonly kind: 'poi'; readonly poi: Poi; readonly room: Room }
-  | { readonly kind: 'shaft'; readonly shaft: Shaft };
 
 interface DeckPlanProps {
   readonly ship: Ship;
   readonly deck: Deck;
-  /** The room the captain is in, outlined in amber. */
+  /** The room the captain is in, and the one they are wanted in. */
   readonly currentRoomId: string | null;
-  /** The point of interest to ring, if the captain is near one. */
-  readonly nearbyPoiName: string | null;
-  /** Given on the full map only: reports what the pointer is over. */
-  readonly onHover?: (hover: MapHover | null) => void;
+  readonly goalRoomId: string | null;
+  readonly labels?: boolean;
+  /** Reports which room the pointer is over. */
+  readonly onHover?: (room: Room | null) => void;
 }
 
-/** Memoised: the minimap re-renders every frame the captain moves, but the deck rarely changes. */
+/** Memoised: the small map draws again every frame the captain moves, but the deck rarely changes. */
 export const DeckPlan = memo(function DeckPlan({
   ship,
   deck,
   currentRoomId,
-  nearbyPoiName,
+  goalRoomId,
+  labels = true,
   onHover,
 }: DeckPlanProps) {
-  const hoverProps = (hover: MapHover) =>
-    onHover ? { onMouseEnter: () => onHover(hover), onMouseLeave: () => onHover(null) } : {};
-  const current = deck.rooms.find((room) => room.id === currentRoomId);
-
   return (
-    <g className="deck-plan">
-      <defs>
-        <pattern
-          id="map-tank-hatch"
-          width="0.8"
-          height="0.8"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(45)"
-        >
-          <rect width="0.8" height="0.8" className="map-tank-fill" />
-          <line x1="0" y1="0" x2="0" y2="0.8" className="map-tank-line" />
-        </pattern>
-      </defs>
+    <g>
       <polygon className="map-hull" points={deck.hull.map(([x, y]) => `${x},${y}`).join(' ')} />
-
       {deck.rooms.map((room) => {
         const [x, y, width, height] = room.rect;
+        const gap = room.type === 'passage' ? 0 : 0.09;
         return (
           <rect
             key={room.id}
             className="map-room"
             data-type={room.type}
-            x={x}
-            y={y}
-            width={width}
-            height={height}
-            {...hoverProps({ kind: 'room', room })}
+            data-here={room.id === currentRoomId ? '' : undefined}
+            data-goal={room.id === goalRoomId ? '' : undefined}
+            x={x + gap}
+            y={y + gap}
+            width={width - gap * 2}
+            height={height - gap * 2}
+            rx={0.28}
+            onMouseEnter={onHover && (() => onHover(room))}
+            onMouseLeave={onHover && (() => onHover(null))}
           />
         );
       })}
-
       {shaftsOnDeck(ship, deck.deck).map((shaft) => (
-        <ShaftMark key={shaft.id} shaft={shaft} hoverProps={hoverProps({ kind: 'shaft', shaft })} />
+        <ShaftMark key={shaft.id} shaft={shaft} />
       ))}
-
       {deck.rooms.flatMap((room) =>
-        room.doors.map((door, index) => (
-          <DoorMark key={`${room.id}-${index}`} room={room} at={door} />
+        room.doors.map(([x, y, width = 1.1], index) => (
+          <DoorMark key={`${room.id}-${index}`} room={room} x={x} y={y} width={width} />
         )),
       )}
-
-      {current && (
-        <rect
-          className="map-room-current"
-          x={current.rect[0]}
-          y={current.rect[1]}
-          width={current.rect[2]}
-          height={current.rect[3]}
-        />
-      )}
-
-      {deck.rooms.map((room) => (
-        <RoomLabel key={room.id} room={room} />
-      ))}
-
-      {deck.rooms.flatMap((room) =>
-        room.pois.map((poi) => (
-          <g
-            key={`${room.id}-${poi.name}`}
-            className="map-poi"
-            {...hoverProps({ kind: 'poi', poi, room })}
-          >
-            {poi.name === nearbyPoiName && (
-              <circle className="map-poi-ring" cx={poi.at[0]} cy={poi.at[1]} r={0.85} />
-            )}
-            <PoiIcon kind={poi.kind} x={poi.at[0]} y={poi.at[1]} />
-          </g>
-        )),
-      )}
+      {labels && deck.rooms.map((room) => <RoomLabel key={room.id} room={room} />)}
     </g>
   );
 });
 
-/** The captain: an arrow with a faint view cone, turned to the way they face. */
+/** The captain: an arrow with a faint cone of view, turned the way they face. */
 export function PlayerMarker({ pose }: { pose: PlayerPose }) {
   return (
-    <g
-      className="map-player"
-      transform={`translate(${pose.x} ${pose.y}) rotate(${pose.yawDegrees})`}
-    >
+    <g className="map-player" transform={`translate(${pose.x} ${pose.y}) rotate(${pose.yaw})`}>
       <path className="map-player-cone" d="M0 0 L-2.47 -2.47 A3.5 3.5 0 0 1 2.47 -2.47 Z" />
       <path className="map-player-arrow" d="M0 -0.9 L0.62 0.62 L0 0.28 L-0.62 0.62 Z" />
     </g>
   );
 }
 
-/** A door: a light stroke across the wall, along whichever edge of the room it sits on. */
-function DoorMark({ room, at: [x, y] }: { room: Room; at: Point }) {
-  const [left, , width] = room.rect;
-  const onSideWall = Math.abs(x - left) < 1e-6 || Math.abs(x - (left + width)) < 1e-6;
-  const half = 0.45;
-  return onSideWall ? (
+/** The sign over the room the captain is wanted in. */
+export function Wanted({ deck, room }: { deck: Deck; room: string | null }) {
+  const found = deck.rooms.find((one) => one.id === room);
+  if (!found) return null;
+  const [x, y, width] = found.rect;
+  return (
+    <g className="map-goal" transform={`translate(${x + width / 2} ${y + 0.95})`}>
+      <path d="M0 -0.75 0.75 0 0 0.75 -0.75 0Z" />
+    </g>
+  );
+}
+
+/** A door: a gap in the wall, along whichever edge of the room it is in. */
+function DoorMark({ room, x, y, width }: { room: Room; x: number; y: number; width: number }) {
+  const [left, , wide] = room.rect;
+  const onSide = Math.abs(x - left) < 1e-6 || Math.abs(x - (left + wide)) < 1e-6;
+  const half = width / 2;
+  return onSide ? (
     <line className="map-door" x1={x} y1={y - half} x2={x} y2={y + half} />
   ) : (
     <line className="map-door" x1={x - half} y1={y} x2={x + half} y2={y} />
   );
 }
 
-/** A ladderwell (rungs) or the lift (up and down arrows). */
-function ShaftMark({ shaft, hoverProps }: { shaft: Shaft; hoverProps: object }) {
+/** Stairs (steps) or the lift (up and down). */
+function ShaftMark({ shaft }: { shaft: Shaft }) {
   const [x, y, width, height] = shaft.rect;
   const cx = x + width / 2;
-  const cy = y + Math.min(height, 2) / 2;
+  const cy = y + Math.min(height, 2.4) / 2;
   const icon =
     shaft.type === 'ladder'
-      ? [-0.6, -0.2, 0.2, 0.6].map((dy) => `M${x + 0.45},${cy + dy}H${x + width - 0.45}`).join('')
-      : `M${cx - 0.45},${cy - 0.12}L${cx + 0.45},${cy - 0.12}L${cx},${cy - 0.75}Z` +
-        `M${cx - 0.45},${cy + 0.12}L${cx + 0.45},${cy + 0.12}L${cx},${cy + 0.75}Z`;
+      ? `M${cx - 0.75} ${cy + 0.7}h.5v-.45h.5v-.45h.5v-.45h.4`
+      : `M${cx - 0.42} ${cy - 0.15}h.84l-.42 -.6Z M${cx - 0.42} ${cy + 0.15}h.84l-.42 .6Z`;
   return (
-    <g className="map-shaft" data-type={shaft.type} {...hoverProps}>
-      <rect x={x} y={y} width={width} height={height} />
-      <path d={icon} />
+    <g className="map-shaft" data-type={shaft.type}>
+      <rect x={x + 0.06} y={y} width={width - 0.12} height={height} rx={0.2} />
+      <path className="map-stairs" d={icon} />
     </g>
   );
 }
 
-/** A room's name, sized to fit inside it and kept clear of its symbols; omitted if nothing fits. */
+/** A room's name, sized to fit inside it; left out if nothing legible fits. */
 function RoomLabel({ room }: { room: Room }) {
   if (room.type === 'passage') return null;
-  const label = placeLabel(
-    room.short ?? room.name,
-    room.rect,
-    room.pois.map((poi) => poi.at),
-  );
+  const label = placeLabel(room.short ?? room.name, room.rect);
   if (!label) return null;
   const lineStep = label.size * LINE_HEIGHT;
   const top = label.y - ((label.lines.length - 1) * lineStep) / 2;

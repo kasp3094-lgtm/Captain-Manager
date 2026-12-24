@@ -16,10 +16,11 @@ import {
   spokenShipName,
   type DialogEntry,
 } from '../../src/sim/dialog';
-import { Chatter, type CaptainView } from '../../src/world/crew/chatter';
-import { CrewLife, crewMap } from '../../src/world/crew/life';
-import { planShip } from '../../src/world/ship/layout';
+import { Chatter } from '../../src/crew/chatter';
+import { CrewLife } from '../../src/crew/life';
+import { Routes } from '../../src/ship/routes';
 import { minutes } from '../../src/content/crew';
+import { map } from './support/ship';
 
 const dialogDir = fileURLToPath(new URL('../../content/dialog', import.meta.url));
 const realFiles = new Map(
@@ -185,25 +186,25 @@ describe('fitting an entry to people and moments', () => {
 });
 
 describe('walk-by dialog in the game', () => {
-  const layout = planShip(ship);
-  const map = crewMap(layout);
+  const routes = new Routes(map);
   const tuning = { ...balance.crew, minutesPerSecond: balance.time.minutesPerSecond };
   const roomType = (id: string) =>
     ship.decks.flatMap((d) => d.rooms).find((r) => r.id === id)?.type ?? null;
   const { entries } = readDialog(realFiles, ship, crew);
 
+  /** The captain a step away from someone, looking at them. */
+  function beside(person: { space: string; deck: number; x: number; y: number; z: number }) {
+    const { space, deck, x, y, z } = person;
+    return { space, deck, x: x + 1.2, y, z, place: map.place(space), eye: z + 1.65, yaw: 270 };
+  }
+
   /** The captain standing among the crew in the mess at lunch. */
   function lunch(force: string | null = null) {
     const now = minutes('12:10');
-    const life = new CrewLife(map, roster.members, crew.routine, tuning, now, 5);
+    const life = new CrewLife(map, routes, roster.members, crew.routine, tuning, now, 5);
     const chatter = new Chatter(entries, life, names, roomType, 9, force);
     const diner = life.people.find((p) => p.space === 'crew-mess' && p.activity === 'eat')!;
-    const captain: CaptainView = {
-      deck: diner.deck,
-      x: diner.x + 1.2,
-      y: diner.y,
-      yaw: -Math.PI / 2,
-    };
+    const captain = beside(diner);
     return { life, chatter, captain, now };
   }
 
@@ -250,7 +251,7 @@ describe('walk-by dialog in the game', () => {
     const setup = lunch();
     const person =
       setup.life.people.find((p) => p.space === 'crew-mess' && p.pose === 'stand') ??
-      setup.life.people.find((p) => p.visible && p.activity !== 'sleep')!;
+      setup.life.people.find((p) => p.activity !== 'sleep')!;
     expect(setup.chatter.talkTo(person.member.id, setup.captain, setup.now % 1440)).toBe(true);
     expect(setup.chatter.current?.speaker).toBe(person);
     expect(setup.chatter.current?.toCaptain).toBe(true);
@@ -258,11 +259,10 @@ describe('walk-by dialog in the game', () => {
 
   it('wakes a sleeper with a sleepy answer', () => {
     const now = minutes('03:00');
-    const life = new CrewLife(map, roster.members, crew.routine, tuning, now, 5);
+    const life = new CrewLife(map, routes, roster.members, crew.routine, tuning, now, 5);
     const chatter = new Chatter(entries, life, names, roomType, 9);
-    const sleeper = life.people.find((p) => p.activity === 'sleep' && p.visible)!;
-    const captain: CaptainView = { deck: sleeper.deck, x: sleeper.x, y: sleeper.y + 1, yaw: 0 };
-    expect(chatter.talkTo(sleeper.member.id, captain, now)).toBe(true);
+    const sleeper = life.people.find((p) => p.activity === 'sleep' && p.settled)!;
+    expect(chatter.talkTo(sleeper.member.id, beside(sleeper), now)).toBe(true);
     const sleepy = entries
       .filter((e: DialogEntry) => e.doing?.includes('sleep'))
       .flatMap((e) => e.lines.map((l) => l.text));

@@ -3,15 +3,14 @@
  * components read it through `useStore`. Separate stores, so that what changes every frame (where
  * the captain is, speech, the marker) doesn't make the rest of the interface draw again.
  */
-import type { PoiKind } from '../content/ship';
 import type { SlotId, SlotSummary } from '../saveSlots';
 import { createStore } from './store';
 
 /**
  * loading → title → playing ⇄ paused; playing ⇄ pad (the captain's tablet: map, status, crew,
- * log); playing ⇄ lift (choosing a deck); playing ⇄ event (a scene, with its choices).
+ * log); playing ⇄ event (a scene, with its choices).
  */
-export type GameMode = 'loading' | 'title' | 'playing' | 'paused' | 'pad' | 'lift' | 'event';
+export type GameMode = 'loading' | 'title' | 'playing' | 'paused' | 'pad' | 'event';
 
 export const PAD_TABS = ['map', 'status', 'crew', 'log'] as const;
 export type PadTab = (typeof PAD_TABS)[number];
@@ -61,6 +60,8 @@ export interface GameUiState {
   /** A ship-wide call ("Captain to the bridge."), a new key per call. */
   readonly call: { readonly key: number; readonly text: string } | null;
   readonly objective: Objective | null;
+  /** In the lift: the deck it is at or going to, and whether it is on its way. */
+  readonly lift: { readonly deck: number; readonly moving: boolean } | null;
   /** A short word on something done: "Game saved". */
   readonly toast: { readonly key: number; readonly text: string } | null;
   /** There is a game to go on with (a new one was begun or a saved one loaded). */
@@ -84,6 +85,7 @@ export const gameUi = createStore<GameUiState>({
   day: 0,
   call: null,
   objective: null,
+  lift: null,
   toast: null,
   started: false,
   locked: false,
@@ -142,6 +144,8 @@ export interface EventLine {
   readonly text: string;
   /** The captain's own choice, repeated in the transcript. */
   readonly captain?: boolean;
+  /** Time passes: shown on a dark screen. */
+  readonly cut?: boolean;
 }
 
 export interface EventSpeaker {
@@ -224,7 +228,12 @@ export interface CrewCard {
   readonly named: boolean;
   /** "On watch in the bridge", "Asleep". */
   readonly doing: string;
+  readonly asleep: boolean;
+  /** The room they are in, and where on its deck. */
+  readonly place: string;
   readonly deck: number;
+  readonly x: number;
+  readonly y: number;
   readonly watch: string;
   /** How they stand with the captain, for named characters: "Trusted". */
   readonly relation: string | null;
@@ -248,8 +257,6 @@ export const padUi = createStore<{
 /** What's in the save slots, for the save and load lists. */
 export const savesUi = createStore<{ readonly slots: readonly SlotSummary[] }>({ slots: [] });
 
-export type { PoiKind };
-
 /** What the interface may ask the game to do. */
 export interface GameControls {
   /** Begin a new game. */
@@ -261,8 +268,8 @@ export interface GameControls {
   /** Open the tablet on a page, or close it. */
   openPad(tab?: PadTab): void;
   closePad(): void;
-  /** In the lift: go to a deck, or stay (null). */
-  chooseDeck(deck: number | null): void;
+  /** In the lift: go to a deck. */
+  chooseDeck(deck: number): void;
   /** In an event: show the next line. */
   continueEvent(): void;
   /** In an event: make a choice (its index from EventChoice). */

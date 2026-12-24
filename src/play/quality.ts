@@ -1,4 +1,5 @@
 /** How good the picture is: from the best a strong graphics card manages to what any can do. */
+import type { WebGLRenderer } from 'three';
 import type { ShipQuality } from '../render/ship';
 
 export interface Quality extends ShipQuality {
@@ -47,3 +48,11 @@ export const QUALITY: Readonly<Record<QualityName, Quality>> = {
     crowd: 32,
   },
 };
+
+/** No graphics card at all: the browser draws with the processor, as in the automatic tests. */
+export function isSoftware(renderer: WebGLRenderer): boolean {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  return /swiftshader|llvmpipe|software|basic render/i.test(name);
+}

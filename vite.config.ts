@@ -44,7 +44,7 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
-    // The main chunk is ~1.3 MB because of Babylon.js; warn only if it grows well past that.
+    // The main chunk is ~1.4 MB, mostly three.js and React; warn only if it grows well past that.
     chunkSizeWarningLimit: 2000,
   },
   test: {

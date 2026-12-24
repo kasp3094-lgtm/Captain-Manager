@@ -5,8 +5,8 @@
  * remember that."), never the number, except for budget and readiness.
  *
  * Tags the game reads (tech plan §3): on a line, `#speaker:<id>` (a named character, a job, or
- * one of the event's cast) and `#goto:<room>` (the captain must walk there before the story goes
- * on); on a choice, `#req:<requirement>` and `#cost:budget:<credits>`. A choice that needs a flag
+ * one of the event's cast), `#goto:<room>` (the captain must walk there before the story goes
+ * on) and `#cut` (time passes); on a choice, `#req:<requirement>` and `#cost:budget:<credits>`. A choice that needs a flag
  * stays hidden until the flag is set. Pure: tests play every branch headless.
  */
 import { Story } from 'inkjs';
@@ -32,7 +32,13 @@ export interface ChoiceView {
 }
 
 export type Beat =
-  | { readonly kind: 'line'; readonly speaker: Speaker | null; readonly text: string }
+  | {
+      readonly kind: 'line';
+      readonly speaker: Speaker | null;
+      readonly text: string;
+      /** Time passes: the line shows on a dark screen, and the scene opens again after it. */
+      readonly cut: boolean;
+    }
   | { readonly kind: 'choices'; readonly choices: readonly ChoiceView[] }
   | { readonly kind: 'goto'; readonly room: string }
   | { readonly kind: 'end' };
@@ -55,6 +61,8 @@ export interface NarrativeHost {
   readonly ship: string;
   /** Sends a crew member to a room, to wait there until the event ends. */
   summon(who: string, room: string): void;
+  /** Lets a crew member who was called go before the event ends. */
+  leave(who: string): void;
 }
 
 export class Narrative {
@@ -88,7 +96,8 @@ export class Narrative {
         if (this.pendingGoto) return this.next();
         continue;
       }
-      return { kind: 'line', speaker: tags.speaker ? this.host.speaker(tags.speaker) : null, text };
+      const speaker = tags.speaker ? this.host.speaker(tags.speaker) : null;
+      return { kind: 'line', speaker, text, cut: tags.cut };
     }
     const choices = this.story.currentChoices
       .map((choice) => this.view(choice.index, choice.text, parseTags(choice.tags ?? [])))
@@ -179,6 +188,7 @@ export class Narrative {
     story.BindExternalFunction('meter', (what: string) => command.value(what as Target), true);
     story.BindExternalFunction('tier', (what: string) => command.tier(what as Target) ?? '', true);
     story.BindExternalFunction('summon', (who: string, room: string) => host.summon(who, room));
+    story.BindExternalFunction('leave', (who: string) => host.leave(who));
     story.BindExternalFunction('name', (who: string) => host.speaker(who)?.name ?? who, true);
     story.BindExternalFunction(
       'last',
@@ -222,15 +232,17 @@ export class Narrative {
 interface Tags {
   speaker?: string;
   goto?: string;
+  cut: boolean;
   req: string[];
   cost?: number;
 }
 
-/** Reads `#speaker:okafor`, `#goto:hangar`, `#req:…` and `#cost:budget:300`. */
+/** Reads `#speaker:okafor`, `#goto:hangar`, `#cut`, `#req:…` and `#cost:budget:300`. */
 function parseTags(tags: readonly string[]): Tags {
-  const out: Tags = { req: [] };
+  const out: Tags = { cut: false, req: [] };
   for (const raw of tags) {
     const tag = raw.trim();
+    if (tag === 'cut') out.cut = true;
     const colon = tag.indexOf(':');
     if (colon < 0) continue;
     const [name, value] = [tag.slice(0, colon).trim(), tag.slice(colon + 1).trim()];

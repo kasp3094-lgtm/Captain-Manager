@@ -100,7 +100,7 @@ export class Crowd {
     textures: ShipTextures,
     private readonly uniforms: Uniforms,
     base: string,
-    private readonly quality: CrowdQuality,
+    public quality: CrowdQuality,
   ) {
     this.base = new URL(base, document.baseURI).href;
     const { shared } = ship.materials;
@@ -126,6 +126,11 @@ export class Crowd {
     const wanted = this.near.slice(0, this.quality.people);
     if (wanted.length === 0) return 1;
     return wanted.filter((view) => this.bodies.has(view.member.id)).length / wanted.length;
+  }
+
+  /** Whether someone is on screen now. */
+  shows(id: string): boolean {
+    return this.bodies.get(id)?.shown ?? false;
   }
 
   /** Where someone's mouth is in the game's space (x, height, y); false if they aren't drawn. */

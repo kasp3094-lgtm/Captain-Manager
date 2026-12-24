@@ -16,7 +16,7 @@ import { DAY, blockAt, dayPlan, type Activity, type Block } from '../sim/schedul
 import type { Spot3 } from '../ship/grid';
 import type { Gate, ShipMap } from '../ship/map';
 import { Routes, type End } from '../ship/routes';
-import { Spots, heading, type Spot } from './spots';
+import { Spots, heading, standingAt, type Spot } from './spots';
 
 /** How the crew walk (balance.yaml `crew`) and how fast ship's time runs at normal speed. */
 export interface LifeTuning {
@@ -79,6 +79,8 @@ const SEAT = 0.95;
 const BUNK = 1.6;
 /** On stairs people go slower. */
 const STAIRS = 0.62;
+/** How much faster someone an event needs comes while they are out of sight. */
+const CALLED = 3;
 /** How long someone waits for the captain to move before they walk round them. */
 const PATIENCE = 1.2;
 /** At most this many people plan a walk per update; the rest wait for the next. */
@@ -190,6 +192,8 @@ export class CrewLife {
   readonly spots: Spots;
   /** Seconds of crew time so far. */
   seconds = 0;
+  /** Whether the captain can see someone: those called for hurry while nobody is looking. */
+  seen: (id: string) => boolean = () => true;
   private readonly walkers: readonly Walker[];
   private readonly byId: ReadonlyMap<string, Walker>;
   private readonly claims = new Map<string, Walker>();
@@ -299,16 +303,51 @@ export class CrewLife {
       this.setOff(walker, walker.override);
   }
 
+  /**
+   * Puts someone on their feet at a point at once, to wait there until dismissed: for a scene,
+   * while the picture is dark.
+   */
+  stage(id: string, room: string, at: Spot3, yaw: number): void {
+    const walker = this.byId.get(id);
+    const place = this.map.places.get(room);
+    if (!walker || !place) return;
+    this.release(walker);
+    this.part(walker);
+    walker.override = walker.block = waiting(room);
+    walker.activity = 'duty';
+    walker.spot = standingAt(place, id, at, yaw);
+    this.claims.set(walker.spot.id, walker);
+    this.settle(walker);
+  }
+
   /** Lets someone summoned go back to their day. */
   dismiss(id: string): void {
     const walker = this.byId.get(id);
     if (walker) walker.override = null;
   }
 
+  /** Puts someone where their day has them at once: while the picture is dark. */
+  whisk(id: string): void {
+    const walker = this.byId.get(id);
+    if (!walker) return;
+    this.release(walker);
+    this.part(walker);
+    walker.override = null;
+    walker.attention = null;
+    walker.until = 0;
+    const block = (walker.block = walker.blockAt(this.now));
+    walker.activity = block.activity;
+    walker.spot = this.choose(walker, block);
+    if (walker.spot) this.claims.set(walker.spot.id, walker);
+    this.settle(walker);
+  }
+
   // ---- Staying put --------------------------------------------------------------------------
 
   private stay(walker: Walker): void {
     const { now } = this;
+    // Nobody walks off in the middle of a word with someone.
+    if (walker.until > this.seconds) return;
     const wanted = walker.override ?? walker.blockAt(now + walker.lead);
     if (!sameStint(wanted, walker.block)) {
       // Planning a walk takes a moment: when this update's share is spent, they go next time.
@@ -584,7 +623,8 @@ export class CrewLife {
     const { points } = walker;
     let far = points[walker.next]!;
     const steep = Math.abs(far[2] - walker.z) > 0.3;
-    const goal = walker.pace * (steep ? STAIRS : 1);
+    const called = walker.override !== null && !this.seen(walker.member.id);
+    const goal = walker.pace * (steep ? STAIRS : 1) * (called ? CALLED : 1);
     walker.speed += (goal - walker.speed) * (1 - Math.exp(-5 * seconds));
     let left = walker.speed * seconds;
     let [x, y] = walker.onLine;

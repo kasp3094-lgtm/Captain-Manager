@@ -16,6 +16,7 @@ const INK_FUNCTIONS = [
   'EXTERNAL meter(what)',
   'EXTERNAL tier(what)',
   'EXTERNAL summon(who, room)',
+  'EXTERNAL leave(who)',
   'EXTERNAL name(who)',
   'EXTERNAL last(who)',
   'EXTERNAL ship()',

@@ -156,3 +156,23 @@ export function byNearness(map: ShipMap, from: Place, { x, y, z }: Eye): [string
   }
   return [...near].sort((a, b) => a[1] - b[1]);
 }
+
+/** True when no wall or piece of furniture of a place stands between two points in it. */
+export function clearBetween(place: Place, from: Eye, to: Eye): boolean {
+  return place.solids.every((box) => !crosses(box, from, to));
+}
+
+function crosses([x0, y0, z0, x1, y1, z1]: Place['box'], a: Eye, b: Eye): boolean {
+  let near = 0;
+  let far = 1;
+  const slab = (from: number, to: number, low: number, high: number): boolean => {
+    const way = to - from;
+    if (Math.abs(way) < 1e-6) return from > low && from < high;
+    const t0 = (low - from) / way;
+    const t1 = (high - from) / way;
+    near = Math.max(near, Math.min(t0, t1));
+    far = Math.min(far, Math.max(t0, t1));
+    return near < far;
+  };
+  return slab(a.x, b.x, x0, x1) && slab(a.y, b.y, y0, y1) && slab(a.z, b.z, z0, z1);
+}

@@ -1,0 +1,1014 @@
+/**
+ * The game: runs the frame loop and switches between the title screen, walking the ship, the
+ * captain's tablet, scenes and the pause menu. Each frame it moves the captain, runs ship's time
+ * and the crew's day, finds whom the captain could talk to, plays the crew's walk-by dialog, aims
+ * the camera, draws, and tells the interface what to show.
+ *
+ * This is the one place where the ship and its people (world.ts, src/crew, src/render), the rules
+ * and content (src/sim, src/content) and the interface (src/ui) meet. It also saves the game into
+ * the browser's save slots and loads it back: every morning, after each event, on pausing and on
+ * leaving the page (the autosave), and when the player asks.
+ */
+import { Vector3 } from 'three';
+import type { Balance } from '../content/balance';
+import { minutes, type CrewContent } from '../content/crew';
+import type { Ship } from '../content/ship';
+import { Chatter, type CaptainView } from '../crew/chatter';
+import { CrewLife } from '../crew/life';
+import { Crowd, loadCrew, type CrewFiles } from '../render/crowd';
+import { listSlots, readSlot, slotName, writeSlot, type SlotId } from '../saveSlots';
+import { Routes } from '../ship/routes';
+import { wayTo, type Way } from '../ship/wayfinding';
+import { ShipClock } from '../sim/clock';
+import { Command } from '../sim/command';
+import { buildRoster, callSign } from '../sim/crew';
+import { spokenShipName, type DialogEntry } from '../sim/dialog';
+import type { GameEvent } from '../sim/events';
+import { Rng } from '../sim/rng';
+import { applySave, takeSave, type SaveFile, type SaveParts } from '../sim/save';
+import { DAY, clock } from '../sim/schedule';
+import { findRoom } from '../sim/ship';
+import {
+  eventUi,
+  gameUi,
+  marker,
+  padUi,
+  playerPose,
+  savesUi,
+  speech,
+  type GameControls,
+  type GameMode,
+  type PadTab,
+} from '../ui/state';
+import { bubbleFor } from './bubble';
+import { EventPlayer } from './eventPlayer';
+import { Governor } from './governor';
+import type { TestHook } from './hook';
+import { Input } from './input';
+import { marksOf, type Mark } from './marks';
+import * as pad from './pad';
+import type { LaunchParams } from './params';
+import { QUALITY, isSoftware, type Quality, type QualityName } from './quality';
+import { Scene } from './scene';
+import { settings } from './settings';
+import { lookedAt } from './target';
+import { loadWorld, makeRenderer, World, type WorldFiles } from './world';
+
+/** Everything the game is made from (src/content/gameContent.ts). */
+export interface GameContent {
+  readonly balance: Balance;
+  readonly ship: Ship;
+  readonly crew: CrewContent;
+  readonly dialog: readonly DialogEntry[];
+  readonly events: readonly GameEvent[];
+}
+
+/** Seconds to go dark or light again. */
+const DIP = 0.32;
+/** The ship within this many metres on foot is there before the picture opens. */
+const REACH = 11;
+/** How long a ship-wide call and a short word stay on screen, in milliseconds. */
+const CALL_MS = 8000;
+const TOAST_MS = 3200;
+/** How often the way to the objective is worked out again, and the debug figures, in seconds. */
+const GUIDE = 0.35;
+const FIGURES = 0.25;
+/** The title view glides back and forth in this many seconds. */
+const GLIDE = 70;
+const TITLE_VIEW = 42;
+
+export class Game implements GameControls {
+  readonly world: World;
+  readonly life: CrewLife;
+  readonly crowd: Crowd;
+  private readonly routes: Routes;
+  private readonly marks: Map<string, Mark>;
+  private readonly clock: ShipClock;
+  private readonly chatter: Chatter;
+  private readonly command: Command;
+  private readonly events: EventPlayer;
+  private readonly scene: Scene;
+  private readonly input: Input;
+  private readonly seed: number;
+  /** A new game, to go back to. */
+  private readonly fresh: SaveFile;
+  private quality: Quality;
+  private governor: Governor;
+
+  private last = 0;
+  private time = 0;
+  private frames = 0;
+  /** The picture: 0 clear, 1 black, and which way it is going. */
+  private dark = 1;
+  private darken = true;
+  /** Things to do once something is true, looked at every frame. */
+  private waiting: { readonly test: () => boolean; readonly done: () => void }[] = [];
+  /** The ship around the captain is loaded as fast as it goes. */
+  private hurry = false;
+  private hurried = 0;
+  /** The last change of place wins over those still under way. */
+  private turn = 0;
+  /** What was on before the pause. */
+  private before: GameMode = 'playing';
+  private target: string | null = null;
+  /** Where the captain is wanted, and the way there. */
+  private goal: string | null = null;
+  private way: Way | null = null;
+  private nextGuide = 0;
+  private nextFigures = 0;
+  private shownMinute = -1;
+  private key = 0;
+  /** The morning autosave: its time of day (minutes), the mornings so far, and one waiting. */
+  private readonly autosaveAt: number;
+  private mornings: number;
+  private autosaveDue = false;
+
+  /** Fetches what every room needs, then builds the ship; `gameUi.loading` says how far it is. */
+  static async load(
+    canvas: HTMLCanvasElement,
+    params: LaunchParams,
+    content: GameContent,
+  ): Promise<Game> {
+    const base = import.meta.env.BASE_URL;
+    const renderer = makeRenderer(canvas);
+    let done = 0;
+    const count = <T>(part: Promise<T>): Promise<T> =>
+      part.then((value) => {
+        gameUi.set({ loading: ++done * 0.22 });
+        return value;
+      });
+    const [files, people] = await Promise.all([
+      count(loadWorld(renderer, base)),
+      count(loadCrew(renderer, base)),
+    ]);
+    const game = new Game(canvas, params, content, renderer, files, people, base);
+    // While developing, the browser's console can get at everything.
+    if (import.meta.env.DEV) Object.assign(window, { game });
+    await game.open();
+    return game;
+  }
+
+  private constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly params: LaunchParams,
+    private readonly content: GameContent,
+    renderer: ReturnType<typeof makeRenderer>,
+    files: WorldFiles,
+    people: CrewFiles,
+    base: string,
+  ) {
+    const { balance, ship, crew } = content;
+    const software = isSoftware(renderer);
+    const wanted = params.quality ?? settings.get().quality;
+    this.quality = QUALITY[wanted === 'auto' ? (software ? 'low' : 'high') : wanted];
+    this.governor = this.newGovernor(software);
+
+    this.world = new World(renderer, files, ship, balance.player, base, this.quality);
+    const { map } = this.world;
+    this.routes = new Routes(map);
+    this.marks = marksOf(map, this.routes);
+
+    const seed = params.seed ?? Math.floor(Math.random() * 2 ** 31);
+    this.seed = seed;
+    const rng = Rng.fromSeed(seed);
+    gameUi.set({ seed });
+
+    // Ship's time, and the crew going about their day.
+    this.clock = new ShipClock(
+      { day: 0, minute: params.time ?? minutes(balance.time.start) },
+      balance.time.minutesPerSecond * params.timeScale,
+    );
+    const roster = buildRoster(crew, ship);
+    for (const problem of roster.problems) console.warn(`Crew: ${problem}`);
+    this.life = new CrewLife(
+      map,
+      this.routes,
+      roster.members,
+      crew.routine,
+      { ...balance.crew, minutesPerSecond: balance.time.minutesPerSecond },
+      this.clock.total,
+      rng.nextUint32() | 0,
+      (gate) => this.world.doors.ask(gate),
+    );
+    this.crowd = new Crowd(
+      this.world.view,
+      map,
+      this.life.people,
+      people,
+      files.textures,
+      crew.uniforms,
+      base,
+      this.quality,
+    );
+    this.world.view.scene.add(this.crowd.group);
+    this.life.seen = (id) => this.crowd.shows(id);
+    this.chatter = new Chatter(
+      content.dialog,
+      this.life,
+      {
+        captain: 'Captain',
+        ship: spokenShipName(ship.name),
+        characters: new Map(
+          roster.members.filter((member) => member.named).map((member) => [member.id, member]),
+        ),
+      },
+      (id) => findRoom(ship, id)?.room.type ?? null,
+      rng.nextUint32() | 0,
+      params.dialog,
+    );
+
+    // The captain's standing, and the events that put it to the test.
+    this.command = new Command(
+      balance.command,
+      crew.characters.characters.map((character) => character.id),
+    );
+    this.scene = new Scene(this.routes, this.life, this.world.captain, (id, out) =>
+      this.crowd.mouth(id, out),
+    );
+    this.events = new EventPlayer(
+      content.events,
+      this.command,
+      this.life,
+      roster.members,
+      spokenShipName(ship.name),
+      {
+        call: (text) => this.call(text),
+        wanted: (room) => this.want(room),
+        open: (play) => void this.openScene(play),
+        line: (who, text) => this.sayLine(who, text),
+        cut: (then) => void this.cutScene(then),
+        close: () => this.closeScene(),
+        finished: () => this.autosave(),
+      },
+    );
+
+    this.input = new Input(canvas);
+    this.autosaveAt = minutes(balance.time.autosave);
+    this.mornings = this.morningsBy(this.clock.total);
+    this.stand(this.marks.get(params.cam ?? 'spawn') ?? this.marks.get('spawn')!);
+    this.fresh = this.snapshot();
+    savesUi.set({ slots: listSlots() });
+
+    settings.subscribe(this.onSettings);
+    this.onSettings();
+    this.fit();
+    document.addEventListener('pointerlockchange', this.onPointerLock);
+    document.addEventListener('visibilitychange', this.onVisibility);
+    addEventListener('pagehide', () => this.autosave());
+    addEventListener('keydown', this.onKey);
+    addEventListener('resize', this.fit);
+    canvas.addEventListener('click', this.onClick);
+    if (params.debug || params.autostart) window.__captain = this.testHook();
+    this.last = performance.now();
+    requestAnimationFrame(this.frame);
+  }
+
+  /** The first picture: the title screen, or straight into the game. */
+  private async open(): Promise<void> {
+    const { params } = this;
+    if (!params.autostart) this.standForTitle();
+    await this.blink(() => {
+      if (params.autostart) this.begin('playing');
+      else this.setMode('title');
+    });
+    gameUi.set({ loading: 1 });
+    document.body.dataset['ready'] = 'true';
+    if (params.event && !this.events.force(params.event))
+      console.warn(`?event=${params.event}: there is no such event`);
+  }
+
+  // ---- The frame ------------------------------------------------------------------------
+
+  private readonly frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+    const ms = Math.max(0, now - this.last);
+    this.last = now;
+    // Clamped, so a stalled frame slows the game down instead of throwing the captain about.
+    this.step(Math.min(ms / 1000, 0.1));
+    this.world.draw(this.time);
+    this.frames++;
+    this.watch(ms);
+    for (const wait of [...this.waiting]) {
+      if (!wait.test()) continue;
+      this.waiting.splice(this.waiting.indexOf(wait), 1);
+      wait.done();
+    }
+  };
+
+  private step(dt: number): void {
+    const { mode } = gameUi.get();
+    const { world, life } = this;
+    const { captain } = world;
+    const still = mode === 'paused' || mode === 'loading';
+    const walking = mode === 'playing' && !gameUi.get().fading;
+    const alive = still ? 0 : dt * this.params.timeScale;
+    if (!still) this.time += dt;
+    if (walking) this.clock.advance(dt);
+    if (alive > 0) life.update(alive, this.clock.total, mode === 'title' ? null : captain.at);
+    world.others = life.people
+      .filter(
+        (one) => one.pose !== 'lie' && Math.hypot(one.x - captain.at.x, one.y - captain.at.y) < 2,
+      )
+      .map(({ x, y, z }) => ({ x, y, z, radius: 0.2 }));
+    world.update(still ? 0 : dt, walking ? this.input : null);
+    if (mode === 'event') this.scene.update(dt);
+    if (walking) this.play(dt);
+    this.light(dt);
+    this.aim(dt, mode);
+    world.see(dt, this.hurry);
+    this.crowd.update(alive, world.camera, captain.eye, this.canvas.height, this.hurry);
+    this.report(walking);
+  }
+
+  /** What only goes on while the captain walks about. */
+  private play(dt: number): void {
+    const { captain } = this.world;
+    this.reportTime();
+    this.chatter.update(dt, this.captainView(), this.clock.minute);
+    this.events.update(this.clock.day, this.clock.minute, this.roomEntered());
+    const mornings = this.morningsBy(this.clock.total);
+    if (mornings !== this.mornings) {
+      this.mornings = mornings;
+      this.autosaveDue = true;
+    }
+    if (this.autosaveDue && this.canSave()) {
+      this.autosaveDue = false;
+      this.autosave();
+    }
+    const who = lookedAt(this.life.people, this.world.map, captain.eye, captain.yaw, captain.pitch);
+    const label = who ? `Talk to ${callSign(who.member)}` : null;
+    if (label !== (gameUi.get().target?.label ?? null))
+      gameUi.set({ target: who && { label: label!, note: pad.note(who.member, who) } });
+    this.target = who?.member.id ?? null;
+  }
+
+  /** The lamps by ship's time, and how dark the picture is. */
+  private light(dt: number): void {
+    const { view, post } = this.world;
+    const { lamps } = this.content.balance;
+    const day = share(this.clock.minute, minutes(lamps.day), minutes(lamps.night), lamps.fade);
+    view.lamps[0] = day;
+    view.lamps[1] = 1 - day;
+    this.dark = Math.min(1, Math.max(0, this.dark + ((this.darken ? 1 : -1) * dt) / DIP));
+    post.fade = 1 - this.dark * this.dark * (3 - 2 * this.dark);
+  }
+
+  private aim(dt: number, mode: GameMode): void {
+    const { captain, camera, post } = this.world;
+    if (mode === 'title' || (mode === 'loading' && !this.params.autostart)) {
+      this.aimTitle();
+      return;
+    }
+    captain.aim(camera);
+    camera.fov = settings.get().view;
+    const { blur, focus } = this.scene.shots.aim(camera, dt);
+    post.blur = blur;
+    post.focus = focus;
+  }
+
+  private aimTitle(): void {
+    const { camera, map, post } = this.world;
+    const { title } = this.content.ship;
+    const floor = map.place(title.room).box[2];
+    const t = 0.5 - 0.5 * Math.cos((this.time / GLIDE) * Math.PI * 2);
+    const at = (a: readonly [number, number, number], b: readonly [number, number, number]) =>
+      new Vector3(
+        a[0] + (b[0] - a[0]) * t,
+        floor + a[2] + (b[2] - a[2]) * t,
+        a[1] + (b[1] - a[1]) * t,
+      );
+    camera.position.copy(at(title.from, title.to));
+    camera.up.set(0, 1, 0);
+    camera.lookAt(at(...title.look));
+    camera.fov = TITLE_VIEW;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    post.blur = 0.35;
+    post.focus = 4.5;
+  }
+
+  /** Watches how smooth it runs, and draws fewer pixels where it doesn't. */
+  private watch(ms: number): void {
+    if (document.visibilityState === 'hidden' || this.hurry) return;
+    if (this.params.scale === null && this.governor.frame(ms)) this.fit();
+    this.nextFigures -= ms / 1000;
+    if (!this.params.debug || this.nextFigures > 0) return;
+    this.nextFigures = FIGURES;
+    gameUi.set({
+      fps: Math.round(1000 / Math.max(1, ms)),
+      drawCalls: this.world.renderer.info.render.calls,
+      scale: this.governor.scale,
+    });
+  }
+
+  // ---- Changes of place and mode ----------------------------------------------------------
+
+  private until(test: () => boolean): Promise<void> {
+    return new Promise((done) => this.waiting.push({ test, done }));
+  }
+
+  /**
+   * Goes dark, does something, waits until everything near the captain is there, and opens again.
+   * False if another change came in between.
+   */
+  private async blink(act: () => void): Promise<boolean> {
+    const turn = ++this.turn;
+    this.darken = true;
+    gameUi.set({ fading: true, target: null });
+    this.input.enable(false);
+    await this.until(() => this.dark >= 1);
+    if (turn !== this.turn) return false;
+    act();
+    await this.arrive();
+    if (turn !== this.turn) return false;
+    this.darken = false;
+    gameUi.set({ fading: false });
+    this.input.enable(gameUi.get().mode === 'playing');
+    return true;
+  }
+
+  /** Until the ship and the people around the captain are there. */
+  private async arrive(): Promise<void> {
+    this.hurry = true;
+    this.hurried = this.frames;
+    this.world.view.settle();
+    await this.until(() => {
+      const { view, captain } = this.world;
+      const rooms = view.progress(captain.at.place, captain.eye, REACH);
+      const share = rooms * 0.7 + (rooms === 1 ? this.crowd.progress() * 0.3 : 0);
+      if (gameUi.get().loading < 1) gameUi.set({ loading: Math.min(0.99, 0.44 + share * 0.55) });
+      return share === 1 && this.frames > this.hurried + 2;
+    });
+    this.hurry = false;
+  }
+
+  private stand(mark: Mark): void {
+    const { captain, lift } = this.world;
+    if (mark.place.kind === 'lift') lift?.put(this.world.map.deckAt(mark.z));
+    captain.place(mark.place, mark.x, mark.y, mark.z, mark.yaw, mark.pitch);
+  }
+
+  /** The title view is over the bridge crew's shoulders; the captain isn't there yet. */
+  private standForTitle(): void {
+    const { captain, map } = this.world;
+    const { title } = this.content.ship;
+    const place = map.place(title.room);
+    captain.place(place, title.from[0], title.from[1], place.box[2], 270);
+  }
+
+  /** A game is on from here: control goes to the player. */
+  private begin(mode: GameMode): void {
+    gameUi.set({ started: true });
+    this.setMode(mode);
+  }
+
+  private setMode(mode: GameMode): void {
+    gameUi.set({ mode });
+    this.input.enable(mode === 'playing' && !gameUi.get().fading);
+    if (mode !== 'playing') {
+      this.target = null;
+      gameUi.set({ target: null });
+      if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+    }
+  }
+
+  readonly newGame = (): void => {
+    void this.blink(() => {
+      this.restore(this.fresh, true);
+      this.begin('playing');
+    });
+    this.lockPointer();
+  };
+
+  readonly resume = (): void => {
+    if (gameUi.get().mode !== 'paused') return;
+    const mode = this.before === 'event' ? 'event' : 'playing';
+    this.setMode(mode);
+    if (mode === 'playing') this.lockPointer();
+  };
+
+  readonly toTitle = (): void => {
+    this.autosave();
+    void this.blink(() => {
+      this.restore(this.fresh, true);
+      this.standForTitle();
+      gameUi.set({ started: false });
+      this.setMode('title');
+    });
+  };
+
+  private pause(): void {
+    const { mode, fading } = gameUi.get();
+    if (fading || (mode !== 'playing' && mode !== 'event' && mode !== 'pad')) return;
+    this.before = mode;
+    this.setMode('paused');
+    this.autosave();
+  }
+
+  readonly openPad = (tab?: PadTab): void => {
+    const { mode, fading } = gameUi.get();
+    if (fading || (mode !== 'playing' && mode !== 'pad')) return;
+    this.fillPad();
+    // The mode first, so letting go of the mouse doesn't count as pausing.
+    if (tab) gameUi.set({ tab });
+    this.setMode('pad');
+  };
+
+  readonly closePad = (): void => {
+    if (gameUi.get().mode !== 'pad') return;
+    this.setMode('playing');
+    this.lockPointer();
+  };
+
+  private fillPad(): void {
+    const { command, life, world, events } = this;
+    const nameOf = (id: string) => {
+      const member = events.aboard(id);
+      return member ? callSign(member) : id;
+    };
+    padUi.set({
+      meters: pad.meters(command),
+      crew: pad.cards(life, command, world.map),
+      log: pad.logLines(command, nameOf),
+      events: [
+        ...(events.director.active
+          ? [{ title: events.director.active.event.title, done: false }]
+          : []),
+        ...this.content.events
+          .filter((event) => events.director.finished.has(event.id))
+          .map((event) => ({ title: event.title, done: true })),
+      ],
+    });
+  }
+
+  readonly chooseDeck = (deck: number): void => {
+    const { lift, captain } = this.world;
+    if (captain.at.place.kind === 'lift') lift?.go(deck);
+  };
+
+  // ---- Scenes -----------------------------------------------------------------------------
+
+  private called(): string[] {
+    const here = this.world.captain.at.place.id;
+    const active = this.events.director.active;
+    return active ? [...active.summoned].filter(([, room]) => room === here).map(([id]) => id) : [];
+  }
+
+  private async openScene(play: () => void): Promise<void> {
+    this.chatter.hush();
+    this.setMode('event');
+    if (await this.blink(() => this.scene.set(this.called()))) play();
+  }
+
+  private sayLine(who: string | null, text: string): boolean {
+    if (this.darken && gameUi.get().mode === 'event') {
+      this.darken = false;
+      gameUi.set({ fading: false });
+    }
+    const wide = this.scene.shots.who === null;
+    const here = this.scene.line(who, text, who !== null && this.called().includes(who));
+    // From one view of the room to a face, and back, the camera moves; between faces it cuts.
+    if (here === wide) this.scene.shots.ease(this.world.camera, 0.9, this.world.post.blur);
+    return here;
+  }
+
+  private async cutScene(then: () => void): Promise<void> {
+    this.darken = true;
+    gameUi.set({ fading: true });
+    await this.until(() => this.dark >= 1);
+    this.scene.recast(this.called());
+    then();
+  }
+
+  private closeScene(): void {
+    this.darken = false;
+    gameUi.set({ fading: false });
+    this.scene.end(this.world.camera, this.world.post.blur);
+    this.setMode('playing');
+    this.lockPointer();
+  }
+
+  readonly continueEvent = (): void => {
+    if (gameUi.get().mode === 'event') this.events.continue();
+  };
+
+  readonly chooseOption = (index: number): void => {
+    if (gameUi.get().mode === 'event') this.events.choose(index);
+  };
+
+  readonly closeOutcome = (): void => {
+    if (gameUi.get().mode === 'event') this.events.closeOutcome();
+  };
+
+  private call(text: string): void {
+    const call = { key: ++this.key, text };
+    gameUi.set({ call });
+    setTimeout(() => {
+      if (gameUi.get().call?.key === call.key) gameUi.set({ call: null });
+    }, CALL_MS);
+  }
+
+  private toast(text: string): void {
+    const toast = { key: ++this.key, text };
+    gameUi.set({ toast });
+    setTimeout(() => {
+      if (gameUi.get().toast?.key === toast.key) gameUi.set({ toast: null });
+    }, TOAST_MS);
+  }
+
+  // ---- Saving and loading -------------------------------------------------------------------
+
+  readonly saveGame = (slot: SlotId): string => {
+    if (!this.canSave()) return "You can't save in the middle of a scene.";
+    return this.writeSave(slot)
+      ? `Saved in ${slotName(slot).toLowerCase()}.`
+      : "Couldn't save: this browser isn't keeping anything for this site.";
+  };
+
+  readonly loadGame = (slot: SlotId): string | null => {
+    const { save, problem } = readSlot(slot);
+    if (!save) return `${slotName(slot)} ${problem ? `can't be loaded: ${problem}` : 'is empty'}.`;
+    void this.blink(() => {
+      this.restore(save);
+      this.begin('playing');
+    });
+    this.lockPointer();
+    return null;
+  };
+
+  /** There's a game to save, and not in the middle of a scene. */
+  private canSave(): boolean {
+    const { started, mode, fading } = gameUi.get();
+    if (!started || mode === 'title' || (fading && mode !== 'event')) return false;
+    return !this.events.director.inScene && eventUi.get().outcome === null;
+  }
+
+  private autosave(): void {
+    if (!this.canSave() || !this.writeSave('auto')) return;
+    if (gameUi.get().mode === 'playing') this.toast('Game saved');
+  }
+
+  private snapshot(): SaveFile {
+    const { captain, map } = this.world;
+    const { x, y, z, place } = captain.at;
+    const deck = map.deckAt(z);
+    return takeSave(this.saveParts(), {
+      savedAt: new Date(),
+      place: `${place.name}, deck ${deck}`,
+      seed: this.seed,
+      captain: { deck, x, y, z, yaw: captain.yaw, pitch: captain.pitch },
+    });
+  }
+
+  /** Writes the game as it stands into a slot; false if the browser won't keep it. */
+  private writeSave(slot: SlotId): boolean {
+    const saved = writeSlot(slot, this.snapshot());
+    savesUi.set({ slots: listSlots() });
+    return saved;
+  }
+
+  /**
+   * Puts a saved game back in place: ship's time, the command state and the events; the crew
+   * where their day has them then (and whoever an event is keeping somewhere); the captain where
+   * they stood, or at the start if the ship has changed so that's no longer on board.
+   */
+  private restore(save: SaveFile, atStart = false): void {
+    applySave(save, this.saveParts());
+    this.life.restart(this.clock.total, this.events.director.active?.summoned);
+    this.chatter.hush();
+    this.events.restored();
+    this.scene.shots.end();
+    const { map, captain, lift } = this.world;
+    const { deck, x, y, z, yaw, pitch } = save.captain;
+    const floor = z ?? map.floorOf(deck);
+    const place = map.at(x, y, floor);
+    const clear = place && this.routes.grid(place).nearest(x, y, floor, 0.6);
+    if (place?.kind === 'lift') {
+      lift?.put(deck);
+      captain.place(place, x, y, map.floorOf(deck), yaw, pitch);
+    } else if (place && clear && !atStart) captain.place(place, ...clear, yaw, pitch);
+    else this.stand(this.marks.get('spawn')!);
+    gameUi.set({ call: null, toast: null });
+    this.shownMinute = -1;
+    this.reportTime();
+    this.mornings = this.morningsBy(this.clock.total);
+    this.autosaveDue = false;
+  }
+
+  private saveParts(): SaveParts {
+    return { clock: this.clock, command: this.command, events: this.events.director };
+  }
+
+  /** Counts the autosave mornings up to a ship time (total minutes): goes up by one each morning. */
+  private morningsBy(total: number): number {
+    return Math.floor((total - this.autosaveAt) / DAY);
+  }
+
+  // ---- What the interface shows ---------------------------------------------------------------
+
+  private captainView(): CaptainView {
+    const { captain, map } = this.world;
+    const { x, y, z, place } = captain.at;
+    return { space: place.id, deck: map.deckAt(z), x, y, eye: captain.eye.z, yaw: captain.yaw };
+  }
+
+  /** The room the captain is in, once they are clear of its door. */
+  private roomEntered(): string | null {
+    const { place, x, y } = this.world.captain.at;
+    if (place.kind !== 'room' && place.kind !== 'passage') return null;
+    const [x0, y0, , x1, y1] = place.box;
+    const clear = 0.3;
+    return x > x0 + clear && x < x1 - clear && y > y0 + clear && y < y1 - clear ? place.id : null;
+  }
+
+  private report(walking: boolean): void {
+    const { captain, map, lift, camera, view } = this.world;
+    const { place, x, y, z } = captain.at;
+    const deck = map.deckAt(z);
+    const pose = playerPose.get();
+    const { yaw } = captain;
+    if (pose.x !== x || pose.y !== y || pose.yaw !== yaw || pose.deck !== deck)
+      playerPose.set({ deck, x, y, yaw });
+    const { here, lift: car } = gameUi.get();
+    if (here?.id !== place.id || here.deck !== deck) {
+      const plan = this.content.ship.decks.find((one) => one.deck === deck);
+      gameUi.set({
+        here: {
+          id: place.id,
+          name: place.name,
+          code: place.room?.code ?? '',
+          deck,
+          zone: plan?.name ?? '',
+        },
+      });
+    }
+    const riding = place.kind === 'lift' && lift ? { deck: lift.deck, moving: lift.moving } : null;
+    if (riding?.deck !== car?.deck || riding?.moving !== car?.moving) gameUi.set({ lift: riding });
+    // What is being said, over the speaker's head.
+    const line = walking ? this.chatter.current : null;
+    const { clientWidth, clientHeight } = this.canvas;
+    if (line)
+      speech.set({
+        bubble: bubbleFor(line, camera, captain.eye, map, view.seen, clientWidth, clientHeight),
+      });
+    else if (speech.get().bubble) speech.set({ bubble: null });
+    this.guide(walking);
+  }
+
+  private reportTime(): void {
+    const minute = Math.floor(this.clock.minute);
+    if (minute === this.shownMinute) return;
+    this.shownMinute = minute;
+    gameUi.set({ time: clock(minute), day: this.clock.day });
+  }
+
+  // ---- The way to go ----------------------------------------------------------------------------
+
+  private want(room: string | null): void {
+    this.goal = room;
+    this.way = null;
+    this.nextGuide = 0;
+    const found = room ? findRoom(this.content.ship, room) : null;
+    gameUi.set({
+      objective: found && {
+        text: `Go to the ${found.room.short ?? found.room.name}`,
+        room: room!,
+        where: `Deck ${found.deck.deck}`,
+        hint: null,
+      },
+    });
+  }
+
+  /** Keeps the objective's distance and its marker right. */
+  private guide(walking: boolean): void {
+    const { captain, map, camera } = this.world;
+    const { objective } = gameUi.get();
+    if (!this.goal || !objective || !walking) {
+      if (marker.get().at) marker.set({ at: null });
+      return;
+    }
+    if (this.time >= this.nextGuide) {
+      this.nextGuide = this.time + GUIDE;
+      const { place, x, y, z } = captain.at;
+      this.way = wayTo(map, this.routes, place, [x, y, z], this.goal);
+      const deck = map.place(this.goal).deck;
+      const metres = this.way?.metres;
+      const where = metres ? `Deck ${deck} · ${Math.round(metres)} m` : `Deck ${deck}`;
+      const hint = this.way?.hint ?? null;
+      if (where !== objective.where || hint !== objective.hint)
+        gameUi.set({ objective: { ...objective, where, hint } });
+    }
+    const gate = settings.get().marker ? this.way?.next : null;
+    if (!gate) {
+      if (marker.get().at) marker.set({ at: null });
+      return;
+    }
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    AT.set(gate.x, gate.z + 1.5, gate.y);
+    const metres = Math.hypot(gate.x - captain.at.x, gate.y - captain.at.y, gate.z - captain.at.z);
+    // In front of the eye, or behind it?
+    const ahead = AT.clone().applyMatrix4(camera.matrixWorldInverse).z < -0.05;
+    AT.project(camera);
+    let sx = ahead ? AT.x : -AT.x;
+    let sy = ahead ? AT.y : -AT.y;
+    const most = Math.max(Math.abs(sx) / 0.86, Math.abs(sy) / 0.7);
+    const outside = !ahead || most > 1;
+    if (outside && most > 0) {
+      sx /= most;
+      sy /= most;
+    }
+    marker.set({
+      at: {
+        x: ((sx + 1) / 2) * w,
+        y: ((1 - sy) / 2) * h,
+        edge: outside ? Math.atan2(-sy * h, sx * w) : null,
+        metres,
+        opacity: Math.min(1, Math.max(0.25, (metres - 0.6) / 1.5)),
+      },
+    });
+  }
+
+  // ---- Input --------------------------------------------------------------------------------------
+
+  private lockPointer(): void {
+    if (document.pointerLockElement === this.canvas) return;
+    try {
+      // Can be refused (just after the player left it with Esc); the keyboard still works and a
+      // click on the picture tries again.
+      Promise.resolve(this.canvas.requestPointerLock()).catch(() => undefined);
+    } catch {
+      // Older browsers throw instead; the same goes.
+    }
+    this.canvas.focus({ preventScroll: true });
+  }
+
+  private readonly onPointerLock = (): void => {
+    const locked = document.pointerLockElement === this.canvas;
+    gameUi.set({ locked });
+    if (!locked && gameUi.get().mode === 'playing' && !gameUi.get().fading) this.pause();
+  };
+
+  private readonly onKey = (event: KeyboardEvent): void => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const { mode, fading } = gameUi.get();
+    const { code, repeat } = event;
+    const digit = Number(/^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1] ?? 0);
+    if (mode === 'event') {
+      if (code === 'Space' || code === 'Enter') {
+        event.preventDefault();
+        if (!repeat) this.events.continue();
+      } else if (digit && !repeat) {
+        const choice = eventUi.get().choices?.[digit - 1];
+        if (choice) this.events.choose(choice.index);
+      } else if (code === 'Escape' || code === 'KeyP') this.pause();
+      return;
+    }
+    if (repeat || fading) return;
+    if (mode === 'pad') {
+      if (code === 'KeyM' || code === 'Tab' || code === 'Escape') {
+        event.preventDefault();
+        this.closePad();
+      }
+      return;
+    }
+    if (mode !== 'playing') return;
+    if (code === 'KeyE' && this.target) {
+      this.chatter.talkTo(this.target, this.captainView(), this.clock.minute);
+    } else if (code === 'KeyM') this.openPad('map');
+    else if (code === 'Tab') {
+      event.preventDefault();
+      this.openPad();
+    } else if (digit) this.chooseDeck(digit);
+    else if (code === 'Escape' || code === 'KeyP') this.pause();
+  };
+
+  private readonly onVisibility = (): void => {
+    if (document.visibilityState === 'hidden') this.autosave();
+  };
+
+  private readonly onClick = (): void => {
+    if (gameUi.get().mode === 'playing') this.lockPointer();
+  };
+
+  // ---- Settings and size ----------------------------------------------------------------------------
+
+  private readonly onSettings = (): void => {
+    const now = settings.get();
+    const { captain } = this.world;
+    captain.sensitivity = now.mouse;
+    captain.invert = now.invert;
+    captain.sway = now.sway ? 1 : 0;
+    this.world.brightness = now.brightness;
+    if (this.params.quality) return;
+    const wanted: QualityName =
+      now.quality === 'auto' ? (isSoftware(this.world.renderer) ? 'low' : 'high') : now.quality;
+    if (QUALITY[wanted] === this.quality) return;
+    this.quality = QUALITY[wanted];
+    this.governor = this.newGovernor(isSoftware(this.world.renderer));
+    this.world.change(this.quality);
+    this.crowd.quality = this.quality;
+    this.fit();
+  };
+
+  private newGovernor(software: boolean): Governor {
+    const { scale } = this.quality;
+    const most = Math.min(devicePixelRatio || 1, scale);
+    const least = software ? 0.3 : 0.55;
+    return new Governor(Math.max(least, software ? most * 0.6 : most), least, most);
+  }
+
+  /** Fits the picture to the window. */
+  private readonly fit = (): void => {
+    this.world.resize(innerWidth, innerHeight, this.params.scale ?? this.governor.scale);
+  };
+
+  portrait(_id: string): Promise<string | null> {
+    return Promise.resolve(null);
+  }
+
+  private testHook(): TestHook {
+    const { world, life, events, command } = this;
+    const { captain, map } = world;
+    const jump = (mark: Mark) => {
+      this.stand(mark);
+      this.shownMinute = -1;
+      void this.arrive();
+    };
+    return {
+      pose: () => {
+        const { x, y, z } = captain.at;
+        return { deck: map.deckAt(z), x, y, z, yaw: captain.yaw, pitch: captain.pitch };
+      },
+      face: (x, y, pitch = 0) => captain.face(x, y, pitch),
+      goTo: (name) => {
+        const mark = this.marks.get(name);
+        if (mark) jump(mark);
+        return mark !== undefined;
+      },
+      place: (deck, x, y, yaw) => {
+        const z = map.floorOf(deck);
+        const place = map.at(x, y, z);
+        if (place) jump({ place, x, y, z, yaw, pitch: 0 });
+      },
+      marks: () => [...this.marks.keys()],
+      prompt: () => gameUi.get().target?.label ?? null,
+      ready: () => !this.hurry,
+      frames: () => this.frames,
+      mode: () => gameUi.get().mode,
+      time: () => this.clock.time,
+      crew: () =>
+        life.people.map(({ member, deck, x, y, z, yaw, pose, activity, space, settled }) => ({
+          id: member.id,
+          name: callSign(member),
+          deck,
+          x,
+          y,
+          z,
+          yaw,
+          pose,
+          activity,
+          space,
+          settled,
+        })),
+      speech: () => {
+        const { bubble } = speech.get();
+        return bubble && { name: bubble.name, text: bubble.text, onScreen: bubble.x !== null };
+      },
+      command: () => ({
+        budget: command.value('budget'),
+        readiness: command.value('readiness'),
+        crew: command.value('crew'),
+        highCommand: command.value('highCommand'),
+        fatigue: command.value('fatigue'),
+        relations: Object.fromEntries(
+          [...command.characters].map((id) => [id, command.value(`rel.${id}`)]),
+        ),
+        flags: [...command.flags],
+      }),
+      event: () => {
+        const { active } = events.director;
+        return active && { id: active.event.id, status: active.status, room: active.room };
+      },
+      eventsDone: () => [...events.director.finished],
+      door: (a, b) => {
+        const gate = map.gates.find(
+          (one) => (one.a === a && one.b === b) || (one.a === b && one.b === a),
+        );
+        return gate ? world.share(gate) : null;
+      },
+      lift: () =>
+        world.lift && { deck: world.lift.deck, z: world.lift.z, moving: world.lift.moving },
+    };
+  }
+}
+
+const AT = new Vector3();
+
+/** How much of the day's lamps are on at a minute: 1 from `day` to `night`, fading over `long`. */
+function share(minute: number, day: number, night: number, long: number): number {
+  const ease = (from: number) => {
+    const t = Math.min(1, Math.max(0, (minute - from) / long));
+    return t * t * (3 - 2 * t);
+  };
+  return ease(day) * (1 - ease(night));
+}

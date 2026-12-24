@@ -66,7 +66,9 @@ export class World {
   readonly lift: Lift | null;
   readonly ground: Ground;
   readonly camera: PerspectiveCamera;
-  readonly post: Post;
+  post: Post;
+  /** Set by the player: 1 is as intended. */
+  brightness = 1;
   noises: Noises = {};
   /** Round things in the captain's way: the people near them. */
   others: readonly Round[] = [];
@@ -116,12 +118,14 @@ export class World {
       quality,
     );
     this.camera = new PerspectiveCamera(tuning.fieldOfView, 1, 0.05, 200);
-    this.post = new Post(renderer, {
-      samples: quality.samples,
-      occlusion: quality.shadows,
-      bloom: true,
-      smooth: true,
-    });
+    this.post = finish(renderer, quality);
+  }
+
+  /** Another quality of picture, chosen while the game runs. */
+  change(quality: Quality): void {
+    this.post.dispose();
+    this.post = finish(this.renderer, quality);
+    this.view.quality = quality;
   }
 
   /** How far each way is open, for whoever looks through it. */
@@ -176,7 +180,7 @@ export class World {
     const { view, post } = this;
     view.materials.shared.uTime.value = time;
     view.sky.update(time);
-    post.exposure = view.exposure;
+    post.exposure = view.exposure * this.brightness;
     post.render(view.scene, this.camera, time);
   }
 
@@ -194,4 +198,13 @@ export class World {
   size(into: Vector2): Vector2 {
     return this.renderer.getDrawingBufferSize(into);
   }
+}
+
+function finish(renderer: WebGLRenderer, quality: Quality): Post {
+  return new Post(renderer, {
+    samples: quality.samples,
+    occlusion: quality.shadows,
+    bloom: true,
+    smooth: true,
+  });
 }

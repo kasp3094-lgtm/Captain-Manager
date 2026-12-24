@@ -37,8 +37,22 @@ const sign = (id, name, code, colour, w = 520) =>
     </div>`,
   });
 for (const deck of decks)
-  for (const room of deck.rooms) if (room.type !== 'passage' && room.type !== 'tank') sign(room.id, room.short ?? room.name, `DECK ${deck.deck} · ${room.code}`, ZONE[room.type] ?? '#51595c');
-for (const shaft of shafts) sign(shaft.id, shaft.type === 'lift' ? 'Lift' : shaft.name.replace(' ladderwell', ' stairs'), `DECKS ${shaft.decks[0]}–${shaft.decks.at(-1)}`, '#51595c', 430);
+  for (const room of deck.rooms)
+    if (room.type !== 'passage' && room.type !== 'tank')
+      sign(
+        room.id,
+        room.short ?? room.name,
+        `DECK ${deck.deck} · ${room.code}`,
+        ZONE[room.type] ?? '#51595c',
+      );
+for (const shaft of shafts)
+  sign(
+    shaft.id,
+    shaft.type === 'lift' ? 'Lift' : shaft.name.replace(' ladderwell', ' stairs'),
+    `DECKS ${shaft.decks[0]}–${shaft.decks.at(-1)}`,
+    '#51595c',
+    430,
+  );
 
 for (const deck of decks) {
   items.push({
@@ -57,15 +71,28 @@ for (const deck of decks) {
     html: `<div style="position:absolute;inset:0;background:#1f272b;border-radius:10px;color:#eef0ea;padding:22px 24px" class="c">
       <div style="display:flex;align-items:baseline;gap:14px;border-bottom:3px solid #e2a23a;padding-bottom:10px"><b style="font-size:74px;line-height:60px">${deck.deck}</b><span style="font-size:33px;font-weight:600;letter-spacing:1px">${deck.name}</span></div>
       <div style="column-count:1;margin-top:12px;font-size:${rows.length > 14 ? 22 : 25}px;line-height:${rows.length > 14 ? 28 : 32}px;font-weight:500">${rows
-        .map((r) => `<div style="display:flex;gap:10px;white-space:nowrap"><i style="flex:none;width:12px;height:12px;margin-top:9px;background:${ZONE[r.type]};border-radius:3px"></i>${r.short ?? r.name}</div>`)
+        .map(
+          (r) =>
+            `<div style="display:flex;gap:10px;white-space:nowrap"><i style="flex:none;width:12px;height:12px;margin-top:9px;background:${ZONE[r.type]};border-radius:3px"></i>${r.short ?? r.name}</div>`,
+        )
         .join('')}</div></div>`,
   });
 }
-const arrow = (dir) => `<svg viewBox="0 0 40 40" width="74" height="74" style="${dir === 'left' ? 'transform:scaleX(-1)' : ''}"><path d="M4 20h28M21 8l12 12-12 12" fill="none" stroke="#f4f1e6" stroke-width="5"/></svg>`;
+const arrow = (dir) =>
+  `<svg viewBox="0 0 40 40" width="74" height="74" style="${dir === 'left' ? 'transform:scaleX(-1)' : ''}"><path d="M4 20h28M21 8l12 12-12 12" fill="none" stroke="#f4f1e6" stroke-width="5"/></svg>`;
 for (const [id, dir, text] of [
-  ['mess', 'left', 'Crew mess'], ['mess', 'right', 'Crew mess'], ['sickbay', 'left', 'Sickbay'], ['sickbay', 'right', 'Sickbay'],
-  ['bridge', 'left', 'Bridge'], ['hangar', 'left', 'Hangar'], ['hangar', 'right', 'Hangar'], ['reactor', 'right', 'Reactor'],
-  ['stairs', 'left', 'Stairs'], ['stairs', 'right', 'Stairs'], ['lift', 'left', 'Lift'], ['lift', 'right', 'Lift'],
+  ['mess', 'left', 'Crew mess'],
+  ['mess', 'right', 'Crew mess'],
+  ['sickbay', 'left', 'Sickbay'],
+  ['sickbay', 'right', 'Sickbay'],
+  ['bridge', 'left', 'Bridge'],
+  ['hangar', 'left', 'Hangar'],
+  ['hangar', 'right', 'Hangar'],
+  ['reactor', 'right', 'Reactor'],
+  ['stairs', 'left', 'Stairs'],
+  ['stairs', 'right', 'Stairs'],
+  ['lift', 'left', 'Lift'],
+  ['lift', 'right', 'Lift'],
 ])
   items.push({
     id: `arrow:${id}:${dir}`,

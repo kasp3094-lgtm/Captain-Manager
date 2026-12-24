@@ -8,7 +8,8 @@ import { neverHappen, readDialog } from '../sim/dialog';
 import { checkEventScript } from '../sim/events';
 import { checkSchedules } from '../sim/schedule';
 import { checkShip } from '../sim/ship';
-import { planShip } from '../world/ship/layout';
+import { checkBuilt } from '../ship/check';
+import type { ShipPlan } from '../ship/map';
 import { BalanceSchema } from './balance';
 import {
   BilletsSchema,
@@ -65,8 +66,11 @@ export interface ContentCheck {
   readonly name: string;
   /** The files it looks at, for error messages. */
   readonly files: string;
-  /** Gets every file's checked data, keyed by path relative to content/. Returns problems. */
-  run(data: ReadonlyMap<string, unknown>): string[];
+  /**
+   * Gets every file's checked data, keyed by path relative to content/, and what was measured on
+   * the finished 3D rooms. Returns problems.
+   */
+  run(data: ReadonlyMap<string, unknown>, plan: ShipPlan): string[];
 }
 
 /** The ship from checked content data, or null if ship.yaml is missing. */
@@ -93,12 +97,13 @@ export const CONTENT_CHECKS: readonly ContentCheck[] = [
   {
     name: 'ship layout',
     files: 'ship/*.yaml',
-    run(data) {
+    run(data, plan) {
       const ship = shipFrom(data);
       if (!ship) return ['ship/ship.yaml is missing'];
-      // Furnish the ship in 3D (pure planning, no rendering) once the plan itself is sound.
       const problems = checkShip(ship);
-      return problems.length > 0 ? problems : [...planShip(ship).problems];
+      const crew = crewFrom(data);
+      // Whether the 3D ship matches the plans, once those are sound.
+      return problems.length > 0 || !crew ? problems : checkBuilt(ship, plan, crew);
     },
   },
   {

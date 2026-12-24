@@ -176,20 +176,7 @@ export class Spots {
             : 270
           : heading(at![0], at![1], (x0 + x1) / 2, (y0 + y1) / 2) + (rng.next() - 0.5) * 90;
     }
-    const [x, y, z] = at!;
-    return {
-      id: `${room}/floor/${who}`,
-      place,
-      use: null,
-      kind: 'floor',
-      x,
-      y,
-      z,
-      yaw,
-      approach: at!,
-      jobs: new Set(),
-      bunk: null,
-    };
+    return standingAt(place, who, at!, yaw);
   }
 
   /** Where people can stand about in a room without being in the way. */
@@ -222,6 +209,24 @@ export class Spots {
     this.open.set(place.id, out);
     return out;
   }
+}
+
+/** A patch of floor with someone on it. */
+export function standingAt(place: Place, who: string, at: Spot3, yaw: number): Spot {
+  const [x, y, z] = at;
+  return {
+    id: `${place.id}/floor/${who}`,
+    place,
+    use: null,
+    kind: 'floor',
+    x,
+    y,
+    z,
+    yaw,
+    approach: at,
+    jobs: new Set(),
+    bunk: null,
+  };
 }
 
 function near(

@@ -20,11 +20,19 @@ const shoot = async (out, query) => {
   if (!page) {
     page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
     pages.set(key, page);
-    page.on('console', (m) => ((m.type() === 'error' && !m.text().includes('404')) || process.env.VERBOSE) && console.log(m.type(), m.text().slice(0, 1500)));
+    page.on(
+      'console',
+      (m) =>
+        ((m.type() === 'error' && !m.text().includes('404')) || process.env.VERBOSE) &&
+        console.log(m.type(), m.text().slice(0, 1500)),
+    );
     const failed = new Promise((_, reject) => page.on('pageerror', (e) => reject(e)));
-    await page.goto(`http://localhost:${process.env.PORT ?? 5199}/next.html?${query}`);
+    await page.goto(`http://localhost:${process.env.PORT ?? 5199}/art/tools/look.html?${query}`);
     // A page that fails to start says so at once, rather than after two minutes.
-    await Promise.race([page.waitForSelector('body[data-ready]', { timeout: 60000 }), failed]).catch((error) => {
+    await Promise.race([
+      page.waitForSelector('body[data-ready]', { timeout: 60000 }),
+      failed,
+    ]).catch((error) => {
       console.log('error', error.message);
       process.exit(1);
     });

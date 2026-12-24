@@ -18,7 +18,7 @@ import {
 const roster = buildRoster(crew, ship);
 const characters = crew.characters.characters.map((character) => character.id);
 const mission = events.find((event) => event.id === 'stranded-trader')!;
-const captain = { deck: 1, x: 17, y: 8, yaw: -90, pitch: 4 };
+const captain = { deck: 1, x: 17, y: 8, z: 10.5, yaw: -90, pitch: 4 };
 
 /** Ship's time, the command state and the events: what a save holds. */
 function newGame(scripts: readonly GameEvent[] = [mission]) {
@@ -43,6 +43,7 @@ function host(command: Command, event: GameEvent, summons: string[]): NarrativeH
       return guest ? { id, name: guest.name, role: guest.role } : null;
     },
     summon: (who, room) => summons.push(`${who}@${room}`),
+    leave: (who) => summons.push(`${who}@`),
   };
 }
 
@@ -227,8 +228,15 @@ describe('reading a save file', () => {
     });
   });
 
+  it('loads a save from before the ship had stairs: the captain stands on the deck', () => {
+    const { z, ...at } = file.captain;
+    expect(z).toBe(10.5);
+    const read = readSave({ ...file, version: 1, captain: at });
+    expect(read).toEqual({ save: { ...file, captain: { ...at, z: null } } });
+  });
+
   it('brings older saves up to date through migrations, one version at a time', () => {
-    // Pretend version 1 had a "time" string where today's saves have a clock.
+    // Pretend the last version had a "time" string where today's saves have a clock.
     const { clock, ...rest } = file;
     const old = {
       ...rest,
@@ -242,7 +250,7 @@ describe('reading a save file', () => {
       },
     };
     expect(readSave(old, migrations)).toEqual({ save: file });
-    expect(readSave(old)).toEqual({
+    expect(readSave(old, {})).toEqual({
       error: `version ${SAVE_VERSION - 1} saves can no longer be loaded`,
     });
   });

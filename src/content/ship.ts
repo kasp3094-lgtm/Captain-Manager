@@ -34,24 +34,6 @@ const ROOM_TYPES = [
   'tank',
 ] as const;
 
-/** Kinds of points of interest; each has its own icon on the map (src/ui/map/poi.tsx). */
-export const POI_KINDS = [
-  'station',
-  'info',
-  'safety',
-  'social',
-  'rest',
-  'medical',
-  'weapon',
-  'machinery',
-] as const;
-
-const PoiSchema = z.strictObject({
-  name: z.string().min(1),
-  kind: z.enum(POI_KINDS),
-  at: PointSchema,
-});
-
 const RoomSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/, 'use lower-case letters, digits and dashes'),
   name: z.string().min(1),
@@ -77,7 +59,8 @@ const RoomSchema = z.strictObject({
   racks: z.number().int().positive().optional(),
   /** True when two sailors on different watches share each rack. */
   hotRacked: z.boolean().optional(),
-  pois: z.array(PoiSchema).default([]),
+  /** What stands out in it, named on the ship map. */
+  has: z.array(z.string().min(1)).default([]),
 });
 
 export const DeckSchema = z.strictObject({
@@ -120,8 +103,6 @@ export const ShipInfoSchema = z.strictObject({
 export type Point = z.infer<typeof PointSchema>;
 export type Door = z.infer<typeof DoorSchema>;
 export type Rect = z.infer<typeof RectSchema>;
-export type PoiKind = (typeof POI_KINDS)[number];
-export type Poi = z.infer<typeof PoiSchema>;
 export type Room = z.infer<typeof RoomSchema>;
 export type Deck = z.infer<typeof DeckSchema>;
 export type Shaft = z.infer<typeof ShaftSchema>;
