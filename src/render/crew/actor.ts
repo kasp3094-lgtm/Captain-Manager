@@ -321,6 +321,9 @@ export class Actor {
     this.reach(dt);
     this.fingers(near);
     bones.solve(pose, BONE.spine1);
+    // Whoever rubs their chin does it on the outside.
+    if (near && !lying)
+      for (const arm of this.arms) if (arm.amount < 0.5) bones.clear(pose, arm.side);
     if (near) this.face(dt);
   }
 

@@ -262,7 +262,7 @@ vec3 hash3(vec2 p) {
 }
 
 void main() {
-  float a, tone, number, deep;
+  float a, tone, grey, deep;
   vec3 n = normalize(vNormal), t;
   if (vMaterial == ${MATERIAL.fur}) {
     // Layers of short hair: a dot for every strand, thinner the farther out.
@@ -280,7 +280,8 @@ void main() {
     float cover = 0.92 * thick * (1.0 - 0.80 * vLayer);
     a = mix(a, cover, smoothstep(0.55, 1.6, px)) * smoothstep(0.0, 0.10, thick);
     tone = 0.30 + 0.50 * r.x;
-    number = r.y;
+    // Cropped short, single grey hairs would show as white specks: they mix with the others.
+    grey = uCoat.x * (0.55 + 0.6 * r.y);
     deep = 0.55 + 0.28 * vLayer;
     t = normalize(cross(n, vec3(1.0, 0.0, 0.01)));
   } else {
@@ -292,7 +293,7 @@ void main() {
     a = s.a * (1.0 + level * 0.32);
     a = clamp((a - 0.42) / max(fwidth(a), 0.08) + 0.5, 0.0, 1.0);
     tone = s.r;
-    number = s.g;
+    grey = step(s.g, uCoat.x);
     deep = 0.45 + 0.55 * s.b;
     // The way the strand runs.
     vec3 px = dFdx(vPos), py = dFdy(vPos);
@@ -308,8 +309,7 @@ void main() {
   air(vPos);
   float key = keyLight(vPos);
   vec3 dir = mix(mainLight(), uKeyFrom * 0.72, min(1.0, key));
-  float grey = step(number, uCoat.x);
-  vec3 base = mix(vTint, vec3(0.42, 0.41, 0.40), grey);
+  vec3 base = mix(vTint, vec3(0.42, 0.41, 0.40), min(1.0, grey));
   vec3 albedo = base * (0.62 + 0.88 * tone);
   vec3 e = lit(normalize(n + dir * 0.35));
   e = e * (1.0 - 0.45 * min(1.0, key)) + lightA * key * 1.55 * max(0.0, (dot(n, uKeyFrom) + 0.35) / 1.35);

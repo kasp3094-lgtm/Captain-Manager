@@ -31,6 +31,8 @@ const SPINE = 2;
 const FACE_PARTS = new Set(['head', 'face', 'lashes']);
 /** What is worn on top of the hair: only its lower part shows, and none of it sticks through. */
 export const HATS: ReadonlySet<string> = new Set(['cap', 'beret', 'galley-cap']);
+/** What hair falls on. */
+const TOPS = /^(suit|jacket|tee|.*collar)/;
 /** About the middle of the average skull, metres. */
 const SKULL = [0, 1.575, 0.04] as const;
 
@@ -171,6 +173,13 @@ export function make(parts: CrewParts, recipe: Recipe): Made {
       ],
     );
   }
+  const loose = pieces.flatMap((piece, i) =>
+    piece.part.startsWith('hair-') && data[i]!.material.includes(MATERIAL.cards)
+      ? [corners(i)]
+      : [],
+  );
+  const clothes = pieces.flatMap((piece, i) => (TOPS.test(piece.part) ? [corners(i)] : []));
+  if (loose.length && clothes.length) drape(p, n, clothes, loose);
   write(p, n, place, normal, 0, count);
   const buckle = pieces.findIndex((piece) => piece.part === 'belt');
   let belt = BELT + own[SPINE * 3 + 1]! - parts.head.joints[SPINE]![1];
@@ -199,6 +208,81 @@ export function make(parts: CrewParts, recipe: Recipe): Made {
     faceP: p.slice(0, faceEnd * 3),
     faceN: n.slice(0, faceEnd * 3),
   };
+}
+
+/** How far strands stay off the clothes they fall on, and how near those must be, metres. */
+const CLEAR = 0.006;
+const REACH = 0.05;
+/** A point inside the top of the chest: the outside of collars and shoulders faces away from it. */
+const CHEST = [0, 1.36, -0.01] as const;
+
+/**
+ * Lays hair over collar and shoulders: strands that would run on inside the clothes come out to
+ * just above them. `p` and `n` hold the corners of everything.
+ */
+export function drape(
+  p: Float32Array,
+  n: Float32Array,
+  clothes: readonly Corners[],
+  hair: readonly Corners[],
+): void {
+  // The outside of the clothes, sorted into boxes as wide as strands look around them.
+  const box = REACH * UNIT;
+  const key = (x: number, y: number, z: number) => (x + 64) * 16384 + (y + 64) * 128 + z + 64;
+  const boxes = new Map<number, number[]>();
+  let top = -Infinity;
+  for (const { from, count } of clothes)
+    for (let c = from * 3; c < (from + count) * 3; c += 3) {
+      let away = 0;
+      for (let k = 0; k < 3; k++) away += n[c + k]! * (p[c + k]! - CHEST[k]! * UNIT);
+      if (away <= 0) continue;
+      top = Math.max(top, p[c + 1]!);
+      const at = key(
+        Math.floor(p[c]! / box),
+        Math.floor(p[c + 1]! / box),
+        Math.floor(p[c + 2]! / box),
+      );
+      const list = boxes.get(at);
+      if (list) list.push(c);
+      else boxes.set(at, [c]);
+    }
+  const nearest = (h: number): number => {
+    const [x, y, z] = [p[h]!, p[h + 1]!, p[h + 2]!];
+    const [i, j, k] = [Math.floor(x / box), Math.floor(y / box), Math.floor(z / box)];
+    let least = box * box;
+    let found = -1;
+    for (let a = i - 1; a <= i + 1; a++)
+      for (let b = j - 1; b <= j + 1; b++)
+        for (let d = k - 1; d <= k + 1; d++)
+          for (const c of boxes.get(key(a, b, d)) ?? []) {
+            const far = (x - p[c]!) ** 2 + (y - p[c + 1]!) ** 2 + (z - p[c + 2]!) ** 2;
+            if (far < least) [least, found] = [far, c];
+          }
+    return found;
+  };
+  const loose = 0.025 * UNIT;
+  for (const { from, count } of hair) {
+    for (let h = from * 3; h < (from + count) * 3; h += 3) {
+      // Let go little by little above the collar.
+      const held = Math.min(1, (top + loose - p[h + 1]!) / loose);
+      if (held <= 0) continue;
+      // Several times: there is more cloth under a collar.
+      for (let round = 0; round < 4; round++) {
+        const c = nearest(h);
+        if (c < 0) break;
+        let out = 0;
+        let size = 0;
+        for (let k = 0; k < 3; k++) {
+          out += (p[h + k]! - p[c + k]!) * n[c + k]!;
+          size += n[c + k]! ** 2;
+        }
+        size = Math.sqrt(size) || 1;
+        const push = (CLEAR * UNIT - out / size) * held;
+        if (push <= 0.0005 * UNIT) break;
+        for (let k = 0; k < 3; k++) p[h + k]! += (n[c + k]! / size) * push;
+      }
+    }
+  }
 }
 
 /** A run of corners in the lists: the first, and how many. */

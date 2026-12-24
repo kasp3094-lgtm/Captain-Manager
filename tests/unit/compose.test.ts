@@ -1,7 +1,8 @@
-/** Unit tests for putting people together (src/render/crew/compose.ts): hair goes under hats. */
+/** Unit tests for putting people together (src/render/crew/compose.ts): hair goes under hats and over collars. */
 import { describe, expect, it } from 'vitest';
-import { tuck } from '../../src/render/crew/compose';
+import { drape, tuck } from '../../src/render/crew/compose';
 import { UNIT } from '../../src/render/crew/parts';
+import { parts } from './support/crew';
 
 const SKULL = [0, 1.6 * UNIT, 0] as const;
 
@@ -39,4 +40,57 @@ describe('hair under a hat', () => {
   it('leaves the hat alone', () => {
     for (let i = 0; i < hat.length; i++) expect(reach(p, i)).toBeCloseTo(0.11, 4);
   });
+});
+
+describe('hair on clothes', () => {
+  const tops = {
+    shirt: ['suit-long', 'shirt-collar'],
+    overall: ['suit', 'stand-collar'],
+    coat: ['jacket', 'coat-collar'],
+    jacket: ['jacket', 'jacket-collar'],
+    'T-shirt': ['tee', 'rib-collar'],
+  };
+
+  /** The share of the hair (every 11th corner) that is over 2 mm behind the outside of the clothes. */
+  const hidden = (p: Float32Array, n: Float32Array, clothes: number): number => {
+    const chest = [0, 1.36 * UNIT, 0];
+    const outside: number[] = [];
+    let top = 0;
+    for (let c = 0; c < clothes * 3; c += 3)
+      if (chest.reduce((sum, v, k) => sum + n[c + k]! * (p[c + k]! - v), 0) > 0) {
+        outside.push(c);
+        top = Math.max(top, p[c + 1]!);
+      }
+    let count = 0;
+    let all = 0;
+    for (let h = clothes * 3; h < p.length; h += 33) {
+      all++;
+      if (p[h + 1]! > top - 0.005 * UNIT) continue;
+      let least = (0.03 * UNIT) ** 2;
+      let deep = 0;
+      for (const c of outside) {
+        const [x, y, z] = [p[h]! - p[c]!, p[h + 1]! - p[c + 1]!, p[h + 2]! - p[c + 2]!];
+        const d = x * x + y * y + z * z;
+        if (d >= least) continue;
+        least = d;
+        deep = -(x * n[c]! + y * n[c + 1]! + z * n[c + 2]!) / UNIT;
+      }
+      if (deep > 0.002) count++;
+    }
+    return count / all;
+  };
+
+  for (const [name, worn] of Object.entries(tops))
+    for (const style of ['hair-long', 'hair-bob', 'hair-tail'])
+      it(`lies on a ${name} (${style})`, () => {
+        const pieces = [...worn, style].map((part) => parts.get(part));
+        const p = Float32Array.from(pieces.flatMap((part) => Array.from(part.p)));
+        const n = Float32Array.from(pieces.flatMap((part) => Array.from(part.n, (v) => v / 127)));
+        const { count } = pieces.at(-1)!;
+        const clothes = p.length / 3 - count;
+        const before = hidden(p, n, clothes);
+        drape(p, n, [{ from: 0, count: clothes }], [{ from: clothes, count }]);
+        if (style === 'hair-long') expect(before).toBeGreaterThan(0.15);
+        expect(hidden(p, n, clothes)).toBeLessThan(0.002);
+      });
 });

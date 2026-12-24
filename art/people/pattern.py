@@ -53,10 +53,20 @@ def edges_of(q):
     return np.unique(np.sort(e, 1), axis=0)
 
 
-def relax(x, q, n, times=5, amount=0.5):
-    """Smooths values over the mesh."""
-    e = edges_of(q)
-    e = np.concatenate([e, e[:, ::-1]])
+def relax(x, q, n, times=5, amount=0.5, rim=False):
+    """Smooths values over the mesh. `rim`: open edges only along themselves, so that they stay where
+    they are instead of creeping in over the cloth."""
+    if rim:
+        e = np.concatenate([q[:, [0, 1]], q[:, [1, 2]], q[:, [2, 3]], q[:, [3, 0]]])
+        e, times_seen = np.unique(np.sort(e[e[:, 0] != e[:, 1]], 1), axis=0, return_counts=True)
+        border = times_seen == 1
+        on_rim = np.zeros(n, bool)
+        on_rim[e[border]] = True
+        e, border = np.concatenate([e, e[:, ::-1]]), np.tile(border, 2)
+        e = e[border | ~on_rim[e[:, 0]]]
+    else:
+        e = edges_of(q)
+        e = np.concatenate([e, e[:, ::-1]])
     a = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)).tocsr()
     d = np.maximum(1, np.asarray(a.sum(1)).ravel())
     flat = x.ndim == 1

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sample, type Clip } from '../../src/render/crew/moves';
-import { BONE, Pose } from '../../src/render/crew/skeleton';
+import { BONE, Pose, SIDES } from '../../src/render/crew/skeleton';
 import { bones, moveNames, moves, rest } from './support/crew';
 
 const pose = new Pose(rest.length / 3);
@@ -43,6 +43,28 @@ describe('the recorded movements', () => {
       expect(least, name).toBeGreaterThan(-30);
       expect(most, name).toBeLessThan(35);
     }
+  });
+
+  it('keeps hands out of faces, whichever way the head turns', () => {
+    let inside = 0;
+    for (const name of moveNames) {
+      const clip = moves.get(name);
+      if (clip.kind === 'lie') continue;
+      for (let f = 0; f < clip.frames; f += 2)
+        for (const look of [-0.7, 0, 0.7]) {
+          pose.rest();
+          sample(clip, f / clip.fps, rest, pose);
+          pose.add(BONE.head, 0, 1, 0, look);
+          bones.solve(pose);
+          for (const side of SIDES) {
+            if (bones.inHead(side) < 0.9) inside++;
+            bones.clear(pose, side);
+            expect(bones.inHead(side), `${name} at ${f}, looking ${look}`).toBeGreaterThan(0.93);
+          }
+        }
+    }
+    // The recordings do have hands on chins.
+    expect(inside).toBeGreaterThan(50);
   });
 
   it('goes round without a jump', () => {

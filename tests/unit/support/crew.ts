@@ -1,8 +1,9 @@
-/** The crew's bones and recorded movements as the game loads them, read from disk. */
+/** The crew's parts, bones and recorded movements as the game loads them, read from disk. */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { Moves } from '../../../src/render/crew/moves';
-import type { CrewHead } from '../../../src/render/crew/parts';
+import { CrewParts, type CrewHead } from '../../../src/render/crew/parts';
 import { Bones } from '../../../src/render/crew/skeleton';
 import { Pack } from '../../../src/render/pack';
 
@@ -16,8 +17,12 @@ function open<Head>(name: string): Pack<Head> {
 type MovesPack = ConstructorParameters<typeof Moves>[0];
 
 const pack = open('moves.bin') as MovesPack;
-const { bones: list, joints } = open<CrewHead>('crew.bin').head;
+const crew = open<CrewHead>('crew.bin');
+const { bones: list, joints } = crew.head;
 
+await MeshoptDecoder.ready;
+/** Everything people are put together from. (In the game only CrewParts.load() makes one.) */
+export const parts = Reflect.construct(CrewParts, [crew]) as CrewParts;
 export const moves = new Moves(pack);
 export const moveNames = Object.keys(pack.head.moves);
 /** Where every joint of the average person is at rest. */

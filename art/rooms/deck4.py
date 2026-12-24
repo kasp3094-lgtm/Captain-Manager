@@ -346,7 +346,7 @@ def shaft_alley():
     d.label('stbd', 65.7, 1.35, 'label:hearing', w=0.26)
     d.hang('stbd', 66.6, 0.0, 'oxygen_mask', seed=11)
     for x in (53.6, 57.6, 61.6, 65.6):
-        d.hang('stbd', x, 2.28, 'wall_light', tint='#ffb566', strength=1.6, power=26.0, w=0.30, group='night')
+        d.hang('stbd', x, 1.80, 'wall_light', tint='#ffb566', strength=1.6, power=16.0, w=0.30, group='night')
     d.services(14.98, 50.6, 67.6, seed=79, drop=0.10, tints=('#c99a2e', '#6fa0b8'))
     r.reflect_at = [(52.0, 15.2, 1.4), (58.0, 15.2, 1.4), (64.0, 15.2, 1.4)]
     d.check()

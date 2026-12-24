@@ -119,6 +119,13 @@ def loose(g) -> np.ndarray:
         k = np.argsort(a[r])
         dip = np.interp(a, a[r][k], out[r][k, 1], period=2 * np.pi)
         out[:, 1] += (HEM - dip) * np.clip((0.985 - v[:, 1]) / 0.10, 0, 1)
+        # Behind, it hangs straight across instead of following the body in at the middle.
+        back = (v[:, 1] > 0.86) & (v[:, 1] < 0.985) & (v[:, 2] < 0) & (np.abs(v[:, 0]) < 0.056)
+        side = back & (np.abs(v[:, 0]) > 0.040)
+        k = np.nonzero(side)[0][np.argsort(out[side, 1])]
+        out[back, 2] = np.minimum(out[back, 2], np.interp(out[back, 1], out[k, 1], out[k, 2]))
+        apart = np.interp(np.abs(v[back, 0]), [0, 0.003, 0.014, 0.030], [0, 0.011, 0.015, 0.028])
+        out[back, 0] = np.sign(v[back, 0].round(4)) * np.maximum(np.abs(out[back, 0]), apart)
     return out
 
 
@@ -140,6 +147,47 @@ def stretched(x, g):
         t = np.clip((x[s] - o) @ d, 0, None)
         w[s] += d * (t * (sleeve - 1))[:, None]
     return w
+
+
+def rings(q) -> list[np.ndarray]:
+    """The open ends of a garment: the corners along each, in order."""
+    e = np.concatenate([q[:, [i, (i + 1) % 4]] for i in range(4)])
+    _, inv, n = np.unique(np.sort(e, 1), axis=0, return_inverse=True, return_counts=True)
+    after = {int(a): int(b) for a, b in e[n[inv.reshape(-1)] == 1]}
+    out = []
+    while after:
+        first, at = after.popitem()
+        ring = [first]
+        while at != first:
+            ring.append(at)
+            at = after.pop(at)
+        out.append(np.array(ring))
+    return out
+
+
+def ironed(x, y, q, times=10):
+    """Folds only a cell or two of the mesh wide are the simulation's own, not the cloth's: this
+    takes them out and leaves the wider ones as they are (Taubin's smoothing, of what moved)."""
+    d = y - x
+    held = np.abs(d).max(1) < 1e-5
+    for _ in range(times):
+        d = relax(relax(d, q, len(x), 1, 0.5, rim=True), q, len(x), 1, -0.53, rim=True)
+        d[held] = 0
+    return x + d
+
+
+def pressed(x, y, q, width=0.05):
+    """A hem is sewn double, which keeps it from crumpling: towards the ends that hang free, the
+    dropped cloth `y` goes over into the shape it had before (`x`), moved by about as much."""
+    from scipy.spatial import cKDTree
+
+    free = [r for r in rings(q) if np.abs(y[r] - x[r]).max() > 1e-4]
+    if not free:
+        return y
+    d, _ = cKDTree(x[np.concatenate(free)]).query(x)
+    w = np.clip(1 - d / width, 0, 1)
+    w = (w * w * (3 - 2 * w))[:, None]
+    return y * (1 - w) + (x + relax(y - x, q, len(x), 60, rim=True)) * w
 
 
 def to_blender(v):
@@ -232,7 +280,7 @@ def drape(name, frames=42):
     e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     out = np.zeros(len(x) * 3)
     e.vertices.foreach_get('co', out)
-    out = from_blender(out.reshape(-1, 3))
+    out = pressed(x, ironed(x, from_blender(out.reshape(-1, 3)), q2), q2)
     os.makedirs(f'{WORK}/people', exist_ok=True)
     np.savez(f'{WORK}/people/{name}.npz', which=which, used=used, before=x, after=out, quads=q2)
     print(f'{name}: {len(x)} corners, moved {np.abs(out - x).mean() * 1000:.0f} mm on average, {np.abs(out - x).max() * 1000:.0f} mm at most')

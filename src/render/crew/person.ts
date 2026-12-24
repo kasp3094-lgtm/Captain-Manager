@@ -11,7 +11,7 @@ import {
   Vector3,
   type Vector4,
 } from 'three';
-import type { Air } from '../air';
+import { type Air, kindToSkin } from '../air';
 import { assemble, carry, compose, type Body, type Colour, type Made } from './compose';
 import type { CrewMaterial, CrewMaterials } from './material';
 import type { CrewParts } from './parts';
@@ -132,6 +132,8 @@ export class Person {
     AIR24.fill(0);
     room.air.between(x, z, height + 0.4, day, night, AIR24, 0);
     room.air.between(x, z, height + 1.5, day, night, AIR24, 12);
+    kindToSkin(AIR24, 0);
+    kindToSkin(AIR24, 12);
     const air = u.uAir.value;
     for (let k = 0; k < 24; k++) air[k]! += (AIR24[k]! - air[k]!) * ease;
     u.uFloor.value.set(y, 1 / 1.1);

@@ -96,7 +96,7 @@ class Part:
         q = np.stack([np.bincount(k, p[:, i], m) / c for i in range(3)], 1)
         t = k[self.t]
         if self.soft:
-            q = relax(q, np.c_[t, t[:, 2]], m, self.soft)
+            q = relax(q, np.c_[t, t[:, 2]], m, self.soft, rim=True)
         n = tri_normals(q, t)[k]
         return n
 

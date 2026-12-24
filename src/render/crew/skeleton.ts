@@ -312,6 +312,68 @@ export class Bones {
     this.store(pose, c);
   }
 
+  /**
+   * How deep in the head a hand is: how much of the way from the head's middle to its surface the
+   * deepest joint has gone (1 and more: none is inside), leaving `to` at where that joint is as seen
+   * from the middle of the head, in the head's own space and shares of its size.
+   */
+  inHead(s: Side, to: Floats = IN, shift: ArrayLike<number> = NONE): number {
+    const { at, turn } = this;
+    const h = BONE.head;
+    let least = Infinity;
+    for (let i = -1; i < s.fingers.length; i++) {
+      const joint = i < 0 ? s.hand : s.fingers[i]!;
+      const thick = i < 0 ? 0.02 : 0.009;
+      for (let k = 0; k < 3; k++) W[k] = at[joint * 3 + k]! - at[h * 3 + k]!;
+      // Seen from the head: its own turn undone.
+      for (let k = 0; k < 4; k++) T[k] = k < 3 ? -turn[h * 4 + k]! : turn[h * 4 + k]!;
+      rotate(W, 0, T, 0, W[0]!, W[1]!, W[2]!);
+      for (let k = 0; k < 3; k++) W[k] = (W[k]! + shift[k]! - SKULL[k]!) / (SKULL[k + 3]! + thick);
+      // Round when seen from above, like a barrel from the side: a chin isn't the end of an egg.
+      const round = W[0]! * W[0]! + W[2]! * W[2]!;
+      const d = Math.sqrt(Math.sqrt(round * round + W[1]! ** 4));
+      if (d >= least) continue;
+      least = d;
+      to.set(W);
+    }
+    return least;
+  }
+
+  /**
+   * Keeps a hand out of the head. A hand on the chin was recorded with another head, which looked
+   * another way: this moves the wrist out, rather to the front, until all of the hand is clear.
+   */
+  clear(pose: Pose, s: Side): void {
+    const { at, turn } = this;
+    const h = BONE.head;
+    const [a, b, c] = [s.upper, s.lower, s.hand];
+    for (let k = 0; k < 3; k++) OUT[k] = at[c * 3 + k]! - at[h * 3 + k]!;
+    if (Math.hypot(OUT[0]!, OUT[1]!, OUT[2]!) > 0.36) return;
+    OUT.fill(0);
+    for (let round = 0; round < 6; round++) {
+      const d = this.inHead(s, IN, OUT);
+      if (d >= 1) break;
+      const deep = 1 - d;
+      const [x, y, z] = [IN[0]!, IN[1]! - 0.3 * deep, IN[2]! + 1.2 * deep];
+      const flat = x * x + z * z;
+      const far = Math.sqrt(Math.sqrt(flat * flat + y ** 4)) || 1;
+      OUT[0]! += (x / far - IN[0]!) * (SKULL[3]! + 0.01);
+      OUT[1]! += (y / far - IN[1]!) * (SKULL[4]! + 0.01);
+      OUT[2]! += (z / far - IN[2]!) * (SKULL[5]! + 0.01);
+    }
+    const far = Math.hypot(OUT[0]!, OUT[1]!, OUT[2]!);
+    if (far < 1e-4) return;
+    rotate(OUT, 0, turn, h * 4, OUT[0]!, OUT[1]!, OUT[2]!);
+    for (let k = 0; k < 3; k++) {
+      // The elbow stays on its side.
+      ELBOW[k] = at[b * 3 + k]! - (at[a * 3 + k]! + at[c * 3 + k]!) / 2;
+      OUT[k]! += at[c * 3 + k]!;
+    }
+    this.aim(s, HAND);
+    this.grab(pose, s, OUT, HAND, ELBOW, Math.min(1, far / 0.012));
+    this.solve(pose, a);
+  }
+
   /** Where a joint is in the game's space. */
   where(stance: Stance, bone: number, out: Floats, o = 0): void {
     const c = Math.cos(stance.facing) * stance.scale;
@@ -362,6 +424,14 @@ export class Bones {
 
 const HINGE = new Float32Array(3);
 const T = new Float32Array(4);
+/** The middle of the head from its joint, and how far it reaches from there: aside, up, ahead. */
+const SKULL = [0, 0.03, 0.012, 0.083, 0.125, 0.104] as const;
+const NONE = [0, 0, 0] as const;
+const W = new Float32Array(3);
+const IN = new Float32Array(3);
+const OUT = new Float32Array(3);
+const ELBOW = new Float32Array(3);
+const HAND = new Float32Array(4);
 
 /** q then the opposite of r: from r's resting frame to q's. */
 function undo(q: Floats, o: number, r: Floats, i: number): void {

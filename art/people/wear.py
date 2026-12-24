@@ -16,13 +16,15 @@ import numpy as np
 from scipy import ndimage
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from people.garments import HEM  # noqa: E402
 from people.paint import box, from_height, line, noise, raster, spread, step  # noqa: E402
-from people.parts import garment, quads_to_tris, tri_normals  # noqa: E402
+from people.parts import garment, quads_to_tris, rest_joints, tri_normals  # noqa: E402
 from people.pattern import PANELS, WORK, layout, places, average, pattern, relax, subdivide  # noqa: E402
 from people.shapes import average_body  # noqa: E402
 
 SIZE = 1024
 FRONT, BACK, LEG_F, LEG_B, SLEEVE = range(5)
+PIT = 1.14  # how low the armholes reach
 
 
 class Sheet:
@@ -35,10 +37,11 @@ class Sheet:
         self.p, self.lean = np.zeros((*shape, 3)), np.zeros((*shape, 2))
         self.panel, self.dip = np.full(shape, -1), np.zeros(shape)
         self.arm, self.leg = np.full(shape, 9.0), np.full(shape, 9.0)
-        for name, which in ((legs, (LEG_F, LEG_B)), (top, (FRONT, BACK, SLEEVE, LEG_F, LEG_B))):
-            if name:
-                self._drape(name, which)
+        self._drape(legs, (LEG_F, LEG_B))
+        over = self._drape(top, (FRONT, BACK, SLEEVE, LEG_F, LEG_B))
         self.mask = self.panel >= 0
+        # A shirt or jacket that hangs over the trousers uses the top of the legs' pieces.
+        self.tails = over & np.isin(self.panel, (LEG_F, LEG_B)) & (top != legs)
         self.h = np.zeros(shape)
         self.trim, self.second, self.shade, self.metal = (np.zeros(shape) for _ in range(4))
         self.rough = np.full(shape, 0.5)
@@ -47,10 +50,10 @@ class Sheet:
         for k in range(5):
             self.edge = np.maximum(self.edge, ndimage.distance_transform_edt(np.pad(self.panel == k, 1))[1:-1, 1:-1])
         self.edge = np.maximum(self.edge - 0.5, 0) * self.mpt
-        # Distance to the outer side seam of a leg only.
-        rim = (self.edge < 1.6 * self.mpt) & self.on(LEG_F, LEG_B) & (self.y > 0.13) & (self.y < 0.94)
-        rim &= self.x > np.interp(self.y, [0.1, 0.5, 0.80, 0.95], [0.19, 0.15, 0.115, 0.09])
-        self.side = ndimage.distance_transform_edt(~rim) * self.mpt
+        # The outside of a leg, and how far in front of the line down the middle of that. (The pieces
+        # meet there too, but along the edges of the mesh, which jump to and fro.)
+        self.outside = self.on(LEG_F, LEG_B) & (self.x > np.interp(self.y, [0.1, 0.5, 0.80, 0.95], [0.19, 0.15, 0.115, 0.09]))
+        self.side = np.where(self.outside, self.z - np.interp(self.y, [0.1, 0.35, 0.65, 0.95], [0.003, 0.008, 0.033, 0.031]), 9.0)
 
     x = property(lambda s: s.p[..., 0])
     y = property(lambda s: s.p[..., 1])
@@ -59,9 +62,9 @@ class Sheet:
     def _drape(self, name, which):
         on, off, q, uv, panel = garment(name)
         p = on @ average_body() + off
-        smooth = relax(p, q, len(p), 14)
-        n_hi, n_lo = (tri_normals(k, quads_to_tris(q)) for k in (relax(p, q, len(p), 1), smooth))
-        dip = ((p - relax(p, q, len(p), 30)) * n_lo).sum(1)
+        smooth = relax(p, q, len(p), 14, rim=True)
+        n_hi, n_lo = (tri_normals(k, quads_to_tris(q)) for k in (relax(p, q, len(p), 1, rim=True), smooth))
+        dip = ((p - relax(p, q, len(p), 30, rim=True)) * n_lo).sum(1)
         arm, leg, _ = places()
         u, q0 = pattern()
         keep = np.isin(panel, which)
@@ -99,11 +102,12 @@ class Sheet:
         for k, v in (('arm', arm), ('leg', leg)):
             val = _down(p, k)
             getattr(self, k)[m] = np.where(np.isin(panel[t[:, 0] // 4], (SLEEVE,) if k == 'arm' else (LEG_F, LEG_B)), at(val[:, None])[:, 0], 9.0)
+        return m
 
     # ---- Brushes ----
 
     def on(self, *panels):
-        return np.isin(self.panel, panels)
+        return np.isin(self.panel, panels) & ~self.tails
 
     def raise_(self, amount, where):
         self.h += amount * where
@@ -119,9 +123,19 @@ class Sheet:
         self.h += where * line(d, 0.0009) * (0.00028 * dash - 0.00026)
         self.shade += where * line(d, 0.0009) * (0.12 * dash - 0.05)
 
-    def sewn(self, *panels, second=0.0062):
+    def sewn(self, *panels, second=0.0062, where=True):
         """The seams around the pieces themselves."""
-        w = self.on(*panels)
+        self._sewn(self.on(*panels) & where, second)
+
+    def hang(self, open_front=False, side=True):
+        """The part of a shirt or jacket that hangs over the trousers: a hem, seams at the sides, and
+        one down the front if that is where it opens."""
+        t = self.tails
+        middle = np.abs(self.x) < 0.03
+        self._sewn(t & np.where(middle, open_front & (self.panel == LEG_F), side), 0.005)
+        self.stitch(self.y - HEM - 0.017, self.x + self.z, t)
+
+    def _sewn(self, w, second):
         self.h += w * (-0.0010 * line(self.edge, 0.0022))
         self.shade -= w * 0.10 * line(self.edge, 0.0022)
         u, v = self.along()
@@ -187,7 +201,9 @@ class Sheet:
     def fold_lines(self, where, seed, amount=1.0, cells=26):
         """Small random creases, along the cloth, for heavy wear."""
         n = np.abs(noise((self.size, self.size), cells, seed, 2))
-        self.h += where * amount * 0.0007 * np.maximum(0, 1 - 2.2 * n) ** 2
+        # Only pieces of them: whole ones would close into rings, like the lines on a map.
+        some = step(0.0, 0.5, noise((self.size, self.size), round(cells * 1.3), seed + 9, 1))
+        self.h += where * amount * 0.0008 * np.maximum(0, 1 - 2.2 * n) ** 2 * some
         self.h += where * amount * 0.00022 * noise((self.size, self.size), cells * 3, seed + 5, 2)
 
     # ---- Result ----
@@ -210,8 +226,6 @@ class Sheet:
 
 def _down(p, kind):
     """Metres along the limb from its first joint, for draped corners."""
-    from people.parts import rest_joints
-
     j = rest_joints()
     names = ('upperarm', 'lowerarm', 'hand') if kind == 'arm' else ('thigh', 'calf', 'foot')
     x = np.abs(p[:, 0:1]) * [1, 0, 0] + p * [0, 1, 1]
@@ -232,7 +246,7 @@ def _down(p, kind):
 
 def _trousers(s: Sheet, cargo=False, crease=False, stripe=False, knees=False, fly=True, second_pocket=0.0):
     f, b, x, y, z = s.on(LEG_F), s.on(LEG_B), s.x, s.y, s.z
-    s.sewn(LEG_F, LEG_B)
+    s.sewn(LEG_F, LEG_B, where=not stripe or ~s.outside)
     legs = f | b
     # Waistband, belt loops.
     s.patch(x * 0, y - 0.968, 1.0, 0.030, legs & (y > 0.94), high=0.0008, r=0.001)
@@ -245,9 +259,8 @@ def _trousers(s: Sheet, cargo=False, crease=False, stripe=False, knees=False, fl
     s.stitch(d + 0.006, y, f & (y < 0.953) & (y > 0.80))
     s.pocket(x - 0.085, y - 0.878, 0.115, 0.105, b & (z < 0), flap=0.040 if cargo else 0, button=cargo, puff=0.0012, second=second_pocket)
     if cargo:  # on the side seam, above the knee: painted on both pieces
-        side = np.where(f, 1, -1) * s.side
         near = legs & (x > 0.12) & (s.leg > 0.16) & (s.leg < 0.42)
-        s.pocket(side, 0.285 - s.leg, 0.155, 0.175, near, flap=0.055, button=True, puff=0.0045, second=second_pocket)
+        s.pocket(s.side, 0.285 - s.leg, 0.155, 0.175, near, flap=0.055, button=True, puff=0.0045, second=second_pocket)
     if knees:
         c = 0.40 - s.leg
         s.patch(x - 0.135, c, 0.17, 0.215, f, high=0.0011, r=0.022, second=0.0 if knees is True else knees)
@@ -257,8 +270,8 @@ def _trousers(s: Sheet, cargo=False, crease=False, stripe=False, knees=False, fl
         mid = x - np.interp(y, [0.1, 0.5, 0.86], [0.182, 0.143, 0.115])
         s.h += f * 0.0016 * line(mid, 0.0045) * step(0.90, 0.80, y)
     if stripe:
-        s.trim = np.maximum(s.trim, legs * step(0.0105, 0.0095, s.side))
-        s.seam(s.side - 0.0115, legs, 0.0004)
+        s.trim = np.maximum(s.trim, legs * step(0.0105, 0.0095, np.abs(s.side)))
+        s.seam(np.abs(s.side) - 0.0115, legs, 0.0004)
     s.stitch(y - 0.115, x + z, legs)
 
 
@@ -349,8 +362,8 @@ def tunic(size=SIZE):
     """The officers' jacket and trousers."""
     s = Sheet('jacket', 'suit', size)
     f, b, x, y = s.on(FRONT), s.on(BACK), s.x, s.y
-    hips = s.on(LEG_F, LEG_B)  # painted with the trousers: the jacket's tails share them
     s.sewn(FRONT, BACK)
+    s.hang(open_front=True)
     _long_sleeves(s, 0.075)
     _trousers(s, crease=True, stripe=True)
     # Closed on the right side: an edge that runs from the collar, turns, and goes straight down.
@@ -369,7 +382,7 @@ def tunic(size=SIZE):
         s.seam(k * x - 0.062 - 0.10 * np.maximum(y - 1.12, 0), b & (y < 1.31), 0.0006)
         s.seam(k * x - 0.098 + 0.05 * np.maximum(1.12 - y, 0), f & (y < 1.22), 0.0005)
     s.pocket(x - 0.090, y - 1.262, 0.092, 0.012, f, flap=0, puff=0.0006)
-    s.fold_lines(s.mask & ~hips, 19, 0.35)
+    s.fold_lines(s.mask & ~s.on(LEG_F, LEG_B), 19, 0.35)
     return s
 
 
@@ -379,6 +392,7 @@ def whites(size=SIZE):
     f, b, x, y = s.on(FRONT), s.on(BACK), s.x, s.y
     s.sewn(FRONT, BACK)
     _long_sleeves(s, 0.085)
+    s.hang(open_front=True)
     _trousers(s)
     edge = x + np.interp(y, [0.80, 1.20, 1.36, 1.42], [0.066, 0.074, 0.088, 0.060])
     s.h += f * step(-0.001, 0.001, edge) * 0.0015
@@ -408,7 +422,7 @@ def scrubs(size=SIZE):
     s.shade -= f * 0.45 * step(0.001, -0.001, d) * (y > 1.315)
     s.seam(d - 0.017, f & (y > 1.29), 0.0008)
     s.pocket(x - 0.088, y - 1.225, 0.105, 0.115, f, flap=0, puff=0.0018)
-    s.stitch(y - 0.885, x + s.z, s.on(FRONT, BACK, LEG_F, LEG_B))
+    s.hang()
     s.stitch(0.152 - s.arm, s.x + s.z, s.on(SLEEVE))
     s.fold_lines(s.mask, 41, 0.8)
     return s
@@ -417,18 +431,16 @@ def scrubs(size=SIZE):
 def tee(size=SIZE):
     s = Sheet('tee', 'shorts', size)
     f, b, x, y = s.on(FRONT), s.on(BACK), s.x, s.y
-    s.sewn(FRONT, BACK, SLEEVE, second=0.004)
+    s.sewn(FRONT, BACK, SLEEVE, second=0.004, where=s.on(SLEEVE) | (y > PIT))  # knitted in the round
     neck = np.hypot(x / 0.075, (y - np.where(f, 1.425, 1.45)) / 0.075) * 0.075
     rib = (f | b) & (y > 1.32)
     s.ribs(np.arctan2(x, s.z + 0.0) * 0.08, rib & (neck < 0.050), 0.0040, 0.0004)
     s.seam(neck - 0.050, rib, 0.0008)
-    s.stitch(y - 0.885, x + s.z, s.on(FRONT, BACK))
+    s.hang(side=False)
     s.stitch(0.152 - s.arm, s.x + s.z, s.on(SLEEVE))
     legs = s.on(LEG_F, LEG_B)
     s.sewn(LEG_F, LEG_B)
-    s.ribs(x + s.z, legs & (y > 0.955), 0.007, 0.0008)
-    # The stripe of the gym shorts starts below the hem of the shirt that hangs over them.
-    s.trim = np.maximum(s.trim, legs * (y < 0.865) * step(0.0135, 0.0125, s.side))
+    s.trim = np.maximum(s.trim, legs * step(0.0135, 0.0125, np.abs(s.side)))
     s.fold_lines(s.mask, 47, 0.5)
     return s
 
@@ -439,8 +451,10 @@ def sweater(size=SIZE):
     f, b, x, y = s.on(FRONT), s.on(BACK), s.x, s.y
     a = s.on(SLEEVE)
     _trousers(s, cargo=True)
-    s.sewn(FRONT, BACK, SLEEVE, second=0.005)
+    s.sewn(FRONT, BACK, SLEEVE, second=0.005, where=s.on(SLEEVE) | (y > PIT))
+    s.hang(side=False)
     u, _ = s.along()
+    s.ribs(u, s.tails, 0.0065, 0.0010)
     knit = (f | b) & (y > 0.92)
     s.ribs(x, knit, 0.0085, 0.0009)
     around = np.where(a, u, 0)

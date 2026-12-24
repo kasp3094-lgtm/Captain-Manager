@@ -58,7 +58,7 @@ def crew_mess():
     # Forward end: somewhere soft to sit, and the coffee that keeps the ship flying.
     d.put('rug', 30.75, 1.85, 'stbd', w=2.6, d=2.0, tint='#9a4c38', border='#d9b06a')
     d.against('fwd', 1.75, 'sofa', w=2.0, tint='#587a68', seed=3)
-    d.put('armchair', 31.55, 0.98, 'port', tint='#b87440', seed=2)
+    d.put('armchair', 31.55, 1.11, 'port', tint='#b87440', seed=2)
     d.put('coffee_table', 30.95, 1.85, 'aft', w=0.95)
     c = d.at(30.95, 1.85, 'aft', 0.40)
     c.put('books', -0.25, 0.05, 0, 20, n=3, seed=5)
@@ -67,7 +67,7 @@ def crew_mess():
     d.put('floor_lamp', 29.42, 0.92, 'aft')
     d.against('fwd', 3.42, 'bookcase', w=0.95, h=1.75, seed=9, wood='#a07650')
     d.put('guitar', 29.62, 2.94, 'aft')
-    d.put('plant', 32.35, 0.92, 'port', size=1.15, seed=4, kind='tall')
+    d.put('plant', 32.35, 1.08, 'port', size=1.15, seed=4, kind='tall')
 
     d.against('fwd', 5.05, 'counter', w=1.9, d=0.62, tint='#8f6a58', seed=4)
     b = d.at(29.14 + 0.32, 5.05, 'aft', 0.92)
@@ -94,7 +94,7 @@ def crew_mess():
     k.put('coffee_machine', 0.12, 0.0)
     d.hang('aft', 3.75, 1.50, 'whiteboard', w=1.5, h=1.0, pic='board:menu')
     d.hang('aft', 5.35, 0.0, 'utensils', w=0.7, seed=3)
-    d.hang('aft', 2.25, 0.0, 'wall_shelf', w=0.7, seed=4)
+    d.hang('aft', 2.25, 1.40, 'wall_shelf', w=0.7, seed=4)
     d.put('tray_trolley', 43.95, 5.62, 'stbd', seed=3)
 
     # Port side, between the two archways: the ship's living-room wall.
@@ -427,8 +427,8 @@ def laundry():
         d.against('port', x, 'washer', seed=11 + i, dryer=1, stacked=1)
     d.hang('port', 17.7, 1.35, 'wall_shelf', w=1.9, seed=46, what='mixed')
     d.lay(d.at(17.7, 16.0, 'stbd'), 0.89, [('folded', 0.35, 0.0, 0, dict(n=4, seed=13))])
-    d.put('ironing_board', 20.55, 13.0, 'stbd')
-    d.at(20.55, 13.0, 'stbd').put('laundry_cart', -1.0, 0.15, 0, 10, seed=4)
+    d.put('ironing_board', 20.40, 13.0, 'stbd')
+    d.at(20.40, 13.0, 'stbd').put('laundry_cart', -0.98, 0.15, 0, 10, seed=4)
     d.against('fwd', 13.0, 'counter', w=2.4, d=0.62, tint='#7fa3b0', seed=19, top='#e6e2d2')
     d.lay(d.at(16.46, 13.0, 'aft'), 0.92, [('folded', -0.9, 0.0, 0, dict(n=6, seed=14)), ('folded', -0.45, 0.02, 6, dict(n=4, seed=15)), ('folded', 0.05, 0.0, -4, dict(n=5, seed=16)), ('radio', 0.92, 0.12, -14, dict(tint='#4f7a7c')), ('folded', 0.50, 0.02, 5, dict(n=7, seed=17))])
     d.hang('fwd', 13.0, 1.45, 'wall_cupboard', w=1.6, tint='#7fa3b0')

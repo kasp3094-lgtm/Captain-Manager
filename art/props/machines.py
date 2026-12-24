@@ -625,8 +625,10 @@ def main_drive(L=7.0, colour='#7fc8ff', tint='#8d9599'):
     for a in range(8):
         c, s = math.cos(a * math.pi / 4), math.sin(a * math.pi / 4)
         m += pipe([(x0 - 0.10, 0.48 * c, zc + 0.48 * s), (x0 - 0.10, 0.25 * c, zc + 0.25 * s), (x0 + 0.02, 0.25 * c, zc + 0.25 * s)], 0.022, 0.05, 7).mat('brass')
-    m += pipe([(x0 - 0.10, 0, zc + 0.48), (x0 - 0.10, 0, 2.95), (x0 - 0.10, 0, 3.2)], 0.07, 0.05, 12).mat('paint_worn', '#4d6f86') + pipe([(x0 - 0.10, 0.34, zc - 0.34), (x0 - 0.10, 0.34, 0)], 0.055, 0, 11).mat('paint_worn', '#a8553a')
-    for y, z in ((0, 2.96), (0.34, 0.94), (0.34, 0.03)):
+    m += pipe([(x0 - 0.10, 0, zc + 0.48), (x0 - 0.10, 0, 2.95), (x0 - 0.10, 0, 3.2)], 0.07, 0.05, 12).mat('paint_worn', '#4d6f86') + pipe([(x0 - 0.10, 0.34, zc - 0.34), (x0 - 0.10, 0.34, 0)], 0.055, 0, 11).mat('paint_worn', '#4d6f86')
+    # Where it comes out of the ring main.
+    m += cyl(0.068, 0.20, 18, 0.008).at(0, 0, -0.10).rx(-45).at(x0 - 0.10, 0.34, zc - 0.34).mat('steel')
+    for y, z in ((0, 2.96), (0.34, 1.14), (0.34, 0.03)):
         m += flange(0.07 if y == 0 else 0.055, 0.03, 8).at(x0 - 0.10, y, z)
     # Bearers down to the deck.
     for x in (x0 + 0.70, x0 + 2.55, x0 + 3.42, x0 + 5.45):

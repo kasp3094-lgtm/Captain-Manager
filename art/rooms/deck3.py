@@ -302,7 +302,7 @@ def stores():
         d.at(x, 15.95, 'stbd').put('ammo_crate', 0, 0, 0, 3 * i, seed=11 + i)
     d.put('bomb_cart', 62.6, 13.7, 'stbd')
     d.at(56.0, 10.75, 'port').put('carton', 0, 0, 0, 8, seed=15)
-    d.at(65.15, 10.85, 'port').put('cable_reel', 0, 0, 0, 30)
+    d.at(64.97, 10.85, 'port').put('cable_reel', 0, 0, 0, 30)
     d.label('stbd', 64.75, 1.45, 'label:weapons', w=0.30)
     d.poster('stbd', 56.2, 1.30, 'poster:hatch', w=0.40)
     d.label('port', 63.0, 1.55, 'stencil:ammo', w=0.45)
@@ -412,7 +412,7 @@ def hangar():
         r.solids.append((foot_x, y - 0.02, r.z0, top_x, y + 0.02, r.z0 + drop + 0.95))
 
     # The boat, her shore lines, and the big door she leaves by.
-    d.put('cutter', 34.6, 14.72, 'port')
+    d.put('cutter', 34.6, 14.60, 'port')
     d.hazard(29.6, 13.3, 39.4, 16.1)
     d.deck('stencil:cutter', 41.3, 13.4, w=1.7)
     door = Mesh()

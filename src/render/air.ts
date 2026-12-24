@@ -82,6 +82,26 @@ export class Air {
   }
 }
 
+/** The least red there is in the light on people, compared with how bright it is. */
+const RED = 0.78;
+const brightness = (c: Float32Array, i: number) =>
+  0.2126 * c[i]! + 0.7152 * c[i + 1]! + 0.0722 * c[i + 2]!;
+
+/**
+ * Light with hardly any red in it (screens, blue lamps) makes people look ill. This takes the
+ * colour out of one lookup, starting at `start`, until red has its share. Other light stays as is.
+ */
+export function kindToSkin(air: Float32Array, start = 0): void {
+  const bright = brightness(air, start);
+  const red = air[start]!;
+  if (red >= RED * bright) return;
+  const less = (RED * bright - red) / (bright - red);
+  for (let i = start; i < start + AIR; i += 3) {
+    const grey = brightness(air, i);
+    for (let k = i; k < i + 3; k++) air[k]! += (grey - air[k]!) * less;
+  }
+}
+
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 function fromHalf(h: number): number {

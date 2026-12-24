@@ -202,7 +202,8 @@ props when none of them changed.
 | a surface (`textures/`, `kit/materials.py`) | `python art/textures/build.py --pack` |
 | a sign, poster, label or display (`graphics/`) | `node art/graphics/build.mjs --pack`; if pictures moved on their sheets, build the rooms too |
 | a door leaf (`props/doors.py`) | `python art/tools/moving.py` |
-| bodies, clothes, hats, things in hands (`people/`) | `python art/people/build.py` (`--parts` for shapes, `--sheets` for colours); `skin.py` and `hair.py` paint theirs |
+| bodies, hats, things in hands (`people/`) | `python art/people/build.py` (`--parts` for shapes, `--sheets` for colours); `skin.py` and `hair.py` paint theirs |
+| clothes | `python art/people/garments.py` drapes them (4 minutes), `python art/people/wear.py` paints folds, seams and pockets, then `python art/people/build.py` |
 | the folds of a garment | `python art/people/garments.py suit`, then `build.py` |
 | movements | `python art/people/moves.py` |
 | how far hands reach at a post (`kit/spots.py`) | `python art/kit/spots.py [rooms]`: no need to light them again |
@@ -238,3 +239,4 @@ Mellon's recordings. Neither is needed to build the ship. See `CREDITS.md`.
 | `tools/preview.py` | Pictures of props and rooms while you work |
 | `tools/holes.py` | Finds gaps in walls and floors |
 | `tools/lamps.py` | Finds lamps that shine into their own shade |
+| `tools/outside.py` | Finds furniture that stands in a wall or hangs through the ceiling, and lamps outside their room |
