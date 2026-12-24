@@ -52,7 +52,7 @@ async function main() {
   let triangles = 0;
   const rooms: RoomView[] = [];
   const loader = new RoomLoader(base);
-  const refiner = q.get('refine') === '0' ? undefined : new LightRefiner(renderer);
+  const refiner = new LightRefiner(renderer, q.get('refine') !== '0');
   for (const id of (q.get('rooms') ?? 'slice').split(',')) {
     const room = new RoomView(await loader.load(id));
     const steps = room.prepare(renderer, materials, refiner);

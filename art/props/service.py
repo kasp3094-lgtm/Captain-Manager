@@ -5,7 +5,7 @@ import numpy as np
 
 from kit.graphics import decal, display
 from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
-from kit.parts import (bar_handle, bottle, cable, coat, crate, flange, folded, front, gauge, grid, heap, hung, jar, knob, led, loft, monitor, oval, over_rail, rng, stack, switches, tin, upright_handle, valve, wobble)
+from kit.parts import (bar_handle, bottle, cable, coat, collar, crate, flange, folded, front, gauge, grid, heap, hung, jar, knob, led, loft, monitor, oval, over_rail, rng, stack, switches, tin, upright_handle, valve, wobble)
 from kit.scene import lamp, prop
 from props.clutter import bowl, dishes, food, fork, glaze, plate
 
@@ -75,7 +75,7 @@ def range_(w=1.5, seed=1):
 
 
 @prop('hood', solid=None, lit='atlas', density=18)
-def hood(w=1.7, h=0.55):
+def hood(w=1.7, h=0.55, ceil=0.85):
     """An extractor hood; put it at z = 1.95 with its back to the wall."""
     d = 0.95
     m = extrude([(0, 0), (-d, 0), (-d, 0.12), (-0.35, h), (0, h)], w, 0.004)
@@ -86,7 +86,7 @@ def hood(w=1.7, h=0.55):
     for i in range(6):
         m += slab(-w / 2 + 0.06 + i * (w - 0.1) / 6, -d + 0.08, -0.012, -w / 2 + 0.02 + (i + 1) * (w - 0.1) / 6, -0.10, 0.004, 0.003).mat('perf', '#8d9396')
     m += slab(-w * 0.35, -d + 0.03, -0.010, w * 0.35, -d + 0.07, 0.0, 0).glow('#fff2dc', 5, 'always')
-    m += slab(-0.16, -0.32, h, 0.16, 0, h + 0.5, 0.006).mat('galv')
+    m += slab(-0.16, -0.32, h, 0.16, 0, ceil, 0.006).mat('galv') + slab(-0.185, -0.345, ceil - 0.03, 0.185, 0, ceil, 0.003).mat('galv')
     m += slab(-w / 2, -d - 0.004, 0.035, w / 2, -d + 0.001, 0.075, 0).mat('steel_dark')
     return m, {'lamps': [lamp((0, -d + 0.05, -0.012), (w * 0.35, 0, 0), (0, 0.02, 0), '#fff2dc', 26, way='down')]}
 
@@ -179,8 +179,8 @@ def fridge(w=1.3, h=2.05, d=0.8, doors=2, seed=1):
 
 
 @prop('pot_rack', solid=None)
-def pot_rack(w=1.6, seed=1):
-    """Pots and pans on hooks. Hang it at z = 2.1 from the ceiling."""
+def pot_rack(w=1.6, seed=1, ceil=0.7):
+    """Pots and pans on hooks, hanging from the ceiling: put it at z = 2.1."""
     g = rng(seed)
     m = Mesh()
     for y in (-0.18, 0.18):
@@ -188,7 +188,7 @@ def pot_rack(w=1.6, seed=1):
     for x in (-w / 2, 0, w / 2):
         m += pipe([(x, -0.18, 0), (x, 0.18, 0)], 0.010, 0, 7).mat('steel')
     for x in (-w * 0.42, w * 0.42):
-        m += pipe([(x, 0, 0), (x, 0, 0.62)], 0.008, 0, 6).mat('steel')
+        m += pipe([(x, 0, 0), (x, 0, ceil)], 0.008, 0, 6).mat('steel') + collar(0.012).at(x, 0, ceil)
     n = int(w / 0.23)
     for i in range(n):
         x, y = -w / 2 + w * (i + 0.5) / n, -0.18 if i % 2 else 0.18
@@ -725,11 +725,11 @@ def scanner():
 
 
 @prop('screen_curtain', solid=None)
-def screen_curtain(w=1.9, h=1.95, tint='#a9cfcb', drawn=0.45, seed=1):
+def screen_curtain(w=1.9, h=1.95, tint='#a9cfcb', drawn=0.45, seed=1, ceil=2.8):
     """A privacy curtain on a ceiling rail, its rail at z = 2.2. Drawn by `drawn` of its width."""
     m = pipe([(-w / 2, 0, 2.2), (w / 2, 0, 2.2)], 0.012, 0, 8).mat('steel')
     for x in (-w / 2, w / 2):
-        m += pipe([(x, 0, 2.2), (x, 0, 2.75)], 0.008, 0, 6).mat('steel')
+        m += pipe([(x, 0, 2.2), (x, 0, ceil)], 0.008, 0, 6).mat('steel') + collar(0.012).at(x, 0, ceil)
     cw = max(0.3, w * drawn)
     q = hung(cw, h, seed, tint, 'cloth', max(4, cw * 7), 0.045).at(-w / 2 + cw / 2, 0, 2.17)
     m += q

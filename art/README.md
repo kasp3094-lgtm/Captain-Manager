@@ -123,6 +123,8 @@ def stool(seat='#8a4a35'):
   `play` sits at a game.) Add `'item': 'mug'|'tablet'|'book'|'cards'|'tool'` if they hold one.
 - **Options** as keyword arguments (colour, size, seed) so one function gives variety. Use
   `np.random.default_rng(int(seed))`, never unseeded randomness.
+- **Up to the ceiling**: pipes, ducts and curtains that go up into it end at `ceil`, an option that
+  says how high it is above the thing's own zero; the room fills it in. `collar(r)` closes the hole.
 - **Budget**: triangles matter, since a room is drawn many times a second. Small clutter 50–400,
   chairs and small furniture 500–2,500, big furniture and machines 2,000–8,000, one hero piece per
   room up to 20,000. Round things: 8–12 sides for thin tubes, 16–24 for what you see up close.
@@ -180,6 +182,9 @@ Every room is lit twice, for the day's lamps and the night's (a lamp's `group`: 
 - `r.reflect_at` says from where the room's reflections are caught: one point per three to five
   metres, at eye height, clear of furniture.
 - Quality: `draft` for previews, `good` for the game, `final` when a room shows noise at `good`.
+- Light is kept as grey pictures, three one under the other: how bright it is, how red and how blue
+  (`encode_light` in `kit/export.py`, `src/render/refine.ts`). In colour pictures every browser
+  rounds dim light a little towards green. Reflections are kept the same way.
 
 ## Building for the game
 

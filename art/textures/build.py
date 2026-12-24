@@ -500,8 +500,15 @@ def to_srgb(c):
 def build(name):
     col, mask, h, r, m = PAINTERS[name]()
     n = bumps(h, MATERIALS[name]['tile'])
+    # Bumps this faint show in nothing but the reflection of a lamp, as grain: rather smooth, then.
+    if float(np.sqrt((n[..., :2] ** 2).sum(-1).mean())) < 0.005:
+        n = bumps(blur(h, 3), MATERIALS[name]['tile'])
     a = np.concatenate([to_srgb(col), np.clip(mask, 0, 1)[..., None]], -1)
-    s = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 1] * 0.5 + 0.5, np.clip(r, 0.04, 1), np.clip(m, 0, 1)], -1)
+    # The relief is stretched over the whole range of a colour, and the game turns it down again
+    # ('relief'): rounded off, faint waves in smooth paint break a lamp's reflection up into squares.
+    relief = float(np.clip(np.percentile(np.abs(n[..., :2]).max(-1), 99.9), 0.12, 1))
+    x, y = (np.clip(n[..., i] / relief, -1, 1) * 0.5 + 0.5 for i in (0, 1))
+    s = np.stack([x, y, np.clip(r, 0.04, 1), np.clip(m, 0, 1)], -1)
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray((a * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/{name}_c.png')
     Image.fromarray((s * 255 + 0.5).astype(np.uint8)).save(f'{OUT}/{name}_s.png')
@@ -513,10 +520,11 @@ def build(name):
         'fixed': (mean * (1 - k)).mean((0, 1)).tolist(),
         'rough': float(np.clip(r, 0, 1).mean()),
         'metal': float(m.mean()),
+        'relief': round(relief, 4),
     }
 
 
-def contact(names):
+def contact(names, means):
     """Every surface lit from the upper left, to look at."""
     size, cols = 300, 7
     rows = math.ceil(len(names) / cols)
@@ -531,7 +539,7 @@ def contact(names):
         s = np.asarray(Image.open(f'{OUT}/{n}_s.png'), np.float64)[: N // 2, : N // 2] / 255
         alb = np.where(c[..., :3] <= 0.04045, c[..., :3] / 12.92, ((c[..., :3] + 0.055) / 1.055) ** 2.4)
         alb = alb * (1 + (lin(MATERIALS[n]['tint']) - 1) * c[..., 3:])
-        nx, ny = s[..., 0] * 2 - 1, s[..., 1] * 2 - 1
+        nx, ny = ((s[..., i] * 2 - 1) * means[n]['relief'] for i in (0, 1))
         nz = np.sqrt(np.clip(1 - nx**2 - ny**2, 0, 1))
         nl = np.clip(nx * lx[0] + ny * lx[1] + nz * lx[2], 0, 1)
         nh = np.clip(nx * hv[0] + ny * hv[1] + nz * hv[2], 0, 1)
@@ -556,7 +564,9 @@ def pack():
     by_layer = {MATERIALS[n]['layer']: n for n in TEXTURED}
     basisu = os.environ.get('BASISU', '/home/user/binomialllc/basis_universal/bin/basisu')
     jobs = []
-    for kind, opts in (('c', ['-q', '220']), ('s', ['-uastc', '-uastc_level', '2', '-uastc_rdo_l', '1.2', '-linear', '-mip_linear'])):
+    # Bumps need the better of the two formats; the last three options are what keep it small (4 minutes).
+    fine = ['-uastc', '-uastc_level', '2', '-linear', '-mip_linear', '-uastc_rdo_l', '2.5', '-uastc_rdo_d', '16384', '-ktx2_zstandard_level', '22']
+    for kind, opts in (('c', ['-q', '220']), ('s', fine)):
         files = [f'{OUT}/{by_layer[i]}_{kind}.png' if i in by_layer else blank for i in range(last + 1)]
         args = [basisu, '-ktx2', '-tex_type', '2darray', '-mipmap', *opts, '-output_file', f'{PUBLIC}/ship/surfaces_{kind}.ktx2']
         for f in files:
@@ -574,7 +584,7 @@ if __name__ == '__main__':
     if os.path.exists(path):
         means = {**json.load(open(path)), **means}
     json.dump(means, open(path, 'w'), indent=1)
-    contact([n for n in TEXTURED if os.path.exists(f'{OUT}/{n}_c.png')])
+    contact([n for n in TEXTURED if os.path.exists(f'{OUT}/{n}_c.png')], means)
     if '--pack' in sys.argv:
         pack()
         os.makedirs(f'{PUBLIC}/ship', exist_ok=True)

@@ -158,6 +158,11 @@ def flange(r, t=0.014, bolts=6) -> Mesh:
     return m
 
 
+def collar(r) -> Mesh:
+    """Round a pipe where it goes into the ceiling, which is at Z = 0."""
+    return lathe([(r, -0.05), (r + 0.010, -0.05), (r + 0.012, -0.018), (1.5 * r + 0.012, -0.013), (1.5 * r + 0.014, 0)], 20, 40).mat('steel')
+
+
 def screwhead(r=0.006) -> Mesh:
     return cyl(r, 0.0025, 6, 0).rx(90).mat('steel').thin()
 

@@ -567,7 +567,7 @@ def gym():
     d.put('bench_press', 63.9, 14.75, 'stbd')
     d.against('aft', 12.2, 'dumbbells', w=1.8, seed=3)
     d.hang('aft', 12.2, 1.12, 'mirror', w=1.9, h=1.15) 
-    d.put('punchbag', 56.35, 12.6, 'stbd', top=r.h - 0.05)
+    d.put('punchbag', 56.35, 12.6, 'stbd')
     d.put('mat', 60.2, 12.35, 'port', w=1.9, d=0.7, tint='#3f7a8a')
     d.put('mat', 62.35, 12.35, 'port', w=1.9, d=0.7, tint='#a8473a')
     d.put('gym_ball', 64.95, 10.75, 'fwd', tint='#c9a02a')

@@ -16,7 +16,7 @@ def aux_machinery():
     """Air and water. Also tomatoes."""
     r = plan('aux-machinery')
     style = replace(WARM, low='#5f7f78', high='#ccd0c4', rib='#9aa59c')
-    shell(r, style, 401, lights=[(x, y, True, 1.4) for x in (12.2, 15.6, 19.0, 21.0) for y in (2.3, 5.3)], strength=11, floor_mat='plate')
+    shell(r, style, 401, lights=[(x, y, True, 1.4) for x in (11.9, 14.7, 17.5, 20.3) for y in (2.3, 5.3)], strength=11, floor_mat='plate')
     d = Dress(r)
     d.against('stbd', 11.45, 'scrubber')
     d.against('stbd', 13.65, 'scrubber')
@@ -295,7 +295,7 @@ def coolant_pumps():
     """Four pumps. Number three knocks. Everyone says it has always knocked."""
     r = plan('coolant-pumps')
     style = replace(WARM, low='#4f7280', high='#bfc8c4', rib='#8d9a9c', light='#f0f4f4')
-    shell(r, style, 471, lights=[(57.6, 11.2, True, 1.3), (60.9, 11.2, True, 1.3), (64.2, 11.2, True, 1.3), (59.2, 13.2, True, 1.3), (62.6, 13.2, True, 1.3)], strength=10.5, floor_mat='plate')
+    shell(r, style, 471, lights=[(57.6, 11.2, True, 1.3), (60.9, 11.2, True, 1.3), (64.2, 11.2, True, 1.3), (59.2, 13.5, True, 1.3), (62.6, 13.5, True, 1.3)], strength=10.5, floor_mat='plate')
     d = Dress(r)
     for i, x in enumerate((57.4, 59.7, 62.0, 64.3)):
         d.put('pump', x, 12.75, 'stbd', seed=20 + i, tint=('#5f8fa8', '#5f8fa8', '#c9772a', '#5f8fa8')[i])

@@ -88,15 +88,14 @@ def dumbbells(w=1.6, seed=1):
 
 
 @prop('punchbag', solid=[[-0.2, -0.2, 0.4, 0.2, 0.2, 1.9]], spots=[{'x': 0.0, 'y': -0.62, 'turn': 180, 'pose': 'stretch'}])
-def punchbag(tint='#4a382c', top=2.75):
-    """Hangs from the ceiling at `top`."""
+def punchbag(tint='#4a382c', ceil=2.8):
     m = lathe([(0, 0), (0.14, 0), (0.165, 0.03), (0.17, 0.4), (0.165, 0.9), (0.155, 1.10), (0.13, 1.13), (0, 1.13)], 22, 45).at(0, 0, 0.72).mat('leather', tint)
     for z in (0.85, 1.15, 1.70):
         m += lathe([(0.171, 0), (0.174, 0.004), (0.174, 0.05), (0.171, 0.054)], 22).at(0, 0, z).mat('canvas', '#c9c3b4')
     for i in range(4):
         a = math.radians(45 + 90 * i)
         m += pipe([(0.14 * math.cos(a), 0.14 * math.sin(a), 1.83), (0, 0, 2.10)], 0.005, 0, 5).mat('steel')
-    m += pipe([(0, 0, 2.08), (0, 0, top)], 0.008, 0, 6).mat('steel') + cyl(0.06, 0.02, 12).at(0, 0, top - 0.02).mat('steel_dark')
+    m += pipe([(0, 0, 2.08), (0, 0, ceil)], 0.008, 0, 6).mat('steel') + cyl(0.06, 0.02, 12).at(0, 0, ceil - 0.02).mat('steel_dark')
     return m
 
 
@@ -311,7 +310,7 @@ def shrine(seed=1):
     if len(d.p):
         m += d.rx(-8).at(-0.105, -0.0785 - 0.003, 0.036)
     m += lathe([(0, 0), (0.03, 0), (0.038, 0.03), (0.034, 0.03), (0, 0.006)], 14).at(-0.22, -0.08, 0.022).mat('brass')
-    m += hung(0.10, 0.22, seed, '#8f3b32', 'cloth', 1, 0.01).at(0.02, -0.01, 0.30)
+    m += hung(0.10, 0.22, seed, '#3f7a78', 'cloth', 1, 0.01).at(0.02, -0.01, 0.30)
     return m, extra
 
 

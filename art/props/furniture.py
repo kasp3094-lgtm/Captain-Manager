@@ -374,7 +374,8 @@ def goods(w, d, h, load, g, full=0.85) -> Mesh:
             a += 0.02
         elif k == 'tins':
             r, th = g.uniform(0.036, 0.052), g.uniform(0.09, 0.13)
-            c = ['#b9452f', '#3f7a4a', '#d2a83a', '#3b5f8c', '#c9c3b4'][int(g.integers(5))]
+            # No red ones: a stack of those looks like a fire extinguisher.
+            c = ['#c98a4a', '#3f7a4a', '#d2a83a', '#3b5f8c', '#c9c3b4'][int(g.integers(5))]
             cols = int(g.integers(2, 5))
             a = cols * r * 2.06 + 0.03
             if x + a > w:
@@ -414,7 +415,7 @@ def goods(w, d, h, load, g, full=0.85) -> Mesh:
             m += q.at(x + a / 2, -0.03, 0)
         else:
             a = 0.17
-            m += cyl(0.075, 0.18, 16, 0.004).at(x + a / 2, -0.04, 0).mat('paint_worn', ['#8a8f38', '#8f3b32', '#4a5a72'][int(g.integers(3))]).worn(0.8)
+            m += cyl(0.075, 0.18, 16, 0.004).at(x + a / 2, -0.04, 0).mat('paint_worn', ['#8a8f38', '#8a6a4a', '#4a5a72'][int(g.integers(3))]).worn(0.8)
             m += torus(0.045, 0.004, 14, 5).rx(70).at(x + a / 2, -0.04, 0.19).mat('steel')
         x += a + g.uniform(0.004, 0.03)
     return m

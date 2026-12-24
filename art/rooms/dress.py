@@ -130,6 +130,7 @@ class Dress:
         same height (see HANG) take 0, or how much higher than usual they should be."""
         if name in HANG and z < 0.6:
             z += HANG[name]
+        kw = self.r.options(name, kw, z)
         p = build_prop(name, **kw)
         lo, hi = p.mesh.bounds()
         c = (lo[0] + hi[0]) / 2
@@ -141,6 +142,7 @@ class Dress:
     def against(self, side, along, name, gap=None, z=0.0, turn=0.0, **kw):
         """A prop standing with its back to a wall."""
         extra = {k: kw.pop(k) for k in ('tint', 'solid', 'use', 'tag') if k in kw and k != 'tint'}
+        kw = self.r.options(name, kw, z)
         p = build_prop(name, **kw)
         lo, hi = p.mesh.bounds()
         half = (hi[0] - lo[0]) / 2

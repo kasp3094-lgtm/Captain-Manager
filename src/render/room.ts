@@ -13,6 +13,7 @@ import {
   type RawShaderMaterial,
   type Texture,
   type WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three';
 import { Air } from './air';
 import { loadData } from './assets';
@@ -84,6 +85,13 @@ export class RoomLoader {
   }
 }
 
+/** The light sheets as colours, ready for the shaders. */
+interface Sheets {
+  readonly day: Texture;
+  readonly night: Texture;
+  readonly mirror: Texture;
+}
+
 export class RoomView {
   readonly group = new Group();
   readonly materials: RawShaderMaterial[] = [];
@@ -97,7 +105,7 @@ export class RoomView {
   constructor(private readonly files: RoomFiles) {
     this.head = files.data.head;
     const { width, height } = files.mirror.image as ImageBitmap;
-    this.mirrorSize = [width, height];
+    this.mirrorSize = [width, height / 3];
     this.air = new Air(this.head.probes, files.data.air, this.head.box);
     this.group.name = this.head.id;
   }
@@ -106,38 +114,33 @@ export class RoomView {
   *prepare(
     renderer: WebGLRenderer,
     materials: ShipMaterials,
-    refiner?: LightRefiner,
+    refiner: LightRefiner,
   ): Generator<void> {
     const { data, day, night, direction, mirror } = this.files;
-    const sheets = { day, night };
-    for (const which of ['day', 'night'] as const) {
-      if (refiner) {
-        const smooth = refiner.refine(sheets[which]);
-        this.held.push(smooth);
-        sheets[which] = smooth.texture;
-      } else {
-        this.held.push(sheets[which]);
-        renderer.initTexture(sheets[which]);
-      }
-      yield;
-    }
-    for (const map of [direction, mirror]) {
-      this.held.push(map);
-      renderer.initTexture(map);
-    }
+    const keep = (sheet: WebGLRenderTarget) => {
+      this.held.push(sheet);
+      return sheet.texture;
+    };
+    const lit = keep(refiner.light(day));
+    yield;
+    const dim = keep(refiner.light(night));
+    yield;
+    const sheets: Sheets = { day: lit, night: dim, mirror: keep(refiner.mirror(mirror)) };
+    this.held.push(direction);
+    renderer.initTexture(direction);
     // The graphics card has its own copies now.
     for (const map of [day, night, direction, mirror]) (map.image as ImageBitmap).close();
     yield;
     for (const part of data.parts) {
       const material = materials.make(part.pass);
-      this.dress(material, sheets.day, sheets.night);
+      this.dress(material, sheets);
       this.show(part, material);
     }
     this.group.updateMatrixWorld(true);
   }
 
   /** Points a material at this room's light and reflections. */
-  private dress(material: RawShaderMaterial, day: Texture, night: Texture): void {
+  private dress(material: RawShaderMaterial, { day, night, mirror }: Sheets): void {
     const { head, files } = this;
     const u = material.uniforms;
     u['uLightA']!.value = day;
@@ -146,7 +149,7 @@ export class RoomView {
     u['uLightTop']!.value.set(...head.light.top);
     u['uLightSize']!.value.set(1 / head.light.size[0], 1 / head.light.size[1]);
     const [width, height] = this.mirrorSize;
-    u['uRefl']!.value = files.mirror;
+    u['uRefl']!.value = mirror;
     u['uReflInfo']!.value.set(head.reflect.res, head.reflect.levels, 1 / width, 1 / height);
     u['uReflTop']!.value = head.reflect.top;
     u['uReflCount']!.value = head.reflect.at.length;

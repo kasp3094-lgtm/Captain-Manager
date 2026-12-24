@@ -24,7 +24,7 @@ from rooms.registry import room
 STYLES = {
     1: replace(COMMAND, floor='vinyl', floor_tint='#a9b0b3', low='#3f607f', high='#c6cac8', ceiling='#c4c8c6', light='#f8f3e8', strip='#8fb8ff'),
     2: replace(HAB, light='#fff0da', floor='vinyl', floor_tint='#c3bdae', low='#6f8f7c'),
-    3: replace(WEAPONS, floor_tint='#a6a9aa', low='#80473c', high='#bab7ae', ceiling='#b4b3ab', light='#fbf2e2', strip='#ff8a6a'),
+    3: replace(WEAPONS, floor_tint='#a6a9aa', low='#80473c', high='#bab7ae', ceiling='#b4b3ab', light='#fbf2e2', strip='#ff8a6a', accent='#a5503c'),
     4: replace(ENGINE, floor='plate', side='plate', high='#b6b2a8', light='#fff0de', strip='#ffc070'),
 }
 

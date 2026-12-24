@@ -146,16 +146,30 @@ def write_prop(k: Pack, p) -> dict:
     return {'scale': s, 'tile': [int(x) for x in p.tile], 'parts': {n: k.mesh(*tidy(v, t)) for n, t in split(p.mesh).items()}}
 
 
-def encode_light(a: np.ndarray):
-    """Bright light into eight bits: square root, against the sheet's own ceiling."""
-    top = float(np.clip(np.percentile(a.max(-1), 99.9) * 1.15, 0.05, 40))
-    return np.round(np.clip(np.sqrt(np.clip(a, 0, None) / top), 0, 1) * 255).astype(np.uint8), top
+# How finely the tone of light is kept: steps for every doubling of its red or blue against its green.
+TONE = 32
 
 
-def picture(img: np.ndarray, path: str, quality=85):
-    """Saves numbers as a picture. AVIF with full colour resolution: the usual formats blur the
-    channels into each other, and the light comes out in blocks."""
-    Image.fromarray(img).save(path, quality=quality, subsampling='4:4:4', speed=4)
+def encode_light(a: np.ndarray, top: float, root=2) -> np.ndarray:
+    """Light into eight bits, as three grey pictures one under the other: how bright it is (its root,
+    against `top`), then how red and how blue it is for its green. Browsers read grey exactly, but
+    colours they round, always a little towards green, which shows on every dim wall.
+    src/render/refine.ts puts the three together again."""
+    a = np.clip(a, 0, None)
+    bright = a.mean(-1)
+    lit = bright > 0
+    # Next to no light has no colour to speak of: it gets the room's usual one.
+    usual = a[lit].mean(0) if lit.any() else np.ones(3)
+    dim = 0.05 * float(np.median(bright[lit])) if lit.any() else 1.0
+    c = a + dim * usual / usual.mean()
+    planes = [np.clip(bright / top, 0, 1) ** (1 / root) * 255] + [128 + TONE * np.log2(c[..., k] / c[..., 1]) for k in (0, 2)]
+    return np.round(np.clip(np.concatenate(planes), 0, 255)).astype(np.uint8)
+
+
+def picture(img: np.ndarray, path: str, quality: int):
+    """Saves numbers as a picture: grey, or with full colour resolution (the usual formats blur the
+    channels into each other)."""
+    Image.fromarray(img).save(path, 'AVIF', quality=quality, subsampling='4:0:0' if img.ndim == 2 else '4:4:4', speed=4)
 
 
 def write_room(room, out, folder=None, meta=None, shared=None):
@@ -209,11 +223,11 @@ def write_room(room, out, folder=None, meta=None, shared=None):
     W, H = out['size']
     tops = []
     for g, s in zip(range(GROUPS), 'ab'):
-        img, top = encode_light(out['light'][g])
-        tops.append(top)
-        picture(img, f'{folder}/{room.id}_{s}.avif')
+        light = out['light'][g]
+        tops.append(float(np.clip(np.percentile(light.max(-1), 99.9) * 1.15, 0.05, 40)))
+        picture(encode_light(light, tops[-1]), f'{folder}/{room.id}_{s}.avif', 74)
     d = np.concatenate([np.clip(out['dir'] * 0.5 + 0.5, 0, 1), np.clip(out['ao'], 0, 1)[..., None]], -1)
-    picture(np.round(d * 255).astype(np.uint8), f'{folder}/{room.id}_d.avif')
+    picture(np.round(d * 255).astype(np.uint8), f'{folder}/{room.id}_d.avif', 70)
     k.head.update(
         id=room.id, name=room.name, centre=[round(float(x), 4) for x in c], scale=scale, parts=parts, props=inst, lib=lib,
         light={'size': [W, H], 'top': tops}, box=[room.x0, room.y0, room.z0, room.x1, room.y1, room.z0 + room.h],
@@ -283,7 +297,7 @@ def write_reflection(refl, path):
                 x += r + 2
             rows.append(row)
     img = np.concatenate(rows)
-    picture(np.round(np.clip((np.clip(img, 0, None) / top) ** 0.25, 0, 1) * 255).astype(np.uint8), path)
+    picture(encode_light(img, top, 4), path, 82)
     return top
 
 

@@ -14,8 +14,6 @@ from build import load, quiet  # noqa: E402
 
 # How far a thing may reach into a wall, in metres: leaves and coats touch it.
 SLACK = 0.07
-# These are made to go up through the ceiling.
-THROUGH = ('hood', 'breakers')
 
 
 def outside(room_id):
@@ -25,7 +23,7 @@ def outside(room_id):
     out = []
     for q in room.placed:
         name = q.prop.name.split('~')[0]
-        if name.startswith(f'{room_id}.') or name in THROUGH:  # doors and windows belong in the walls
+        if name.startswith(f'{room_id}.'):  # doors and windows belong in the walls
             continue
         p = q.prop.mesh.p @ q.m[:3, :3].T + q.m[:3, 3]
         a, b = p.min(0), p.max(0)

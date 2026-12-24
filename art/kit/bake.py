@@ -11,6 +11,7 @@ import os
 import subprocess
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from .materials import MATERIALS, NAMES
 from .paths import BIN, PUBLIC, WORK
@@ -244,30 +245,64 @@ def read(path):
     return {'light': light, 'dir': d, 'ao': ao, 'ok': ok, 'sh': sh, 'probe_ok': pok, 'refl': refl}
 
 
+def inside(prop, ask):
+    """Which of a thing's corners are inside another part of it: those whose view is taken up by
+    its skin, seen from behind. Only the corners in `ask` are looked at; the answer is remembered."""
+    known = prop.__dict__.setdefault('buried', np.full(len(prop.mesh.p), -1, np.int8))
+    q = np.flatnonzero(ask & (known < 0))
+    me = prop.mesh
+    tri = me.p[me.t].astype(np.float32)
+    at = (me.p + me.n * 0.002).astype(np.float32)
+    for i in range(0, len(q), 64):
+        a, b, c = (tri[None, :, k] - at[q[i : i + 64], None] for k in range(3))
+        la, lb, lc = (np.linalg.norm(v, axis=2) for v in (a, b, c))
+        dot = lambda u, v: np.einsum('ijk,ijk->ij', u, v)
+        full = la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb
+        # The angles that the triangles take up add up to one whole view inside and to none outside;
+        # to something between the two where a skin was left open on a side that nobody sees.
+        known[q[i : i + 64]] = np.arctan2(dot(a, np.cross(b, c)), full).sum(1) / (2 * np.pi) > 0.3
+    return known > 0
+
+
 def mend(out, items, W):
-    """Corners buried in other things take the light of the corners next to them."""
+    """Corners buried in other things take the light of the corners next to them; where those are
+    buried too (a stub between two flanges), that of the nearest ones that face the same way."""
     L, D, A, ok = out['light'], out['dir'], out['ao'], out['ok']
+    n_light = 3 * len(L)
     for kind, o, uv, _, _ in items:
         if kind != 'prop' or o.prop.lit == 'atlas':
             continue
         x, y = uv[:, 0].astype(int), uv[:, 1].astype(int)
+        vals = np.concatenate([g[y, x] for g in L] + [D[y, x], A[y, x][:, None]], 1)
         good = ok[y, x] > 0
-        if good.all():
+        if good.all() or not good.any():
             continue
-        t = o.prop.mesh.t
+        bright = vals[:, :n_light].sum(1)
+        dim = (vals[:, -1] < 0.1) | (bright < 0.15 * np.median(bright[good]))
+        good &= ~(dim & inside(o.prop, dim & good))
+        me = o.prop.mesh
+        t = me.t
         # Corners at the same place count as one.
-        _, same = np.unique(np.round(o.prop.mesh.p / 1e-4).astype(np.int64), axis=0, return_inverse=True)
+        _, same = np.unique(np.round(me.p / 1e-4).astype(np.int64), axis=0, return_inverse=True)
         same = same.reshape(-1)
         k = same.max() + 1
         e = np.concatenate([same[t[:, [0, 1]]], same[t[:, [1, 2]]], same[t[:, [2, 0]]]])
         e = np.concatenate([e, e[:, ::-1]])
-        vals = np.concatenate([g[y, x] for g in L] + [D[y, x], A[y, x][:, None]], 1)
+        # A corner that looks out through a crack among buried ones is as good as buried.
+        for _ in range(4):
+            shut = np.ones(k)
+            shut[same[good]] = 0
+            share = np.bincount(e[:, 0], shut[e[:, 1]], k) / np.maximum(1, np.bincount(e[:, 0], minlength=k))
+            drop = good & dim & (share[same] >= 0.4)
+            if not drop.any():
+                break
+            good &= ~drop
         s, w = np.zeros((k, vals.shape[1])), np.zeros(k)
         np.add.at(s, same[good], vals[good])
         np.add.at(w, same[good], 1)
         have = w > 0
         s[have] /= w[have][:, None]
-        for _ in range(60):
+        for _ in range(2):
             if have.all():
                 break
             s2, w2 = np.zeros_like(s), np.zeros(k)
@@ -277,10 +312,18 @@ def mend(out, items, W):
             new = w2 > 0
             if not new.any():
                 break
-            s[new] = s2[new] / w2[new][:, None] * np.r_[np.full(3 * len(L), 0.8), np.ones(3), 0.8]
+            s[new] = s2[new] / w2[new][:, None] * np.r_[np.full(n_light, 0.8), np.ones(3), 0.8]
             have |= new
         bad = ~good
-        v = s[same[bad]]
+        vals[bad] = s[same[bad]]
+        lost, near = np.flatnonzero(~have[same]), np.flatnonzero(good)
+        if len(lost):
+            far, i = cKDTree(me.p[near]).query(me.p[lost], k=min(24, len(near)))
+            far, i = far.reshape(len(lost), -1), near[i.reshape(len(lost), -1)]
+            facing = np.einsum('ijk,ik->ij', me.n[i], me.n[lost])
+            w = np.clip(facing, 0.02, None) / (far + 0.02)
+            vals[lost] = (vals[i] * w[..., None]).sum(1) / w.sum(1)[:, None]
+        v = vals[bad]
         for i, g in enumerate(L):
             g[y[bad], x[bad]] = v[:, i * 3 : i * 3 + 3]
         D[y[bad], x[bad]] = v[:, -4:-1]

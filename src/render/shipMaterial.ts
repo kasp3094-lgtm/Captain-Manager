@@ -26,6 +26,8 @@ export interface SurfaceInfo {
   readonly layer: number;
   readonly tile: number;
   readonly edge: 'metal' | 'light' | 'none';
+  /** How steep its bumps are: they are stored stretched, for fine steps on smooth surfaces. */
+  readonly relief?: number;
 }
 
 const vertex = /* glsl */ `
@@ -116,7 +118,7 @@ uniform sampler2DArray uSurfC, uSurfS;
 uniform sampler2D uNoise, uLightA, uLightB, uLightD;
 uniform vec2 uLightTop, uLightSize;
 uniform vec3 cameraPosition;
-uniform vec2 uSurf[32]; // 1 / tile size, what worn edges show
+uniform vec3 uSurf[32]; // 1 / tile size, what worn edges show, how steep the bumps are
 uniform float uGrime, uTime;
 uniform vec3 uDusk;
 uniform sampler2DArray uPictures;
@@ -156,10 +158,10 @@ void main() {
   if (alpha < 0.01) discard;
   c = vec4(c.rgb / max(alpha, 0.02), 1.0);
   vec4 s = vec4(0.5, 0.5, 0.52, 0.0);
-  vec2 info = vec2(1.0, 0.0);
+  vec3 info = vec3(1.0, 0.0, 0.0);
 #elif defined(GRATING)
   // Deck grating: bars with holes between, blending to an even tone far away.
-  vec2 info = vec2(1.0, 0.0);
+  vec3 info = vec3(1.0, 0.0, uSurf[4].z);
   vec2 cell = vUv * vec2(26.0, 9.0);
   vec2 q = abs(fract(cell) - 0.5), w = fwidth(cell);
   vec2 bar2 = smoothstep(vec2(0.36, 0.44) - w, vec2(0.36, 0.44) + w, q);
@@ -170,10 +172,10 @@ void main() {
   vec4 c = texture(uSurfC, vec3(vUv, 4.0));
   vec4 s = texture(uSurfS, vec3(vUv, 4.0));
 #elif defined(GLASS)
-  vec2 info = vec2(1.0, 0.0);
+  vec3 info = vec3(1.0, 0.0, 0.0);
   vec4 c = vec4(1.0), s = vec4(0.5, 0.5, 0.04, 0.0);
 #else
-  vec2 info = uSurf[vLayer];
+  vec3 info = uSurf[vLayer];
   vec2 uv = vUv * info.x;
   vec4 c = texture(uSurfC, vec3(uv, float(vLayer)));
   vec4 s = texture(uSurfS, vec3(uv, float(vLayer)));
@@ -229,7 +231,7 @@ void main() {
   vec3 perpY = cross(py, g), perpX = cross(g, px);
   vec3 t = perpY * ux.x + perpX * uy.x, b = perpY * ux.y + perpX * uy.y;
   float inv = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
-  vec2 bump = s.xy * 2.0 - 1.0;
+  vec2 bump = (s.xy * 2.0 - 1.0) * info.z;
   float fade = 1.0 - smoothstep(0.35, 0.95, vEdge);
   vec3 n = normalize(g * sqrt(max(0.05, 1.0 - dot(bump, bump))) + (t * inv * bump.x + b * inv * bump.y) * fade);
 
@@ -339,8 +341,8 @@ export interface ShipMaterials {
 }
 
 export function shipMaterials(from: ShipTextures, options: ShipOptions = {}): ShipMaterials {
-  const table = Array.from({ length: 32 }, () => new Vector2(1, 0));
-  for (const row of from.list) table[row.layer]?.set(1 / row.tile, EDGE[row.edge]);
+  const table = Array.from({ length: 32 }, () => new Vector3(1, 0, 0));
+  for (const row of from.list) table[row.layer]?.set(1 / row.tile, EDGE[row.edge], row.relief ?? 0);
   const shared = {
     uSurfC: { value: from.colour },
     uSurfS: { value: from.surface },

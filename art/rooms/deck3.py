@@ -160,7 +160,7 @@ def marine_berthing():
     d.lay(d.at(66.4, 4.45, 'port'), 0.742, [('tools', -0.45, 0.05, 0, dict(n=5, seed=4)), ('mug', 0.20, 0.22, 0, dict(color='#5d6b52')), ('cap', 0.62, -0.10, 30, dict(tint='#4d5a4c')), ('mug', 0.75, 0.20, 0, dict(color='#e8e4d8'))])
     q = d.at(66.4, 4.45, 'port')
     q.put('rifle', 0.05, -0.18, 0.742, 4, lying=1)
-    d.put('punchbag', 69.7, 5.55, 'stbd', top=r.h - 0.05)
+    d.put('punchbag', 69.7, 5.55, 'stbd')
     d.put('dumbbells', 63.6, 6.45, 'stbd', w=1.2, seed=5)
     d.hang('port', 64.6, 1.25, 'whiteboard', w=1.3, h=0.85, pic='board:1')
     d.poster('port', 65.8, 1.25, 'flag', w=0.9, tape=False)

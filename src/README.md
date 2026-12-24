@@ -88,7 +88,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/ship.ts` | The whole ship as drawn: loads rooms near the captain, draws those in sight, sets the exposure |
 | `render/room.ts` | One room: a mesh per drawing pass, baked light, reflections, the light in its air |
 | `render/roomWorker.ts`, `merge.ts`, `pack.ts` | Fetch a room and put it together in a worker; read the art pipeline's files |
-| `render/refine.ts` | Smooths the baked light sheets as they load |
+| `render/refine.ts` | Turns the baked light sheets into colours as they load, and smooths them |
 | `render/shipMaterial.ts`, `glsl.ts` | The one material of structure and furniture, and shader code shared inside the ship |
 | `render/air.ts` | The light in the air of a room, for people and moving things |
 | `render/doors.ts` | The door leaves |

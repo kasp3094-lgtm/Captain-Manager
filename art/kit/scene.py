@@ -200,6 +200,12 @@ class Room:
 
     # ---- Things
 
+    def options(self, name, kw, z=0.0) -> dict:
+        """A prop's options. Those that reach up to the ceiling are told how high it is above them."""
+        if isinstance(name, str) and 'ceil' in inspect.signature(PROPS[name]['fn']).parameters:
+            return {'ceil': round(self.h - z, 3), **kw}
+        return kw
+
     def put(self, name, x, y, face='port', z=0.0, tint=None, solid=True, scale=1.0, tag='', use=True, **kw) -> Placed:
         """Stands a prop at (x, y) on the plan, its front looking towards `face`. `tint` is the prop's
         own colour if it has that option, else it multiplies all its colours; `use=False` keeps
@@ -207,6 +213,7 @@ class Room:
         own options."""
         if tint is not None and isinstance(name, str) and 'tint' in inspect.signature(PROPS[name]['fn']).parameters:
             kw['tint'], tint = tint, None
+        kw = self.options(name, kw, z)
         p = build_prop(name, **kw) if isinstance(name, str) else name
         q = Placed(p, matrix(x, y, self.z0 + z, face, scale), None if tint is None else srgb(tint), solid, tag)
         self.placed.append(q)

@@ -70,7 +70,7 @@ export class ShipView {
 
   private readonly slots = new Map<string, Slot>();
   private readonly loader: RoomLoader;
-  private readonly refiner: LightRefiner | undefined;
+  private readonly refiner: LightRefiner;
   private readonly rooms = new Group();
   private readonly warm = new WebGLRenderTarget(4, 4);
   private wanted: readonly string[] = [];
@@ -90,7 +90,7 @@ export class ShipView {
   ) {
     this.loader = new RoomLoader(base);
     this.materials = shipMaterials(textures, { soft: quality.soft });
-    if (quality.refine) this.refiner = new LightRefiner(renderer);
+    this.refiner = new LightRefiner(renderer, quality.refine);
     this.sky = new Sky(textures.noise);
     this.doors = new DoorViews(moving, this.materials, map, paints);
     this.scene.add(this.sky.mesh, this.rooms, this.doors.group);
