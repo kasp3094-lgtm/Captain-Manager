@@ -115,7 +115,7 @@ export class World {
       base,
       files.textures,
       files.moving,
-      new Map(Object.entries(files.plan.doors).map(([deck, paint]) => [Number(deck), paint])),
+      new Map(Object.entries(files.plan.doors)),
       quality,
     );
     this.camera = new PerspectiveCamera(tuning.fieldOfView, 1, 0.05, 200);

@@ -85,7 +85,7 @@ export class ShipView {
     base: string,
     textures: ShipTextures,
     moving: PropLibrary,
-    paints: ReadonlyMap<number, DoorPaint>,
+    paints: ReadonlyMap<string, DoorPaint>,
     public quality: ShipQuality,
   ) {
     this.loader = new RoomLoader(base);

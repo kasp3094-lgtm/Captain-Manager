@@ -7,7 +7,7 @@ from kit.scene import prop
 
 WIDE, TALL, THICK = 0.57, 2.10, 0.046
 # Deck by deck: what the doors are painted, and the stripe across them (art/tools/plan.py tells the game).
-PAINT = {1: ('#5b6c7a', '#d9a13b'), 2: ('#8a9a8f', '#cf6f2a'), 3: ('#6c7174', '#c0392b'), 4: ('#a9792d', '#2f3335')}
+PAINT = {1: ('#5b6c7a', '#d9a13b'), 2: ('#8a9a8f', '#cf6f2a'), 3: ('#6c7174', '#c0392b'), 4: ('#a9792d', '#2f3335'), 'lift': ('#8f979b', '#c9a37a')}
 
 
 def _pocket(x0, z0, x1, z1, y, tint, mat='paint', c=0.035):

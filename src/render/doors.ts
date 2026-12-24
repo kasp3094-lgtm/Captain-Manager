@@ -18,7 +18,7 @@ const SLIDE = 0.552;
 const LOW = 0.5;
 const HIGH = 1.7;
 
-/** What a deck's doors are painted, and the stripe across them. */
+/** What doors are painted, and the stripe across them. */
 export interface DoorPaint {
   readonly paint: string;
   readonly accent: string;
@@ -41,7 +41,8 @@ export class DoorViews {
     parts: PropLibrary,
     private readonly materials: ShipMaterials,
     private readonly map: ShipMap,
-    private readonly paints: ReadonlyMap<number, DoorPaint>,
+    /** By deck; the lift's car has its own, under `lift`. */
+    private readonly paints: ReadonlyMap<string, DoorPaint>,
   ) {
     const { part, scale } = loosePart(parts, 'door_leaf');
     this.geometry = geometryOf(part);
@@ -73,11 +74,11 @@ export class DoorViews {
         const from = room(side);
         if (!from) continue;
         if (gate.kind === 'door') {
-          this.show(gate.id, gate, 0, gate.z, share(gate), from, lamps);
+          this.show(gate.id, `${gate.deck}`, gate, 0, gate.z, share(gate), from, lamps);
         } else {
-          this.show(gate.id, gate, 0.036, gate.z, share(gate), from, lamps);
+          this.show(gate.id, `${gate.deck}`, gate, 0.036, gate.z, share(gate), from, lamps);
           if (seen.has(gate.a) && Math.abs(car.z - gate.z) < this.map.storey / 2)
-            this.show(`${gate.a}:car`, gate, -0.036, car.z, car.open, from, lamps);
+            this.show(`${gate.a}:car`, 'lift', gate, -0.036, car.z, car.open, from, lamps);
         }
       }
     }
@@ -85,6 +86,7 @@ export class DoorViews {
 
   private show(
     id: string,
+    paint: string,
     gate: Gate,
     along: number,
     z: number,
@@ -94,7 +96,7 @@ export class DoorViews {
   ): void {
     if (open > 0.995) return;
     let pair = this.pairs.get(id);
-    if (!pair) this.pairs.set(id, (pair = this.make(gate)));
+    if (!pair) this.pairs.set(id, (pair = this.make(gate, this.paints.get(paint))));
     const { group, leaves, material } = pair;
     group.visible = true;
     // In a passage's wall the leaves hang half a wall in; between two rooms, on the line itself.
@@ -132,9 +134,8 @@ export class DoorViews {
     return passage(gate.b) ? -0.07 : 0.07;
   }
 
-  private make(gate: Gate): Pair {
+  private make(gate: Gate, paint: DoorPaint | undefined): Pair {
     const material = this.materials.makeMoving();
-    const paint = this.paints.get(gate.deck);
     if (paint) {
       colour(material.uniforms['uPaint']!.value as Vector3, paint.paint);
       colour(material.uniforms['uAccent']!.value as Vector3, paint.accent);

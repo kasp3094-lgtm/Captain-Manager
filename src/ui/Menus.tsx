@@ -70,11 +70,17 @@ export function TitleScreen({ game, ship }: { game: GameControls; ship: Ship }) 
           <SubPage page={page} game={game} onBack={() => setPage('main')} />
         )}
       </div>
-      {page === 'main' && (
-        <p className="menu-foot">
-          Early version: walk the ship, meet the crew, answer the first distress call.
-        </p>
-      )}
+      {page === 'main' &&
+        (window.matchMedia('(any-pointer: fine)').matches ? (
+          <p className="menu-foot">
+            Early version: walk the ship, meet the crew, answer the first distress call.
+          </p>
+        ) : (
+          // A phone or a tablet: there is nothing to walk or look round with.
+          <p className="menu-foot urgent">
+            To walk the ship you need a computer with a mouse and a keyboard.
+          </p>
+        ))}
     </div>
   );
 }

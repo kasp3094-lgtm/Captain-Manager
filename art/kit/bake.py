@@ -165,6 +165,8 @@ def bake(room: Room, quality='draft', log=print, threads=0, keep=False):
     os.makedirs(f'{WORK}/bake', exist_ok=True)
     src, dst = f'{WORK}/bake/{room.id}.in', f'{WORK}/bake/{room.id}.out'
     res = 64 if quality == 'draft' else 128
+    if (m == MATERIALS['mirror']['index']).any():
+        res *= 2
     with open(src, 'wb') as f:
         f.write(np.array([0x31424D43, len(p), len(t), len(lamps), 0, len(discs), len(pp), len(rr), GROUPS, W, H, res, npts], np.uint32).tobytes())
         f.write(np.array(room.env, np.float32).tobytes())

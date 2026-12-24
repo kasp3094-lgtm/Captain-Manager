@@ -178,7 +178,8 @@ Every room is lit twice, for the day's lamps and the night's (a lamp's `group`: 
 - `outside(r)` lets the planet's glow in through a room's windows, and `sun=0.5` adds patches of
   sunlight; windows to other rooms are `panes` in the deck plan.
 - The export works out how far the eye opens in each room, by day and by night (`exposure`): dim
-  rooms are lifted most of the way, not all of it, and at night no room as far as by day.
+  rooms are lifted most of the way, not all of it, and at night no room as far as by day. Set
+  `r.mood = 0.6` where a room is meant to be dark, like the combat centre.
 - `r.reflect_at` says from where the room's reflections are caught: one point per three to five
   metres, at eye height, clear of furniture.
 - Quality: `draft` for previews, `good` for the game, `final` when a room shows noise at `good`.

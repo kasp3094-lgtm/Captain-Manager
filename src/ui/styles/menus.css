@@ -88,6 +88,10 @@
   & .icon {
     color: var(--accent);
   }
+  &.urgent {
+    right: 7vw;
+    color: var(--accent);
+  }
 }
 .menu-list {
   display: grid;

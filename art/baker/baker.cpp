@@ -776,19 +776,23 @@ int main(int argc, char **argv) {
       std::vector<V3> got(G);
       for (size_t y = y0; y < y1; y++)
         for (size_t x = 0; x < reflRes; x++) {
-          V3 d = octaDir((x + 0.5f) / reflRes, (y + 0.5f) / reflRes);
           std::fill(got.begin(), got.end(), V3{});
-          Hit h;
-          if (trace(refl[k], d, 1e-3f, 1e4f, h)) {
-            leaving(h, got.data(), full);
-            uint32_t fl = triFlag[h.tri];
-            if (fl & LAMP) got[(fl >> 8) & 255] += triEmi[h.tri] * h.tint;
-          } else {
-            for (uint32_t g = 0; g < G; g++) got[g] += environment(g) * h.tint;
-            // A small bright sun would turn into fireflies in the blurred levels: keep it modest.
-            for (const Disc &l : discs) if (dot(l.dir, d) > l.cosRad) got[l.group] += l.rgb * h.tint * std::min(1.f, 12.f / std::max(1e-3f, std::max(l.rgb.x, std::max(l.rgb.y, l.rgb.z))));
+          // Several looks per point: with one, a thin line seen at a slant comes out as dots.
+          const int A = 4;
+          for (int i = 0; i < A * A; i++) {
+            V3 d = octaDir((x + (i % A + 0.5f) / A) / reflRes, (y + (i / A + 0.5f) / A) / reflRes);
+            Hit h;
+            if (trace(refl[k], d, 1e-3f, 1e4f, h)) {
+              leaving(h, got.data(), full);
+              uint32_t fl = triFlag[h.tri];
+              if (fl & LAMP) got[(fl >> 8) & 255] += triEmi[h.tri] * h.tint;
+            } else {
+              for (uint32_t g = 0; g < G; g++) got[g] += environment(g) * h.tint;
+              // A small bright sun would turn into fireflies in the blurred levels: keep it modest.
+              for (const Disc &l : discs) if (dot(l.dir, d) > l.cosRad) got[l.group] += l.rgb * h.tint * std::min(1.f, 12.f / std::max(1e-3f, std::max(l.rgb.x, std::max(l.rgb.y, l.rgb.z))));
+            }
           }
-          for (uint32_t g = 0; g < G; g++) base[g][y * reflRes + x] = got[g];
+          for (uint32_t g = 0; g < G; g++) base[g][y * reflRes + x] = got[g] * (1.f / (A * A));
         }
     });
     for (uint32_t g = 0; g < G; g++) {
