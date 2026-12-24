@@ -5,7 +5,7 @@
  */
 import type { HairColour } from '../../content/crew';
 import { Rng } from '../../sim/rng';
-import type { Colour, Piece, Recipe } from './compose';
+import { HATS, type Colour, type Piece, type Recipe } from './compose';
 import type { Slot } from './parts';
 
 /** What someone looks like without their clothes: fixed for life. */
@@ -80,7 +80,6 @@ const STYLES: Record<string, readonly string[]> = {
   curly: ['curly'],
   bald: ['sides'],
 };
-const HATS = new Set(['cap', 'beret', 'galley-cap']);
 
 export const hex = (colour: string): Colour => [
   parseInt(colour.slice(1, 3), 16),

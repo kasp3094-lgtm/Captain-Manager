@@ -11,7 +11,7 @@
 | **Setting** | The Marrow Reach: a frontier of mining colonies on the border with a rival power, the Hegemony |
 | **Play time** | 3–4 hours: a prologue, three patrol legs, ~14 played days |
 | **Content** | ~55 events, 3 battles (one avoidable), 5 endings |
-| **Words** | ~60–75k words of branching text, including barks and datapad text |
+| **Words** | ~60–75k words of branching text, including barks and tablet text |
 
 ## 2. Premise
 
@@ -25,7 +25,7 @@ Act 1 ends at the border, with an order to stand down and a decision only you ca
 
 ### 3.1 Requirements
 
-- **Must** have four decks, all walkable, connected by two ladderwells (forward and aft) and one lift. Every deck has two independent routes out.
+- **Must** have four decks, all walkable, connected by two stairwells (forward and aft) and one lift (the captain's; the crew take the stairs). Every deck has two independent routes out.
 - **Must** have at least **50 racks**. This design has **76 racks**, plus 4 sickbay beds and 2 brig bunks. Junior enlisted hot-rack: 48 people in 24 racks.
 - Every room below **must** exist, be signed (name plus compartment number) and be reachable on foot from the captain's quarters.
 - Every room **must** have a gameplay purpose: events, interactions, or a crew-schedule location (duty station, seat, rack).
@@ -35,7 +35,7 @@ Act 1 ends at the border, with an order to stand down and a decision only you ca
 
 ### 3.2 Layout
 
-Rooms from bow to stern, as in the deck plans. A main passageway, 3 m wide, runs along the centreline of every deck; ladders sit at frames 22 (decks 1–4) and 66 (decks 2–4), the lift at frame 46 (decks 1–4).
+Rooms from bow to stern, as in the deck plans. A main passageway, 3 m wide, runs along the centreline of every deck; the stairs are at frames 22 (decks 1–4) and 66 (decks 2–4), the lift at frame 46 (decks 1–4).
 
 | Deck | Starboard side | Port side |
 |---|---|---|
@@ -54,7 +54,7 @@ The plans add a few support spaces not listed below: officers' stores, a berthin
 |---|---|
 | Bridge | Helm, navigation, sensors, comms, captain's chair, forward viewport. Battles are fought from here. |
 | Combat information centre (CIC) | Tactical holotable; sensor events; alternative battle station. |
-| Captain's quarters | Sleeping cabin, day cabin with desk (datapad, logbook, High Command terminal), private head. Every day starts and ends here. Vance's hidden log is somewhere in it. |
+| Captain's quarters | Sleeping cabin, day cabin with desk (tablet, logbook, High Command terminal), private head. Every day starts and ends here. Vance's hidden log is somewhere in it. |
 | XO's cabin | Private. |
 | Officers' staterooms ×4 | Two racks each. |
 | Wardroom | Officers' mess and meeting room: dinners, officer arcs, the finale council. |
@@ -133,8 +133,8 @@ Hot-rack pairs always come from different watch sections (A+B, B+C, A+C; 8 racks
 - One head per ~10 crew; the mess seats one watch section at a time.
 - A damage-control locker every ~20 m along the passageways.
 - Naval-style compartment numbers, deck–frame–position–use: `2-30-2-L` (Junior Berthing A) is deck 2, frame 30, first compartment to port (odd numbers are starboard, even are port), living space.
-- Pipes, cable trays and labels overhead; hatches with raised sills; warning signs at the magazine and reactor.
-- The watch bill on each berthing noticeboard is generated from the live crew schedule.
+- Pipes, cable trays and labels overhead; heavy sliding doors that open by themselves; warning signs at the magazine and reactor.
+- Noticeboards with the watch bill, the week's menu, maintenance logs and notes people left. (They are painted, with names from the crew's name list; they don't follow the live schedule.)
 
 ## 4. The crew of 100
 
@@ -186,7 +186,7 @@ The operations officer, Lt. (jg) Owen Brandt, is a minor character.
 
 - Your shuttle docks at Fort Marrow; the XO meets you at the airlock. First impressions.
 - The crew is assembled in the hangar for the change-of-command ceremony. Your first speech (stern, warm, or candid about Vance) sets your starting reputation and the crew's mood.
-- The XO shows you the ship (tutorial: walking, interacting, the datapad).
+- The XO shows you the ship (tutorial: walking, interacting, the tablet).
 - Night: Vance's quarters were cleaned out, except for one thing, if you look closely.
 
 ### Leg 1: Shakedown (Days 1–5)

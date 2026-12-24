@@ -226,7 +226,7 @@ describe('crew life', () => {
       captain,
     );
     expect(Math.hypot(walker!.x - x, walker!.y - y)).toBeGreaterThan(1.2);
-    expect(least).toBeGreaterThan(0.32);
+    expect(least).toBeGreaterThan(0.45);
   });
 
   it('turns to whoever they talk to', () => {

@@ -13,6 +13,7 @@ import {
 import type { PlayerTuning } from '../content/balance';
 import type { Ship } from '../content/ship';
 import { loadProps, loadTextures, type PropLibrary } from '../render/assets';
+import { asset, fetchJson, patiently } from '../render/files';
 import { Post } from '../render/post';
 import type { ShipTextures } from '../render/shipMaterial';
 import { ShipView } from '../render/ship';
@@ -51,7 +52,7 @@ export function makeRenderer(canvas: HTMLCanvasElement): WebGLRenderer {
 
 export async function loadWorld(renderer: WebGLRenderer, base: string): Promise<WorldFiles> {
   const [plan, textures, moving] = await Promise.all([
-    fetch(`${base}assets/ship/plan.json`).then((r) => r.json() as Promise<ShipPlan>),
+    patiently(() => fetchJson<ShipPlan>(asset(base, 'ship/plan.json'))),
     loadTextures(renderer, base),
     loadProps(base, 'moving'),
   ]);

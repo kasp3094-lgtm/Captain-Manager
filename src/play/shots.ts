@@ -23,7 +23,7 @@ interface Shot {
 
 const TURN = Math.PI / 180;
 const CLOSE = { far: [1.15, 1.35, 0.98, 1.65], view: 30, blur: 1 };
-const WIDE = { view: 47, blur: 0.25 };
+const WIDE = { view: 47, blur: 0.25, focus: 4 };
 /** Degrees off the line to the captain that suit a face best, and how the camera drifts. */
 const ASIDE = 9;
 /** The lamp that brings out a face: how far to its side and above it, degrees. */
@@ -119,7 +119,7 @@ export class Shots {
       // Follow the face, but not its every nod.
       if (person) this.steady.lerp(this.head(person), 1 - Math.exp(-dt * 2.5));
       const at = person ? this.steady : shot.look;
-      focus = shot.eye.distanceTo(at);
+      focus = person ? shot.eye.distanceTo(at) : this.nearest(shot.eye, shot.look);
       const near = Math.min(1, this.time / 9);
       camera.position.lerpVectors(shot.eye, at, person ? near * CREEP : 0);
       AIM.copy(at);
@@ -156,6 +156,18 @@ export class Shots {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
     return { blur, focus };
+  }
+
+  /** How far away the nearest person in a wide view is; without anyone, something across the room. */
+  private nearest(eye: Vector3, look: Vector3): number {
+    let least: number = WIDE.focus;
+    const ahead = heading(eye.x, eye.z, look.x, look.z);
+    for (const { x, y, z } of this.people) {
+      const far = Math.hypot(x - eye.x, y - eye.z);
+      if (far > least || Math.abs(z + 1.6 - eye.y) > 1) continue;
+      if (Math.abs(between(ahead, heading(eye.x, eye.z, x, y))) < WIDE.view * 0.75) least = far;
+    }
+    return least;
   }
 
   private set(shot: Shot): void {

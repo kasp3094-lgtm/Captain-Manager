@@ -39,6 +39,8 @@ export interface RoomInfo {
   readonly ramps: readonly (readonly [number, number, number, number, number, number, 'x' | 'y'])[];
   /** How far the eye opens in this room, by day and by night (1 = an evenly lit room). */
   readonly exposure: readonly [number, number];
+  /** The colour the day's lamps still glimmer in at night (linear). */
+  readonly dusk: readonly [number, number, number];
   readonly reflect: {
     readonly at: readonly (readonly [number, number, number])[];
     readonly file: string;

@@ -26,34 +26,50 @@ vec3 reflTap(vec3 d, float level, float row) {
   vec3 c = texture(uRefl, px * uReflInfo.zw).rgb;
   return c * c * uReflTop;
 }
+/** The sharpest map through a smooth filter, so that a mirror looks steamy rather than blocky. */
+vec3 reflSoft(vec3 d, float row) {
+  float size = uReflInfo.x;
+  vec2 corner = vec2(0.0, row * (size + 2.0));
+  vec2 px = 1.0 + octUv(d) * size, i = floor(px - 0.5) + 0.5, f = px - i, g = 1.0 - f;
+  vec2 w0 = g * g * g / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0;
+  vec2 a = w0 + w1, b = 1.0 - a;
+  vec2 lo = clamp(i - 1.0 + w1 / a, 0.5, size + 1.5), hi = clamp(i + 1.0 + w3 / b, 0.5, size + 1.5);
+  vec3 c = a.y * (a.x * texture(uRefl, (corner + lo) * uReflInfo.zw).rgb
+                + b.x * texture(uRefl, (corner + vec2(hi.x, lo.y)) * uReflInfo.zw).rgb)
+         + b.y * (a.x * texture(uRefl, (corner + vec2(lo.x, hi.y)) * uReflInfo.zw).rgb
+                + b.x * texture(uRefl, (corner + hi) * uReflInfo.zw).rgb);
+  return c * c * uReflTop;
+}
 vec3 reflProbe(vec3 d, float level, int probe) {
   float l0 = floor(level), f = level - l0;
   float row = float(probe * 2);
-  vec3 day = reflTap(d, l0, row), night = vec3(0.0);
-  if (f > 0.01) day = mix(day, reflTap(d, l0 + 1.0, row), f);
-  if (uLamps.y > 0.001) night = reflTap(d, floor(level + 0.5), row + 1.0);
-  return day * uLamps.x + night * uLamps.y;
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 2; i++) {
+    float on = i == 0 ? uLamps.x : uLamps.y;
+    if (on < 0.001) continue;
+    vec3 c = level < 0.5 ? reflSoft(d, row + float(i)) : reflTap(d, l0, row + float(i));
+    if (f > 0.01) c = mix(c, reflTap(d, l0 + 1.0, row + float(i)), f);
+    sum += c * on;
+  }
+  return sum;
 }
-/** What a surface at p mirrors along r: the room's walls, as seen from the nearest probes. */
+/** What a surface at p mirrors along r: the room's walls, as seen from the probes close by. */
 vec3 reflection(vec3 p, vec3 r, float rough) {
   float level = rough * (uReflInfo.y - 1.0);
   vec3 inv = 1.0 / (r + vec3(1e-5));
   vec3 far = max((uBoxMax - p) * inv, (uBoxMin - p) * inv);
   float t = max(0.0, min(far.x, min(far.y, far.z)));
   vec3 hit = p + r * t;
-  int a = 0, b = 0;
-  float da = 1e9, db = 1e9;
+  // The nearest probe counts in full and those hardly farther a little less, so that nowhere on
+  // a floor or a table shows where one takes over from another.
+  float near = 1e9;
+  for (int i = 0; i < uReflCount; i++) near = min(near, distance(uReflAt[i], p));
+  vec4 sum = vec4(0.0);
   for (int i = 0; i < uReflCount; i++) {
-    vec3 q = uReflAt[i] - p;
-    float d = dot(q, q);
-    if (d < da) { db = da; b = a; da = d; a = i; } else if (d < db) { db = d; b = i; }
+    float w = 1.0 - (distance(uReflAt[i], p) - near) / 2.0;
+    if (w > 0.0) sum += vec4(reflProbe(normalize(hit - uReflAt[i]), level, i), 1.0) * w;
   }
-  vec3 c = reflProbe(normalize(hit - uReflAt[a]), level, a);
-  if (uReflCount > 1) {
-    float w = clamp((sqrt(db) - sqrt(da)) / 1.5, 0.0, 1.0) * 0.5 + 0.5;
-    if (w < 0.98) c = mix(reflProbe(normalize(hit - uReflAt[b]), level, b), c, w);
-  }
-  return c;
+  return sum.rgb / sum.a;
 }
 `;
 

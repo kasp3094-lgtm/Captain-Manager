@@ -51,15 +51,16 @@ vec3 stars(vec3 d, float size, float density) {
   vec3 sum = vec3(0.0);
   float h = hash(cell + 7.0);
   if (h < density) {
-    // Never smaller than a pixel or so, or it would twinkle; and kept clear of its cell's edges,
-    // or it would be cut into a cross. Where the picture is too coarse for that, it fades away.
-    float w = max(0.026, px * 0.85);
+    // A point of light, but never much smaller than a pixel, or it would flicker as one moves; and
+    // kept clear of its cell's edges, or it would be cut into a cross. Where the picture is too
+    // coarse for that, it fades away.
+    float w = max(0.020, px * 0.62);
     vec3 at = cell + 0.5 + (vec3(hash(cell + 1.1), hash(cell + 2.2), hash(cell + 3.3)) - 0.5) * 2.0 * max(0.5 - 2.1 * w, 0.0);
     // On the face of the cube that these cells tile, or it would shift out of its cell.
     at = mix(at, q, step(m - 1e-5, a));
     float r = distance(normalize(q), normalize(at)) * size;
-    float bright = pow(hash(cell + 5.5), 9.0) * clamp((0.34 - w) / 0.14, 0.0, 1.0);
-    sum = exp(-r * r / (w * w)) * mix(vec3(1.0, 0.78, 0.55), vec3(0.72, 0.84, 1.0), hash(cell + 9.9)) * (0.06 + 2.2 * bright) * min(1.0, 0.045 / w + 0.10);
+    float bright = pow(hash(cell + 5.5), 12.0) * clamp((0.34 - w) / 0.14, 0.0, 1.0);
+    sum = exp(-r * r / (w * w)) * mix(vec3(1.0, 0.78, 0.55), vec3(0.72, 0.84, 1.0), hash(cell + 9.9)) * (0.09 + 1.9 * bright) * min(1.0, 0.045 / w + 0.10);
   }
   return sum;
 }

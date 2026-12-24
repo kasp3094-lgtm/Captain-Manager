@@ -67,7 +67,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `play/params.ts` | URL parameters: `?debug`, `?seed`, `?cam`, `?autostart`, `?noui`, `?time`, `?timescale`, `?dialog`, `?event`, `?quality`, `?scale` |
 | `play/settings.ts` | The player's settings, kept in the browser |
 | `play/quality.ts` | What each picture quality switches on |
-| `play/governor.ts` | Keeps the game smooth: fewer pixels when frames take too long, more when there is time to spare |
+| `play/governor.ts` | Keeps the game smooth: fewer pixels when frames take too long, more when there is time to spare; says when that is not enough and an easier quality is needed |
 | `play/hook.ts` | What tests and screenshots may ask of the running game (`window.__captain`) |
 | **ship/** | **The ship to walk through (pure)** |
 | `ship/map.ts` | Every room, passage, stairwell and the lift as a place with floors, stairs, furniture and doorways |
@@ -95,6 +95,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/sky.ts` | Outside the windows: planet, sun, stars, the Belt |
 | `render/post.ts` | From the 3D scene to the screen: contact shadows, glow, depth of field, exposure, film-like colour, smooth edges |
 | `render/assets.ts` | Loads the shared textures and the prop library |
+| `render/files.ts` | Addresses of the files in `public/assets/` (with their version), and trying again when one doesn't arrive |
 | `render/crowd.ts` | The crew on screen: who is made ready, who is drawn, and what they act out |
 | `render/studio.ts` | Takes the portraits for the crew files and for voices from elsewhere |
 | `render/crew/person.ts` | One person: two meshes, a pose, the light around them, eyes and expression |

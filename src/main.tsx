@@ -27,5 +27,11 @@ try {
   show(<App game={game} params={params} ship={ship} />);
 } catch (error) {
   console.error(error);
-  show(<FatalError message={error instanceof Error ? error.message : String(error)} />);
+  const graphics = document.createElement('canvas').getContext('webgl2') !== null;
+  show(
+    <FatalError
+      message={error instanceof Error ? error.message : String(error)}
+      graphics={graphics}
+    />,
+  );
 }

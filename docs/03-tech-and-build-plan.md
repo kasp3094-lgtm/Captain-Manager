@@ -1,24 +1,28 @@
 # Tech & Build Plan
 
-> Draft v0.1 · October 2026. These are the build instructions: follow the milestones in order (§7).
+> Draft v0.2 · December 2026. These are the build instructions: follow the milestones in order (§7).
+>
+> **What changed in v0.2.** You asked for much better graphics, a ship that feels lived in and a clear interface, with a free choice of engine. The presentation was rebuilt from scratch: Three.js with our own renderer in place of Babylon.js, rooms modelled and lit ahead of time by our own art pipeline in place of boxes generated in the browser, people with motion-captured movement, a new interface and sound. The rules, the story and the crew's data stayed as they were; deck plans lost their furniture fields, because rooms are now dressed in `art/`.
 
 ## 1. Recommended stack
 
 | Layer | Choice | Why |
 |---|---|---|
 | Language | TypeScript (strict) | One language for the game, tools and tests |
-| 3D engine | Babylon.js | First-person collisions, an official navigation-mesh/crowd plugin, glTF loading, audio and an inspector built in; stable API |
+| 3D engine | Three.js, with our own materials and post-processing | Small, fast and leaves the look to us: rooms are lit ahead of time (baked light, reflections), so they look rich and still run on a laptop |
+| Art | Our own pipeline in `art/`: Python modelling and texture scripts, a C++ light baker, Blender's library for the people | Every room, prop, texture and face is generated from code in this repo, so Claude can build, look at and change all of it |
+| Sound | Web Audio, everything synthesised in the browser | Nothing to license or download; every sound follows what happens |
 | Story | Ink + inkjs | Built for branching narrative with state; the free Inky editor lets a writer work without code |
-| UI | React overlay (HTML/CSS) | Dialogue, datapad, menus and HUD are easier in HTML than in 3D |
+| UI | React overlay (HTML/CSS) | Scenes, the captain's tablet, menus and HUD are easier in HTML than in 3D |
 | Build / dev server | Vite | Fast and standard |
 | Tests | Vitest (unit, content, headless runs) and Playwright (end-to-end, screenshots) | Everything runs in CI and in Claude's cloud sandbox |
 | CI / hosting | GitHub Actions + GitHub Pages | Free for this public repo; every green push to the default branch becomes a playable link |
 | Desktop release | Electron wrapper + Steamworks bindings (e.g. steamworks.js) | The same build, shipped on Steam |
 | Content tools | Inky (story), Blender (optional, models), any text editor (data) | All free |
 
-**Why browser-first.** Claude can build, run, test and screenshot the whole game inside its cloud sandbox (Node and headless Chromium are already there), which makes AI-assisted development fast and checkable. Every build is a link: you and your playtesters play it with nothing to install. The low-poly style doesn't need a heavyweight engine.
+**Why browser-first.** Claude can build, run, test and screenshot the whole game inside its cloud sandbox (Node and headless Chromium are already there), which makes AI-assisted development fast and checkable. Every build is a link: you and your playtesters play it with nothing to install. Because light is worked out ahead of time, the browser has little left to do for a rich picture.
 
-**Alternative: Godot 4.** Choose it if you want a desktop-first game and a visual editor to place things by hand. The trade-off: Claude's test loop in the cloud is weaker (rendering screenshots there is fiddly), and you'd need Godot installed to try each build. Decide before M0; switching later means a rewrite.
+**Alternatives considered for the rebuild.** Godot, Unity and Unreal would each give a visual editor, but none of them can be built, run and looked at properly in the cloud sandbox, and their web builds are large. Three.js keeps the link, the tests and the tools.
 
 ## 2. Architecture
 
@@ -27,9 +31,12 @@
             ▼                                                     ▼
    ┌─────────────────────┐   actions   ┌──────────────────────────────────┐
    │ Presentation        │ ──────────► │ Simulation  (src/sim)            │
-   │  src/world   (3D)   │             │  pure TypeScript, no DOM, no 3D  │
-   │  src/ui      (React)│ ◄────────── │  state · effects · events        │
-   └─────────────────────┘ state+events│  crew · battle · campaign        │
+   │  src/play  the loop │             │  pure TypeScript, no DOM, no 3D  │
+   │  src/render    (3D) │             │  state · effects · events        │
+   │  src/ui     (React) │ ◄────────── │  crew · battle · campaign        │
+   │  src/sound          │ state+events│  with src/ship and src/crew:     │
+   └─────────────────────┘             │  ways through the ship, who is   │
+                                       │  where, doing what               │
                                        └──────────────────────────────────┘
                                          also runs headless in Node:
                                          tests · playthrough bots · balancing
@@ -37,10 +44,10 @@
 
 Rules:
 
-1. **The simulation owns all game state** and changes it only through actions and effects. It never imports Babylon.js, React or the DOM, so tests and bots can play the whole game without rendering anything.
+1. **The simulation owns all game state** and changes it only through actions and effects. It never imports Three.js, React or the DOM, so tests and bots can play the whole game without rendering anything.
 2. **Deterministic.** All randomness comes from a seeded generator stored in the save. Same seed + same choices = same game.
 3. **Content is data.** Systems read `content/`; nothing about a specific room, character or event is hard-coded.
-4. **The ship is generated from deck plans.** One data source drives the 3D geometry, the deck map, crew locations, the walk grid the crew find their way on, and validation (rack count, reachability).
+4. **The ship is generated from deck plans.** One data source drives the 3D rooms, the deck map, crew locations, the ways the crew walk, and validation (rack count, reachability). The rooms themselves are built ahead of time (`art/`); `npm run validate` fails when a plan has changed and its room hasn't been rebuilt.
 
 ### 2.1 Modules
 
@@ -56,34 +63,39 @@ Rules:
 | `src/sim/campaign` | Days, command time, patrol legs, sector map, stations, budget cycle, endings |
 | `src/sim/save` | Versioned save files and migrations: what a save holds, making one and putting it back, reading one back (the browser's save slots are in `src/saveSlots.ts`) |
 | `src/sim/ship` | Ship layout queries (room at a point, nearest point of interest) and the deck-plan rules checked by `npm run validate` |
-| `src/world/babylon.ts` | The only place that imports Babylon.js, module by module, to keep the bundle small |
-| `src/world/ship` | Deck plan → layout plan (walls, doors, lighting cells, furniture; pure and unit-tested) → meshes, props, lights, signs, ladders, lift; the walk grid and the spots (seats, racks, posts) the crew use |
-| `src/world/player` | First-person controller, interaction ray, ladder and lift transitions |
-| `src/world/crew` | The crew in 3D: who walks where through the day, posed low-poly bodies drawn per lighting cell, walk-by dialog; later general quarters |
-| `src/world/tactical` | Tactical plot and external battle camera |
-| `src/ui` | Dialogue, datapad, HUD, menus, settings, debug panel |
+| `src/ship` | The ship as people move through it: places, doorways, stairs, floors and furniture (measured on the finished rooms), ways from anywhere to anywhere, doors, the lift, what can be seen from where |
+| `src/crew` | Who is where, doing what: setting off on time, seats and posts, walking and making way, walk-by dialog, who stands where in a scene |
+| `src/play` | The running game: the frame loop, the captain, scenes and their camera, settings, quality |
+| `src/render` | The picture: streaming rooms with baked light, the crew's bodies and movement, sky, lens |
+| `src/sound` | Everything heard: ambience by room, footsteps, doors, voices as a murmur, the interface |
+| `src/render/tactical` *(M5)* | Tactical plot and external battle camera |
+| `src/ui` | Scenes, the captain's tablet, HUD, menus, settings, debug panel |
 | `src/ui/map` | The minimap and the full ship map (M), drawn from the deck plans |
-| `tools/` | Content validator, deck-map renderer, playthrough bots, screenshot script |
+| `art/` | The art pipeline: rooms, props, textures, signs, people, movement, the light baker ([its guide](../art/README.md)) |
+| `tools/` | Content validator; later the playthrough bots |
 
 ### 2.2 Repository layout
 
 ```
 content/
-  ship/ship.yaml                    the ship as a whole: ladders, lift, start room
-  ship/deck1.yaml … deck4.yaml      deck plans, including each room's furniture template (`fit`)
+  ship/ship.yaml                    the ship as a whole: stairs, lift, start room, title view
+  ship/deck1.yaml … deck4.yaml      deck plans: rooms, doors, windows, racks
+  ship/sounds.yaml, symbols.yaml    how each room sounds; the little picture that stands for it
   crew/billets.yaml                 every job aboard: how many, department, watch, station
   crew/characters.yaml              named characters
   crew/names.yaml                   name lists for generated crew
   crew/routine.yaml                 the watch bill, mealtimes, where each group sleeps and eats
+  crew/uniforms.yaml                who wears what, when
   dialog/*.yaml                     walk-by dialog (format in dialog/README.md)
   events/<leg>/<event>.yaml + .ink  event data and scripts
   battles/*.yaml                    battle scenarios; ship and weapon stats
   sector/map.yaml                   sector map and High Command orders
   balance.yaml                      every tunable number
-src/        sim/  world/  ui/       (see §2.1)
-tools/      validate · deckmap · bots · shots
-tests/      unit/  content/  e2e/
-assets/     models/  textures/  audio/  portraits/
+src/        sim/  ship/  crew/  play/  render/  sound/  ui/  content/   (see §2.1 and src/README.md)
+art/        rooms/  props/  people/  textures/  graphics/  baker/  kit/  tools/   (art/README.md)
+public/     assets/                 what the art pipeline made, as the game loads it
+tools/      validate · bots
+tests/      unit/  e2e/  shots/
 docs/
 CREDITS.md                          every third-party asset and its licence
 ```
@@ -97,26 +109,24 @@ The deck-plan format is fixed (schema in `src/content/ship.ts`); the others show
 ```yaml
 deck: 2
 name: Habitation
-hull: [[0, 8], [10, 1], [80, 1], [80, 15], [10, 15]]   # outline for the map
+hull: [[0, 8.5], [10, 0], [82, 0], [82, 17], [10, 17]]   # outline for the map
 rooms:
   - id: junior-berthing-a
-    name: Junior Enlisted Berthing A
+    name: Junior enlisted berthing A
+    spoken: junior berthing A         # in the middle of a sentence
     short: Junior berthing A          # label on the map
     code: 2-30-2-L                    # deck-frame-position-use
     type: berthing                    # sets the map colour
-    rect: [30, 9.5, 10, 5.5]          # x, y, width, depth
-    doors: [[30, 12]]                 # door centres, on the room's edge
+    rect: [30, 10, 10.5, 6.5]         # x, y, width, depth
+    doors: [[35.4, 10]]               # door centres, on the room's edge; a third number is a wide archway
     racks: 12
     hotRacked: true
-    fit: berthing                     # furniture template (default for berthing rooms)
-    pois:
-      - { name: Watch bill, kind: info, at: [30.2, 10.4], prop: noticeboard }
-      - { name: Card table, kind: social, at: [38.4, 12.2], prop: card-table, facing: port }
+    has: [Watch bill, Card table]     # what the map says is there
 ```
 
-Ladders and the lift are defined once in `content/ship/ship.yaml`, with the decks they serve.
+The stairs and the lift are defined once in `content/ship/ship.yaml`, with the decks they serve. The crew take the stairs; the lift is the captain's.
 
-Furniture comes from two places. A room's `fit` names a template in `src/world/ship/fits.ts` (berthing, mess, galley, operations, machinery…) that fills the room around its doors. A point of interest's `prop` builds that object where the point is: against a wall if it is close to one, otherwise free-standing with the given `facing`. A point without a prop marks something the template builds (the racks above). The templates are code rather than the `templates.yaml` this plan first sketched: placing furniture around doors and other furniture is logic, not data, while the choice of template and every prop's position stay in the deck plans. `npm run validate` furnishes the whole ship and reports anything that doesn't fit.
+What is in a room is written in Python (`art/rooms/deck1.py` … `deck4.py`), one function per room, placing props from `art/props/` around the doors and windows of the plan. This plan first sketched furniture templates in YAML; dressing a room by hand, with a story in every corner, is what makes the ship feel lived in, and it reads better as code. Seats, bunks and posts come with the props, and the build measures where people can sit, stand and walk (`public/assets/ship/plan.json`), so the crew always find their places.
 
 **Crew** (`content/crew/`). Jobs, not people, are the data: each billet says how many hold it and where they work, the named characters take their billets first, and everyone else is generated from a fixed seed, with a name, a look, a watch section and a rack (juniors share theirs with someone from another section). `routine.yaml` holds the watch bill, mealtimes and where each group sleeps, eats, washes and relaxes, and `src/sim/schedule.ts` turns it into everyone's day.
 
@@ -223,28 +233,30 @@ Convention: the game checks `#req` and `#cost` tags. Unmet choices are shown gre
 | Unit tests | `npm test` | Rules: effects, tiers, gating, schedules, battle maths, saves |
 | Content validation | `npm run validate` | Every file matches its schema; every Ink script compiles; every referenced room, character, meter and flag exists; ≥ 50 racks; every room reachable; no rack double-booked in any watch; every dialog entry can happen |
 | Playthrough bots | `npm run sim` | 1,000 headless runs with random and greedy choices: no crashes or dead ends; every event and ending reachable; meters stay in their designed ranges |
-| End-to-end | `npm run e2e` | The real game in headless Chromium: boot, walk, open the datapad, play an event, save and load |
+| End-to-end | `npm run e2e` | The real game in headless Chromium: boot, walk, open the tablet, play an event, save and load |
 | Screenshots | `npm run shots` | A fixed viewpoint for every room and shaft, and the main UI states, saved for review |
 | Performance | `npm run perf` | Frame times on a scripted walk through every deck |
 
 All of these run in GitHub Actions on every push. The default branch must always be green and deployable.
 
-Debug tools (behind `?debug` in the URL): set any meter, jump to any day or event, teleport to any room, show the navigation mesh, frame stats, free camera.
+Debug tools: `?debug` in the address shows a panel (frame rate, draw calls, resolution, seed and where you are); `?cam=`, `?time=`, `?timescale=`, `?event=` and `?dialog=` start the game at any place, time, event or conversation. Still to come: setting meters and jumping to any day.
 
 ## 5. Performance budget
 
-- 60 fps at 1080p in Chrome on a mid-range laptop with integrated graphics (e.g. Apple M1, Intel Iris Xe).
-- Only the current deck is rendered and fully simulated; ladderwells show a glimpse of the next one.
-- Under ~300 draw calls per view: props are instanced, static geometry merged per room.
-- Up to ~40 animated people visible at once; sleepers are behind drawn curtains, with nothing to animate.
-- Initial download under ~60 MB; first load under 10 seconds on broadband.
+- 60 fps at 1080p in Chrome on a mid-range laptop with integrated graphics (e.g. Apple M1, Intel Iris Xe), at medium quality. The game draws fewer or more pixels by itself to stay smooth and, unless the player has picked a quality, changes to an easier one where that isn't enough (`src/play/governor.ts`).
+- Rooms within reach are kept loaded (8 to 14, by quality) and only those in sight, through doors, arches, windows and stairwells, are drawn (`src/ship/sight.ts`).
+- Light is baked: no shadow maps and no lights to add up at run time, whatever is in a room. One material and a handful of draw calls per room; under ~300 draw calls per view with a crowd.
+- Up to 36 people drawn at once; those far away use simpler bodies. Everyone's day is simulated for the whole ship.
+- About 35 MB before the game starts (shared textures, the crew, the first rooms); every further room is 0.3 to 2 MB and loads as the captain comes near.
 
 ## 6. Art pipeline
 
-- Default to CC0 kits (Kenney, Quaternius, KayKit) plus simple props built from primitives in code or by Blender scripts. This suits the style and means Claude can build most props itself.
-- One shared palette and one flat-shading material make assets from different sources look like one game.
-- Models as glTF/GLB; small palette-atlas textures; audio as OGG with an MP3 fallback.
-- **The repo is public**, so paid assets whose licence forbids redistribution are never committed. They live in private storage and are pulled in at build time.
+The guide is [`art/README.md`](../art/README.md); this is the outline.
+
+- **Everything is made by code in this repo.** Rooms and props are modelled by Python scripts at real sizes, with bevelled edges and real construction; surfaces, signs, posters, papers and display pictures are drawn by scripts; the people are built from MakeHuman's CC0 body and faces, dressed in uniforms cut for them, and move with motion-captured movement. No kits, no AI-generated images.
+- **Light is baked** by our own path tracer (`art/baker/`), once for the day's lamps and once for the night's, with the direction it comes from (so scratches and seams catch it), reflections, and light in the air for the people.
+- **Look at everything.** `art/tools/preview.py` takes a picture of a prop or a room in the game's own renderer within a minute; nothing counts as done until someone has looked at it.
+- **The repo is public**, so paid assets whose licence forbids redistribution are never committed.
 - Every third-party asset is listed in `CREDITS.md` with its licence.
 
 ## 7. Milestones: the build instructions
@@ -257,7 +269,7 @@ Durations assume daily Claude Code sessions plus 10–15 hours a week of your ti
 
 Build:
 
-- Vite + TypeScript (strict) + Babylon.js + React overlay; ESLint and Prettier.
+- Vite + TypeScript (strict) + a 3D engine (Babylon.js then, Three.js now) + React overlay; ESLint and Prettier.
 - Vitest and Playwright; GitHub Actions running typecheck, lint, tests and build; deploy to GitHub Pages from the default branch once CI passes.
 - Debug-flag system, seeded RNG, empty `content/` with schemas wired into `npm run validate`.
 - The commands section of `CLAUDE.md`.
@@ -277,26 +289,26 @@ Build:
 - All four decks of the *Kestrel* greyboxed per the [Act 1 spec](02-act1-content.md#3-the-ship-cns-kestrel).
 - A 2D deck-map renderer (SVG) from the same data; a room-name HUD when entering a room. *(Done early, with the ship map: deck plans for all four decks, the minimap and the full map.)*
 
-How it is built (`src/world/ship/`): `layout.ts` turns the deck plans into a plan of every wall, doorway, lighting cell, sign, ladder and viewpoint; `fits.ts` furnishes each room; both are pure and unit-tested, including a walk test that checks every room can still be reached past the furniture. `build.ts` and `props.ts` turn the plan into meshes merged per lighting cell. Rooms are split into cells of at most 10 m with at most three ceiling lights each, and a light only reaches its own cell and the cells beside it in the same room, so no light shines through a wall and no surface needs more than six lights. Each deck hangs off its own node; only the captain's deck is drawn.
+How it is built, since the rebuild: `art/rooms/base.py` turns the deck plans into walls, ceilings, decks, doorways, windows and lamps, `art/rooms/deck*.py` and `passages.py` furnish each room, `art/kit/bake.py` lights it, and `art/kit/spots.py` measures where people can walk, sit and stand. The game streams the finished rooms (`src/render/ship.ts`, `room.ts`) and walks on what was measured (`src/ship/map.ts`, `ground.ts`, `routes.ts`).
 
 Done when:
 
-- [x] Every room in the Act 1 spec exists, is signed, and is reachable from the captain's quarters (validator, plus the walk test in `tests/unit/layout.test.ts`).
+- [x] Every room in the Act 1 spec exists, is signed, and is reachable from the captain's quarters (validator, plus the walk tests in `tests/unit/walking.test.ts`).
 - [x] The validator counts 76 racks (and fails if it ever drops below 50). Every one of them is built in 3D.
 - [x] An end-to-end test walks captain's quarters → bridge → engineering by ladder, and back by lift (`tests/e2e/route.spec.ts`).
 - [x] A screenshot of every room is produced (`npm run shots` → `artifacts/shots/rooms/`).
-- [ ] 60 fps on the reference laptop while walking all four decks. *(Can't be measured in the cloud sandbox, which renders in software. Check with `?debug`: the panel shows fps and draw calls, about 20–120 per view against a budget of 300.)*
+- [ ] 60 fps on the reference laptop while walking all four decks. *(Can't be measured in the cloud sandbox, which renders in software. Check with `?debug`: the panel shows the frame rate and draw calls.)*
 
 ### M2 — Command core (1–2 weeks)
 
-*Started early, at your request (October 2026), with the first mission, the Sable Wren's mayday: the command meters with their change log and tiers (`src/sim/command.ts`, starting values in `balance.yaml`), Ink with the game's functions and tags, events called by ship's time and played where they happen (`src/sim/events.ts`, `narrative.ts`), and the dialogue panel with greyed-out locked choices, notices and an outcome card. Saves came next: an autosave every morning (at `time.autosave` in `balance.yaml`), after each event, on pausing and on leaving the page; three slots of the player's own, saved and loaded from the pause screen; Continue and Load on the start screen. A save loads in place, without reloading the page (`src/sim/save.ts`, `src/saveSlots.ts`). Still to do: portraits, the datapad, the day loop and command time, the captain's log and the headless runner.*
+*Started early, at your request (October 2026), with the first mission, the Sable Wren's mayday: the command meters with their change log and tiers (`src/sim/command.ts`, starting values in `balance.yaml`), Ink with the game's functions and tags, events called by ship's time and played where they happen (`src/sim/events.ts`, `narrative.ts`), and the dialogue panel with greyed-out locked choices, notices and an outcome card. Saves came next: an autosave every morning (at `time.autosave` in `balance.yaml`), after each event, on pausing and on leaving the page; three slots of the player's own, saved and loaded from the pause screen; Continue and Load on the start screen. A save loads in place, without reloading the page (`src/sim/save.ts`, `src/saveSlots.ts`). The rebuild (December 2026) added the captain's tablet (ship map, how we stand, crew files with portraits, the log) and staged scenes: whoever speaks is there in person, filmed close, so scenes need no painted portraits. Still to do: the rest of the tablet (daily report, budget), the day loop and command time, the evening log and the headless runner.*
 
 Build:
 
 - Simulation state: meters, per-character relations, tiers, flags, reputation, supplies, time, RNG.
 - Effects engine with a change log; requirement checks; event triggers; scheduling of delayed consequences.
 - Ink integration with external functions; dialogue UI with portraits, greyed-out locked choices with their reasons, and "X will remember that" notices.
-- Datapad: daily report, crew, officers, ship status, budget, log, deck map.
+- The captain's tablet: daily report, crew, officers, ship status, budget, log, deck map.
 - The day loop with command time; the evening captain's log; sleep; autosave and manual saves.
 - The headless runner (`npm run sim`).
 
@@ -315,12 +327,12 @@ Build:
 
 - The roster: 100 crew from `characters.yaml` plus seeded generation. *(Done: 99 aboard plus the captain, from the jobs in `billets.yaml`.)*
 - The watch rotation ([design doc §8](01-game-design.md#8-the-crew)) and hot-rack assignment. *(Done.)*
-- People at duty stations, seats and racks for each watch; idle, sit, sleep, work and walk animations; a few ambient walkers on the navigation mesh. *(Done, and more than a few walkers: everyone walks to wherever their day takes them, on a walk grid generated from the layout, by ladder or lift between decks.)*
+- People at duty stations, seats and racks for each watch; idle, sit, sleep, work and walk animations; a few ambient walkers on the navigation mesh. *(Done, and more than a few walkers: everyone walks to wherever their day takes them, on ways measured on the finished rooms, by the stairs between decks; the lift is the captain's.)*
 - Talk to anyone: state-driven barks; named characters have their own positions and greetings. *(Done, without the story state: walk-by dialog in `content/dialog/`, overheard conversations, remarks as you pass, and answers when you talk to someone with E.)*
 - General quarters: alarm, red lighting, crew moves to battle stations.
 - Noticeboards show the live watch bill.
 
-How it is built: `src/sim/crew.ts` makes the roster and `schedule.ts` everyone's day; `src/world/ship/walkgrid.ts` and `spots.ts` say where people can walk and be (every seat, rack, console and patch of open floor); `src/world/crew/life.ts` moves everyone through their day by ship's time, setting off early enough to arrive on time (the watch stays at its post until relieved). Bodies are a couple of dozen boxes each, posed every frame (`body.ts`), and drawn as thin instances of one mesh per lighting cell so the room's lights light them (`crowd.ts`). `chatter.ts` plays the dialog.
+How it is built: `src/sim/crew.ts` makes the roster and `schedule.ts` everyone's day; `src/crew/spots.ts` says where people can be (every seat, bunk, console, post and patch of open floor) and `src/ship/routes.ts` how they get there; `src/crew/life.ts` moves everyone through their day by ship's time, setting off early enough to arrive on time (the watch stays at its post until relieved), with rounds for the guards, engineers and laundry. `src/render/crowd.ts` and `render/crew/` give them bodies: put together from shared parts, recorded movement blended with hands that reach what they use, eyes that find you. `src/crew/chatter.ts` plays the dialog.
 
 Done when:
 
@@ -333,8 +345,8 @@ Done when:
 Build:
 
 - The prologue and Leg 1 Days 1–3 (through the *Taurus* inspection), fully written and playable.
-- A first art pass on four rooms (bridge, captain's quarters, crew mess, junior berthing) and the start of the modular kit.
-- Placeholder portraits for the five main characters; ship ambience; one music track; a title screen.
+- A first art pass on four rooms (bridge, captain's quarters, crew mess, junior berthing) and the start of the modular kit. *(Done early, for the whole ship, with the rebuild of December 2026.)*
+- Placeholder portraits for the five main characters; ship ambience; one music track; a title screen. *(Done early: people play their own scenes; ambience, music and a title screen are in.)*
 
 Done when:
 
@@ -374,14 +386,14 @@ Done when:
 
 Build:
 
-- All ~55 events, officer arcs, barks and datapad text; Battles 2 and 3; all five endings.
-- Final art for every room; character variants; final portraits; ship exteriors; full audio (ambience per area, effects, 6–8 music cues).
+- All ~55 events, officer arcs, barks and tablet text; Battles 2 and 3; all five endings.
+- Ship exteriors and a last pass on the art; full audio (6–8 music cues; more effects).
 - Workflow: you approve each chapter's outline → Claude drafts it in Ink → you edit → bots check reachability.
 
 Done when:
 
 - [ ] Every event and every ending is reached in bot runs.
-- [ ] Placeholder counters (`TODO_ART`, `TODO_TEXT`) are zero.
+- [ ] No placeholder art or text is left.
 - [ ] A full playthrough takes 3–4 hours.
 
 ### M8 — Beta, polish and release (4–6 weeks)
@@ -403,10 +415,10 @@ Done when:
 |---|---|
 | Scope creep | Milestone gates, the cut list below, the M4 go / no-go review |
 | Writing volume and quality (~70k words) | Claude drafts, you edit; a voice sheet per character; budget for a human editor |
-| Art from mixed sources looks inconsistent | One palette, one flat-shading material, one main kit family |
+| The look drifts as rooms are added | One set of surfaces, colours by zone, one guide (`art/README.md`), and pictures of every room to compare |
 | Walking becomes tedious | Compact layout, fast travel to visited rooms, events that pull you around the ship |
 | Space battles are hard to read | 2D plane, naval symbols, pause, officers who call out what matters |
-| 100 animated people hurt performance | Simulate the current deck only; instancing; curtains on sleepers |
+| 100 animated people hurt performance | Draw only those in sight, simpler bodies far away, a quality setting that adjusts itself |
 | An AI can't feel whether it's fun | Human playtests at M4, during M7 and at M8; screenshots on every visual change |
 | Asset licences | CC0 by default; licence register in `CREDITS.md`; no restricted assets in the public repo |
 

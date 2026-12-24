@@ -195,7 +195,6 @@ export type Routine = z.infer<typeof RoutineSchema>;
 export type Uniform = z.infer<typeof UniformSchema>;
 export type Uniforms = z.infer<typeof UniformsSchema>;
 export type Doing = (typeof DOINGS)[number];
-export type FigureKind = z.infer<typeof LookSchema>['figure'];
 
 /** Everything in content/crew/. */
 export interface CrewContent {

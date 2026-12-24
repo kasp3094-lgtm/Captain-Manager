@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { Air } from './air';
 import { loadData } from './assets';
+import { asset } from './files';
 import { PASSES, type RoomData, type RoomInfo, type RoomPart } from './merge';
 import type { LightRefiner } from './refine';
 import type { RoomReply, RoomRequest } from './roomWorker';
@@ -60,7 +61,7 @@ export class RoomLoader {
   }
 
   async load(room: string): Promise<RoomFiles> {
-    const sheet = (name: string) => loadData(`${this.base}assets/ship/rooms/${room}_${name}.avif`);
+    const sheet = (name: string) => loadData(asset(this.base, `ship/rooms/${room}_${name}.avif`));
     const [data, day, night, direction, mirror] = await Promise.all([
       this.merge(room),
       sheet('a'),
@@ -149,6 +150,7 @@ export class RoomView {
     u['uReflInfo']!.value.set(head.reflect.res, head.reflect.levels, 1 / width, 1 / height);
     u['uReflTop']!.value = head.reflect.top;
     u['uReflCount']!.value = head.reflect.at.length;
+    if (head.dusk) u['uDusk']!.value.set(...head.dusk);
     this.place(material, 0);
   }
 

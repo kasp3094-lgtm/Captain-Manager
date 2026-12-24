@@ -92,7 +92,7 @@ def barrier(w=1.1, note='label:handsoff'):
     return m
 
 
-@prop('open_hatch', solid=None, lit='atlas', density=22, spots=[{'x': 0.0, 'y': -0.62, 'turn': 180, 'pose': 'work', 'item': 'tool'}])
+@prop('open_hatch', solid=None, lit='atlas', density=22, spots=[{'x': 0.0, 'y': -0.62, 'z': -0.95, 'turn': 180, 'pose': 'work', 'item': 'tool'}])
 def open_hatch(w=0.86, h=0.78, seed=1):
     """A wall hatch with its cover off: what is behind the panels. Its bottom is at Z = 0; the cover
     leans on the wall beside it (at Z = -0.95, the deck)."""

@@ -2,6 +2,7 @@
  * The crew's recorded movements (public/assets/crew/moves.bin, written by art/people/moves.py):
  * unpacks them when first used, and poses a person at any moment of one.
  */
+import { asset, patiently } from '../files';
 import { Pack } from '../pack';
 import { BONE, type Pose } from './skeleton';
 import { normalise } from './turns';
@@ -53,7 +54,7 @@ export class Moves {
   }
 
   static async load(base: string): Promise<Moves> {
-    return new Moves(await Pack.load<MovesHead>(`${base}assets/crew/moves.bin`));
+    return new Moves(await patiently(() => Pack.load<MovesHead>(asset(base, 'crew/moves.bin'))));
   }
 
   /** The moves that show the same thing. */

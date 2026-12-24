@@ -178,6 +178,7 @@ class Room:
         self.reflect_at: list[tuple] = []
         self.screens: list[dict] = []
         self.doors: list[dict] = []
+        self.dusk = '#a9b9e2'  # what the ceiling's lamps still glow like at night
         # Where people walk, if it isn't simply the whole floor: flat pieces x0 y0 x1 y1 z, and
         # slopes x0 y0 x1 y1 z_from z_to axis (heights above z0; the slope runs along x or y).
         self.floors: list[tuple] = []

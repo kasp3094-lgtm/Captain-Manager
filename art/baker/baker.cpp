@@ -192,28 +192,38 @@ static void direct(V3 p, V3 n, bool surface, uint32_t seed, float quality,
     // What it could give at most: the part of it within reach.
     float estimate = lum(l.rgb) * std::min(4 * lu * lv, 4 * std::min(lu, near * 1.5f) * std::min(lv, near * 1.5f)) / near2;
     if (estimate < 0.004f) { s++; continue; }
-    int sideU = std::max(2, std::min(28, (int)std::ceil(2 * lu / near * 2.2f * quality)));
-    int sideV = std::max(estimate < 0.05f ? 1 : 2, std::min(8, (int)std::ceil(2 * lv / near * 2.2f * quality)));
-    if (estimate < 0.02f) { sideU = std::min(sideU, 3); sideV = 1; }
+    // Enough samples to see whether something is in the way; where part of the lamp is hidden (by its
+    // own frame, as high up on the walls), many more: a few give blotches.
+    int sideU = std::max(estimate < 0.05f ? 3 : 4, std::min(28, (int)std::ceil(2 * lu / near * 2.2f * quality)));
+    int sideV = std::max(3, std::min(8, (int)std::ceil(2 * lv / near * 2.2f * quality)));
+    if (estimate < 0.02f) { sideU = std::min(sideU, 3); sideV = 2; }
     float r1 = hashF(s * 2654435761u + 17), r2 = hashF(s * 2246822519u + 71);
     s = s * 1664525u + 1013904223u;
-    float inv = 1.f / (sideU * sideV);
-    for (int i = 0; i < sideU; i++)
-      for (int j = 0; j < sideV; j++) {
-        float a = (i + fract(r1 + 0.61803f * j)) / sideU * 2 - 1, b = (j + fract(r2 + 0.754877f * i)) / sideV * 2 - 1;
-        V3 q = l.c + l.u * a + l.v * b, w = q - p;
-        float dist = len(w);
-        if (dist < 1e-4f) continue;
-        w = w * (1 / dist);
-        float cs = surface ? dot(w, n) : 1.f;
-        float cl = -dot(w, ln);
-        if (l.twoSided) cl = std::fabs(cl);
-        if (cs <= 0 || cl <= 0) continue;
-        V3 vis = visible(p, w, dist - 2e-3f);
-        if (vis.x + vis.y + vis.z <= 0) continue;
-        V3 c = l.rgb * vis * (cl * area * inv / std::max(dist * dist, 1e-3f));
-        add(l.group, c, w);
-      }
+    static thread_local std::vector<std::pair<V3, V3>> got;
+    for (int round = 0; round < 2; round++) {
+      got.clear();
+      int hidden = 0;
+      float inv = 1.f / (sideU * sideV);
+      for (int i = 0; i < sideU; i++)
+        for (int j = 0; j < sideV; j++) {
+          float a = (i + fract(r1 + 0.61803f * j)) / sideU * 2 - 1, b = (j + fract(r2 + 0.754877f * i)) / sideV * 2 - 1;
+          V3 q = l.c + l.u * a + l.v * b, w = q - p;
+          float dist = len(w);
+          if (dist < 1e-4f) continue;
+          w = w * (1 / dist);
+          float cs = surface ? dot(w, n) : 1.f;
+          float cl = -dot(w, ln);
+          if (l.twoSided) cl = std::fabs(cl);
+          if (cs <= 0 || cl <= 0) continue;
+          V3 vis = visible(p, w, dist - 2e-3f);
+          if (vis.x + vis.y + vis.z <= 0) { hidden++; continue; }
+          got.push_back({l.rgb * vis * (cl * area * inv / std::max(dist * dist, 1e-3f)), w});
+        }
+      if (got.empty() || !hidden) break;
+      sideU = std::max(sideU, estimate < 0.02f ? 6 : (int)(8 * quality));
+      sideV = std::max(sideV, estimate < 0.02f ? 4 : (int)(6 * quality));
+    }
+    for (const auto &q : got) add(l.group, q.first, q.second);
   }
   for (const Spot &l : spots) {
     for (int i = 0; i < 4; i++) {
@@ -233,15 +243,28 @@ static void direct(V3 p, V3 n, bool surface, uint32_t seed, float quality,
   for (const Disc &l : discs) {
     if (surface && dot(l.dir, n) < -0.6f) continue;
     V3 t, b; basis(l.dir, t, b);
-    int k = 12;
+    // A planet fills much of a window: where only part of it shows, a few looks give blotches.
+    bool wide = l.cosRad < 0.99f;
+    int k = wide ? 40 : 12;
     float omega = 2 * PI * (1 - l.cosRad);
-    for (int i = 0; i < k; i++) {
-      float u = fract((i + 0.5f) / k + hashF(s * 91 + 1)), v = fract(radical2(i) + hashF(s * 37 + 2));
-      float c = 1 - u * (1 - l.cosRad), sn = std::sqrt(std::max(0.f, 1 - c * c));
-      V3 w = t * (sn * std::cos(2 * PI * v)) + b * (sn * std::sin(2 * PI * v)) + l.dir * c;
-      if (surface && dot(w, n) <= 0) continue;
-      add(l.group, l.rgb * visible(p, w, 1e4f) * (omega / k), w);
+    std::vector<std::pair<V3, V3>> seen;
+    for (int round = 0; round < 2; round++) {
+      seen.clear();
+      int clear = 0;
+      for (int i = 0; i < k; i++) {
+        float u = fract((i + 0.5f) / k + hashF(s * 91 + 1)), v = fract(radical2(i) + hashF(s * 37 + 2));
+        float c = 1 - u * (1 - l.cosRad), sn = std::sqrt(std::max(0.f, 1 - c * c));
+        V3 w = t * (sn * std::cos(2 * PI * v)) + b * (sn * std::sin(2 * PI * v)) + l.dir * c;
+        if (surface && dot(w, n) <= 0) { clear++; continue; }
+        V3 vis = visible(p, w, 1e4f);
+        if (vis.x + vis.y + vis.z <= 0) continue;
+        clear++;
+        seen.push_back({l.rgb * vis * (omega / k), w});
+      }
+      if (!wide || seen.empty() || clear == k) break;
+      k = (int)(200 * quality);
     }
+    for (const auto &q : seen) add(l.group, q.first, q.second);
     s = s * 1664525u + 1013904223u;
   }
 }
@@ -386,8 +409,11 @@ static void gather(const std::vector<std::vector<V3>> &from, std::vector<std::ve
   });
 }
 
-/** Texels that stand out from all their neighbours are sampling accidents: pull them in. */
-static void despeckle(std::vector<std::vector<V3>> &map) {
+/**
+ * Texels `slack` times brighter or darker than all their neighbours are sampling accidents: pull
+ * them in. Only the wild ones: pulling in ordinary noise clots it into patches.
+ */
+static void despeckle(std::vector<std::vector<V3>> &map, float slack) {
   for (uint32_t g = 0; g < G; g++) {
     std::vector<V3> src = map[g];
     parallel(H, 16, [&](size_t y0, size_t y1) {
@@ -409,7 +435,7 @@ static void despeckle(std::vector<std::vector<V3>> &map) {
             }
           if (k < 4) continue;
           std::sort(around, around + k);
-          float hi = around[k - 2] * 1.05f + 1e-4f, lo = around[1] * 0.95f, y0l = lum(src[i]);
+          float hi = around[k - 2] * slack + 1e-4f, lo = around[1] / slack, y0l = lum(src[i]);
           if (y0l > hi) map[g][i] = src[i] * (hi / y0l);
           else if (y0l < lo && y0l > 1e-6f) map[g][i] = src[i] * (lo / y0l);
         }
@@ -673,7 +699,7 @@ int main(int argc, char **argv) {
   size_t used = 0;
   for (auto &t : texels) used += t.used;
   if (N) directPass(quality);
-  if (N) despeckle(light);
+  if (N) despeckle(light, 1.3f);
   double tDirect = secs();
 
   // Radiosity: `light` grows by one bounce per pass; the last pass uses many more rays.
@@ -681,7 +707,7 @@ int main(int argc, char **argv) {
   for (int b = 0; b < bounces && N; b++) {
     bool last = b == bounces - 1;
     gather(light, bounced, last ? rays : 40, last);
-    if (last) { despeckle(bounced); clean(bounced); }
+    if (last) { despeckle(bounced, 3.f); clean(bounced); }
     for (uint32_t g = 0; g < G; g++)
       for (size_t i = 0; i < N; i++) light[g][i] = lamps[g][i] + bounced[g][i];
   }

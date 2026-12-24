@@ -23,7 +23,7 @@ from PIL import Image
 
 from .bake import GROUPS, TO_GAME
 from .materials import MATERIALS
-from .mesh import Mesh
+from .mesh import Mesh, srgb
 from .paths import PUBLIC
 
 PICTURES = [MATERIALS[k]['index'] for k in ('screen', 'decal')]
@@ -228,6 +228,7 @@ def write_room(room, out, folder=None, meta=None, shared=None):
         sh, ok = fill_probes(out['sh'], out['probe_ok'], (nz, ny, nx))
         k.head['probes'] = {'n': [nx, ny, nz], 'z': zs, 'inset': 0.35, 'sh': k.array(sh.astype(np.float16))}
     k.head['exposure'] = [round(exposure(out, g), 3) for g in range(GROUPS)]
+    k.head['dusk'] = [round(float(x), 3) for x in srgb(room.dusk)]
     k.head['reflect'] = {'at': [[float(x) for x in p] for p in out['reflect']], 'file': f'{room.id}_r.avif', 'res': len(out['refl'][0][0][0]), 'levels': len(out['refl'][0][0])}
     k.head['reflect']['top'] = write_reflection(out['refl'], f'{folder}/{room.id}_r.avif')
     return k.write(f'{folder}/{room.id}.bin')

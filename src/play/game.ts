@@ -96,6 +96,8 @@ export class Game implements GameControls {
   private readonly seed: number;
   /** A new game, to go back to. */
   private readonly fresh: SaveFile;
+  /** What `auto` in the settings stands for on this computer: easier when it proves too slow. */
+  private auto: QualityName;
   private quality: Quality;
   private governor: Governor;
 
@@ -165,8 +167,8 @@ export class Game implements GameControls {
   ) {
     const { balance, ship, crew } = content;
     const software = isSoftware(renderer);
-    const wanted = params.quality ?? settings.get().quality;
-    this.quality = QUALITY[wanted === 'auto' ? (software ? 'low' : 'high') : wanted];
+    this.auto = software ? 'low' : 'high';
+    this.quality = QUALITY[this.wanted()];
     this.governor = this.newGovernor(software);
 
     this.world = new World(renderer, files, ship, balance.player, base, this.quality);
@@ -409,7 +411,10 @@ export class Game implements GameControls {
   /** Watches how smooth it runs, and draws fewer pixels where it doesn't. */
   private watch(ms: number): void {
     if (document.visibilityState === 'hidden' || this.hurry) return;
-    if (this.params.scale === null && this.governor.frame(ms)) this.fit();
+    if (this.params.scale === null) {
+      if (this.governor.frame(ms)) this.fit();
+      if (this.governor.tooSlow) this.easier(this.governor.tooSlow);
+    }
     this.nextFigures -= ms / 1000;
     if (!this.params.debug || this.nextFigures > 0) return;
     this.nextFigures = FIGURES;
@@ -920,21 +925,42 @@ export class Game implements GameControls {
     captain.invert = now.invert;
     captain.sway = now.sway ? 1 : 0;
     this.world.brightness = now.brightness;
-    if (this.params.quality) return;
-    const wanted: QualityName =
-      now.quality === 'auto' ? (isSoftware(this.world.renderer) ? 'low' : 'high') : now.quality;
-    if (QUALITY[wanted] === this.quality) return;
-    this.quality = QUALITY[wanted];
+    const wanted = QUALITY[this.wanted()];
+    if (wanted === this.quality) return;
+    this.quality = wanted;
     this.governor = this.newGovernor(isSoftware(this.world.renderer));
     this.world.change(this.quality);
     this.crowd.quality = this.quality;
     this.fit();
   };
 
+  private wanted(): QualityName {
+    const { quality } = settings.get();
+    return this.params.quality ?? (quality === 'auto' ? this.auto : quality);
+  }
+
+  /** Whether the choice of quality is left to the game. */
+  private automatic(): boolean {
+    return !this.params.quality && settings.get().quality === 'auto';
+  }
+
+  /**
+   * An easier picture, when the choice is the game's and fewer pixels weren't enough. When they
+   * made no difference, one step is worth a try (it also draws fewer people), but no more.
+   */
+  private easier(because: 'pixels' | 'other'): void {
+    if (!this.automatic()) return;
+    if (this.auto === 'low' || (this.auto === 'medium' && because === 'other')) return;
+    this.auto = this.auto === 'high' ? 'medium' : 'low';
+    this.onSettings();
+  }
+
   private newGovernor(software: boolean): Governor {
     const { scale } = this.quality;
     const most = Math.min(devicePixelRatio || 1, scale);
-    const least = software ? 0.3 : 0.55;
+    // While an easier quality can still be tried, that looks better than a very coarse picture.
+    const step = this.automatic() && this.quality !== QUALITY.low;
+    const least = software ? 0.3 : Math.min(most, step ? 0.75 : 0.55);
     return new Governor(Math.max(least, software ? most * 0.6 : most), least, most);
   }
 

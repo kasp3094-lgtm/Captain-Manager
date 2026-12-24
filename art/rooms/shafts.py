@@ -198,7 +198,7 @@ def lift():
     W, D = X1 - X0, Y1 - Y0
     # Walls: brushed steel below, warm laminate above, a rail between.
     for side, L in (('port', W), ('fwd', D), ('aft', D)):
-        m = slab(0, 0.03, 0, L, 0.05, r.h, 0).mat('steel_dark').behind()
+        m = slab(-0.05, 0.03, 0, L + 0.05, 0.05, r.h, 0).mat('steel_dark').behind()  # past the ends: shut corners
         n = 2
         for i in range(n):
             a, b = L * i / n + 0.004, L * (i + 1) / n - 0.004

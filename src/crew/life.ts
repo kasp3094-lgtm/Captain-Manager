@@ -83,6 +83,8 @@ const STAIRS = 0.42;
 const CALLED = 3;
 /** How long someone waits for the captain to move before they walk round them. */
 const PATIENCE = 1.2;
+/** How fast people step aside, metres per second. */
+const SIDEWAYS = 1.2;
 /** At most this many people plan a walk per update; the rest wait for the next. */
 const PLANS = 2;
 /** People keep this far behind whoever walks in front of them, in metres. */
@@ -683,9 +685,12 @@ export class CrewLife {
     const [tx, ty] = this.further(walker, x, y, 0.55);
     if (Math.hypot(tx - x, ty - y) > 0.03)
       walker.yaw = turn(walker.yaw, heading(x, y, tx, ty), TURN * seconds);
-    // Step round whoever is in the way, then back to their own line.
-    const side = this.around(walker, blocked ? captain : null);
-    walker.aside += (side - walker.aside) * (1 - Math.exp(-(side === 0 ? 2.2 : 4.5) * seconds));
+    // Step round whoever is in the way until they are past, then back to their own line.
+    const passing = blocked || (captain !== null && this.beside(walker, captain));
+    const side = this.around(walker, passing ? captain : null);
+    const most = SIDEWAYS * seconds;
+    const change = (side - walker.aside) * (1 - Math.exp(-(side === 0 ? 2.2 : 4.5) * seconds));
+    walker.aside += Math.max(-most, Math.min(most, change));
     const a = (walker.yaw * Math.PI) / 180;
     walker.onLine = [x, y];
     walker.x = x + Math.cos(a) * walker.aside;
@@ -721,6 +726,8 @@ export class CrewLife {
   private around(walker: Walker, captain: CaptainAt | null): number {
     const a = (walker.yaw * Math.PI) / 180;
     const [fx, fy] = [Math.sin(a), -Math.cos(a)];
+    // Someone they are already stepping round counts until they are past them.
+    const past = Math.abs(walker.aside) > 0.05 ? -0.4 : 0.5;
     let who: CaptainAt | null = captain;
     let least = 1.3;
     if (!who)
@@ -731,23 +738,23 @@ export class CrewLife {
         const gap = Math.hypot(dx, dy);
         if (gap >= least || Math.abs(other.z - walker.z) > 0.8) continue;
         const ahead = (dx * fx + dy * fy) / Math.max(gap, 1e-6);
-        // Behind them, or going the same way no slower.
-        if (ahead < 0.5) continue;
+        if (ahead < past) continue;
         who = other;
         least = gap;
       }
     if (!who) return 0;
     const [lx, ly] = walker.onLine;
     const right = (who.x - lx) * -fy + (who.y - ly) * fx;
-    const most = captain ? 0.6 : 0.42;
     const place = this.map.places.get(walker.space);
     if (!place) return 0;
     const grid = this.routes.grid(place);
-    const first = right > 0 ? right - most : right + most;
-    for (const side of [first, right > 0 ? right + most : right - most]) {
-      const step = Math.max(-0.7, Math.min(0.7, side));
-      if (grid.node(lx - fy * step, ly + fx * step, walker.z) >= 0) return step;
-    }
+    const near = right > 0 ? 1 : -1;
+    // The shorter way round if there is floor, else the other; where it's narrow, a tight squeeze.
+    for (const room of captain ? [0.62, 0.48] : [0.46, 0.34])
+      for (const side of [right - near * room, right + near * room]) {
+        const step = Math.max(-0.75, Math.min(0.75, side));
+        if (grid.node(lx - fy * step, ly + fx * step, walker.z) >= 0) return step;
+      }
     return 0;
   }
 
@@ -817,6 +824,15 @@ export class CrewLife {
     }
     const a = (walker.yaw * Math.PI) / 180;
     return (Math.sin(a) * dx - Math.cos(a) * dy) / Math.max(gap, 1e-6) > 0.45;
+  }
+
+  /** True while the captain, whom someone is stepping round, is still next to them. */
+  private beside(walker: Walker, captain: CaptainAt): boolean {
+    if (Math.abs(walker.aside) < 0.05 || Math.abs(captain.z - walker.z) > 1) return false;
+    const dx = captain.x - walker.x;
+    const dy = captain.y - walker.y;
+    const a = (walker.yaw * Math.PI) / 180;
+    return Math.hypot(dx, dy) < 0.95 && Math.sin(a) * dx - Math.cos(a) * dy > -0.35;
   }
 
   // ---- Company ----------------------------------------------------------------------------

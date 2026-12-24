@@ -3,7 +3,9 @@
  * plugins: content/*.yaml becomes plain data and content/events/*.ink compiled stories, at
  * build time.
  */
-import { relative } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -37,9 +39,23 @@ function inkStories(): Plugin {
   };
 }
 
+/** Stands for what is in public/assets/ now: the game adds it to the files' addresses. */
+function assetsVersion(): string {
+  const folder = 'public/assets';
+  const hash = createHash('md5');
+  if (existsSync(folder))
+    for (const file of readdirSync(folder, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name))
+      .sort())
+      hash.update(file).update(readFileSync(file));
+  return hash.digest('hex').slice(0, 8);
+}
+
 export default defineConfig({
   // Relative asset paths, so the same build works on GitHub Pages, itch.io and in Electron.
   base: './',
+  define: { __ASSETS_VERSION__: JSON.stringify(assetsVersion()) },
   plugins: [react(), yamlContent(), inkStories()],
   build: {
     target: 'es2022',

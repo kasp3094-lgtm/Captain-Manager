@@ -6,12 +6,15 @@ players except those files.
 
 ```
 content/ship/*.yaml ──► rooms/base.py (walls, ceiling, deck, doors, windows)
-                         + rooms/deck*.py (what's in each room) + props/*.py (the things)
-                         ──► kit/bake.py + baker/ (light) ──► kit/export.py ──► public/assets/ship/
+                         + rooms/deck*.py, passages.py, shafts.py (what's in each) + props/*.py (the things)
+                         ──► kit/bake.py + baker/ (light) ──► kit/export.py ──► public/assets/ship/rooms/
+                         ──► tools/plan.py ──► plan.json (floors, furniture, seats and posts, for the game's rules)
 graphics/*.mjs ──► signs, posters, labels, stains, display pictures ──► pictures.ktx2, screens.ktx2
 textures/build.py ──► surfaces (paint, steel, wood, wool…) ──► surfaces_*.ktx2
-people/ ──► the crew: bodies, faces, uniforms, hair        audio/ ──► sound
+people/*.py ──► the crew: bodies, faces, uniforms, hair, movement ──► public/assets/crew/
 ```
+
+The game's sounds aren't here: they are synthesised in the browser (`src/sound/`).
 
 ## The look
 
@@ -31,13 +34,15 @@ or personalised almost everything.
 - **Break the symmetry**: one drawer ajar, a chair turned, a cup left behind, books leaning.
 - **Tell small stories.** A half-finished chess game. A child's drawing over a bunk. A "DO NOT
   TOUCH — Holm" note on a machine. Someone's drying socks.
-- **No fire extinguishers** anywhere (the owner asked for that).
+- **No fire extinguishers** anywhere (the owner asked for that), nor red bottles or hose reels that
+  could pass for one.
+- **People are always dressed**, in previews too: look at a body only through its clothes.
 
 Colours by zone (the walls come from the `Style`s in `rooms/kit.py`; furniture should sit with them):
 
 | Zone | Feel | Colours |
 |---|---|---|
-| Command (deck 1) | calm, precise, a little formal | blue-greys, dark walnut, brass, amber accents |
+| Command (deck 1) | calm, precise, a little formal | navy and cream, dark walnut, saddle leather, brass |
 | Habitation (deck 2) | warm, homely | cream, sage, terracotta, natural wood, knitted and woven things |
 | Weapons & operations (deck 3) | stark, disciplined | mid greys, white, red accents, olive canvas |
 | Engineering (deck 4) | busy, oily, proud | dark greens and greys, ochre yellow, bare steel, copper |
@@ -59,15 +64,18 @@ On the machine this was built on: `. /home/user/art-env/venv/bin/activate`, tool
 This is the most important tool. Make a thing, look at it, fix it, look again.
 
 ```sh
-python art/tools/preview.py prop chair mug --out /tmp/a.png              # props in a plain room
-python art/tools/preview.py prop bunk_stack~seed=3,levels=2 --out /tmp/a.png   # with options
+python art/tools/preview.py prop chair mug --out /tmp/a.png                       # props in a plain room
+python art/tools/preview.py prop "bunk_stack~seed=3,levels=2" --out /tmp/a.png  # with options, commas between
 python art/tools/preview.py prop console --at 0.9,2.2,1.3,-20,12 --out …  # your own camera
 python art/tools/preview.py room crew-mess --at 30,6.3,1.65,60,4 --at 45,1.5,1.65,290,2 --out /tmp/b.png
 ```
 
 `--at` is x, y, height, yaw, pitch: metres (for a room, on the deck plan), yaw in degrees
 clockwise from starboard (0 looks to starboard, 90 aft, 180 to port, 270 forward), pitch
-downwards. `--q good` for smooth light, `--night 1` for the night lamps, `--ev 2` brighter.
+downwards. `--q good` for smooth light, `--night 1` for the night lamps, `--ev 2` brighter,
+`--sheet` for all views in one picture. A preview never touches the game's files: it bakes the
+room aside, at draft quality, in half a minute or so. Neighbouring rooms aren't loaded, so doorways
+and archways look out on the stars.
 Judge every picture as a stranger would: *does this look like a photo of a real thing, or like a
 toy made of blocks?* If a part looks wrong, zoom in on it with `--at`.
 
@@ -142,20 +150,86 @@ def crew_mess():
 - **Layers of clutter**: big furniture, then equipment, then the things on it, then the things on
   the walls, then the odd thing on the floor. Walls and ceilings are never empty.
 - Seeds for anything random. The same room must come out the same every time.
+- **The helpers in `rooms/dress.py`** know the walls' pilasters, doors and windows. `d = Dress(r)`,
+  then `d.against(wall, along, prop)` stands a thing against a wall, `d.hang(…)` hangs one,
+  `d.poster`, `d.label` and `d.deck` put up paper, small signs and paint on the floor, `d.at(x, y,
+  face).put(…)` places things relative to another, `d.lay` sets a table, `d.crew` puts a seat at a
+  console, `d.use` marks a place for somebody to be, `d.hazard`, `d.rail`, `d.platform`, `d.strip`,
+  `d.slats`, `d.partition` and `d.services` build what they say. `d.check()` at the end complains
+  about things that overlap, seats nobody can reach and walkways that are too narrow.
+- **The passages** are in `rooms/passages.py`: each deck's colours (`STYLES`), where the walls stay
+  plain or have no handrail (`FURNISHED`, `BARE`), and one dressing function per deck. The lit sign by
+  every door comes from the deck plan and `content/ship/symbols.yaml`.
+
+## Light, by day and by night
+
+Every room is lit twice, for the day's lamps and the night's (a lamp's `group`: 0 day, 1 night,
+2 both), and the game fades between them at 06:00 and 22:00.
+
+- **By day** the ceiling lights do the work. **At night** they are off but for a cool glimmer
+  (`Style.night`), so what people leave on shows: desk lamps, string lights, screens, the strips
+  along the passages (`Style.strip`, a colour per deck).
+- `outside(r)` lets the planet's glow in through a room's windows, and `sun=0.5` adds patches of
+  sunlight; windows to other rooms are `panes` in the deck plan.
+- The export works out how far the eye opens in each room, by day and by night (`exposure`): dim
+  rooms are lifted most of the way, not all of it.
+- `r.reflect_at` says from where the room's reflections are caught: one point per three to five
+  metres, at eye height, clear of furniture.
+- Quality: `draft` for previews, `good` for the game, `final` when a room shows noise at `good`.
+
+## Building for the game
+
+```sh
+python art/tools/build.py bridge crew-mess      # these rooms, and the props that rooms share
+python art/tools/build.py                       # the whole ship: about half an hour on four cores
+python art/tools/plan.py                        # always afterwards: what the game's rules need to know
+npm run validate                                # a bunk for every rack, a seat at every post
+```
+
+After changing walls, floors, door frames or ceilings, `python art/tools/holes.py [rooms]` looks for
+gaps one could see the stars through (the whole ship in under a minute). It should find next to nothing.
+
+Rooms whose shapes, colours and lamps haven't changed keep their light (`artifacts/art/baked/`), so
+after changing a prop that many rooms use, simply build everything. `--keep-props` skips the shared
+props when none of them changed.
+
+| When you change | run |
+|---|---|
+| a surface (`textures/`, `kit/materials.py`) | `python art/textures/build.py --pack` |
+| a sign, poster, label or display (`graphics/`) | `node art/graphics/build.mjs --pack`; if pictures moved on their sheets, build the rooms too |
+| a door leaf (`props/doors.py`) | `python art/tools/moving.py` |
+| bodies, clothes, hats, things in hands (`people/`) | `python art/people/build.py` (`--parts` for shapes, `--sheets` for colours); `skin.py` and `hair.py` paint theirs |
+| the folds of a garment | `python art/people/garments.py suit`, then `build.py` |
+| movements | `python art/people/moves.py` |
+| how far hands reach at a post (`kit/spots.py`) | `python art/kit/spots.py [rooms]`: no need to light them again |
+
+The people start from MakeHuman's base mesh (CC0; a clone of `mpfb2`, `$MPFB`) and move with Carnegie
+Mellon's recordings. Neither is needed to build the ship. See `CREDITS.md`.
 
 ## Files
 
 | Path | What it is |
 |---|---|
 | `kit/mesh.py` | Modelling parts: box, cyl, lathe, pipe, sweep, extrude, cushion… |
+| `kit/parts.py` | Ready-made details: handles, drawers, books, cloth, jackets, gauges, bottles… |
 | `kit/materials.py` | The list of surfaces |
 | `kit/graphics.py` | Putting signs, posters and displays on things |
 | `kit/scene.py` | Props, rooms, placing things, lamps |
 | `kit/bake.py`, `baker/` | Lighting: layout of light texels, the C++ baker |
-| `kit/export.py` | The compact file format |
+| `kit/spots.py` | Measures where hands go at every seat and post |
+| `kit/export.py` | The compact file format; light sheets are AVIF |
 | `props/*.py` | Things, by theme. `reference.py` sets the standard |
-| `rooms/kit.py`, `rooms/base.py` | The ship's architecture: walls, ribs, doors, ceilings, windows |
-| `rooms/deck*.py` | Every room, dressed |
-| `graphics/*.mjs` | Signs, posters, labels, papers, marks and displays, drawn as web pages |
+| `rooms/kit.py`, `rooms/base.py` | The ship's architecture: walls, ribs, doors, ceilings, windows, colours by zone |
+| `rooms/deck*.py`, `passages.py`, `shafts.py` | Every room, passage and stairwell, dressed |
+| `rooms/dress.py` | Helpers for dressing |
+| `graphics/*.mjs` | Signs, posters, labels, papers, marks and displays, drawn as web pages; `regions.json` says where each is on its sheet |
 | `textures/build.py` | The seamless surface textures |
+| `people/human.py`, `shapes.py` | The body everyone starts from, and the shapes that blend it into anyone |
+| `people/pattern.py`, `garments.py`, `gear.py`, `wear.py` | Clothes: cut, draped by simulation, boots and belts, and how they look |
+| `people/skin.py`, `hair.py`, `paint.py` | Skin, hair and beards, and the brushes |
+| `people/items.py`, `lying.py` | What people hold, and people in bed under a blanket |
+| `people/motion.py`, `moves.py` | Recorded movement, and the pieces of it the game uses |
+| `people/parts.py`, `lod.py`, `build.py` | Fixes every piece to the body, makes lighter copies for afar, writes the files |
+| `tools/build.py`, `plan.py`, `moving.py` | Build for the game |
 | `tools/preview.py` | Pictures of props and rooms while you work |
+| `tools/holes.py` | Finds gaps in walls and floors |

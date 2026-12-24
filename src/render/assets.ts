@@ -18,6 +18,7 @@ import {
 } from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import type { CrewTextures } from './crew/material';
+import { asset, fetchJson, patiently } from './files';
 import { Pack, type MeshRef } from './pack';
 import type { ShipTextures, SurfaceInfo } from './shipMaterial';
 
@@ -51,13 +52,15 @@ async function decoding<T>(
 
 export async function loadTextures(renderer: WebGLRenderer, base: string): Promise<ShipTextures> {
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const load = (loader: KTX2Loader, name: string) =>
+    patiently(() => loader.loadAsync(asset(base, name)));
   const [colour, surface, pictures, screens, list] = await decoding(renderer, (loader) =>
     Promise.all([
-      loader.loadAsync(`${base}assets/ship/surfaces_c.ktx2`),
-      loader.loadAsync(`${base}assets/ship/surfaces_s.ktx2`),
-      loader.loadAsync(`${base}assets/ship/pictures.ktx2`),
-      loader.loadAsync(`${base}assets/ship/screens.ktx2`),
-      fetch(`${base}assets/ship/materials.json`).then((r) => r.json() as Promise<SurfaceInfo[]>),
+      load(loader, 'ship/surfaces_c.ktx2'),
+      load(loader, 'ship/surfaces_s.ktx2'),
+      load(loader, 'ship/pictures.ktx2'),
+      load(loader, 'ship/screens.ktx2'),
+      patiently(() => fetchJson<SurfaceInfo[]>(asset(base, 'ship/materials.json'))),
     ]),
   );
   for (const map of [colour, surface]) {
@@ -93,7 +96,7 @@ export async function loadCrewTextures(
   const [wearN, wearM, skin, skinN, strands] = await decoding(renderer, (loader) =>
     Promise.all(
       ['wear_n', 'wear_m', 'skin', 'skin_n', 'hair'].map((name) =>
-        loader.loadAsync(`${base}assets/crew/${name}.ktx2`),
+        patiently(() => loader.loadAsync(asset(base, `crew/${name}.ktx2`))),
       ),
     ),
   );
@@ -116,7 +119,7 @@ export async function loadCrewTextures(
 export type PropLibrary = Pack<{ props: Record<string, PropInfo> }>;
 
 export function loadProps(base: string, name = 'props'): Promise<PropLibrary> {
-  return Pack.load(`${base}assets/ship/${name}.bin`);
+  return patiently(() => Pack.load(asset(base, `ship/${name}.bin`)));
 }
 
 /** A picture whose numbers matter exactly: no colour conversion, no mipmaps. */

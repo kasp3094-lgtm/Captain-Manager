@@ -20,7 +20,7 @@ from kit.graphics import decal  # noqa: E402
 from kit.mesh import Mesh, box, cyl, extrude, pipe, plane, rrect, sheet, slab, sweep, torus  # noqa: E402
 from kit.paths import CONTENT  # noqa: E402
 from kit.scene import Flat, Room  # noqa: E402
-from rooms.kit import DOOR_H, DOOR_W, WALL, Style, door_frame, door_light, hatch, panel, screw, vent  # noqa: E402
+from rooms.kit import DOOR_H, DOOR_W, WALL, Style, door_frame, door_light, frame_corners, hatch, panel, screw, vent  # noqa: E402
 
 LOWEST = 4
 
@@ -150,6 +150,8 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
             m += slab(o[0] + 0.03, 0.036, o[3] - 0.03, o[1] - 0.03, 0.045, H + 0.02, 0).mat('steel_dark').behind()
         if o[2] > 0:
             m += slab(o[0] + 0.03, 0.036, 0, o[1] - 0.03, 0.045, o[2] + 0.03, 0).mat('steel_dark').behind()
+        if o[4] in ('door', 'open'):
+            m += frame_corners(o[0], o[1], o[3], style.high)
     # Pilasters at a steady pitch, clear of the openings.
     posts = []
     if pilasters:
@@ -168,7 +170,7 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
     # Skirting, lower band, strake.
     wins = [(o[0] - 0.07, o[1] + 0.07) for o in ops if o[2] > 0]
     for a, b in spans(L, lowcut):
-        m += slab(a, 0.016, 0, b, 0.04, 0.10, 0.004).mat('steel').worn(0.5)
+        m += slab(a, 0.016, 0, b, 0.04, 0.10, 0.004).mat('paint_worn', style.frame).worn(0.5)
         # Under a window the band is lower: cut it at the window's edges.
         marks = sorted({a, b, *[min(max(e, a), b) for w in wins for e in w]})
         for p, q, hi in [(p, q, 0.80 if any(w[0] < (e + f) / 2 < w[1] for w in wins) else 0.98) for e, f in zip(marks[:-1], marks[1:]) if f - e > 0.05 for p, q in split_span(e, f, 1.05)]:
@@ -299,6 +301,7 @@ def ceiling(r: Room, style: Style, seed=0, lights=None, strength=9.0, beams=True
         rows = [0.5] if D < 4 else [0.29, 0.71] if D < 9 else [0.2, 0.5, 0.8]
         lights = [((a + b) / 2, r.y0 + D * f, True, min(1.5, b - a - 0.5)) for a, b in zip(xs[:-1], xs[1:]) for f in rows]
     lw = 0.30
+    r.dusk = style.night
     holes = []
     for x, y, along, l in lights:
         hx, hy = (l / 2, lw / 2) if along else (lw / 2, l / 2)
@@ -359,7 +362,8 @@ def floor(r: Room, style: Style, mat=None, tint=None, border='steel', holes=(), 
     m = Mesh()
     W, D = r.x1 - r.x0, r.y1 - r.y0
     b = 0.09
-    parts = subtract((r.x0 + b, r.y0 + b, r.x1 - b, r.y1 - b), holes)
+    i = b - 0.006  # a little way under the border
+    parts = subtract((r.x0 + i, r.y0 + i, r.x1 - i, r.y1 - i), holes)
     for x0, y0, x1, y1 in parts:
         if checks:
             nx, ny = max(1, round((x1 - x0) / size)), max(1, round((y1 - y0) / size))

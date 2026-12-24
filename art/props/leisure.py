@@ -92,7 +92,7 @@ def dumbbells(w=1.6, seed=1):
 
 
 @prop('punchbag', solid=[[-0.2, -0.2, 0.4, 0.2, 0.2, 1.9]], spots=[{'x': 0.0, 'y': -0.62, 'turn': 180, 'pose': 'stretch'}])
-def punchbag(tint='#6b2f2a', top=2.75):
+def punchbag(tint='#4a382c', top=2.75):
     """Hangs from the ceiling at `top`."""
     m = lathe([(0, 0), (0.14, 0), (0.165, 0.03), (0.17, 0.4), (0.165, 0.9), (0.155, 1.10), (0.13, 1.13), (0, 1.13)], 22, 45).at(0, 0, 0.72).mat('leather', tint)
     for z in (0.85, 1.15, 1.70):

@@ -118,6 +118,7 @@ uniform vec2 uLightTop, uLightSize;
 uniform vec3 cameraPosition;
 uniform vec2 uSurf[32]; // 1 / tile size, what worn edges show
 uniform float uGrime, uTime;
+uniform vec3 uDusk;
 uniform sampler2DArray uPictures;
 in vec3 vPos;
 in vec3 vNormal;
@@ -138,8 +139,9 @@ ${SURFACE}
 void main() {
   if (vGlow.x > 0.5) {
     float on = vGlow.x < 1.5 ? uLamps.x : vGlow.x < 2.5 ? uLamps.y : 1.0;
-    float rest = vGlow.x < 1.5 ? uLamps.y * 0.07 : 0.0;
-    outColor = vec4(vTint * vGlow.y * (on + rest) + vTint * 0.012, 1.0);
+    // At night the day's lamps are turned down to a glimmer, in the colour of the night's light.
+    vec3 rest = vGlow.x < 1.5 ? uDusk * uLamps.y * 0.004 : vec3(0.0);
+    outColor = vec4(vTint * vGlow.y * on + rest * vGlow.y + vTint * 0.012, 1.0);
     return;
   }
   vec3 v = normalize(cameraPosition - vPos);
@@ -220,6 +222,8 @@ void main() {
 
   // Bumps, with axes taken from how the texture lies on the screen.
   vec3 px = dFdx(vPos), py = dFdy(vPos);
+  // Edges a few millimetres wide break up into dots when a pixel is as big as they are.
+  float near = 1.0 - smoothstep(0.003, 0.010, min(length(px), length(py)));
   vec2 ux = dFdx(vUv), uy = dFdy(vUv);
   vec3 perpY = cross(py, g), perpX = cross(g, px);
   vec3 t = perpY * ux.x + perpX * uy.x, b = perpY * ux.y + perpX * uy.y;
@@ -235,7 +239,7 @@ void main() {
   vec4 spots = texture(uNoise, vPos.xz * 0.23 + vPos.y * vec2(0.19, 0.27));
   vec4 fine = texture(uNoise, vPos.xz * 1.7 + vPos.y * vec2(1.3, 1.9));
   if (vEdge > 0.0) {
-    float worn = smoothstep(0.62, 0.78, vEdge * 0.55 + spots.r * 0.45 + (fine.g - 0.5) * 0.35);
+    float worn = smoothstep(0.62, 0.78, vEdge * 0.55 + spots.r * 0.45 + (fine.g - 0.5) * 0.35) * near;
     if (info.y > 1.5) {
       albedo = mix(albedo, vec3(0.42, 0.42, 0.41), worn);
       metal = mix(metal, 0.9, worn);
@@ -245,8 +249,9 @@ void main() {
     }
   }
   float shutIn = 1.0 - open;
-  // Dirt gathers in corners and under things; an open wall is wiped down.
-  float dirt = smoothstep(0.52, 1.30, shutIn * 1.55 + shutIn * (spots.g - 0.5) * 0.9 + (fine.r - 0.5) * 0.22 * shutIn) * uGrime;
+  // Dirt gathers in corners and under things, where feet and buckets reach; higher up it is wiped off.
+  float dirt = smoothstep(0.45, 1.25, shutIn * 1.55 + shutIn * (spots.g - 0.5) * 0.9 + (fine.r - 0.5) * 0.22 * shutIn) * uGrime;
+  dirt *= mix(1.0, 0.3, smoothstep(0.35, 1.5, vPos.y - uBoxMin.y));
   albedo *= mix(vec3(1.0), vec3(0.56, 0.51, 0.45), dirt);
   rough = mix(rough, 0.85, dirt * 0.6);
   metal *= 1.0 - dirt * 0.4;
@@ -406,6 +411,7 @@ function material(
       uReflInfo: { value: new Vector4(64, 5, 1, 1) },
       uReflTop: { value: 1 },
       uReflCount: { value: 1 },
+      uDusk: { value: new Vector3(1, 0.4, 0.15) },
       uReflAt: { value: Array.from({ length: 12 }, () => new Vector3()) },
       uBoxMin: { value: new Vector3() },
       uBoxMax: { value: new Vector3() },

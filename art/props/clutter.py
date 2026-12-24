@@ -420,7 +420,7 @@ def rope(R=0.2, seed=1, tint='#b79a6a'):
 
 
 @prop('hose_reel', solid=None)
-def hose_reel(tint='#a8332a', hose='#2a2c2d'):
+def hose_reel(tint='#3f6f8f', hose='#2a2c2d'):
     """A hose wound on a wall bracket. Put it at z = 1.0."""
     m = slab(-0.08, -0.03, -0.12, 0.08, 0, 0.12, 0.006).mat('paint_worn', tint)
     m += cyl(0.055, 0.17, 14).rx(90).at(0, -0.02, 0).mat('paint_worn', tint)

@@ -199,17 +199,22 @@ function Controls() {
   );
 }
 
-export function FatalError({ message }: { message: string }) {
+/** Instead of the game, when it can't start: no 3D graphics, or a file that didn't arrive. */
+export function FatalError({ message, graphics }: { message: string; graphics: boolean }) {
   return (
     <div className="loading" role="alert">
       <div className="name">
         <p className="eyebrow">Captain Manager</p>
         <h1>The ship won’t start</h1>
         <p className="tagline">
-          This needs a browser with WebGL 2: a current Chrome, Edge, Firefox or Safari, with
-          graphics acceleration switched on.
+          {graphics
+            ? 'Something didn’t arrive. Check your connection, then try again.'
+            : 'This needs a browser with WebGL 2: a current Chrome, Edge, Firefox or Safari, with graphics acceleration switched on.'}
         </p>
       </div>
+      <button type="button" className="button primary" onClick={() => window.location.reload()}>
+        Try again
+      </button>
       <p className="muted">{message}</p>
     </div>
   );

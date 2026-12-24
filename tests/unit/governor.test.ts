@@ -37,6 +37,28 @@ describe('the governor', () => {
     expect(governor.scale).toBe(1);
   });
 
+  it('says when even the fewest pixels are too many', () => {
+    const governor = new Governor(1, 0.75, 1);
+    play(governor, 24, 20);
+    expect(governor.tooSlow).toBeNull();
+    const slower = new Governor(1, 0.75, 1);
+    play(slower, 90, 20);
+    expect([slower.scale, slower.tooSlow]).toEqual([0.75, 'pixels']);
+  });
+
+  it('acts within seconds even when there are only two or three pictures a second', () => {
+    const governor = new Governor(1, 0.55, 1);
+    play(governor, 400, 12);
+    expect(governor.scale).toBe(0.55);
+  });
+
+  it('keeps the picture sharp when pixels are not what makes it slow', () => {
+    // A browser that saves power draws thirty pictures a second, however small they are.
+    const governor = new Governor(1, 0.55, 1);
+    for (let i = 0; i < 30 * 60; i++) governor.frame(1000 / 30);
+    expect([governor.scale, governor.tooSlow]).toEqual([1, 'other']);
+  });
+
   it('takes no notice of a single long pause', () => {
     const governor = new Governor(1, 0.55, 1);
     for (let i = 0; i < 300; i++) governor.frame(i % 40 === 0 ? 900 : 1000 / 60);

@@ -7,6 +7,11 @@
   justify-content: center;
   padding-left: 7vw;
   background: radial-gradient(90rem 60rem at 80% 20%, #1c262c, #0a0d0f 75%);
+
+  & > .button {
+    align-self: flex-start;
+    margin: 1.8rem 0 0.8rem;
+  }
 }
 .loading-bar {
   width: 22rem;

@@ -29,6 +29,10 @@ const SPINE = 2;
 
 /** Parts that move when the face does; they come first in the buffers. */
 const FACE_PARTS = new Set(['head', 'face', 'lashes']);
+/** What is worn on top of the hair: only its lower part shows, and none of it sticks through. */
+export const HATS: ReadonlySet<string> = new Set(['cap', 'beret', 'galley-cap']);
+/** About the middle of the average skull, metres. */
+const SKULL = [0, 1.575, 0.04] as const;
 
 export const LEVELS = 3;
 /** Height of the belt on the average body, metres. */
@@ -150,15 +154,31 @@ export function make(parts: CrewParts, recipe: Recipe): Made {
     if (FACE_PARTS.has(piece.part)) faceEnd = at;
   });
 
-  write(p, n, place, normal, 0, count);
   const own = jointsFor(parts, recipe.shapes);
+  const corners = (i: number): Corners => ({ from: starts[i]!, count: data[i]!.count });
+  const hat = pieces.findIndex((piece) => HATS.has(piece.part));
+  if (hat >= 0) {
+    const bone = data[hat]!.joints[0]!;
+    const usual = parts.head.joints[bone]!;
+    tuck(
+      p,
+      corners(hat),
+      pieces.flatMap((piece, i) => (piece.part.startsWith('hair-') ? [corners(i)] : [])),
+      [0, 1, 2].map((k) => (SKULL[k]! + own[bone * 3 + k]! - usual[k]!) * UNIT) as [
+        number,
+        number,
+        number,
+      ],
+    );
+  }
+  write(p, n, place, normal, 0, count);
   const buckle = pieces.findIndex((piece) => piece.part === 'belt');
   let belt = BELT + own[SPINE * 3 + 1]! - parts.head.joints[SPINE]![1];
   if (buckle >= 0) {
-    const [start, corners] = [starts[buckle]!, data[buckle]!.count];
+    const { from, count: n } = corners(buckle);
     let sum = 0;
-    for (let k = 0; k < corners; k++) sum += p[(start + k) * 3 + 1]!;
-    belt = sum / corners / UNIT;
+    for (let k = 0; k < n; k++) sum += p[(from + k) * 3 + 1]!;
+    belt = sum / n / UNIT;
   }
   const isHair = ({ material: [first] }: PartData) =>
     first === MATERIAL.cards || first === MATERIAL.fur;
@@ -179,6 +199,65 @@ export function make(parts: CrewParts, recipe: Recipe): Made {
     faceP: p.slice(0, faceEnd * 3),
     faceN: n.slice(0, faceEnd * 3),
   };
+}
+
+/** A run of corners in the lists: the first, and how many. */
+interface Corners {
+  readonly from: number;
+  readonly count: number;
+}
+
+/** Corners of a hat at most about 14 degrees away say how far hair may stand out (a cosine). */
+const CLOSE = 0.97;
+
+/**
+ * Tucks hair under a hat: where the hat covers it, no strand stands out further than the hat; just
+ * below the rim it is let go again. `p` holds the corners of everything, `skull` is its middle.
+ */
+export function tuck(
+  p: Float32Array,
+  hat: Corners,
+  hair: readonly Corners[],
+  skull: readonly [number, number, number],
+): void {
+  // Every corner of the hat as seen from the middle of the skull: which way, and how far.
+  const way = new Float32Array(hat.count * 3);
+  const far = new Float32Array(hat.count);
+  for (let k = 0; k < hat.count; k++) {
+    const [x, y, z] = skull.map((v, i) => p[(hat.from + k) * 3 + i]! - v) as [
+      number,
+      number,
+      number,
+    ];
+    const r = Math.hypot(x, y, z) || 1;
+    way.set([x / r, y / r, z / r], k * 3);
+    far[k] = r;
+  }
+  for (const { from, count } of hair) {
+    for (let i = from * 3; i < (from + count) * 3; i += 3) {
+      const x = p[i]! - skull[0];
+      const y = p[i + 1]! - skull[1];
+      const z = p[i + 2]! - skull[2];
+      const r = Math.hypot(x, y, z) || 1;
+      const flat = Math.hypot(x, z) || 1;
+      let least = Infinity;
+      let rim = 1;
+      for (let k = 0; k < hat.count; k++) {
+        const o = k * 3;
+        const level = x * way[o]! + z * way[o + 2]!;
+        if (level > CLOSE * flat * Math.hypot(way[o]!, way[o + 2]!)) {
+          rim = Math.min(rim, way[o + 1]!);
+        }
+        if (level + y * way[o + 1]! > CLOSE * r) least = Math.min(least, far[k]!);
+      }
+      const under = Math.min(1, Math.max(0, (y / r - rim) / 0.1));
+      const most = least - 0.0015 * UNIT + (1 - under) * 0.03 * UNIT;
+      if (r <= most) continue;
+      p[i] = skull[0] + (x * most) / r;
+      p[i + 1] = skull[1] + (y * most) / r;
+      p[i + 2] = skull[2] + (z * most) / r;
+    }
+  }
 }
 
 /** Makes meshes of it. */

@@ -83,13 +83,6 @@ export function blockAt(plan: readonly Block[], minute: number): Block {
   return plan.find((block) => t >= block.from && t < block.to) ?? plan[plan.length - 1]!;
 }
 
-/** The block after the one at `minute` (wrapping past midnight to the plan's first). */
-export function nextBlock(plan: readonly Block[], minute: number): Block {
-  const t = ((minute % DAY) + DAY) % DAY;
-  const index = plan.findIndex((block) => t >= block.from && t < block.to);
-  return plan[(index + 1) % plan.length]!;
-}
-
 /** Duty, sleep and time off across the day, before meals and leisure are filled in. */
 function phases(member: CrewMember, routine: Routine): Segment[] {
   if (member.watch !== 'day') {

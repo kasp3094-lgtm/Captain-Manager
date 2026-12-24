@@ -233,8 +233,10 @@ def _neck_radius(h, a):
     return (w * r).sum() / max(1e-9, w.sum())
 
 
-def _collar(name, source, shape, mat=CLOTH, slot='main', n=96, closed=True, soft=0):
-    """`shape(angle)` → rows (up along the neck, out from its skin) from the edge of the garment on."""
+def _collar(name, source, shape, mat=CLOTH, slot='main', n=96, closed=True, soft=0, neck=(), lining=None):
+    """`shape(angle)` → rows (up along the neck, out from its skin) from the edge of the garment on.
+    `neck` says how much each of them moves with the neck rather than with the garment. A row of the
+    lining moves exactly like the row it lies behind (`lining`), so that it never comes through."""
     on0, p0, ang = _neckline(source, n)
     side = np.array([1.0, 0, 0])
     front = np.cross(side, NECK_DIR)
@@ -256,9 +258,17 @@ def _collar(name, source, shape, mat=CLOTH, slot='main', n=96, closed=True, soft
     part = fix(name, v, t, np.broadcast_to(PLAIN, (len(v), 2)) + uv * [0.05, 0.05], mat, slot, to='body', soft=soft)
     # The lower edge moves with the garment, the upper one with the neck.
     rows, cc = p.shape[0], len(v) // p.shape[0]
-    share = np.repeat(np.clip((np.arange(rows)[::-1] - 1) / 2, 0, 1), cc)
+    share = np.clip((np.arange(rows) - 1) / 2, 0, 1)  # the first two are the edge it is sewn to
+    share[2 : 2 + len(neck)] = neck
+    behind = np.arange(rows)
+    for row, front in (lining or {}).items():
+        behind[2 + row] = 2 + front
+    share = np.repeat(share[::-1], cc)
     col = np.tile(np.arange(cc) % n, rows)
     where = part.at()
+    lead = ((rows - 1 - behind[::-1])[:, None] * cc + np.arange(cc)).ravel()
+    part.on = part.on[lead]
+    share = share[lead]
     part.on = sp.csr_matrix(sp.diags(share) @ part.on + sp.diags(1 - share) @ on0[col])
     part.off = where - part.on @ average_body()
     return part
@@ -285,13 +295,14 @@ def shirt_collar(source='suit') -> Part:
         g = _gap(a, 0.30)
         h = 0.026 * (0.25 + 0.75 * g) + 0.008 * smoothstep(1.2, 3.0, abs(a))
         fall = 0.030 + 0.030 * np.exp(-(((abs(a) - 0.42) / 0.30) ** 2)) * g
-        out = 0.011 + 0.017 * np.exp(-(((abs(a) - 0.40) / 0.5) ** 2))
+        out = (0.011 + 0.017 * np.exp(-(((abs(a) - 0.40) / 0.5) ** 2))) * g  # only the leaves stand out
         return [
             (h * 0.7, 0.0065), (h, 0.0085), (h + 0.0015, 0.0105), (h - 0.003, 0.0130),
             (h - fall * 0.55 * g - 0.002, 0.0135 + out * 0.55), (h - fall * g - 0.003, 0.0125 + out), (h - fall * g - 0.002, 0.0095 + out), (h - fall * 0.5 * g - 0.006, 0.0105 + out * 0.4),
         ]
 
-    return _collar('shirt-collar', source, shape)
+    # The fold goes with the neck; the leaves' tips lie on the shirt.
+    return _collar('shirt-collar', source, shape, neck=(0.5, 1, 1, 1, 0.6, 0.2, 0.2, 0.6), lining={6: 5, 7: 4})
 
 
 @lru_cache

@@ -17,7 +17,7 @@ You play in first person, inside a fully walkable ship rendered in simple, reada
 2. **A ship you can live in.** Every rack, hatch, coffee machine and gun has a reason to be there. Shifts change, junior crew share racks, and the watch bill on the noticeboard is the real one from the simulation.
 3. **Choices with weight and memory.** Few, meaningful decisions that trade off the five command meters. The game remembers them in dialogue, in how people behave, in how the ship looks, and in which options exist later.
 4. **Battles are rare and decisive.** Combat is the exam; ship life is the preparation. Readiness, morale and officer relations decide how well your orders are carried out.
-5. **Simple, readable 3D.** Low-poly, flat-shaded, strong lighting and colour-coding. Style over fidelity.
+5. **A ship you believe in.** Grounded, warm and lived in: real construction, soft light, worn edges, and somebody's things in every corner. Always bright and clear enough to read at a glance.
 
 ### Non-goals (protecting the scope)
 
@@ -49,7 +49,7 @@ Writing rules:
 
 ### 4.1 The day loop
 
-1. **Wake** in the captain's quarters. The datapad's daily report shows what changed overnight, new requests, incidents and orders.
+1. **Wake** in the captain's quarters. The daily report on your tablet shows what changed overnight, new requests, incidents and orders.
 2. **Roam the ship.** Walking and small talk are free. People with something to say are marked; some events start when you enter a room.
 3. **Spend command time.** Major actions use one slot: inspect a department, run a drill, hold a meeting, hold captain's mast (a disciplinary hearing), have a private talk with an officer, board a ship, visit a station. Using a slot moves the clock forward.
 4. **Incidents interrupt.** "Captain to the bridge." Scripted and systemic events can cut in at any time; they don't use command time unless stated.
@@ -64,7 +64,7 @@ Receive orders → plan the route on the sector map → patrol days with encount
 
 ## 5. The five command meters
 
-These come straight from the core idea and drive every system. They change only through **effects** (§7), and the datapad always shows why a meter moved.
+These come straight from the core idea and drive every system. They change only through **effects** (§7), and your tablet always shows why a meter moved.
 
 | Meter | Display | Raised by | Lowered by | What it affects |
 |---|---|---|---|---|
@@ -95,7 +95,7 @@ Tiers:
 
 - Exact numbers for budget, readiness and supplies.
 - Tiers and trend arrows for relations. After a choice, a short notice says who noticed ("Master Chief Delgado will remember that."), never the number.
-- The datapad keeps a log of every change and its cause.
+- The tablet keeps a log of every change and its cause.
 
 ## 6. Choices and gating
 
@@ -198,11 +198,12 @@ In the spirit of naval command games like *Fleet Command*, the captain commands 
 
 ## 11. Art direction
 
-- **Style.** Low-poly, flat or simple shading, few textures, clear silhouettes. Lighting and colour do the work. Reference: *Fleet Command II*; screenshots in [`references/`](references/) will pin down the exact look.
-- **Colour-coded zones.** Command: blue-grey. Habitation: warm beige and green. Weapons: grey with red accents. Engineering: yellow and orange hazard markings. Medical: white and teal.
-- **Realism through detail, not polygons.** Pipes and cable trays overhead, compartment numbers on every hatch, damage-control lockers, handrails, hatches with raised sills, notices on the bulkheads, personal items in racks.
-- **Characters.** Stylised low-poly people; uniform colour by department; key characters recognisable by silhouette (hair, build, accessories). Emotion is carried by **2D portraits** in dialogue (3–4 expressions each).
-- **UI.** A military datapad: dark background, amber and green, monospace accents. The tactical plot uses real naval symbol conventions (friendly: blue circle; hostile: red diamond; unknown: yellow square).
+- **Style.** Lived-in, grounded science fiction, a little painterly: rich materials, soft baked light, clean but used. (The first version of this document asked for a low-poly, flat-shaded look; you asked for much better graphics in December 2026.) The guide is [`art/README.md`](../art/README.md).
+- **Colour-coded zones.** Command: navy, walnut and brass. Habitation: warm cream, sage and orange. Weapons: gunmetal with rust red. Engineering: warm grey with orange and yellow. Medical: white and teal. Each deck's main passage has its own wall colour (blue, green, brick red, grey), so you always know where you are.
+- **Day and night.** Lamps are dimmed from 2200 to 0600. By night the light comes from what people leave on: desk lamps, screens, string lights, the strips along the passages.
+- **Realism through detail.** Pipes and cable trays overhead, compartment numbers at every door, handrails, lit signs with a symbol for every room, notices on the walls, personal things in racks. No fire extinguishers (your wish).
+- **Characters.** People with their own build, face, hair and age, in uniforms coloured by department; key characters recognisable by silhouette (hair, build, accessories). They move with recorded human movement, look at whom they talk to, and carry the emotion of a scene themselves, filmed close; no painted portraits.
+- **UI.** Clear first: dark glass, cream text, one amber accent, large type, plain words. Little on the screen while walking; everything else is on the captain's tablet. The tactical plot uses real naval symbol conventions (friendly: blue circle; hostile: red diamond; unknown: yellow square).
 
 ## 12. Audio direction
 
@@ -213,7 +214,7 @@ In the spirit of naval command games like *Fleet Command*, the captain commands 
 ## 13. UX and accessibility (minimum bar)
 
 - Pause anywhere; autosave every morning plus manual save slots.
-- Fast travel from the datapad deck map to rooms you've visited; walking stays the default.
+- Fast travel from the tablet's deck map to rooms you've visited; walking stays the default.
 - Mouse and keyboard first, controller later; rebindable keys; FOV and sensitivity sliders; head-bob toggle; text size; colour-blind-safe tactical symbols.
 
 ## 14. Open questions

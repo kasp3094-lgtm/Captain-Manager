@@ -2,6 +2,7 @@
  * The worker that fetches rooms and puts them together (merge.ts) while the game runs on.
  */
 import { loadProps, type PropLibrary } from './assets';
+import { asset } from './files';
 import { arraysOf, mergeRoom, type RoomData, type RoomHead } from './merge';
 import { Pack } from './pack';
 
@@ -26,7 +27,7 @@ let library: Promise<PropLibrary> | null = null;
 
 scope.onmessage = ({ data: { id, base, room } }) => {
   library ??= loadProps(base);
-  Promise.all([Pack.load<RoomHead>(`${base}assets/ship/rooms/${room}.bin`), library])
+  Promise.all([Pack.load<RoomHead>(asset(base, `ship/rooms/${room}.bin`)), library])
     .then(([pack, props]) => {
       const data = mergeRoom(pack, props);
       scope.postMessage({ id, data }, arraysOf(data));

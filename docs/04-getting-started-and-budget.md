@@ -16,7 +16,7 @@
 
 ### Decisions (from you, this week)
 
-1. **Engine and platform.** Recommended: browser-first with TypeScript + Babylon.js, packaged for Steam later. Alternative: Godot 4. Reasons are in the [tech plan](03-tech-and-build-plan.md#1-recommended-stack).
+1. **Engine and platform.** Decided: browser-first with TypeScript and Three.js, packaged for Steam later. Reasons are in the [tech plan](03-tech-and-build-plan.md#1-recommended-stack).
 2. **Where Act 1 ships.** Free on itch.io, paid on Steam, or both. This sets the polish bar, and with it most of the budget.
 3. **Budget ceiling and your time.** How much per month, and how many hours a week you can give (the plan assumes 10–15).
 4. **AI-generated art or audio: yes or no?** Faster and cheaper, but Steam requires you to disclose it and some players avoid it. A safe middle ground is to use it only for concepts and placeholders.

@@ -341,14 +341,14 @@ def status_board(w=2.6, h=1.35, seed=2):
         cuts = xa + (xb - xa) * cuts / cuts[-1]
         for c0, c1 in zip(cuts[:-1], cuts[1:]):
             r = g.random()
-            col, s = ('#e08a2c', 1.5) if r < 0.06 else ('#1d3b36', 0.7) if r < 0.14 else ('#2fae7c', g.uniform(0.55, 1.0))
+            col, s = ('#e08a2c', 0.55) if r < 0.06 else ('#1d3b36', 0.35) if r < 0.14 else ('#2c9a6e', g.uniform(0.16, 0.30))
             m += lit(c0 + 0.006, top - dh + 0.008, c1 - 0.006, top - 0.008, col, s)
             mid, wide = (c0 + c1) / 2, min(0.045, (c1 - c0) * 0.3)
-            m += slab(mid - wide, -0.1072, top - dh * 0.40, mid + wide, -0.1061, top - dh * 0.28, 0).glow('#e9fff4', 1.5, 'always')
-            m += slab(mid - wide * 0.6, -0.1072, top - dh * 0.62, mid + wide * 0.6, -0.1061, top - dh * 0.54, 0).glow('#e9fff4', 0.8, 'always')
+            m += slab(mid - wide, -0.1072, top - dh * 0.40, mid + wide, -0.1061, top - dh * 0.28, 0).glow('#e9fff4', 0.85, 'always')
+            m += slab(mid - wide * 0.6, -0.1072, top - dh * 0.62, mid + wide * 0.6, -0.1061, top - dh * 0.54, 0).glow('#e9fff4', 0.5, 'always')
     # The bow.
     nose = [(x0, z1 - dh * 2.4), (x0 + (x1 - x0) * 0.12 - 0.006, z0 + 0.008), (x0 + (x1 - x0) * 0.12 - 0.006, z1 - dh - 0.008)]
-    m += extrude(soft(nose, 0.03), 0.0015, 0).rx(90).at(0, -0.1047, 0).glow('#2fae7c', 0.7, 'always')
+    m += extrude(soft(nose, 0.03), 0.0015, 0).rx(90).at(0, -0.1047, 0).glow('#2c9a6e', 0.22, 'always')
     # Phones and valves tags hung along the bottom.
     for i in range(6):
         x = -w / 2 + 0.35 + i * 0.09

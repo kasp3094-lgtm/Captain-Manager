@@ -158,16 +158,3 @@ export function mix(
   for (let k = 0; k < 4; k++) out[o + k] = a[i + k]! * r + b[j + k]! * s;
   normalise(out, o);
 }
-
-/** A turn round x, then y, then z (radians). */
-export function fromAngles(x: number, y: number, z: number): [number, number, number, number] {
-  const [cx, sx] = [Math.cos(x / 2), Math.sin(x / 2)];
-  const [cy, sy] = [Math.cos(y / 2), Math.sin(y / 2)];
-  const [cz, sz] = [Math.cos(z / 2), Math.sin(z / 2)];
-  return [
-    sx * cy * cz - cx * sy * sz,
-    cx * sy * cz + sx * cy * sz,
-    cx * cy * sz - sx * sy * cz,
-    cx * cy * cz + sx * sy * sz,
-  ];
-}

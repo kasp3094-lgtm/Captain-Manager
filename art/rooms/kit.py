@@ -27,7 +27,10 @@ class Style:
     accent: str = '#cf6f2a'
     backing: str = '#2a2c2d'
     light: str = '#fff0de'
-    night: str = '#ff9a4d'
+    # At night the ceiling gives only a little cool light, like the moon's; what is warm is the
+    # lamps people leave on, and in the passages a strip along the walls.
+    night: str = '#a9b9e2'
+    strip: str = '#ffab66'
     floor: str = 'rubber'
     floor_tint: str | None = '#b4b7b2'
     side: str = 'plate'
@@ -35,10 +38,10 @@ class Style:
 
 
 HAB = Style()
-COMMAND = Style(low='#51616e', high='#aeb9c0', rib='#8794a0', ceiling='#b4bcc0', frame='#39424a', accent='#d9a13b', light='#eaf1ff', night='#6f8cff')
-WEAPONS = Style(low='#5c6063', high='#a9aba8', rib='#888b8b', ceiling='#a9acaa', frame='#3d4043', accent='#c0392b', light='#f4f2ea', night='#ff5a45')
-ENGINE = Style(low='#5a5f58', high='#a8a488', rib='#c08a2c', ceiling='#8f9187', frame='#3a3d3b', accent='#e2a21f', light='#ffe2b8', night='#ffb04d', floor='plate', side='plate')
-MEDICAL = Style(low='#7fa9a6', high='#e6ebe8', rib='#c3cfcc', ceiling='#dfe4e1', frame='#5c7577', accent='#2f9c95', light='#f3f8ff', night='#7fd6ff', floor='vinyl', floor_tint='#c4cbc6')
+COMMAND = Style(low='#51616e', high='#aeb9c0', rib='#8794a0', ceiling='#b4bcc0', frame='#39424a', accent='#d9a13b', light='#eaf1ff', night='#8fa8ff')
+WEAPONS = Style(low='#5c6063', high='#a9aba8', rib='#888b8b', ceiling='#a9acaa', frame='#3d4043', accent='#c0392b', light='#f4f2ea', night='#ff9478')
+ENGINE = Style(low='#5a5f58', high='#a8a488', rib='#c08a2c', ceiling='#8f9187', frame='#3a3d3b', accent='#e2a21f', light='#ffe2b8', night='#ffc07a', floor='plate', side='plate')
+MEDICAL = Style(low='#7fa9a6', high='#e6ebe8', rib='#c3cfcc', ceiling='#dfe4e1', frame='#5c7577', accent='#2f9c95', light='#f3f8ff', night='#cfe8ff', floor='vinyl', floor_tint='#c4cbc6')
 
 
 def screw(x, z, r=0.0055) -> Mesh:
@@ -253,6 +256,13 @@ def door_frame(style: Style, w=DOOR_W, h=DOOR_H, deep=WALL, outer=0.17) -> Mesh:
     return m
 
 
+def frame_corners(a, b, top, colour) -> Mesh:
+    """The bits of wall beside the cut top corners of a door's frame that reaches from a to b."""
+    e = 0.14
+    m = extrude([(a, top - e), (a + e, top), (a, top)], 0.03, 0) + extrude([(b, top - e), (b, top), (b - e, top)], 0.03, 0)
+    return m.rx(90).at(0, 0.045, 0).mat('paint', colour)
+
+
 def door_light(style: Style, w=DOOR_W, h=DOOR_H) -> Mesh:
     """The status light over a door."""
     return slab(-0.16, -0.066, h + 0.045, 0.16, -0.05, h + 0.085, 0.004).mat('steel_dark') + slab(-0.145, -0.069, h + 0.054, 0.145, -0.06, h + 0.076, 0).glow('#7ff0a4', 2.2, 'always')
@@ -308,6 +318,10 @@ def passage(room: Room, style: Style, doors, y0, y1, seed=1, ribs=None, lights=T
             c = tox(x)
             o = w / 2 + 0.17
             for s, e in ((p, c - o + 0.02), (c + o - 0.02, q)):
+                if 0.02 < e - s <= 0.12:  # too narrow for panels
+                    slope = math.degrees(math.atan2(P_IN, P_TOP - P_WALL))
+                    strip = slab(s, 0, -0.01, e, 0.03, math.hypot(P_IN, P_TOP - P_WALL) + 0.03, 0).rx(slope).at(0, 0.014, P_WALL)
+                    run += (slab(s, 0.014, 0, e, 0.045, P_WALL + 0.004, 0) + strip).mat('paint', style.high)
                 if e - s > 0.12:
                     run += passage_bay(s, e, style, int(g.integers(1 << 30)))
                     if e - s > 0.7:
@@ -326,13 +340,13 @@ def passage(room: Room, style: Style, doors, y0, y1, seed=1, ribs=None, lights=T
             p, q = p + 0.07, q - 0.07
             run += slab(p, -0.034, P_WALL - 0.030, q, 0.012, P_WALL - 0.004, 0.004).mat('paint', style.rib)
             g1 = plane(q - p - 0.03, 0.016).at((p + q) / 2, -0.016, P_WALL - 0.002).glow(style.light, 5.0, 'day')
-            g2 = plane(q - p - 0.03, 0.006).at((p + q) / 2, -0.003, P_WALL - 0.002).glow(style.night, 1.6, 'night')
+            g2 = plane(q - p - 0.03, 0.006).at((p + q) / 2, -0.003, P_WALL - 0.002).glow(style.strip, 1.6, 'night')
             run += g1 + g2
             if lights:
                 s = 1 if side == 'stbd' else -1
                 c = (a + b) / 2
                 room.lamp((c, y + s * 0.024, P_WALL + 0.003), ((q - p) / 2, 0, 0), (0, -0.012, 0), style.light, 15)
-                room.lamp((c, y + s * 0.024, P_WALL + 0.003), ((q - p) / 2, 0, 0), (0, -0.012, 0), style.night, 2.4, group=1)
+                room.lamp((c, y + s * 0.024, P_WALL + 0.003), ((q - p) / 2, 0, 0), (0, -0.012, 0), style.strip, 2.4, group=1)
         # Long walls are lit in pieces, so each piece's light sheet stays small.
         cut_wall(room, run, X0, X1, y, face, flip)
     passage_ceiling(room, style, edges, yc, seed, lights)
@@ -375,7 +389,7 @@ def passage_over_door(a, b, style: Style) -> Mesh:
     m += panel(b - a - 0.007, s - 0.007, style.high, 'paint', screws=False).rx(ang).at(a + 0.0035, 0.014, P_WALL)
     m += slab(a, 0.034, 0, b, 0.045, s + 0.03, 0).mat('steel_dark').behind().rx(ang).at(0, 0, P_WALL - 0.01)
     m += slab(a, 0.014, DOOR_H + 0.12, b, 0.045, P_WALL + 0.004, 0).mat('paint', style.high)
-    return m
+    return m + frame_corners(a, b, DOOR_H + 0.14, style.high)
 
 
 def passage_ceiling(room: Room, style: Style, edges, yc, seed, lights=True) -> None:
@@ -412,6 +426,7 @@ def passage_ceiling(room: Room, style: Style, edges, yc, seed, lights=True) -> N
     services += tray(X0, X1, -yc - half + 0.22, z - 0.135, seed, 0.22)
     room.add(services)
     room.ceiling_z = z
+    room.dusk = style.night
     from kit.scene import Flat
 
     n = max(1, math.ceil((X1 - X0) / 16))
@@ -424,7 +439,7 @@ def passage_ceiling(room: Room, style: Style, edges, yc, seed, lights=True) -> N
         room.flats.append(Flat(k, np.array([0, 0, z]), np.array([1.0, 0, 0]), np.array([0, -1.0, 0]), np.array([0, 0, -1.0]), 24))
     for c, l, w in lamps:
         room.lamp((c, yc, P_TOP - 0.004), (l / 2 - 0.03, 0, 0), (0, w / 2 - 0.04, 0), style.light, 8.5)
-        room.lamp((c, yc, P_TOP - 0.004), (l / 2 - 0.03, 0, 0), (0, w / 2 - 0.04, 0), style.night, 0.7, group=1)
+        room.lamp((c, yc, P_TOP - 0.004), (l / 2 - 0.03, 0, 0), (0, w / 2 - 0.04, 0), style.night, 0.6, group=1)
 
 
 def light_trough(x, y, z, l, w, style: Style) -> Mesh:
@@ -463,7 +478,7 @@ def passage_floor(room: Room, style: Style, y0, y1, edges) -> None:
             m += plane(b - a, 0.07, 2, 1).at((a + b) / 2, -yc + s * (P_HALF + 0.025), z - 0.003).mat('steel_dark')
     for s in (-1, 1):
         y = -yc + s * (mw + 0.0175)
-        m += slab(X0, y - 0.0165, z - 0.02, X1, y + 0.0165, z + 0.003, 0.003).mat('steel')
+        m += slab(X0, y - 0.019, z - 0.02, X1, y + 0.019, z + 0.003, 0.003).mat('steel')
     from kit.scene import Flat
 
     k = max(1, math.ceil((X1 - X0) / 16))

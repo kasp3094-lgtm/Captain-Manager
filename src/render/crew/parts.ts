@@ -4,6 +4,7 @@
  * parts are unpacked when first worn.
  */
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import { asset, patiently } from '../files';
 import { Pack } from '../pack';
 
 /** What a corner is made of; the same list as in art/people/parts.py. */
@@ -97,7 +98,7 @@ export class CrewParts {
   private constructor(private readonly pack: Pack<CrewHead>) {}
 
   static async load(base: string): Promise<CrewParts> {
-    return new CrewParts(await Pack.load<CrewHead>(`${base}assets/crew/crew.bin`));
+    return new CrewParts(await patiently(() => Pack.load<CrewHead>(asset(base, 'crew/crew.bin'))));
   }
 
   get head(): CrewHead {

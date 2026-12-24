@@ -22,10 +22,10 @@ from rooms.registry import room
 # Each deck has its own colour along the lower wall, so you know where you are: blue, green, red, grey
 # with orange ribs.
 STYLES = {
-    1: replace(COMMAND, floor='vinyl', floor_tint='#a9b0b3', low='#3f607f', high='#c6cac8', ceiling='#c4c8c6', light='#f8f3e8'),
+    1: replace(COMMAND, floor='vinyl', floor_tint='#a9b0b3', low='#3f607f', high='#c6cac8', ceiling='#c4c8c6', light='#f8f3e8', strip='#8fb8ff'),
     2: replace(HAB, light='#fff0da', floor='vinyl', floor_tint='#c3bdae', low='#6f8f7c'),
-    3: replace(WEAPONS, floor_tint='#a6a9aa', low='#80473c', high='#bab7ae', ceiling='#b4b3ab', light='#fbf2e2'),
-    4: replace(ENGINE, floor='plate', side='plate'),
+    3: replace(WEAPONS, floor_tint='#a6a9aa', low='#80473c', high='#bab7ae', ceiling='#b4b3ab', light='#fbf2e2', strip='#ff8a6a'),
+    4: replace(ENGINE, floor='plate', side='plate', high='#b6b2a8', light='#fff0de', strip='#ffc070'),
 }
 
 
@@ -192,10 +192,12 @@ def ends(r: Room, deck, st) -> None:
         door = any(abs(d[0] - x) < 0.4 for d in through)
         m = Mesh()
         # The passage's own outline, as a wall.
-        out = [(-P_HALF, 0), (P_HALF, 0), (P_HALF, P_WALL), (P_HALF - P_IN, P_TOP), (-P_HALF + P_IN, P_TOP), (-P_HALF, P_WALL)]
-        if door:
-            a = DOOR_W / 2 + 0.17
-            out = [(-P_HALF, 0), (-a, 0), (-a, DOOR_H + 0.14), (a, DOOR_H + 0.14), (a, 0), (P_HALF, 0), (P_HALF, P_WALL), (P_HALF - P_IN, P_TOP), (-P_HALF + P_IN, P_TOP), (-P_HALF, P_WALL)]
+        # A little larger, so that the corners are shut.
+        e = 0.045
+        out = [(P_HALF + e, 0), (P_HALF + e, P_WALL + e / 2), (P_HALF - P_IN + e / 2, P_TOP + e), (-P_HALF + P_IN - e / 2, P_TOP + e), (-P_HALF - e, P_WALL + e / 2), (-P_HALF - e, 0)]
+        if door:  # with the cut corners of the door's frame
+            a, t = DOOR_W / 2 + 0.17, DOOR_H + 0.14
+            out += [(-a, 0), (-a, t - 0.14), (-a + 0.14, t), (a - 0.14, t), (a, t - 0.14), (a, 0)]
         m += extrude(out, 0.03, 0.002).rx(90).at(0, 0.03, 0).mat('paint', st.high)
         if door:
             from rooms.kit import door_frame, door_light
@@ -486,7 +488,6 @@ def engines(d: Along, r: Room) -> None:
     d.tall('stbd', 30.6, 'gas_bottles', n=4, seed=8)
     # Somebody has had this panel off since Tuesday.
     d.hang('port', 33.05, 0.95, 'open_hatch', seed=5)
-    d.use(33.05 + 0.0, 9.38, 180, 'work', prop='open_hatch', item='tool')
     d.put('work_lamp', 32.05, 9.50, 'aft', h=1.45)
     d.put('toolbox', 32.62, 9.70, 'stbd', tint='#2f5f86', open=1, seed=6)
     d.put('tools', 33.75, 9.40, 'stbd', n=4, seed=3)
