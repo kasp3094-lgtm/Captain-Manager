@@ -2,6 +2,13 @@
 
 A story-driven, first-person command game. You are the new captain of a military patrol vessel with about a hundred people aboard, sent to a lawless frontier. Walk every deck of your ship, live with your crew, and make decisions that trade off your **discretionary budget**, **combat readiness**, and your standing with **your officers**, **your enlisted crew** and **High Command**. Battles are rare, and when one comes, everything you did before it decides how well your crew fights.
 
+![The bridge of the Kestrel: the helm crew at work, and the captain's empty chair behind them](public/cover.jpg)
+
+| | | |
+|---|---|---|
+| ![Lunch in the crew mess](docs/images/mess.jpg) | ![The bridge at the start of a watch](docs/images/bridge.jpg) | ![The main passageway when the sittings change](docs/images/passage.jpg) |
+| ![The reactor hall](docs/images/reactor.jpg) | ![The tactical officer has an opinion](docs/images/scene.jpg) | ![The crew's files on the captain's tablet](docs/images/crew.jpg) |
+
 **What's in it now:**
 
 - **The whole ship**, bow to stern: four decks with some fifty rooms you can walk into, from the bridge to the reactor, each furnished, lit by day and by night, and lived in. Doors open as you walk up to them; there are stairs, and a lift for the captain.
