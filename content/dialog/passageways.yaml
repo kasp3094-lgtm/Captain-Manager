@@ -148,3 +148,41 @@
   doing: patrol
   lines: |
     1: Thirty years in and still the same three problems. Sleep, food and mail.
+
+# ---- What stands and hangs in the passages -------------------------------------------------
+
+- id: passage-noticeboard
+  where: passage
+  who: [anyone, anyone]
+  doing: leisure
+  lines: |
+    1: Someone's selling boots. "Worn once, by mistake."
+    2: What size?
+    1: It says "optimistic".
+
+- id: passage-vending
+  where: passage-2
+  who: [anyone, anyone]
+  doing: leisure
+  lines: |
+    1: It ate my credit again.
+    2: You have to hit it.
+    1: I hit it yesterday.
+    2: Then it remembers you.
+
+- id: passage-hatch
+  where: passage-4
+  who: [engine-room-rating, engineering]
+  doing: patrol
+  lines: |
+    1: Red to red, blue to blue. What's the green one?
+    2: Not on the drawing.
+    1: So what do I do with it?
+    2: Same as everyone before you. Close the hatch gently.
+
+- id: passage-laundry
+  where: passage
+  who: laundry-rating
+  doing: patrol
+  lines: |
+    1: Forty-eight juniors, ninety-six socks. In theory.

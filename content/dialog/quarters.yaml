@@ -251,3 +251,67 @@
   who: haddad
   lines: |
     1: I should tell someone. I should. Just not yet.
+
+# ---- The rec room and the observation lounge -----------------------------------------------
+
+- id: rec-match
+  where: rec-room
+  who: [anyone, anyone]
+  doing: leisure
+  lines: |
+    1: Is this the same match as yesterday?
+    2: Same match as last month. We only carry the one.
+    1: Who wins?
+    2: Shh. Some of us haven't seen it.
+
+- id: rec-arcade
+  where: rec-room
+  who: [anyone, anyone]
+  doing: leisure
+  lines: |
+    1: Who holds the record on Astro? That score isn't human.
+    2: {kowalski}. Can't sleep, so the invaders don't either.
+
+- id: rec-foosball
+  where: rec-room
+  who: [anyone, anyone]
+  doing: leisure
+  lines: |
+    1: Loser cleans the heads.
+    2: You've cleaned them every day this week.
+    1: Exactly. The odds have to turn.
+
+- id: rec-film
+  where: rec-room
+  who: [anyone, anyone]
+  doing: leisure
+  when: evening
+  lines: |
+    1: What's on tonight?
+    2: The one about the crew that never gets home.
+    1: Cheerful.
+    2: It has dancing.
+
+- id: rec-sofa
+  where: rec-room
+  who: anyone
+  doing: leisure
+  lines: |
+    1: Five more minutes. This sofa is the only thing aboard that isn't bolted to my back.
+
+- id: observation-window
+  where: observation
+  who: anyone
+  doing: leisure
+  lines: |
+    1: You'd think you'd get used to it. You don't.
+
+- id: observation-home
+  where: observation
+  who: [anyone, anyone]
+  doing: leisure
+  lines: |
+    1: Which one's home?
+    2: You can't see it from here.
+    1: I know. Which way, though?
+    2: That way. Past the bright one.

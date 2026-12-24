@@ -250,11 +250,6 @@ def shoes(tint='#8a8f92', seed=1):
     return m
 
 
-@prop('clothes_heap', solid=None)
-def clothes_heap(seed=1, tint='#7a5140', w=0.45):
-    return heap(w, w * 0.8, 0.14, int(seed), tint)
-
-
 @prop('folded', solid=None)
 def folded_prop(n=4, seed=1, tints=''):
     return folded(0.32, 0.26, n, seed, tints.split('|') if tints else CLOTHES)
@@ -535,8 +530,34 @@ def telescope():
 
 
 @prop('football', solid=None)
-def football(tint='#c9c3b4'):
-    return sphere(0.11, 18).at(0, 0, 0.11).mat('leather', tint)
+def football(tint='#ded9cb', dark='#23272b', seed=3):
+    """Twelve dark patches, twenty light ones, and the seams between."""
+    R = 0.11
+    a = (1 + math.sqrt(5)) / 2
+    v = np.array([(s * p, t * q, 0) for s in (-1, 1) for t in (-1, 1) for p, q in ((1, a),)])
+    v = np.concatenate([np.roll(v, k, 1) for k in range(3)])
+    v /= np.linalg.norm(v[0])
+    m = sphere(R, 26).mat('leather', tint)
+    for c in v:
+        near = v[np.argsort(-(v @ c))[1:6]]
+        x = np.cross(c, near[0])
+        x /= np.linalg.norm(x)
+        y = np.cross(c, x)
+        near = near[np.argsort(np.arctan2(near @ y, near @ x))]
+        ring = c * 2 / 3 + near / 3
+        for i in range(5):
+            p, q = ring[i], ring[(i + 1) % 5]
+            mid = c * 2 / 3 + (p + q) / 6
+            for tri in ((c, p, mid), (c, mid, q)):
+                w = np.array([k / np.linalg.norm(k) for k in tri])
+                t = [[0, 1, 2]] if np.dot(np.cross(w[1] - w[0], w[2] - w[0]), c) > 0 else [[0, 2, 1]]
+                m += Mesh(w * (R + 0.0009), w, w[:, :2] * 0.1, t).mat('leather', dark)
+            if tuple(c) < tuple(near[i]):  # each seam once
+                far = near[i] * 2 / 3 + c / 3
+                k = [(ring[i] * (1 - f) + far * f) for f in (0, 0.33, 0.67, 1)]
+                m += pipe([tuple(e / np.linalg.norm(e) * (R - 0.0002)) for e in k], 0.0014, 0, 4, False).mat('leather', '#3a3d3f')
+    g = rng(seed)
+    return m.rx(g.uniform(0, 360)).ry(g.uniform(0, 360)).at(0, 0, R)
 
 
 @prop('gift', solid=None)

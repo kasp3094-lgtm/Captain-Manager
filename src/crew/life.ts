@@ -379,15 +379,18 @@ export class CrewLife {
     if (!moves) return;
     const others = this.free(walker, block).filter((spot) => spot !== walker.spot);
     const spot =
-      others.length > 0 && block.activity !== 'patrol'
-        ? walker.rng.pick(others)
-        : this.stand(walker, block.room);
+      block.activity === 'patrol'
+        ? this.choose(walker, block)
+        : others.length > 0
+          ? walker.rng.pick(others)
+          : this.stand(walker, block.room);
     if (spot) this.go(walker, spot);
   }
 
   /** How long someone stays before moving about the room, in ship minutes. */
   private fidget(walker: Walker, block: Block): number {
-    return block.activity === 'patrol' ? 4 + walker.rng.next() * 6 : 8 + walker.rng.next() * 16;
+    const brief = block.activity === 'patrol' && !walker.spot?.trade;
+    return brief ? 4 + walker.rng.next() * 6 : 8 + walker.rng.next() * 16;
   }
 
   // ---- Setting off --------------------------------------------------------------------------
@@ -456,6 +459,7 @@ export class CrewLife {
       const holder = this.claims.get(spot.id);
       if (holder && holder !== walker) return false;
       if (!spot.jobs.has(block.activity)) return false;
+      if (spot.trade && spot.trade !== walker.member.department) return false;
       // Bunks are for their own sleepers.
       return spot.bunk === null || this.isOwnBunk(walker, spot);
     });
@@ -504,7 +508,10 @@ export class CrewLife {
 
   /** Where someone goes for a block: some furniture, or a place to stand. */
   private choose(walker: Walker, block: Block): Spot | null {
-    if (block.activity === 'patrol') return this.stand(walker, block.room);
+    if (block.activity === 'patrol') {
+      const found = walker.rng.chance(0.6) ? this.rounds(walker, block.room) : null;
+      return found ?? this.stand(walker, block.room);
+    }
     // At leisure a few always stand about and talk.
     if (block.activity === 'leisure' && walker.rng.chance(0.25)) {
       const spot = this.stand(walker, block.room);
@@ -513,6 +520,23 @@ export class CrewLife {
     const best = this.best(walker, block);
     if (best && this.rank(walker, block, best) >= 1) return best;
     return this.stand(walker, block.room) ?? best;
+  }
+
+  /**
+   * What someone on their rounds looks after in a room: their own post if it is here, a job for
+   * their department, or a screen or a noticeboard that is nobody's post.
+   */
+  private rounds(walker: Walker, room: string): Spot | null {
+    const { post, department } = walker.member;
+    const posts = this.postsIn(room);
+    const free = this.spots.in(room).filter((spot) => {
+      if (this.claims.has(spot.id) || !spot.jobs.has('duty')) return false;
+      if (spot.trade) return spot.trade === department;
+      return spot.kind === post || (spot.use?.pose === 'stand' && !posts.has(spot.kind));
+    });
+    const own = free.filter((spot) => spot.trade || spot.kind === post);
+    const some = own.length > 0 ? own : free;
+    return some.length > 0 ? walker.rng.pick(some) : null;
   }
 
   /** Somewhere to stand, next to someone to talk to if they have the time. */

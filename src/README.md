@@ -117,6 +117,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `sound/music.ts` | The title's music |
 | **content/** | **Content schemas and loading** |
 | `content/registry.ts` | Which schema checks which content file, plus checks that span files |
+| `content/symbols.ts` | The little pictures that stand for each room on the map, the minimap and the door signs (`content/ship/symbols.yaml`) |
 | `content/gameContent.ts` | Loads content at build time and checks it at startup |
 | `content/ship.ts` | Deck plans and the ship as a whole (`content/ship/`) |
 | `content/sounds.ts` | How loud each kind of sound is in each room (`content/ship/sounds.yaml`) |

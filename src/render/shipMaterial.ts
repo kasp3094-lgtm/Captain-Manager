@@ -245,7 +245,8 @@ void main() {
     }
   }
   float shutIn = 1.0 - open;
-  float dirt = smoothstep(0.30, 1.05, shutIn * 1.55 + shutIn * (spots.g - 0.5) * 1.1 + (fine.r - 0.5) * 0.22 * shutIn) * uGrime;
+  // Dirt gathers in corners and under things; an open wall is wiped down.
+  float dirt = smoothstep(0.52, 1.30, shutIn * 1.55 + shutIn * (spots.g - 0.5) * 0.9 + (fine.r - 0.5) * 0.22 * shutIn) * uGrime;
   albedo *= mix(vec3(1.0), vec3(0.56, 0.51, 0.45), dirt);
   rough = mix(rough, 0.85, dirt * 0.6);
   metal *= 1.0 - dirt * 0.4;
@@ -269,7 +270,7 @@ void main() {
 }
 `;
 
-/** Displays: a cell of the screen sheet, lit from behind, some of them moving. */
+/** Displays: a cell of the screen sheet (8 by 12: art/graphics/build.mjs), lit from behind. */
 const display = /* glsl */ `
 precision highp float;
 precision highp int;
@@ -288,7 +289,7 @@ ${REFLECTION}
 void main() {
   vec2 q = clamp(vUv, 0.002, 0.998);
   float kind = floor(vEdge * 255.0 + 0.5);
-  vec2 at = (vec2(mod(kind, 8.0), floor(kind / 8.0)) + vec2(q.x, 1.0 - q.y)) / vec2(8.0, 10.0);
+  vec2 at = (vec2(mod(kind, 8.0), floor(kind / 8.0)) + vec2(q.x, 1.0 - q.y)) / vec2(8.0, 12.0);
   vec3 c = texture(uScreens, at).rgb;
   c = c * c;
   vec3 v = normalize(cameraPosition - vPos), n = normalize(vNormal);
@@ -311,7 +312,7 @@ export interface ShipTextures {
   readonly list: readonly SurfaceInfo[];
   /** Pages of signs, posters and stains. */
   readonly pictures: CompressedArrayTexture;
-  /** The sheet of display pictures, 8 across and 10 down. */
+  /** The sheet of display pictures, 8 across and 12 down. */
   readonly screens: Texture;
   readonly noise: Texture;
 }

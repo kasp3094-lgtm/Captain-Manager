@@ -45,8 +45,25 @@ heads:
 # Where people go when they're off duty and awake, and how likely each place is.
 # `berthing` means their own berthing.
 leisure:
-  officer: { wardroom: 4, berthing: 3, gym: 1, quiet-room: 1 }
-  chief: { chiefs-quarters: 5, crew-mess: 1, gym: 1 }
-  petty-officer: { crew-mess: 3, berthing: 3, gym: 2, laundry: 1, ships-office: 1, quiet-room: 0.5 }
-  junior: { crew-mess: 4, berthing: 3, gym: 2, laundry: 1, ships-office: 0.5, quiet-room: 0.5 }
-  marine: { berthing: 3, gym: 3, crew-mess: 2, hangar: 1 }
+  officer: { wardroom: 4, berthing: 3, gym: 1, quiet-room: 1, observation: 1, passage-1: 0.5 }
+  chief: { chiefs-quarters: 5, crew-mess: 1, gym: 1, observation: 0.5 }
+  petty-officer:
+    crew-mess: 3
+    berthing: 3
+    rec-room: 2
+    gym: 2
+    passage-2: 0.7
+    ships-office: 0.7
+    quiet-room: 0.7
+    observation: 0.4
+    laundry: 0.4
+  junior:
+    crew-mess: 3
+    berthing: 3
+    rec-room: 3
+    gym: 2
+    passage-2: 0.7
+    ships-office: 0.4
+    quiet-room: 0.8
+    laundry: 0.4
+  marine: { berthing: 3, gym: 3, crew-mess: 2, rec-room: 2, hangar: 1, passage-3: 0.5 }

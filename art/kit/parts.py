@@ -383,38 +383,87 @@ def folded(w=0.32, d=0.26, n=4, seed=1, tints=CLOTHES, mat='cloth', each=0.035) 
     return m
 
 
-def coat(tint='#39434d', seed=1, h=0.78, mat='cloth') -> Mesh:
-    """A jacket on a hook: the hook is at the origin, the coat hangs below it against Y = 0."""
-    g = rng(seed)
-    seg = 18
+def tube(path, rx, ry, seg=12, up=(0.0, 1.0, 0.0), fold=None, angle=70) -> Mesh:
+    """A soft tube along a path, its section square to the way it runs. `rx` and `ry` are lists as
+    long as the path; `fold(i, a)` scales the section at point i and angle a."""
+    p = np.array(path, float)
+    d = np.gradient(p, axis=0)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    a = 2 * np.pi * np.arange(seg) / seg
     rings = []
-    for v, rx, ry in ((0.0, 0.035, 0.03), (0.05, 0.075, 0.045), (0.13, 0.18, 0.06), (0.24, 0.205, 0.075), (0.5, 0.20, 0.08), (0.8, 0.215, 0.09), (1.0, 0.225, 0.092)):
-        q = oval(rx, ry, seg, 2.2, 0, -0.075, -0.01 - v * h)
-        a = 2 * np.pi * np.arange(seg) / seg
-        fold = 1 + 0.10 * v * np.sin(a * 5 + seed + v * 2)
-        q[:, 0] *= fold
-        q[:, 1] = -0.075 + (q[:, 1] + 0.075) * fold
-        rings.append(q)
-    m = loft(rings[::-1], True, 70)
+    for i in range(len(p)):
+        n = np.array(up) - d[i] * (d[i] @ np.array(up))
+        n /= np.linalg.norm(n)
+        s = np.cross(n, d[i])
+        k = fold(i, a) if fold else 1.0
+        rings.append(p[i] + np.outer(np.cos(a) * rx[i] * k, s) + np.outer(np.sin(a) * ry[i] * k, n))
+    return loft(rings, True, angle)
+
+
+def coat(tint='#39434d', seed=1, h=0.78, mat='cloth') -> Mesh:
+    """A jacket on a hook: the hook is at the origin, the coat hangs below it against Y = 0. With no
+    hanger its shoulders fall, and the cloth drops in deep folds from the collar."""
+    g = rng(seed)
+    seg = 40
+    a = 2 * np.pi * np.arange(seg) / seg
+    waves = [(k, g.uniform(0, 6.28), g.uniform(0.6, 1.0)) for k in (4, 6, 9)]
+    lean = g.uniform(-0.03, 0.03)
+    rings = []
+    for v, rx, ry, k in ((0.0, 0.030, 0.028, 0.0), (0.04, 0.050, 0.036, 0.04), (0.10, 0.092, 0.050, 0.07), (0.17, 0.128, 0.060, 0.08), (0.27, 0.150, 0.068, 0.09), (0.42, 0.156, 0.074, 0.10), (0.62, 0.164, 0.078, 0.12), (0.82, 0.176, 0.082, 0.15), (1.0, 0.186, 0.084, 0.18)):
+        w = sum(q * np.sin(n * a + p + v * 1.5 * (n - 5) * 0.3) for n, p, q in waves) / 2.4
+        f = 1 + k * w
+        # The hem hangs a little uneven.
+        z = -0.012 - v * h - 0.012 * v * np.sin(2 * a + waves[0][1])
+        rings.append(np.stack([lean * v + rx * np.cos(a) * f, np.minimum(-0.082 + ry * np.sin(a) * (1 + 1.6 * k * w), -0.006), z], 1))
+    m = loft(rings[::-1], True, 75)
     for s in (-1, 1):
-        k = g.uniform(-0.02, 0.02)
-        pts = [(s * 0.165, -0.075, -0.13 * h - 0.02), (s * 0.235, -0.085, -0.32 * h), (s * (0.25 + k), -0.09, -0.60 * h), (s * (0.235 + k), -0.10, -0.86 * h)]
-        path = rounded(pts, 0.12, 4)
+        k, b = g.uniform(-0.015, 0.015), g.uniform(0.0, 0.03)
+        pts = [(s * 0.050, -0.085, -0.07 * h), (s * 0.120, -0.088, -0.135 * h), (s * 0.172, -0.092, -0.25 * h), (s * (0.186 + k), -0.100, -0.45 * h), (s * (0.182 + k), -0.108 - b, -0.66 * h), (s * (0.172 + k), -0.112 - b * 1.6, -0.87 * h)]
+        path = np.array(rounded(pts, 0.10, 4))
         n = len(path)
-        arm = []
-        for i, p in enumerate(path):
-            f = i / (n - 1)
-            r = 0.062 * (1 - 0.32 * f)
-            q = oval(r, r * 0.85, 12, 2.2)
-            q[:, 2] = 0
-            arm.append(q + p)
-        m += loft(arm[::-1], True, 70)
+        f = np.linspace(0, 1, n)
+        rx = np.interp(f, (0, 0.18, 0.36, 0.7, 1), (0.030, 0.052, 0.058, 0.049, 0.043))
+        p0 = g.uniform(0, 6.28, 2)
+        crease = lambda i, t, f=f, p0=p0: 1 + 0.07 * np.sin(2 * t + 9 * f[i] + p0[0]) + 0.05 * np.sin(3 * t - 14 * f[i] + p0[1])  # noqa: E731
+        arm = tube(path, rx, rx * 0.74, 14, fold=crease, angle=75)
+        m += arm if s > 0 else arm
+        # A cuff, and the dark inside of the sleeve.
+        d = path[-1] - path[-2]
+        d = d / np.linalg.norm(d)
+        cuff = [path[-1] - d * 0.030, path[-1] + d * 0.004]
+        m += tube(cuff, [0.0455, 0.0455], [0.0350, 0.0350], 14)
     m.mat(mat, tint)
-    # Collar, zip.
-    zipper = [min(q, key=lambda z: z[1] + abs(z[0]) * 0.2) * (0, 1, 1) + (0, 0.0005, 0) for q in rings[2:]]
-    m += pipe([tuple(q) for q in zipper], 0.0035, 0, 5).mat('steel_dark')
-    m += torus(0.052, 0.015, 14, 6).scale(1.15, 0.8, 1).at(0, -0.075, -0.045).mat(mat, tint)
+    for s in (-1, 1):  # patch pockets with flaps
+        z = -0.62 * h
+        y = -0.082 - 0.078 - 0.004
+        m += slab(s * 0.082 - 0.045 + lean * 0.6, y, z - 0.10, s * 0.082 + 0.045 + lean * 0.6, y + 0.03, z, 0.006).mat(mat, tint)
+        m += slab(s * 0.082 - 0.048 + lean * 0.6, y - 0.004, z - 0.022, s * 0.082 + 0.048 + lean * 0.6, y + 0.03, z + 0.012, 0.005).mat(mat, tint)
+    # The front closes with a zip down the middle; the collar folds over at the neck.
+    front = [q[int(np.argmin(np.abs(q[:, 0] - lean * i / 8) + (q[:, 1] > -0.08) * 9))] + (0, -0.0015, 0) for i, q in enumerate(rings)][2:]
+    m += pipe([tuple(q) for q in front], 0.0032, 0, 5).mat('steel_dark')
+    m += torus(0.040, 0.017, 18, 8).scale(1.25, 0.85, 0.9).rx(14).at(0, -0.080, -0.040).mat(mat, tint)
+    m += slab(-0.014, -0.088, -0.03, 0.014, -0.078, 0.012, 0.003).mat('cloth', '#23211f')
     return m
+
+
+def draped(w=0.30, h=0.6, seed=1, tint='#c9b08a', mat='cloth') -> Mesh:
+    """A towel or scarf hung from one hook (at the origin): gathered at the top, falling in folds."""
+    g = rng(seed)
+    p = g.uniform(0, 6.28, 4)
+    n = int(g.integers(4, 6))
+
+    def f(u, v):
+        t = (u - 0.5) * 2
+        open_ = np.minimum(1, 0.10 + 1.25 * v ** 0.75)
+        k = np.pi * n * t
+        x = t * w / 2 * open_ + 0.012 * np.sin(k + p[0]) * v
+        deep = 0.020 + 0.014 * v
+        y = -0.045 - 0.018 * np.cos(t * 1.5) - deep * np.cos(k + 0.5 * np.sin(2.4 * v + p[1]))
+        # The corners hang lowest: it was picked up by its middle.
+        z = -h * v * (0.86 + 0.14 * np.abs(t) ** 1.5) - 0.010 * np.sin(k + p[2]) * v
+        return x, np.minimum(y, -0.005), z
+
+    return grid(f, 44, 14).mat(mat, tint)
 
 
 def boots(tint='#1f1d1b', h=0.24, seed=1) -> Mesh:

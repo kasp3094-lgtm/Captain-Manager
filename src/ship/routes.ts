@@ -22,8 +22,12 @@ export interface End {
 
 /** How far into a room the walk through its doorway starts. */
 const INSIDE = 0.42;
-/** How far right of the middle people walk in a passage. */
-const LANE = 0.62;
+/** How far right of the middle people walk in a passage, and how much that differs. */
+const LANE = 0.56;
+const STRAY = 0.2;
+/** How far they keep from what stands along its walls, and how gently they steer round it. */
+const CLEAR = 0.27;
+const SWERVE = 0.45;
 
 export class Routes {
   private readonly grids = new Map<string, Grid>();
@@ -104,7 +108,11 @@ export class Routes {
     after: Gate | null,
     lane: number,
   ): readonly Spot3[] | null {
-    if (place.kind === 'passage') return passage(place, a, b, lane);
+    if (place.kind === 'passage') {
+      return Math.abs(b[0] - a[0]) < 2.2
+        ? (this.grid(place).path(a, b) ?? [a, b])
+        : passage(place, a, b, lane);
+    }
     if (!before || !after) return this.grid(place).path(a, b);
     const key = `${before.id}>${after.id}>${place.id}`;
     let path = this.between.get(key);
@@ -169,15 +177,62 @@ function along(a: Spot3, b: Spot3): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1]) * 1.12 + (up > 1 ? up * 2.2 : 0);
 }
 
-/** Down a passage, keeping right. */
+/** Down a passage, keeping right, and round the benches and crates along its walls. */
 function passage(place: Place, a: Spot3, b: Spot3, lane: number): Spot3[] {
-  const [, y0, , , y1] = place.box;
-  const dx = b[0] - a[0];
-  const far = Math.abs(dx);
-  if (far < 2.2) return [a, b];
+  const [, y0, floor, , y1] = place.box;
+  const middle = (y0 + y1) / 2;
+  const far = Math.abs(b[0] - a[0]);
   // Going aft (+x), port (+y) is on the right hand.
-  const s = Math.sign(dx);
-  const y = (y0 + y1) / 2 + s * (LANE + lane * 0.28);
+  const s = Math.sign(b[0] - a[0]);
   const ease = Math.min(1.5, far * 0.35);
-  return [a, [a[0] + s * ease, y, a[2]], [b[0] - s * ease, y, b[2]], b];
+  const usual = LANE + lane * STRAY;
+  // What stands in the way on either hand: from where to where, and how far from the middle.
+  const things: { from: number; to: number; right: boolean; room: number }[] = [];
+  for (const [x0, v0, bottom, x1, v1, top] of place.solids) {
+    if (bottom > floor + 1.7 || top < floor + 0.2) continue;
+    const right = (v0 + v1) / 2 > middle === s > 0;
+    const room = Math.max(0, (v0 + v1) / 2 > middle ? v0 - middle : middle - v1) - CLEAR;
+    if (room < 1.2) things.push({ from: x0 - 0.3, to: x1 + 0.3, right, room });
+  }
+  const side = (x: number, along: number): number => {
+    const start = s * (a[1] - middle);
+    const end = s * (b[1] - middle);
+    let out = usual;
+    if (along < ease) out = start + (usual - start) * (along / ease);
+    else if (far - along < ease) out = end + (usual - end) * ((far - along) / ease);
+    for (const { from, to, right, room } of things) {
+      const limit = room + SWERVE * Math.max(0, from - x, x - to);
+      out = right ? Math.min(out, limit) : Math.max(out, -limit);
+    }
+    return out;
+  };
+  const points: Spot3[] = [a];
+  const steps = Math.ceil(far / 0.3);
+  for (let i = 1; i < steps; i++) {
+    const along = (far * i) / steps;
+    const x = a[0] + s * along;
+    points.push([x, middle + s * side(x, along), a[2]]);
+  }
+  points.push(b);
+  return straight(points, 0.03);
+}
+
+/** A line with the points left out that hardly bend it. */
+function straight(points: readonly Spot3[], slack: number): Spot3[] {
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  let worst = 0;
+  let at = 0;
+  const dx = last[0] - first[0];
+  const dy = last[1] - first[1];
+  const long = Math.hypot(dx, dy) || 1;
+  points.forEach(([x, y], i) => {
+    const off = Math.abs((x - first[0]) * dy - (y - first[1]) * dx) / long;
+    if (off > worst) [worst, at] = [off, i];
+  });
+  if (worst <= slack) return [first, last];
+  return [
+    ...straight(points.slice(0, at + 1), slack),
+    ...straight(points.slice(at), slack).slice(1),
+  ];
 }

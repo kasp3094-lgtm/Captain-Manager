@@ -384,9 +384,9 @@ def wall_cupboard(w=1.2, h=0.6, d=0.34, tint='#8f6a58', mat='paint'):
 
 
 @prop('vending', lit='atlas', density=20)
-def vending(seed=1, tint='#3d5a6b'):
+def vending(seed=1, tint='#3d5a6b', d=0.72):
     g = rng(seed)
-    w, d, h = 0.86, 0.72, 1.86
+    w, h = 0.86, 1.86
     m = slab(-w / 2, -d / 2 + 0.03, 0.08, w / 2, d / 2, h, 0.012).mat('paint', tint).worn(0.5)
     m += slab(-w / 2 + 0.03, -d / 2 + 0.08, 0, w / 2 - 0.03, d / 2, 0.08, 0).mat('steel_dark')
     gw = 0.56

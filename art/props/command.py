@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, srgb, sweep, torus
+from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, soft, sphere, srgb, sweep, torus
 from kit.parts import (bar_handle, cable, coat, front, gauge, grid, keyboard, knob, led, loft, monitor, oval, rng, screwhead, stack, switches, upright_handle, valve, wobble)
 from kit.scene import Lamp, prop
 
@@ -49,6 +49,14 @@ def captains_chair(pad='#5a3a28', shell='#3c444a', accent='#d9a13b'):
         return w * np.sin(a) / math.sin(1.0), 0.10 - 0.16 * (1 - np.cos(a)) + 0.02 * np.sin(v * 3), 0.92 * v
 
     back += grid(shell_f, 14, 8, thick=0.022).mat('paint', shell).worn(0.7)
+    def quilt(u, v):  # the back of the back: a quilted panel, channel under channel
+        x, y, z = shell_f(0.82 - 0.64 * u, 0.10 + 0.66 * v)
+        edge = np.minimum(1, 7 * np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)))
+        return x, y + 0.012 + (0.016 + 0.011 * np.sqrt(np.abs(np.sin(np.pi * 6 * v)))) * edge, z
+
+    back += grid(quilt, 14, 36, both=False).mat('leather', pad)
+    back += cyl(0.066, 0.012, 28, 0.003).rx(-90).at(0, 0.154, 0.52).mat('brass')
+    back += decal('sign:crest', h=0.118).rz(180).at(0, 0.1672, 0.461)
     back += cushion(0.46, 0.26, 0.11, 0.35, 9, 0.2).rx(90).at(0, 0.075, 0.13).mat('leather', pad)
     back += cushion(0.46, 0.40, 0.09, 0.3, 9, 0.12).rx(90).at(0, 0.075, 0.46).mat('leather', pad)
     for z in (0.31, 0.40, 0.49, 0.58):
@@ -320,31 +328,32 @@ def status_board(w=2.6, h=1.35, seed=2):
     x0, x1, z0, z1 = -w / 2 + 0.12, w / 2 - 0.12, 0.13, h - 0.24
     dh = (z1 - z0) / 4
     spans = [(0.10, 0.76), (0.12, 1.0), (0.12, 1.0), (0.12, 1.0)]
-    line = lambda a, b, c, d, col='#7fd6c4', s=1.0: slab(a, -0.1062, b, c, -0.1045, d, 0).glow(col, s, 'always').thin()
+
+    def lit(a, b, c, d, col, s):
+        return slab(a, -0.1062, b, c, -0.1045, d, 0).glow(col, s, 'always')
+
+    # Every compartment a lit tile, green when all is well; a few are being looked at.
     for k, (a, b) in enumerate(spans):
         top = z1 - dh * k
         xa, xb = x0 + (x1 - x0) * a, x0 + (x1 - x0) * b
-        m += line(xa, top - 0.003, xb, top + 0.003) + line(xa, top - dh - 0.003, xb, top - dh + 0.003)
-        n = int((b - a) * 16)
+        n = int((b - a) * 13)
         cuts = np.sort(np.r_[0, np.cumsum(g.uniform(0.6, 1.5, n))])
         cuts = xa + (xb - xa) * cuts / cuts[-1]
-        for i, c in enumerate(cuts):
-            m += line(c - 0.002, top - dh, c + 0.002, top)
-            if i < len(cuts) - 1:
-                mid = (c + cuts[i + 1]) / 2
-                r = g.random()
-                col = '#59e38a' if r < 0.88 else '#ffb040'
-                m += cyl(0.011, 0.004, 10, 0).rx(90).at(mid, -0.1045, top - dh * 0.62).glow(col, 3.2, 'always')
-                m += line(mid - 0.025, top - dh * 0.32, mid + 0.025, top - dh * 0.26, '#7fd6c4', 0.7)
-    # Bow, stern and the engines.
-    nose = [(x0, z1 - dh * 2.4), (x0 + (x1 - x0) * 0.12, z1 - dh)]
-    m += pipe([(nose[0][0], -0.105, nose[0][1]), (nose[1][0], -0.105, nose[1][1])], 0.003, 0, 4).glow('#7fd6c4', 1.0, 'always')
-    m += pipe([(nose[0][0], -0.105, nose[0][1]), (nose[1][0], -0.105, z0)], 0.003, 0, 4).glow('#7fd6c4', 1.0, 'always')
+        for c0, c1 in zip(cuts[:-1], cuts[1:]):
+            r = g.random()
+            col, s = ('#e08a2c', 1.5) if r < 0.06 else ('#1d3b36', 0.7) if r < 0.14 else ('#2fae7c', g.uniform(0.55, 1.0))
+            m += lit(c0 + 0.006, top - dh + 0.008, c1 - 0.006, top - 0.008, col, s)
+            mid, wide = (c0 + c1) / 2, min(0.045, (c1 - c0) * 0.3)
+            m += slab(mid - wide, -0.1072, top - dh * 0.40, mid + wide, -0.1061, top - dh * 0.28, 0).glow('#e9fff4', 1.5, 'always')
+            m += slab(mid - wide * 0.6, -0.1072, top - dh * 0.62, mid + wide * 0.6, -0.1061, top - dh * 0.54, 0).glow('#e9fff4', 0.8, 'always')
+    # The bow.
+    nose = [(x0, z1 - dh * 2.4), (x0 + (x1 - x0) * 0.12 - 0.006, z0 + 0.008), (x0 + (x1 - x0) * 0.12 - 0.006, z1 - dh - 0.008)]
+    m += extrude(soft(nose, 0.03), 0.0015, 0).rx(90).at(0, -0.1047, 0).glow('#2fae7c', 0.7, 'always')
     # Phones and valves tags hung along the bottom.
     for i in range(6):
         x = -w / 2 + 0.35 + i * 0.09
         m += cyl(0.004, 0.02, 6, 0).rx(90).at(x, -0.10, 0.085).mat('steel') + slab(x - 0.016, -0.114, 0.035, x + 0.016, -0.111, 0.08, 0.001).mat('plastic', ['#d2a83a', '#b3352a', '#e6e6e0'][i % 3])
-    return m, {'lamps': [lamp((0, -0.13, h * 0.45), (w * 0.4, 0, 0), (0, 0, -h * 0.3), '#8fe6c4', 0.35, 2)]}
+    return m, {'lamps': [lamp((0, -0.13, h * 0.45), (w * 0.4, 0, 0), (0, 0, -h * 0.3), '#8fe6c4', 0.7, 2)]}
 
 
 @prop('overhead', solid=None, lit='vertex')

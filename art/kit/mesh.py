@@ -541,6 +541,19 @@ def bar(points, w: float, h: float, bend=0.0, r=0.003) -> Mesh:
 # ---- Plates and flat shapes --------------------------------------------------------------------
 
 
+def soft(outline, r: float, n: int = 4):
+    """A closed outline with its corners rounded."""
+    q = np.array(outline, F)
+    out = []
+    for i in range(len(q)):
+        a, b, c = q[i - 1], q[i], q[(i + 1) % len(q)]
+        la, lc = np.linalg.norm(a - b), np.linalg.norm(c - b)
+        p0, p2 = b + (a - b) / la * min(r, la * 0.48), b + (c - b) / lc * min(r, lc * 0.48)
+        for t in np.linspace(0, 1, n + 1):
+            out.append((1 - t) ** 2 * p0 + 2 * t * (1 - t) * b + t * t * p2)
+    return out
+
+
 def extrude(outline, h: float, bevel: float = 0.003, holes=()) -> Mesh:
     """Extrudes a 2D outline (X, Y) upwards, with a bevelled top edge."""
     import mapbox_earcut as earcut

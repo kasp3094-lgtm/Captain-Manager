@@ -4,8 +4,8 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, srgb, sweep, torus
-from kit.parts import (BOOKS, CLOTHES, bar_handle, books, bottle, cable, carton, coat, crate, folded, front, grid, heap, hung, jar, knob, leaves, led, loft, monitor, oval, over_rail, pile, pot, rng, stack, tin,
+from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, soft, sphere, srgb, sweep, torus
+from kit.parts import (BOOKS, CLOTHES, bar_handle, books, bottle, cable, carton, coat, crate, draped, folded, front, grid, heap, hung, jar, knob, leaves, led, loft, monitor, oval, over_rail, pile, pot, rng, stack, tin,
                        upright_handle, wobble)
 from kit.scene import Lamp, prop
 
@@ -143,7 +143,7 @@ def office_chair(tint='#33383d', trim='#17181a'):
 
 
 @prop('crew_seat', spots=[{'x': 0, 'y': 0.0, 'pose': 'type', 'seat': 0.48}], solid=[[-0.30, -0.30, 0, 0.30, 0.34, 1.2]])
-def crew_seat(pad='#5f7d92', shell='#8b979e', accent='#d9a13b'):
+def crew_seat(pad='#5f7d92', shell='#5d6a73', accent='#d9a13b', seed=1):
     """A watch-stander's seat: high back, bolsters, harness, on a floor rail."""
     m = Mesh()
     for s in (-1, 1):
@@ -155,7 +155,24 @@ def crew_seat(pad='#5f7d92', shell='#8b979e', accent='#d9a13b'):
     for s in (-1, 1):
         m += cushion(0.10, 0.44, 0.11, 0.4, 6, 0.1).at(s * 0.205, -0.02, 0.395).mat('leather', pad)
     back = Mesh()
-    back += slab(-0.25, 0.0, 0.0, 0.25, 0.035, 0.76, 0.016).mat('paint_worn', shell).worn(0.7)
+    # From behind it is what you see most of: a shaped shell, padded, with a pocket for the watch's papers.
+    out = [(-0.215, -0.01), (0.215, -0.01), (0.262, 0.16), (0.262, 0.44), (0.205, 0.70), (0.150, 0.80), (-0.150, 0.80), (-0.205, 0.70), (-0.262, 0.44), (-0.262, 0.16)]
+    behind = lambda q, t, y, b: extrude(soft(q, 0.05), t, b).rx(-90).at(0, y, 0)  # noqa: E731  (its bevel looks aft)
+    flip = lambda q, k=1.0, cz=0.40: [(x * k, -(cz + (z - cz) * k)) for x, z in q]  # noqa: E731
+    back += behind(flip(out), 0.036, 0.0, 0.010).mat('paint_worn', shell).worn(0.6)
+    inner = [(-0.165, 0.30), (0.165, 0.30), (0.190, 0.40), (0.150, 0.66), (0.105, 0.735), (-0.105, 0.735), (-0.150, 0.66), (-0.190, 0.40)]
+    back += behind(flip(inner), 0.016, 0.034, 0.008).mat('leather', pad)
+    for z, w in ((0.42, 0.172), (0.53, 0.160), (0.64, 0.138)):
+        back += slab(-w, 0.0498, z - 0.002, w, 0.0512, z + 0.002, 0).mat('leather', '#241a14').thin()
+    back += slab(-0.150, 0.034, 0.055, 0.150, 0.056, 0.235, 0.010).mat('canvas', '#3b4145')
+    back += slab(-0.153, 0.036, 0.220, 0.153, 0.060, 0.242, 0.005).mat('canvas', '#2b2f32')
+    g = rng(seed)
+    if g.random() < 0.7:
+        back += slab(-0.09, 0.041, 0.10, 0.10, 0.045, 0.30, 0.001).rz(0).mat('paper', '#e8e4d6')
+        back += slab(-0.07, 0.0455, 0.10, 0.12, 0.0475, 0.285, 0.001).mat('paper', '#d8b45a')
+    back += decal(f'plate:{int(g.integers(1, 13))}', w=0.10).rz(180).at(0, 0.0375, 0.262)
+    for x, z in ((-0.225, 0.43), (0.225, 0.43), (-0.222, 0.17), (0.222, 0.17)):
+        back += cyl(0.009, 0.005, 8, 0.0015).rx(-90).at(x, 0.0355, z).mat('steel')
     for z, h, w in ((0.03, 0.30, 0.34), (0.335, 0.26, 0.34)):
         back += cushion(w, h, 0.075, 0.25, 7, 0.05).rx(90).at(0, 0.0, z + h / 2).mat('leather', pad)
     for s in (-1, 1):
@@ -491,18 +508,24 @@ def coat_hooks(n=4, seed=1, tints=''):
     w = 0.26 * n
     cs = tints.split('|') if tints else list(CLOTHES)
     m = slab(-w / 2, -0.02, -0.045, w / 2, 0, 0.045, 0.005).mat('wood', '#a07650')
+    was = 0.0
     for i in range(n):
         x = -w / 2 + 0.13 + 0.26 * i
         m += pipe([(x, -0.018, 0.02), (x, -0.075, 0.015), (x, -0.085, 0.055)], 0.006, 0.02, 6).mat('steel')
         r = g.random()
+        # Two jackets side by side would hang through each other.
+        if was < 0.55 and i:
+            r = 0.55 + r * 0.6
+        was = r
         if r < 0.55:
             m += coat(cs[int(g.integers(len(cs)))], int(g.integers(999)), g.uniform(0.70, 0.86)).at(x, -0.0, 0.0)
         elif r < 0.75:
-            m += hung(0.26, 0.62, int(g.integers(999)), ['#c9b08a', '#a9b7bd', '#b9603f'][int(g.integers(3))], 'cloth', 3, 0.05).at(x, -0.075, 0.01)
-        elif r < 0.88:  # a cap
-            q = stack([(0, 0.085, 0.10), (0.03, 0.09, 0.105), (0.08, 0.078, 0.09), (0.105, 0.04, 0.05)], 16).mat('cloth', '#2f3a45')
-            q += grid(lambda u, v: ((u - 0.5) * 0.15, -0.09 - 0.07 * v * (1 - (2 * u - 1) ** 2 * 0.5), 0.004 - 0.02 * v), 6, 3).mat('cloth', '#2f3a45')
-            m += q.rx(62).at(x, -0.09, -0.02)
+            m += draped(0.27, 0.60, int(g.integers(999)), ['#c9b08a', '#a9b7bd', '#b9603f'][int(g.integers(3))]).at(x, -0.055, 0.02)
+        elif r < 0.88:  # a cap, hung by its strap
+            q = stack([(-0.005, 0.080, 0.094), (0.0, 0.084, 0.098), (0.026, 0.086, 0.100), (0.056, 0.080, 0.093), (0.078, 0.060, 0.070), (0.090, 0.030, 0.036), (0.093, 0.0, 0.0)], 20).mat('cloth', '#2f3a45')
+            q += grid(lambda u, v: ((u - 0.5) * 0.150 * (1 - 0.10 * v), -0.088 - 0.062 * v * np.sqrt(np.clip(1 - ((u - 0.5) * 1.9) ** 2, 0, 1)), 0.004 - 0.020 * v - 0.05 * (u - 0.5) ** 2), 8, 4).mat('cloth', '#273039')
+            q += sphere(0.007, 8, 4).at(0, 0, 0.094).mat('cloth', '#273039')
+            m += q.rx(74).at(x, -0.030, -0.075)
     return m
 
 

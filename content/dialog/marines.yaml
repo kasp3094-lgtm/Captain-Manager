@@ -105,3 +105,29 @@
     1: All right here?
     2: All quiet.
     1: Keep it that way.
+
+# ---- The sentry at the bridge door ---------------------------------------------------------
+
+- id: sentry-door
+  where: passage-1
+  who: bridge-sentry
+  doing: duty
+  lines: |
+    1: Eight hours, one door. We're getting to know each other.
+
+- id: sentry-pass
+  where: passage-1
+  who: [bridge-sentry, anyone]
+  doing: duty
+  lines: |
+    1: Pass, please.
+    2: You sat next to me at breakfast.
+    1: And now I'm asking for your pass.
+
+- id: sentry-anything
+  where: passage-1
+  who: [anyone, bridge-sentry]
+  when: night
+  lines: |
+    1: Anything going on in there?
+    2: Stars. Same ones as yesterday.

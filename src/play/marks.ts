@@ -38,7 +38,12 @@ export function marksOf(map: ShipMap, routes: Routes): Map<string, Mark> {
         out.set(name, { place, x, y, z: gate.z, yaw, pitch: 0 });
       } else {
         const [x, y, z] = routes.inside(gate, place);
-        out.set(name, { place, x, y, z, yaw: heading(x, y, ...middle), pitch: 4 });
+        // Across the room, and from a gallery down into it. A long hall is seen along its length.
+        const long = x1 - x0 > (y1 - y0) * 1.5 && Math.abs(x - middle[0]) < (x1 - x0) * 0.2;
+        const at = [middle[0] + (long ? (x1 - x0) * 0.26 : 0), middle[1]] as const;
+        const far = Math.hypot(at[0] - x, at[1] - y);
+        const down = (Math.atan2(z - z0, far) * 180) / Math.PI;
+        out.set(name, { place, x, y, z, yaw: heading(x, y, ...at), pitch: 4 + down * 0.6 });
       }
     }
   }

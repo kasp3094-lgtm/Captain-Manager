@@ -26,6 +26,8 @@ export interface Spot {
   readonly jobs: ReadonlySet<Activity>;
   /** Which of the room's bunks it is. */
   readonly bunk: number | null;
+  /** The department whose work it is; anyone else leaves it alone. */
+  readonly trade?: string;
 }
 
 const GAMES = new Set(['foosball', 'arcade', 'dartboard']);
@@ -38,6 +40,8 @@ const NOBODY = new Set([
   'podium',
   'lift',
 ]);
+/** Work that one department does, wherever it turns up. */
+const TRADES: Readonly<Record<string, string>> = { open_hatch: 'engineering' };
 /** Standing people keep this far from each other, and from doorways. */
 const APART = 0.85;
 const DOORWAY = 1.15;
@@ -95,6 +99,7 @@ export class Spots {
         approach,
         jobs: new Set(jobs),
         bunk,
+        ...(TRADES[kindOf(use)] ? { trade: TRADES[kindOf(use)]! } : {}),
       });
     });
     return out;
@@ -129,7 +134,8 @@ export class Spots {
       case 'lean':
         return home ? ['leisure'] : ['duty', 'leisure'];
       case 'stand':
-        return home ? ['leisure'] : ['duty'];
+        // In a passage anyone stops to read the noticeboard.
+        return home ? ['leisure'] : place.kind === 'passage' ? ['duty', 'leisure'] : ['duty'];
       default:
         return ['duty'];
     }

@@ -327,7 +327,7 @@ def dc_central():
     d.hang('aft', 14.1, 0.0, 'oxygen_mask', seed=4)
     d.hang('aft', 14.5, 0.0, 'oxygen_mask', seed=5)
     d.at(74.6, 13.3, 'fwd').put('toolbox', 0, 0, 0, 4, seed=5)
-    d.at(74.55, 14.0, 'fwd').put('jerrycan', 0, 0, 0, 0, tint='#a8332a')
+    d.at(74.55, 14.0, 'fwd').put('jerrycan', 0, 0, 0, 0, tint='#8a7a3a')
     d.hang('stbd', 69.6, 1.20, 'whiteboard', w=1.4, h=0.9, pic='board:1')
     d.poster('stbd', 73.4, 1.30, 'poster:hatch', w=0.42)
     d.hang('stbd', 74.3, 1.35, 'intercom')

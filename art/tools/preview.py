@@ -20,9 +20,9 @@ import time
 ART = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, ART)
 from kit.bake import bake  # noqa: E402
-from kit.export import write_props, write_room  # noqa: E402
+from kit.export import write_room  # noqa: E402
 from kit.paths import PUBLIC, ROOT  # noqa: E402
-from kit.scene import PROPS, Room, _built, build_prop  # noqa: E402
+from kit.scene import PROPS, Room, build_prop  # noqa: E402
 
 
 def load_all():
@@ -150,9 +150,7 @@ if __name__ == '__main__':
         views = o.at or overview(room)
     tris = sum(len(f.mesh.t) for f in room.flats) + sum(len(q.prop.mesh.t) for q in room.placed)
     out = bake(room, o.q)
-    write_room(room, out)
-    lib = f'_lib{os.getpid()}'
-    write_props(list(_built.values()), f'{PUBLIC}/ship/{lib}.bin')
+    write_room(room, out, shared=set())  # its props travel with it
     print(f'{tris} triangles, {out["size"][0]}x{out["size"][1]} light sheet, built in {time.time() - t:.1f} s')
     server()
     args = []
@@ -161,13 +159,12 @@ if __name__ == '__main__':
         x, y, z, yaw, pitch = v.split(',')
         z = float(z) + room.z0
         f = o.out if i == 0 else f'{base}-{i + 1}{ext}'
-        args += [f, f'rooms={room.id}&lib={lib}&at={x},{y},{z}&yaw={yaw}&pitch={pitch}&night={o.night}&ev={o.ev}&fov={o.fov}']
+        args += [f, f'rooms={room.id}&at={x},{y},{z}&yaw={yaw}&pitch={pitch}&night={o.night}&ev={o.ev}&fov={o.fov}']
     subprocess.run(['node', f'{ART}/tools/look.mjs', *args], cwd=ROOT, env={**os.environ, 'SIZE': o.size}, check=True)
     folder = f'{PUBLIC}/ship/rooms'
     for f in os.listdir(folder):
         if f.startswith(room.id):
             os.remove(f'{folder}/{f}')
-    os.remove(f'{PUBLIC}/ship/{lib}.bin')
     if o.sheet and len(views) > 1:
         from PIL import Image
 

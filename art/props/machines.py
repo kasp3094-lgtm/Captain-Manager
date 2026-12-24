@@ -442,7 +442,7 @@ def gas_bottles(n=3, seed=1):
     g = rng(seed)
     n = int(n)
     m = Mesh()
-    cs = ['#3f6f8f', '#a8553a', '#4d6b52', '#8d9490', '#c9a02a']
+    cs = ['#3f6f8f', '#d3cdbd', '#4d6b52', '#8d9490', '#c9a02a']
     for i in range(n):
         x = (i - (n - 1) / 2) * 0.26
         h = 1.38 * g.uniform(0.94, 1.0)
@@ -456,7 +456,7 @@ def gas_bottles(n=3, seed=1):
 
 
 @prop('compressor', solid='box')
-def compressor(tint='#a8332a'):
+def compressor(tint='#2f6b73'):
     m = lathe([(0, 0), (0.16, 0.02), (0.21, 0.08), (0.22, 0.14), (0.22, 1.02), (0.21, 1.08), (0.16, 1.14), (0, 1.16)], 24, 45).ry(90).at(-0.58, 0, 0.40).mat('paint_worn', tint).worn(0.7)
     for x in (-0.4, 0.4):
         for s in (-1, 1):

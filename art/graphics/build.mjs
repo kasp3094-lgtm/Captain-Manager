@@ -22,7 +22,7 @@ mkdirSync(work, { recursive: true });
 const PAGE = 2048;
 const PAD = 5;
 const CELL = [512, 320];
-const GRID = [8, 10];
+const GRID = [8, 12]; // also in src/render/shipMaterial.ts
 
 const fonts = process.env.ART_FONTS ?? '/home/user/art-env/fonts/node_modules/@fontsource';
 const face = (family, pkg, weights, style = 'normal') =>
@@ -53,7 +53,7 @@ const load = async (name) => {
 const pictures = [];
 for (const name of ['signs', 'labels', 'posters', 'papers', 'marks'])
   pictures.push(...(await load(name)));
-const screens = await load('screens');
+const screens = [...(await load('screens')), ...(await load('places'))];
 
 // ---- Packing: tallest first on shelves, across as many pages as needed.
 const boxes = pictures.map((p) => {

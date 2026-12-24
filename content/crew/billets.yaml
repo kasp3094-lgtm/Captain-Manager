@@ -44,6 +44,7 @@ billets:
     watch: day
     station: ships-office
     post: desk
+    patrol: [ships-office, passage-2, ships-office, comms-room, passage-1]
     ranks: [Yeoman]
 
   # ---- Operations: bridge, CIC, comms ----------------------------------------------------
@@ -295,6 +296,8 @@ billets:
     count: 3
     watch: rotating
     station: main-engineering
+    patrol:
+      [main-engineering, passage-4, reactor, main-engineering, coolant-pumps, passage-4, jump-drive]
     ranks: [Spacer, Spacer Apprentice]
 
   - id: machinist
@@ -305,6 +308,7 @@ billets:
     watch: rotating
     station: aux-machinery
     post: workbench
+    patrol: [aux-machinery, passage-4, aux-machinery, workshop, passage-4]
     ranks: [Spacer, Spacer Apprentice]
 
   - id: electrician
@@ -397,6 +401,7 @@ billets:
     watch: rotating
     station: laundry
     post: washer
+    patrol: [laundry, passage-2, junior-berthing-a, laundry, passage-1, officers-head]
     ranks: [Spacer, Spacer Apprentice]
 
   - id: stores-rating
@@ -406,6 +411,17 @@ billets:
     count: 3
     watch: rotating
     station: stores
+    patrol:
+      [
+        stores,
+        passage-3,
+        food-stores,
+        stores,
+        engineering-stores,
+        passage-4,
+        officers-stores,
+        passage-1,
+      ]
     ranks: [Spacer, Spacer Apprentice]
 
   # ---- Medical ---------------------------------------------------------------------------
@@ -475,11 +491,21 @@ billets:
     station: brig
     ranks: [Pvt., Lance Cpl.]
 
+  - id: bridge-sentry
+    title: Bridge sentry
+    department: marines
+    group: marine
+    count: 3
+    watch: rotating
+    station: passage-1
+    post: sentry_post
+    ranks: [Pvt., Lance Cpl.]
+
   - id: security-patrol
     title: Security patrol
     department: marines
     group: marine
-    count: 6
+    count: 3
     watch: rotating
     station: passage-3
     patrol: [passage-3, hangar, passage-2, crew-mess, passage-4, passage-1]

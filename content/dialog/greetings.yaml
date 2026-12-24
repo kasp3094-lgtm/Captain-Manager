@@ -380,3 +380,20 @@
   who: abara
   lines: |
     1: {captain}! {1}. Whoever you hear started it, it wasn't me. Probably.
+
+# ---- The sentry at the bridge door ---------------------------------------------------------
+
+- id: greet-sentry
+  to: captain
+  who: bridge-sentry
+  where: passage-1
+  lines: |
+    1: {captain}. The bridge is yours.
+
+- id: greet-sentry-night
+  to: captain
+  who: bridge-sentry
+  where: passage-1
+  when: night
+  lines: |
+    1: Can't sleep either, {captain}? All quiet here.

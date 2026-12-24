@@ -258,10 +258,12 @@ def door_light(style: Style, w=DOOR_W, h=DOOR_H) -> Mesh:
     return slab(-0.16, -0.066, h + 0.045, 0.16, -0.05, h + 0.085, 0.004).mat('steel_dark') + slab(-0.145, -0.069, h + 0.054, 0.145, -0.06, h + 0.076, 0).glow('#7ff0a4', 2.2, 'always')
 
 
-def passage(room: Room, style: Style, doors, y0, y1, seed=1, ribs=None, lights=True) -> None:
+def passage(room: Room, style: Style, doors, y0, y1, seed=1, ribs=None, lights=True, furnished=(), bare=()) -> None:
     """A straight passage along X from room.x0 to room.x1 between y0 (starboard) and y1 (port).
 
     `doors`: [(x, side, width, kind)], side 'stbd' or 'port'; kind 'door' or 'open'.
+    `furnished`: stretches of wall that things will hang on, [(side, from x, to x)]: plain panels,
+    no vents or boxes. `bare`: the same, and without a handrail, for things that stand there.
     """
     g = np.random.default_rng(seed)
     X0, X1 = room.x0, room.x1
@@ -279,12 +281,28 @@ def passage(room: Room, style: Style, doors, y0, y1, seed=1, ribs=None, lights=T
         # Seen facing starboard, left is the bow... in wall space X runs with the plan on the
         # starboard side and against it on the port side.
         tox = (lambda x: x - X0) if not flip else (lambda x: X1 - x)
+        plain = [sorted((tox(a), tox(b))) for s, a, b in (*furnished, *bare) if s == side]
+        gone = [sorted((tox(a), tox(b))) for s, a, b in bare if s == side]
+
+        def rail(a, b):
+            for c, d in sorted(gone):
+                if c < b and d > a:
+                    if c - a > 0.4:
+                        yield a, c - 0.05
+                    a = max(a, d + 0.05)
+            if b - a > 0.4:
+                yield a, b
+
         for a, b in zip(edges[:-1], edges[1:]):
             here = [d for d in doors if d[1] == side and a < d[0] < b]
             p, q = sorted((tox(a), tox(b)))
             if not here:
-                run += passage_bay(p, q, style, int(g.integers(1 << 30)), g.choice(['plain', 'plain', 'vent', 'hatch', 'box']))
-                run += handrail(p + 0.1, q - 0.1)
+                kind = g.choice(['plain', 'plain', 'vent', 'hatch', 'box'])
+                if any(c < q and d > p for c, d in plain):
+                    kind = 'plain'
+                run += passage_bay(p, q, style, int(g.integers(1 << 30)), kind)
+                for c, d in rail(p + 0.1, q - 0.1):
+                    run += handrail(c, d)
                 continue
             x, _, w, kind = here[0]
             c = tox(x)
@@ -293,7 +311,8 @@ def passage(room: Room, style: Style, doors, y0, y1, seed=1, ribs=None, lights=T
                 if e - s > 0.12:
                     run += passage_bay(s, e, style, int(g.integers(1 << 30)))
                     if e - s > 0.7:
-                        run += handrail(s + 0.1, e - 0.12)
+                        for c1, d1 in rail(s + 0.1, e - 0.12):
+                            run += handrail(c1, d1)
             over = passage_over_door(c - o, c + o, style)
             run += over
             run += door_frame(style, w, deep=WALL / 2).at(c, 0, 0)
@@ -440,6 +459,8 @@ def passage_floor(room: Room, style: Style, y0, y1, edges) -> None:
             m += plane(b - a, P_HALF - mw - 0.035, 2, 1).at((a + b) / 2, c, z).mat(style.side)
             if i:
                 m += box(0.006, P_HALF - mw - 0.035, 0.01, 0).at(a, c, z - 0.0092).mat('rubber_flat')
+            # It runs on under the wall's foot, a little lower, so no gap shows.
+            m += plane(b - a, 0.07, 2, 1).at((a + b) / 2, -yc + s * (P_HALF + 0.025), z - 0.003).mat('steel_dark')
     for s in (-1, 1):
         y = -yc + s * (mw + 0.0175)
         m += slab(X0, y - 0.0165, z - 0.02, X1, y + 0.0165, z + 0.003, 0.003).mat('steel')

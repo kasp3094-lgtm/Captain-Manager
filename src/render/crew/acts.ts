@@ -189,6 +189,7 @@ export function actAt(use: Use, doing: Doing, pick: Pick): Act {
     default: {
       if (use.item === 'tablet') return { body: 'stand', ...idle({ tablet: 1 }, pick) };
       if (prop === 'memorial') return { body: 'stand', hands: 'behind', eyes: [0, 1.4, 1] };
+      if (prop === 'sentry_post') return { body: 'stand', hands: 'behind', eyes: [0, 1.6, 6] };
       if (prop === 'podium')
         return { body: 'stand', desk: use.desk ?? [0.21, 1.05], hands: 'table', eyes: [0, 1.4, 4] };
       return standing(pick);

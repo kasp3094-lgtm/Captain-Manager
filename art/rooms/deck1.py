@@ -13,7 +13,7 @@ WALNUT = '#8a5f42'
 def bridge():
     """Windows right round the bow, the helm under them, and the captain's chair on its step."""
     r = plan('bridge')
-    style = replace(COMMAND, low='#64788a', high='#d5dadb', rib='#98a5ad', ceiling='#d3d8d9', light='#f3f4fb')
+    style = replace(COMMAND, low='#3d5e7e', high='#dcdcd4', rib='#7c8b96', ceiling='#d6d8d4', light='#fdf3e6')
     win = (0.98, 2.92, 'window')
     r.holes = {
         'fwd': [(1.06, 12.66, *win, 6.86, 11.6)],
@@ -21,14 +21,14 @@ def bridge():
         'port': [(r.x1 - 13.0, r.x1 - 8.84, *win, r.x1 - 10.92, 4.16)],
     }
     lights = [(x, y, True, 1.3) for x in (15.0, 18.4, 20.8) for y in (3.4, 13.6)] + [(x, y, True, 1.0) for x in (12.6, 19.9) for y in (6.4, 10.6)]
-    shell(r, style, 21, lights=lights, strength=20, floor_mat='rubber', floor_tint='#8f9aa1')
+    shell(r, style, 21, lights=lights, strength=20, floor_mat='rubber', floor_tint='#66737d')
     outside(r, sun=0.55)
     d = Dress(r)
 
     # The step in the middle: captain, executive officer, and a rail to hold on to.
-    d.platform(14.7, 6.35, 18.5, 10.65, 0.16, tint='#54708a')
-    d.put('captains_chair', 16.2, 8.5, 'fwd', z=0.16, pad='#9a6238', shell='#66757f')
-    d.put('crew_seat', 16.5, 9.85, 280, z=0.16, tag='xo')
+    d.platform(14.7, 6.35, 18.5, 10.65, 0.16, tint='#2f4a68')
+    d.put('captains_chair', 16.2, 8.5, 'fwd', z=0.16, pad='#9a6238', shell='#4c5963')
+    d.put('crew_seat', 16.5, 9.85, 280, z=0.16, tag='xo', pad='#9a6238', seed=2)
     d.put('podium', 15.35, 9.75, 'aft', z=0.16, use=False)
     s = d.at(15.55, 7.15, 'aft', 0.16)
     s.put('side_table', 0, 0, r=0.17, h=0.62)
@@ -40,12 +40,12 @@ def bridge():
     # Helm and navigation under the big window, weapons and engineering either side of it.
     h = d.put('helm', 11.35, 8.5, 'aft', body='#93a0a8')
     for sp in h.prop.spots:
-        d.at(11.35, 8.5, 'aft').put('crew_seat', sp['x'], sp['y'], 0, sp['turn'], use=False)
+        d.at(11.35, 8.5, 'aft').put('crew_seat', sp['x'], sp['y'], 0, sp['turn'], use=False, pad='#9a6238', seed=3 + int(sp['x'] > 0))
     d.at(11.35, 8.5, 'aft').put('mug', 1.12, 0.10, 1.03, color='#c9992e')
     for y, f, pics in ((4.75, 75, ('weapons', 'turrets', 'tactical')), (12.25, 105, ('reactor', 'engines', 'power'))):
         c = d.at(12.45, y, f)
         c.put('console', left=pics[0], middle=pics[1], right=pics[2], body='#93a0a8')
-        d.crew(c)
+        d.crew(c, pad='#9a6238', seed=int(y))
     r.put('overhead', 11.75, 8.5, 'aft', z=r.h, w=2.5, pics='nav|status|engines', seed=3)
     r.put('overhead', 14.2, 4.2, 'aft', z=r.h, w=1.7, pics='tactical|scope', seed=4)
     r.put('overhead', 14.2, 12.8, 'aft', z=r.h, w=1.7, pics='trace|comms', seed=5)
@@ -54,7 +54,7 @@ def bridge():
     for side, sets in (('stbd', ('sensors|scope|trace', 'tactical|sensors|nav2')), ('port', ('comms|trace|text', 'status|comms|mail'))):
         for i, x in enumerate((15.3, 17.9)):
             a = d.against(side, x, 'bench_console', w=2.3, seed=i + (3 if side == 'port' else 1), pics=sets[i], body='#93a0a8')
-            d.crew(a, 0.0)
+            d.crew(a, 0.0, pad='#9a6238', seed=int(x) + (side == 'port'))
             if i == 0:
                 a.put('mug', 0.78, -0.22, 0.75, color='#a8473a' if side == 'stbd' else '#4f7a55')
                 a.put('clipboard', -0.62, -0.18, 0.75, 14)
@@ -65,12 +65,12 @@ def bridge():
     # Behind the captain: damage board, racks, the crest, and the watch's coffee.
     d.hang('aft', 12.3, 1.72, 'status_board', w=2.9, h=1.42)
     a = d.against('aft', 12.3, 'bench_console', w=2.6, seed=7, pics='damage|power|pumps', body='#93a0a8')
-    d.crew(a, 0.0)
+    d.crew(a, 0.0, pad='#9a6238', seed=9)
     for y in (14.95, 14.28):
         d.against('aft', y, 'rack', seed=int(y * 10), w=0.60, d=0.70)
     for y in (2.02, 2.68):
         d.against('aft', y, 'rack', seed=int(y * 10), w=0.60, d=0.70)
-    k = d.against('aft', 4.55, 'cabinet', w=1.9, d=0.46, h=0.90, tint='#64788a', doors=4, drawers=2, top='#a9744c', top_mat='wood')
+    k = d.against('aft', 4.55, 'cabinet', w=1.9, d=0.46, h=0.90, tint='#3d5e7e', doors=4, drawers=2, top='#a9744c', top_mat='wood')
     d.lay(k, 0.90, [('urn', -0.70, 0.02, 0, dict(label='label:coffee')), ('mug', -0.42, -0.08, 0, dict(color='#e8e4d8', full=0)), ('mug', -0.32, 0.03, 40, dict(color='#2f4a5f', full=0)), ('mug', -0.40, 0.12, 90, dict(color='#a8473a', full=0)), ('ship_model', 0.35, 0.02, 0, dict(w=0.62)), ('small_plant', 0.84, 0.0, 0, dict(seed=6))])
     d.hang('aft', 4.55, 1.42, 'picture', pic='art:ship', w=1.35)
     d.hang('aft', 6.65, 0.0, 'coat_hooks', n=4, seed=5)
@@ -140,7 +140,7 @@ def captains_quarters():
     r = plan('captains-quarters')
     style = replace(COMMAND, low='#a9744c', high='#ddd5c4', rib='#8a6f58', ceiling='#e6e0d3', frame='#4a4038', accent='#d9a13b', light='#ffe2bd')
     lights = [(x, y, True, 1.2) for x in (33.6, 36.4, 38.4) for y in (5.6,)] + [(33.4, 2.7, True, 1.0), (36.4, 3.3, True, 1.2), (41.3, 5.3, True, 1.0)]
-    shell(r, style, 41, lights=lights, strength=16, floor_mat='carpet', floor_tint='#6b8f96', low_mat='wood')
+    shell(r, style, 41, lights=lights, strength=16, floor_mat='carpet', floor_tint='#3f5f66', low_mat='wood')
     d = Dress(r)
 
     # The desk: its back to the stars, facing whoever comes in.
@@ -416,7 +416,7 @@ def stateroom(n: int):
     else:
         for k, (y, z, p, t) in enumerate(((13.55, 1.35, 'drawing:1', 2), (13.92, 1.45, 'drawing:3', -3), (13.62, 1.68, 'photo:11', 4))):
             d.poster('aft', y, z, p, w=0.24 if k < 2 else 0.15, tilt=t)
-        d.put('clothes_heap', r.x1 - 0.42, 13.55, 'fwd', seed=3)
+        d.put('sack', r.x1 - 0.34, 13.55, 'fwd', seed=3, tint='#b9b2a0')
     d.switch('stbd', xc + 0.92)
     r.reflect_at = [(xc, 12.4, 1.45)]
     d.check()

@@ -57,7 +57,7 @@
 - id: eng-rating-scrapyard
   where: main-engineering
   who: [engine-room-rating, engineering]
-  doing: duty
+  doing: [duty, patrol]
   lines: |
     1: My uncle says patrol ships this old go to the breakers.
     2: Not this one. Not while the Chief's aboard.

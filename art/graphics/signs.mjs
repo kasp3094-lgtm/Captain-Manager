@@ -48,7 +48,7 @@ for (const deck of decks)
 for (const shaft of shafts)
   sign(
     shaft.id,
-    shaft.type === 'lift' ? 'Lift' : shaft.name.replace(' ladderwell', ' stairs'),
+    shaft.type === 'lift' ? 'Lift' : shaft.name,
     `DECKS ${shaft.decks[0]}–${shaft.decks.at(-1)}`,
     '#51595c',
     430,

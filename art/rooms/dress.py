@@ -45,6 +45,9 @@ HANG = {
 
 
 class Dress:
+    # Half a pilaster's width, and how far it stands out from the wall.
+    POST, PROUD = 0.055, 0.056
+
     def __init__(self, r: Room):
         self.r = r
         self.taken: dict[str, list] = {}
@@ -83,7 +86,7 @@ class Dress:
                 print(f'  ! {r.id}: {what} covers a {o[4]} on the {side} wall (at {along})')
         if not front:
             for p in self.posts(side):
-                if a < p + 0.055 and b > p - 0.055:
+                if a < p + self.POST and b > p - self.POST:
                     q = r.x0 + p if side == 'stbd' else r.x1 - p if side == 'port' else r.y1 - p if side == 'fwd' else r.y0 + p
                     print(f'  ! {r.id}: {what} at {along} on the {side} wall sits on the pilaster at {q:.2f}')
         for a2, b2, y0, y1, w2 in self.taken.get(side, []):
@@ -106,16 +109,17 @@ class Dress:
         def free(q):
             return q - half > 0 and q + half < L and all(q + half < a or q - half > b for a, b in busy)
 
-        hit = [p for p in posts if c - half < p + 0.055 and c + half > p - 0.055]
+        hit = [p for p in posts if c - half < p + self.POST and c + half > p - self.POST]
         if not hit:
             return along, 0.0
-        steps = [q for p in hit for q in (p + 0.06 + half, p - 0.06 - half)]
-        good = [q for q in steps if free(q) and not any(q - half < p + 0.055 and q + half > p - 0.055 for p in posts)]
+        gap = self.POST + 0.005 + half
+        steps = [q for p in hit for q in (p + gap, p - gap)]
+        good = [q for q in steps if free(q) and not any(q - half < p + self.POST and q + half > p - self.POST for p in posts)]
         if good:
             q = min(good, key=lambda v: abs(v - c))
             if abs(q - c) <= (0.18 if half > 0.4 else 0.6):
                 return along + sign * (q - c), 0.0
-        return along, 0.056
+        return along, self.PROUD
 
     def _xy(self, side, along, out):
         r = self.r
@@ -141,8 +145,8 @@ class Dress:
         lo, hi = p.mesh.bounds()
         half = (hi[0] - lo[0]) / 2
         c = self._claim(side, along, half, z + lo[2], z + hi[2], name, front=True)
-        near = any(c - half < q + 0.06 and c + half > q - 0.06 for q in self.posts(side))
-        g = gap if gap is not None else 0.068 if near else 0.012
+        near = any(c - half < q + self.POST + 0.005 and c + half > q - self.POST - 0.005 for q in self.posts(side))
+        g = gap if gap is not None else self.PROUD + 0.012 if near else 0.012
         x, y = self._xy(side, along, hi[1] + g)
         self.at(x, y, INTO[side]).put(name, -(lo[0] + hi[0]) / 2, 0, z, turn, **kw, **extra)
         return self.at(x, y, INTO[side])
@@ -253,11 +257,18 @@ class Dress:
         hh = np.ptp(m.p[:, 2])
         q = matrix(x, y, r.z0 + z + 0.003, face)
         m = m.rx(-90).at(0, -hh / 2, 0)._rot(q[:3, :3]).at(*q[:3, 3])
-        for f in r.flats:
-            if f.n[2] > 0.99 and abs(f.o[2] - r.z0 - z) < 0.01:
-                f.mesh += m
-                return
-        r.floor(m)
+        # A long floor is laid in stretches: the paint belongs to the one it lies on.
+        mid = m.p.mean(0)[:2]
+
+        def off(f):
+            lo, hi = f.mesh.p.min(0)[:2], f.mesh.p.max(0)[:2]
+            return float(np.maximum(0, np.maximum(lo - mid, mid - hi)).max())
+
+        floors = [f for f in r.flats if f.n[2] > 0.99 and abs(f.o[2] - r.z0 - z) < 0.01]
+        if floors:
+            min(floors, key=off).mesh += m
+        else:
+            r.floor(m)
 
     def hazard(self, x0, y0, x1, y1, w=0.12, z=0.0):
         """A yellow and black border painted on the deck round a rectangle."""
