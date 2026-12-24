@@ -355,17 +355,19 @@ def over_rail(w=0.45, front_len=0.5, back_len=0.4, r=0.014, seed=1, tint='#d8d4c
 def heap(w=0.5, d=0.4, h=0.16, seed=1, tint='#6d6a60', mat='cloth') -> Mesh:
     """A crumpled heap of cloth on the floor or a bed."""
     g = rng(seed)
-    ks = [(g.normal(0, 7, 2), g.uniform(0, 6.28), g.uniform(0.5, 1)) for _ in range(7)]
+    ks = [(g.normal(0, 2.6, 2), g.uniform(0, 6.28), g.uniform(0.5, 1)) for _ in range(5)]
+    fine = [(g.normal(0, 6.5, 2), g.uniform(0, 6.28)) for _ in range(4)]
 
     def f(u, v):
         x, y = u * 2 - 1, v * 2 - 1
         rr = np.sqrt(x * x + y * y)
         body = np.clip(1 - rr**2.2, 0, 1) ** 0.6
-        n = sum(a * np.abs(np.sin(k[0] * x + k[1] * y + p)) for k, p, a in ks) / 4
+        n = sum(a * (0.5 + 0.5 * np.sin(k[0] * x + k[1] * y + p + 0.8 * np.sin(2.1 * x + p))) for k, p, a in ks) / 3
+        n = n + 0.09 * sum(np.sin(k[0] * x + k[1] * y + p) for k, p in fine)
         s = np.clip(1 / np.maximum(rr, 1e-6), 0, 1)
         return x * w / 2 * np.where(rr > 1, s, 1), y * d / 2 * np.where(rr > 1, s, 1), h * body * (0.45 + 0.75 * n) + 0.002
 
-    return grid(f, 16, 16, both=False).mat(mat, tint)
+    return grid(f, 22, 22, both=False).mat(mat, tint)
 
 
 def folded(w=0.32, d=0.26, n=4, seed=1, tints=CLOTHES, mat='cloth', each=0.035) -> Mesh:

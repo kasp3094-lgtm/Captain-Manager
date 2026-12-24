@@ -65,7 +65,7 @@ def meal(kind='stew', seed=1, eaten=0.3, tray='#7d8a86'):
     m += fork('knife').rz(g.uniform(-9, 9)).at(0.13, -0.05, 0.006)
     m += box(0.09, 0.09, 0.006, 0.002).rz(g.uniform(-20, 20)).at(0.155, -0.02, 0.006).mat('paper', '#ece7d8') if g.random() < 0.6 else Mesh()
     if g.random() < 0.7:
-        m += wobble(cushion(0.085, 0.055, 0.045, 0.45, 6, 0.3), seed, 0.002, 40).rz(30).at(-0.17, 0.09, 0.006).mat('leather', '#c08a4a')
+        m += wobble(sphere(0.042, 12).scale(1.25, 0.95, 0.62), seed, 0.0025, 45).rz(30).at(-0.165, 0.09, 0.030).mat('leather', '#d9a45c')
     return m
 
 

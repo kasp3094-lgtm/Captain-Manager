@@ -91,6 +91,9 @@ def bake(room: Room, quality='draft', log=print):
             t, p = o.mesh.t, o.mesh.p
             fc = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
             FL[-1] = np.where(fc @ o.n < 0.3 * np.linalg.norm(fc, axis=1), NO_RASTER, 0)
+            # Small and flat things on a wall share the wall's own light, texel for texel.
+            on = (o.mesh.g[t[:, 0], 0] == 9) | (o.mesh.m[t[:, 0]] == MATERIALS['decal']['index'])
+            FL[-1] |= np.where(on, NO_LIGHTMAP, 0)
         else:
             me, mt = o.prop.mesh, o.m
             p = me.p @ mt[:3, :3].T + mt[:3, 3]
@@ -119,13 +122,13 @@ def bake(room: Room, quality='draft', log=print):
     is_glow = (tm == glow) | (tm == screen)
     emi[is_glow] = tc[is_glow] * tg[is_glow][:, 1:2]
     alb[is_glow] = 0.3
-    fl[tg[:, 0] == 9] |= NO_LIGHTMAP | NO_SHADOW
+    fl[tg[:, 0] == 9] |= NO_SHADOW
     fl[tg[:, 0] == 8] |= NO_RASTER
     # Lamps that are on day and night count in both light sets: sampled as lamps, see below.
     fl[is_glow] |= NO_LIGHTMAP | LAMP
     fl[tm == glass] |= NO_LIGHTMAP | GLASS
     alb[tm == glass] = 0.92
-    fl[tm == decal] |= NO_LIGHTMAP | NO_SHADOW
+    fl[tm == decal] |= NO_SHADOW
     fl[tm == grating] |= NO_SHADOW
 
     lamps = []

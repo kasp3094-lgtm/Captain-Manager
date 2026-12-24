@@ -11,14 +11,21 @@ const browser = await chromium.launch({
   ...(existsSync(local) ? { executablePath: local } : {}),
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 });
+// Views of the same rooms share one page, so the rooms load once.
+const pages = new Map();
 const shoot = async (out, query) => {
-  const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
-  page.on('console', (m) => (m.type() === 'error' || process.env.VERBOSE) && console.log(m.type(), m.text().slice(0, 1500)));
-  page.on('pageerror', (e) => console.log('pageerror', e.message));
-  await page.goto(`http://localhost:${process.env.PORT ?? 5199}/next.html?${query}`);
-  await page.waitForSelector('body[data-ready]', { timeout: 120000 });
+  const q = new URLSearchParams(query);
+  const key = `${q.get('rooms')}|${q.get('lib')}`;
+  let page = pages.get(key);
+  if (!page) {
+    page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
+    pages.set(key, page);
+    page.on('console', (m) => ((m.type() === 'error' && !m.text().includes('404')) || process.env.VERBOSE) && console.log(m.type(), m.text().slice(0, 1500)));
+    page.on('pageerror', (e) => console.log('pageerror', e.message));
+    await page.goto(`http://localhost:${process.env.PORT ?? 5199}/next.html?${query}`);
+    await page.waitForSelector('body[data-ready]', { timeout: 120000 });
+  } else await page.evaluate((s) => globalThis.show(s), query);
   await page.screenshot({ path: out });
-  await page.close();
 };
 for (let i = 0; i < args.length; i += 2) await shoot(args[i], args[i + 1]);
 await browser.close();

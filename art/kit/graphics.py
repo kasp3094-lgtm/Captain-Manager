@@ -64,7 +64,7 @@ def display(name: str, w: float, h: float, strength=1.0, group='always', tint='#
         cell = 0
     m = sheet(w, h).glow(tint, strength, group)
     m.m[:] = MATERIALS['screen']['index']
-    m.uv = np.stack([cell + np.clip(m.p[:, 0] / w + 0.5, 0.0, 0.996), m.p[:, 2] / h], 1)
+    m.uv = np.stack([cell + np.clip(m.p[:, 0] / w + 0.5, 0.0, 0.999), m.p[:, 2] / h], 1)
     return m
 
 

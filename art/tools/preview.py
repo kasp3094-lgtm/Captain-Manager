@@ -2,7 +2,7 @@
 
     python art/tools/preview.py prop chair mug --out /tmp/a.png        # props side by side in a plain room
     python art/tools/preview.py room crew-mess --at 31,5.5,1.65,40,5 [--at …] --out /tmp/b.png
-    options: --q draft|good   --night 1   --ev 1.6   --size 1280x720   --fov 62
+    options: --q draft|good   --night 1   --ev 1.6   --size 1280x720   --fov 62   --sheet (all views in one picture)
 
 `--at` is x,y,height,yaw,pitch: metres on the deck plan, yaw in degrees clockwise from starboard
 (90 looks aft, 180 to port, 270 forward), pitch down. Several --at make several pictures (…-2.png).
@@ -97,6 +97,7 @@ if __name__ == '__main__':
     a.add_argument('--ev', default='1.6')
     a.add_argument('--fov', default='62')
     a.add_argument('--size', default='1280x720')
+    a.add_argument('--sheet', action='store_true')
     o = a.parse_args()
     load_all()
     t = time.time()
@@ -138,4 +139,16 @@ if __name__ == '__main__':
         if f.startswith(room.id):
             os.remove(f'{folder}/{f}')
     os.remove(f'{PUBLIC}/ship/{lib}.bin')
-    print('wrote', ', '.join(args[::2]))
+    if o.sheet and len(views) > 1:
+        from PIL import Image
+
+        shots = [Image.open(f).convert('RGB') for f in args[::2]]
+        w, h = shots[0].size
+        cols = 2 if len(shots) <= 4 else 3
+        sheet = Image.new('RGB', (w * cols, h * -(-len(shots) // cols)))
+        for i, s in enumerate(shots):
+            sheet.paste(s, (i % cols * w, i // cols * h))
+        sheet.save(o.out)
+        for f in args[2::2]:
+            os.remove(f)
+    print('wrote', o.out if o.sheet else ', '.join(args[::2]))

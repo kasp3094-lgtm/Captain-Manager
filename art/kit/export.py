@@ -55,7 +55,10 @@ def corners(m: Mesh, uv2, per_vertex, origin, scale) -> np.ndarray:
     v['g'] = np.where(m.g[:, 0] < 8, m.g[:, 0], 0).astype(int) | (128 if per_vertex else 0)
     v['s'] = np.round(np.clip(m.g[:, 1] / 12, 0, 1) * 255)
     pic = np.isin(m.m, PICTURES)
-    uv = np.where(pic[:, None], m.uv * 16384, m.uv * 512)
+    # Pictures: the page (or screen number) goes in the edge-wear byte, the place on it in the rest.
+    page = np.floor(m.uv[:, 0] + 1e-6)
+    v['e'] = np.where(pic, page, v['e'])
+    uv = np.where(pic[:, None], (m.uv - np.stack([page, page * 0], 1)) * 32767, m.uv * 512)
     # Large coordinates wrap: every surface repeats within 64 m of texture space.
     over = np.floor((uv.min(0) + 32768) / 65536) if len(uv) else 0
     v['uv'] = np.clip(np.round(np.where(pic[:, None], uv, uv - over * 65536)), -32768, 32767)

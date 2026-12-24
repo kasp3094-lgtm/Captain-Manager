@@ -65,8 +65,8 @@ void main() {
   float layer = floor(bits / 256.0);
   vLayer = int(layer);
   vEdge = (bits - layer * 256.0) / 255.0;
-#ifdef DECAL
-  vUv = aUv / 16384.0;
+#ifdef PICTURE
+  vUv = aUv / 32767.0; // and the page, or which screen, is in the edge-wear byte
 #else
   vUv = aUv / 512.0;
 #endif
@@ -130,8 +130,7 @@ void main() {
   float alpha = 1.0;
 #if defined(DECAL)
   // Signs, posters, stains: a region of a picture page, laid over a surface.
-  float page = floor(vUv.x + 1e-4);
-  vec4 c = texture(uPictures, vec3(vUv - vec2(page, 0.0), page));
+  vec4 c = texture(uPictures, vec3(vUv, floor(vEdge * 255.0 + 0.5)));
   alpha = c.a;
   if (alpha < 0.01) discard;
   c = vec4(c.rgb / max(alpha, 0.02), 1.0);
@@ -231,14 +230,13 @@ in vec3 vPos;
 in vec3 vNormal;
 in vec2 vUv;
 in vec3 vTint;
+in float vEdge;
 flat in vec2 vGlow;
 out vec4 outColor;
 ${REFLECTION}
-float line(float d, float w) { return 1.0 - smoothstep(w, w + fwidth(d) * 1.5, abs(d)); }
 void main() {
-  float cell = floor(vUv.x + 1e-3);
-  vec2 q = clamp(vec2(vUv.x - cell, vUv.y), 0.002, 0.998);
-  float kind = floor(mod(cell, 1000.0));
+  vec2 q = clamp(vUv, 0.002, 0.998);
+  float kind = floor(vEdge * 255.0 + 0.5);
   vec2 at = (vec2(mod(kind, 8.0), floor(kind / 8.0)) + vec2(q.x, 1.0 - q.y)) / vec2(8.0, 10.0);
   vec3 c = texture(uScreens, at).rgb;
   c = c * c;
@@ -262,7 +260,7 @@ export interface ShipTextures {
   readonly list: readonly SurfaceInfo[];
   /** Pages of signs, posters and stains. */
   readonly pictures: CompressedArrayTexture;
-  /** The sheet of display pictures, 8 x 8. */
+  /** The sheet of display pictures, 8 across and 10 down. */
   readonly screens: Texture;
   readonly noise: Texture;
 }
@@ -290,7 +288,7 @@ export function shipMaterials(from: ShipTextures): ShipMaterials {
     uScreens: { value: from.screens },
     uNoise: { value: from.noise },
     uSurf: { value: table },
-    uGrime: { value: 0.85 },
+    uGrime: { value: 0.62 },
     uLamps: { value: new Vector2(1, 0) },
     uTime: { value: 0 },
   };
@@ -304,7 +302,10 @@ function material(name: PassName, shared: Record<string, { value: unknown }>): R
     glslVersion: GLSL3,
     vertexShader: vertex,
     fragmentShader: name === 'screen' ? display : fragment,
-    defines: name === 'solid' || name === 'screen' ? {} : { [name.toUpperCase()]: '' },
+    defines: {
+      ...(name === 'solid' ? {} : { [name.toUpperCase()]: '' }),
+      ...(name === 'decal' || name === 'screen' ? { PICTURE: '' } : {}),
+    },
     transparent: layered,
     depthWrite: !layered,
     ...(name === 'decal' ? { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } : {}),

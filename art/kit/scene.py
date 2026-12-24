@@ -10,6 +10,7 @@ z metres above the deck. `face` says which way a thing's front looks: 'fwd', 'af
 from __future__ import annotations
 
 import hashlib
+import inspect
 import math
 from dataclasses import dataclass, field
 
@@ -181,9 +182,12 @@ class Room:
     # ---- Things
 
     def put(self, name, x, y, face='port', z=0.0, tint=None, solid=True, scale=1.0, tag='', use=True, **kw) -> Placed:
-        """Stands a prop at (x, y) on the plan, its front looking towards `face`. `tint` multiplies
-        its colours; `use=False` keeps people from using it (a chair that belongs to a console).
-        Other keywords are the prop's own options."""
+        """Stands a prop at (x, y) on the plan, its front looking towards `face`. `tint` is the prop's
+        own colour if it has that option, else it multiplies all its colours; `use=False` keeps
+        people from using it (a chair that belongs to a console). Other keywords are the prop's
+        own options."""
+        if tint is not None and isinstance(name, str) and 'tint' in inspect.signature(PROPS[name]['fn']).parameters:
+            kw['tint'], tint = tint, None
         p = build_prop(name, **kw) if isinstance(name, str) else name
         q = Placed(p, matrix(x, y, self.z0 + z, face, scale), None if tint is None else srgb(tint), solid, tag)
         self.placed.append(q)

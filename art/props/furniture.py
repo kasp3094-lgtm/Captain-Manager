@@ -600,7 +600,7 @@ def mirror(w=0.5, h=0.7):
 
 
 @prop('tv', solid=None)
-def tv(w=1.3, pic='tv:1', strength=1.4, group='always'):
+def tv(w=1.3, pic='tv:1', strength=0.75, group='always'):
     h = w * 0.5625
     m = extrude(rrect(w + 0.03, h + 0.03, 0.012, 2), 0.035, 0.004).rx(90).at(0, -0.03, h / 2 + 0.015).mat('plastic', '#121314')
     m += slab(-w * 0.2, -0.035, h * 0.25, w * 0.2, 0, h * 0.75, 0.006).mat('steel_dark')
@@ -632,6 +632,23 @@ def desk_lamp(tint='#3f6f5a', on=1, light='#ffd9a0'):
     m += s.rx(24).at(0, -0.12, 0.345)
     lamps = [lamp((0, -0.125, 0.34), (0.05, 0, 0), (0, 0.046, 0.02), light, 26, 2)] if on else []
     return m, {'lamps': lamps}
+
+
+@prop('pendant', solid=None)
+def pendant(drop=0.85, tint='#b9532f', light='#ffcf94', strength=30, r=0.17):
+    """An enamel lamp on a flex over a table; its zero is on the ceiling."""
+    shade = lathe([(r, 0.0), (r * 0.75, 0.065), (0.075, 0.105), (0.034, 0.12), (0.026, 0.14)], 26, 40).mat('paint', tint)
+    shade += lathe([(0.03, 0.112), (0.072, 0.098), (r * 0.73, 0.060), (r - 0.004, 0.0)], 26, 40).glow(light, 1.5, 'always')
+    shade += torus(r - 0.002, 0.004, 26, 6).mat('steel')
+    shade += sphere(0.036, 12).at(0, 0, 0.045).glow(light, 11, 'always')
+    shade += cyl(0.024, 0.05, 12, 0.004).at(0, 0, 0.13).mat('brass')
+    m = shade.at(0, 0, -drop)
+    m += cyl(0.045, 0.022, 14, 0.004).at(0, 0, -0.022).mat('paint', '#d9d5c8')
+    m += pipe([(0, 0, -0.02), (0.004, 0, -drop * 0.5), (0, 0, 0.17 - drop)], 0.0035, 0, 5).mat('plastic', '#1d1f21')
+    return m, {'lamps': [
+        lamp((0, 0, 0.03 - drop), (r * 0.6, 0, 0), (0, r * 0.6, 0), light, strength, 2),
+        lamp((0, 0, 0.16 - drop), (0.05, 0, 0), (0, -0.05, 0), light, strength * 0.35, 2),
+    ]}
 
 
 @prop('floor_lamp', solid=[[-0.16, -0.16, 0, 0.16, 0.16, 1.6]])

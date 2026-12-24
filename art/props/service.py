@@ -387,7 +387,7 @@ def wall_cupboard(w=1.2, h=0.6, d=0.34, tint='#8f6a58', mat='paint'):
 def vending(seed=1, tint='#3d5a6b'):
     g = rng(seed)
     w, d, h = 0.86, 0.72, 1.86
-    m = slab(-w / 2, -d / 2 + 0.03, 0.08, w / 2, d / 2, h, 0.012).mat('paint_worn', tint).worn(0.6)
+    m = slab(-w / 2, -d / 2 + 0.03, 0.08, w / 2, d / 2, h, 0.012).mat('paint', tint).worn(0.5)
     m += slab(-w / 2 + 0.03, -d / 2 + 0.08, 0, w / 2 - 0.03, d / 2, 0.08, 0).mat('steel_dark')
     gw = 0.56
     m += slab(-w / 2 + 0.02, -d / 2, 0.10, -w / 2 + 0.05, -d / 2 + 0.03, h - 0.02, 0.004).mat('steel_dark')
@@ -769,4 +769,32 @@ def med_trolley(seed=1):
     from props.furniture import goods
 
     m += goods(0.56, 0.34, 0.24, 'medical', g, 0.95).at(-0.28, 0, 0.238)
+    return m
+
+
+@prop('tray_trolley', solid='box')
+def tray_trolley(seed=1):
+    """A rack on wheels for dirty trays, half full."""
+    g = rng(seed)
+    w, d, h = 0.50, 0.56, 1.45
+    m = Mesh()
+    for x in (-w / 2, w / 2):
+        m += pipe([(x, -d / 2, 0.10), (x, -d / 2, h), (x, d / 2, h), (x, d / 2, 0.10)], 0.012, 0.05, 8).mat('steel')
+        for i in range(9):
+            m += slab(x - 0.014 if x > 0 else x, -d / 2 + 0.01, 0.22 + i * 0.13, x if x > 0 else x + 0.014, d / 2 - 0.01, 0.224 + i * 0.13, 0).mat('steel')
+        for y in (-d / 2, d / 2):
+            m += cyl(0.045, 0.028, 14, 0.006).ry(90).at(x - 0.014, y, 0.045).mat('rubber_flat')
+            m += slab(x - 0.02, y - 0.02, 0.085, x + 0.02, y + 0.02, 0.105, 0.002).mat('steel_dark')
+    for z in (0.12, h):
+        m += pipe([(-w / 2, d / 2, z), (w / 2, d / 2, z)], 0.010, 0, 8).mat('steel')
+        m += pipe([(-w / 2, -d / 2, z), (w / 2, -d / 2, z)], 0.010, 0, 8).mat('steel') if z > 1 else Mesh()
+    tints = ('#7d8a86', '#8a7a5a', '#7d8a86', '#a8553a')
+    for i in range(9):
+        if g.random() < 0.68:
+            z = 0.226 + i * 0.13
+            t = extrude(rrect(0.46, 0.34, 0.03, 4), 0.006, 0.002).mat('plastic', tints[int(g.integers(4))])
+            t += lathe([(0, 0), (0.07, 0), (0.11, 0.014), (0.107, 0.016), (0.07, 0.005), (0, 0.005)], 20).at(g.uniform(-0.09, 0.02), g.uniform(-0.03, 0.03), 0.006).mat('tile', '#e8e4d8')
+            if g.random() < 0.7:
+                t += cyl(0.036, 0.075, 14, 0.004).at(0.15, g.uniform(-0.09, 0.09), 0.006).mat('tile', ['#c9d4cf', '#a8473a', '#4a7a8c'][int(g.integers(3))])
+            m += t.at(g.uniform(-0.01, 0.01), g.uniform(-0.06, 0.03), z)
     return m

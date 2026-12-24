@@ -1,0 +1,170 @@
+/**
+ * What's outside the windows: a planet close below on the starboard side, the sun off the port
+ * bow, stars and a band of distant dust. Drawn behind everything, only where glass lets it show.
+ */
+import {
+  BufferAttribute,
+  BufferGeometry,
+  GLSL3,
+  Matrix4,
+  Mesh,
+  RawShaderMaterial,
+  Vector3,
+  type Camera,
+  type Texture,
+} from 'three';
+
+/** Towards the sun and the planet's middle, in game space (x aft, y up, z to port). */
+export const SUN = new Vector3(-0.45, 0.4, 0.8).normalize();
+const PLANET = new Vector3(0.16, -1.02, -1).normalize();
+
+const fragment = /* glsl */ `
+precision highp float;
+precision highp int;
+uniform sampler2D uNoise;
+uniform vec3 uSun, uPlanet;
+uniform float uTime, uShown;
+in vec3 vRay;
+out vec4 outColor;
+
+float hash(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+/** Smooth noise on a sphere, from the tiling noise picture seen from three sides. */
+float field(vec3 p) {
+  vec3 w = p * p / dot(p, p);
+  return dot(w, vec3(texture(uNoise, p.yz).r, texture(uNoise, p.zx + 0.37).r, texture(uNoise, p.xy + 0.71).r));
+}
+float cloudy(vec3 p) {
+  return field(p) * 0.52 + field(p * 2.3 + 1.7) * 0.27 + field(p * 5.1 + 4.1) * 0.14 + field(p * 11.0) * 0.07;
+}
+vec3 stars(vec3 d, float size, float density) {
+  float px = max(length(fwidth(d)) * size, 1e-5);
+  vec3 a = abs(d);
+  float m = max(a.x, max(a.y, a.z));
+  vec3 q = d / m * size;
+  vec3 cell = floor(q);
+  vec3 sum = vec3(0.0);
+  float h = hash(cell + 7.0);
+  if (h < density) {
+    vec3 at = cell + 0.5 + (vec3(hash(cell + 1.1), hash(cell + 2.2), hash(cell + 3.3)) - 0.5) * 0.7;
+    float r = distance(normalize(q), normalize(at)) * size;
+    float bright = pow(hash(cell + 5.5), 9.0);
+    float w = max(0.045, px * 0.95);
+    sum = exp(-r * r / (w * w)) * mix(vec3(1.0, 0.78, 0.55), vec3(0.72, 0.84, 1.0), hash(cell + 9.9)) * (0.035 + 5.0 * bright) * min(1.0, 0.045 / w + 0.15);
+  }
+  return sum;
+}
+void main() {
+  vec3 d = normalize(vRay);
+  vec3 c = vec3(0.0);
+  // Dust between the stars, thickest along one great circle.
+  vec3 pole = normalize(vec3(0.35, 0.82, 0.45));
+  float band = exp(-pow(dot(d, pole) * 3.0, 2.0));
+  float dust = cloudy(d * 0.9);
+  float veil = smoothstep(0.42, 0.75, cloudy(d * 1.7 + 3.0));
+  c += band * mix(vec3(0.010, 0.013, 0.024), vec3(0.060, 0.038, 0.034), smoothstep(0.4, 0.65, dust)) * (0.35 + 1.6 * dust) * (1.0 - 0.75 * veil * band);
+  c += stars(d, 60.0, 0.045) + stars(d.yzx, 110.0, 0.05) * 0.6 + stars(d.zxy, 170.0, 0.03 + 0.12 * band) * 0.4;
+
+  // The planet: a sphere of radius 1, seen from close by.
+  const float FAR = 1.34;
+  vec3 at = uPlanet * FAR;
+  float b = dot(d, at);
+  float k = b * b - FAR * FAR + 1.0;
+  float miss = sqrt(max(FAR * FAR - b * b, 0.0));
+  float rim = max(miss - 1.0, 0.0);
+  float px = fwidth(miss) * 1.2 + 1e-5;
+  if (b > 0.0) {
+    float cover = smoothstep(px, -px, miss - 1.0);
+    vec3 n = normalize(d * (b - sqrt(max(k, 0.0))) - at);
+    float sun = dot(n, uSun);
+    float day = smoothstep(-0.12, 0.22, sun);
+    float turnBy = uTime * 0.0004;
+    float cs = cos(turnBy), sn = sin(turnBy);
+    vec3 p = vec3(cs * n.x + sn * n.z, n.y, cs * n.z - sn * n.x);
+    float land = cloudy(p * 0.62 + 0.3);
+    float fine = cloudy(p * 2.9 + 2.0);
+    float shore = smoothstep(0.500, 0.515, land + (fine - 0.5) * 0.16);
+    vec3 sea = mix(vec3(0.010, 0.055, 0.085), vec3(0.022, 0.150, 0.165), smoothstep(0.40, 0.50, land));
+    vec3 ground = mix(vec3(0.23, 0.145, 0.075), vec3(0.42, 0.31, 0.19), fine);
+    ground = mix(ground, vec3(0.10, 0.125, 0.055), smoothstep(0.50, 0.60, cloudy(p * 1.3 + 7.0)) * 0.8);
+    ground = mix(ground, vec3(0.75, 0.78, 0.80), smoothstep(0.80, 0.90, abs(p.y) + (fine - 0.5) * 0.25));
+    vec3 surface = mix(sea, ground, shore);
+    vec3 half_ = normalize(uSun - d);
+    surface += (1.0 - shore) * pow(max(dot(n, half_), 0.0), 90.0) * vec3(1.0, 0.85, 0.65) * 0.7;
+    float swirl = cloudy(p * 1.1 + vec3(fine * 0.18, 0.0, fine * 0.10) + uTime * 0.00003);
+    float cover2 = smoothstep(0.545, 0.70, swirl + (field(p * 9.0) - 0.5) * 0.10);
+    surface = mix(surface, vec3(0.80, 0.82, 0.84), cover2 * 0.88);
+    float edge = 1.0 - max(dot(n, -d), 0.0);
+    vec3 air = vec3(0.16, 0.42, 0.72);
+    vec3 lit = surface * day * max(sun * 1.15 + 0.12, 0.0);
+    lit = mix(lit, air * day, pow(edge, 3.2) * 0.80);
+    lit += air * day * 0.030;
+    // A few towns on the night side.
+    lit += (1.0 - day) * shore * smoothstep(0.70, 0.82, field(p * 23.0)) * vec3(1.0, 0.62, 0.25) * 0.25;
+    c = mix(c, lit * 0.36, cover);
+    // Its thin air, glowing past the edge.
+    float glow = exp(-rim * 34.0) * (1.0 - cover);
+    vec3 side = normalize(d * b - at);
+    c = mix(c, air * 0.55, glow * smoothstep(-0.25, 0.35, dot(side, uSun)) * 0.95);
+  }
+  // The sun, off the port bow.
+  float s = dot(d, uSun);
+  c += vec3(1.0, 0.86, 0.66) * (smoothstep(0.99985, 0.99992, s) * 60.0 + pow(max(s, 0.0), 900.0) * 1.6 + pow(max(s, 0.0), 60.0) * 0.045);
+  outColor = vec4(c * uShown, 1.0);
+}
+`;
+
+const vertex = /* glsl */ `
+precision highp float;
+uniform mat4 uBack;
+in vec3 position;
+out vec3 vRay;
+void main() {
+  vec4 far = uBack * vec4(position.xy, 1.0, 1.0);
+  vRay = far.xyz / far.w;
+  gl_Position = vec4(position.xy, 1.0, 1.0);
+}
+`;
+
+export class Sky {
+  readonly mesh: Mesh<BufferGeometry, RawShaderMaterial>;
+  private readonly back = new Matrix4();
+
+  constructor(noise: Texture) {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    const material = new RawShaderMaterial({
+      name: 'sky',
+      glslVersion: GLSL3,
+      vertexShader: vertex,
+      fragmentShader: fragment,
+      depthWrite: false,
+      uniforms: {
+        uNoise: { value: noise },
+        uSun: { value: SUN },
+        uPlanet: { value: PLANET },
+        uBack: { value: this.back },
+        uTime: { value: 0 },
+        uShown: { value: 1 },
+      },
+    });
+    this.mesh = new Mesh(geometry, material);
+    this.mesh.frustumCulled = false;
+    // After the solid things, so it only fills what they leave open; before glass.
+    this.mesh.renderOrder = 1.5;
+    this.mesh.onBeforeRender = (_renderer, _scene, camera) => this.aim(camera);
+  }
+
+  /** Points the sky the way the camera looks, however far the ship has moved. */
+  private aim(camera: Camera): void {
+    const turn = new Matrix4().extractRotation(camera.matrixWorld);
+    this.back.multiplyMatrices(turn, camera.projectionMatrixInverse);
+  }
+
+  update(time: number): void {
+    this.mesh.material.uniforms['uTime']!.value = time;
+  }
+}

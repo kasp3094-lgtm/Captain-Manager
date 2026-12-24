@@ -304,19 +304,35 @@ def subtract(rect, holes):
     return [p for p in parts if p[2] - p[0] > 0.01 and p[3] - p[1] > 0.01]
 
 
-def floor(r: Room, style: Style, mat=None, tint=None, border='steel', holes=()) -> None:
+def floor(r: Room, style: Style, mat=None, tint=None, border='steel', holes=(), checks=None, size=0.6) -> None:
+    """The deck. `checks` is a second colour for a chequered floor of `size` metre tiles."""
     z = r.z0
     m = Mesh()
     W, D = r.x1 - r.x0, r.y1 - r.y0
     b = 0.09
     parts = subtract((r.x0 + b, r.y0 + b, r.x1 - b, r.y1 - b), holes)
     for x0, y0, x1, y1 in parts:
+        if checks:
+            nx, ny = max(1, round((x1 - x0) / size)), max(1, round((y1 - y0) / size))
+            g = np.random.default_rng(7)
+            for i in range(nx):
+                for j in range(ny):
+                    a, c = x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny
+                    p = plane((x1 - x0) / nx, (y1 - y0) / ny).at(a + (x1 - x0) / nx / 2, -(c + (y1 - y0) / ny / 2), z)
+                    # Each tile is cut from the middle of its own metre of sheet, clear of the seams.
+                    w = max((x1 - x0) / nx, (y1 - y0) / ny)
+                    p.uv = p.p[:, :2] - p.p[:, :2].min(0) + g.integers(0, 8, 2) + g.uniform(0.02, max(0.03, 0.98 - w), 2)
+                    m += p.mat(mat or style.floor, checks if (i + j) % 2 else tint or style.floor_tint)
+            continue
         nx, ny = max(1, int((x1 - x0) / 1.5)), max(1, int((y1 - y0) / 1.5))
         p = plane(x1 - x0, y1 - y0, nx, ny).at((x0 + x1) / 2, -(y0 + y1) / 2, z)
         p.uv = p.p[:, :2].copy()
         m += p.mat(mat or style.floor, tint or style.floor_tint)
     for x0, y0, x1, y1 in ((r.x0, r.y0, r.x1, r.y0 + b), (r.x0, r.y1 - b, r.x1, r.y1), (r.x0, r.y0 + b, r.x0 + b, r.y1 - b), (r.x1 - b, r.y0 + b, r.x1, r.y1 - b)):
         n = max(1, int(max(x1 - x0, y1 - y0) / 1.5))
+        # The border runs on under the wall's foot, so no gap shows.
+        x0, x1 = x0 - 0.045 * (x0 == r.x0), x1 + 0.045 * (x1 == r.x1)
+        y0, y1 = y0 - 0.045 * (y0 == r.y0), y1 + 0.045 * (y1 == r.y1)
         q = plane(x1 - x0, y1 - y0, n if x1 - x0 > y1 - y0 else 1, n if y1 - y0 >= x1 - x0 else 1).at((x0 + x1) / 2, -(y0 + y1) / 2, z + 0.0015)
         m += q.mat(border)
     # The deck runs on through the doorways.
@@ -332,7 +348,7 @@ def floor(r: Room, style: Style, mat=None, tint=None, border='steel', holes=()) 
     r.flats.append(Flat(m, np.array([0, 0, z]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), 34))
 
 
-def shell(r: Room, style: Style, seed=1, floor_mat=None, floor_tint=None, lights=None, strength=9.0, beams=True, walls=('stbd', 'port', 'fwd', 'aft'), low_mat='paint', high_mat=None, ceil=True, deck=True, **kw) -> Room:
+def shell(r: Room, style: Style, seed=1, floor_mat=None, floor_tint=None, checks=None, tile=0.6, lights=None, strength=9.0, beams=True, walls=('stbd', 'port', 'fwd', 'aft'), low_mat='paint', high_mat=None, ceil=True, deck=True, **kw) -> Room:
     """Walls, ceiling and deck in a zone's style."""
     r.style = style
     for i, s in enumerate(walls):
@@ -340,7 +356,7 @@ def shell(r: Room, style: Style, seed=1, floor_mat=None, floor_tint=None, lights
     if ceil:
         ceiling(r, style, seed, lights, strength, beams, **kw)
     if deck:
-        floor(r, style, floor_mat, floor_tint)
+        floor(r, style, floor_mat, floor_tint, checks=checks, size=tile)
     # Closed doors, so light doesn't leak: the game draws its own moving ones.
     for d in r.plan.get('doors', []):
         w = d[2] if len(d) > 2 else DOOR_W
