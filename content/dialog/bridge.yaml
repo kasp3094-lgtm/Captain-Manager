@@ -136,6 +136,25 @@
     2: Third one this watch.
     1: Busy rocks.
 
+- id: bridge-sensors-named-rock
+  where: bridge
+  who: [sensor-supervisor, navigation-rating]
+  doing: duty
+  lines: |
+    1: New rock, bearing two-two-zero. Slow.
+    2: That's an old rock. It has a name and everything.
+    1: Who named it?
+    2: You did. Tuesday.
+
+- id: bridge-sensors-clear
+  where: bridge
+  who: [sensor-supervisor, anyone]
+  doing: duty
+  lines: |
+    1: Passive's clear all round.
+    2: Clear, or quiet?
+    1: …I'll look again.
+
 # ---- CIC -----------------------------------------------------------------------------------
 
 - id: cic-sethi-guns
@@ -159,7 +178,7 @@
 
 - id: cic-sensor-ghost
   where: cic
-  who: [sensor-operator, sensor-supervisor]
+  who: [sensor-operator, operations-chief]
   doing: duty
   lines: |
     1: I had a ghost at the edge of the scope. There, then gone.
@@ -169,7 +188,7 @@
 
 - id: cic-sensor-boredom
   where: cic
-  who: [sensor-operator, sensor-supervisor]
+  who: [sensor-operator, anyone]
   doing: duty
   lines: |
     1: Count the rocks with me.
@@ -178,7 +197,7 @@
 
 - id: cic-holotable
   where: cic
-  who: sensor-supervisor
+  who: sensor-operator
   doing: duty
   lines: |
     1: Holotable's flickering again. Somebody hit it. Gently. With love.

@@ -11,7 +11,7 @@ WALNUT = '#8a5f42'
 
 @room('bridge')
 def bridge():
-    """Windows right round the bow, the helm under them, and the captain's chair on its step."""
+    """Windows right round the bow, the watch under them, and the captain's chair on its step."""
     r = plan('bridge')
     style = replace(COMMAND, low='#3d5e7e', high='#dcdcd4', rib='#7c8b96', ceiling='#d6d8d4', light='#fdf3e6')
     win = (0.98, 2.92, 'window')
@@ -37,21 +37,21 @@ def bridge():
     d.rail([(15.0, 6.45), (18.1, 6.45)], 0.16)
     d.rail([(15.0, 10.55), (18.1, 10.55)], 0.16)
 
-    # Helm and navigation under the big window, weapons and engineering either side of it.
+    # The watch under the big window: the helm, with sensors and navigation either side of it.
     h = d.put('helm', 11.35, 8.5, 'aft', body='#93a0a8')
     for sp in h.prop.spots:
         d.at(11.35, 8.5, 'aft').put('crew_seat', sp['x'], sp['y'], 0, sp['turn'], use=False, pad='#9a6238', seed=3 + int(sp['x'] > 0))
     d.at(11.35, 8.5, 'aft').put('mug', 1.12, 0.10, 1.03, color='#c9992e')
-    for y, f, pics in ((4.75, 75, ('weapons', 'turrets', 'tactical')), (12.25, 105, ('reactor', 'engines', 'power'))):
+    for y, f, post, pics in ((4.75, 75, 'sensors', ('trace', 'scope', 'sensors')), (12.25, 105, 'navigation', ('nav2', 'nav', 'status'))):
         c = d.at(12.45, y, f)
-        c.put('console', left=pics[0], middle=pics[1], right=pics[2], body='#93a0a8')
+        c.put('console', post=post, left=pics[0], middle=pics[1], right=pics[2], body='#93a0a8')
         d.crew(c, pad='#9a6238', seed=int(y))
     r.put('overhead', 11.75, 8.5, 'aft', z=r.h, w=2.5, pics='nav|status|engines', seed=3)
     r.put('overhead', 14.2, 4.2, 'aft', z=r.h, w=1.7, pics='tactical|scope', seed=4)
     r.put('overhead', 14.2, 12.8, 'aft', z=r.h, w=1.7, pics='trace|comms', seed=5)
 
-    # Sensors to starboard, comms to port.
-    for side, sets in (('stbd', ('sensors|scope|trace', 'tactical|sensors|nav2')), ('port', ('comms|trace|text', 'status|comms|mail'))):
+    # Manned when it matters: weapons to starboard, engineering and comms to port.
+    for side, sets in (('stbd', ('weapons|turrets|tactical', 'tactical|sensors|nav2')), ('port', ('reactor|engines|power', 'comms|trace|text'))):
         for i, x in enumerate((15.3, 17.9)):
             a = d.against(side, x, 'bench_console', w=2.3, seed=i + (3 if side == 'port' else 1), pics=sets[i], body='#93a0a8')
             d.crew(a, 0.0, pad='#9a6238', seed=int(x) + (side == 'port'))
@@ -60,7 +60,7 @@ def bridge():
                 a.put('clipboard', -0.62, -0.18, 0.75, 14)
             else:
                 a.put('papers', 0.55, -0.20, 0.75, 8, n=3, seed=5 + i)
-        d.hang(side, 16.6, 1.72, 'wall_screen', w=1.7, pic='sensors' if side == 'stbd' else 'trace')
+        d.hang(side, 16.6, 1.72, 'wall_screen', w=1.7, pic='tactical' if side == 'stbd' else 'trace')
 
     # Behind the captain: damage board, racks, the crest, and the watch's coffee.
     d.hang('aft', 12.3, 1.72, 'status_board', w=2.9, h=1.42)

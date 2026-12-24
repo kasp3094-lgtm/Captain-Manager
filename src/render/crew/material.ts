@@ -31,10 +31,10 @@ in vec4 aJoints;
 in vec4 aWeights;
 in vec4 aTint; // and which outfit's sheet
 out vec3 vPos;
-out vec3 vNormal;
+centroid out vec3 vNormal;
 out vec3 vRest;
 centroid out vec2 vUv;
-out float vOpen;
+centroid out float vOpen;
 flat out vec3 vTint;
 flat out int vMaterial;
 flat out float vSheet;
@@ -83,10 +83,10 @@ uniform vec2 uFloor; // the floor under them, and one over the height between bo
 uniform vec4 uKeyAt; // the face a scene is about, and how much a lamp of its own lights it
 uniform vec3 uKeyFrom; // the way to that lamp
 in vec3 vPos;
-in vec3 vNormal;
+centroid in vec3 vNormal;
 in vec3 vRest;
 centroid in vec2 vUv;
-in float vOpen;
+centroid in float vOpen;
 flat in vec3 vTint;
 flat in int vMaterial;
 flat in float vSheet;
@@ -244,7 +244,7 @@ void main() {
   if (vMaterial == ${MATERIAL.skin}) shine *= 0.62 * smoothstep(0.10, 0.75, open);
   vec3 c = albedo * (1.0 - metal) * diffuse * mix(0.32, 1.0, open) + shine * mix(0.35, 1.0, open);
   c += albedo * diffuse * fuzz * pow(1.0 - nv, 3.0) * 1.6 + glow;
-  outColor = vec4(c, 1.0);
+  outColor = vec4(sane(c), 1.0);
 }
 `;
 
@@ -322,7 +322,7 @@ void main() {
   float facing = clamp(dot(n, l) * 0.7 + 0.45, 0.0, 1.0);
   vec3 shine = lightA * strength * facing * (s1 * 0.13 * uCoat.y + s2 * (0.55 * base + 0.016)) * (0.4 + 0.9 * tone);
   float open = vOpen * deep;
-  outColor = vec4(albedo * e * open * 0.95 + shine * open * 1.7, a);
+  outColor = vec4(sane(albedo * e * open * 0.95 + shine * open * 1.7), a);
 }
 `;
 

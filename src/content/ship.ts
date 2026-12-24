@@ -90,12 +90,16 @@ export const ShipInfoSchema = z.strictObject({
   startRoom: z.string().min(1),
   /** Where the captain stands when a new game begins, and which way they look (degrees). */
   start: z.strictObject({ at: PointSchema, yaw: z.number(), pitch: z.number().default(0) }),
-  /** The view behind the title screen: it glides between two places, looking at a moving point. */
+  /**
+   * The view behind the title screen: it glides between two places, looking at a moving point,
+   * sharpest `focus` metres away.
+   */
   title: z.strictObject({
     room: z.string().min(1),
     from: Point3Schema,
     to: Point3Schema,
     look: z.tuple([Point3Schema, Point3Schema]),
+    focus: z.number().positive(),
   }),
   /** Metres from one deck's floor to the next. */
   deckHeight: z.number().positive(),

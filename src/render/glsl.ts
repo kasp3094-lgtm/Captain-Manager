@@ -3,8 +3,14 @@
  * reflections, and how a surface answers both.
  */
 
-/** Baked reflections: octahedral maps in one picture, a column per roughness, a row per probe. */
+/**
+ * Baked reflections: octahedral maps in one picture, a column per roughness, a row per probe.
+ * And a guard for whatever is drawn: a single dot that is endless, negative or no number at all
+ * would blacken everything it is blurred into.
+ */
 export const REFLECTION = /* glsl */ `
+vec3 sane(vec3 c) { return dot(abs(c), vec3(1.0)) < 1e3 ? max(c, vec3(0.0)) : vec3(0.0); }
+
 #define MAX_PROBES 12
 uniform sampler2D uRefl;
 uniform vec4 uReflInfo; // face size, levels, 1/width, 1/height

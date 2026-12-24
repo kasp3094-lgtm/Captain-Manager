@@ -37,6 +37,8 @@ export interface Use {
   readonly reach?: readonly [number, number];
   /** Whose it is: captain, xo. */
   readonly tag?: string;
+  /** What billets.yaml calls it, where there are several alike: the bridge's sensors. */
+  readonly post?: string;
 }
 
 /** What the finished room says about itself (art/tools/plan.py). */

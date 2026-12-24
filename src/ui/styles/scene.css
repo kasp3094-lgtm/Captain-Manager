@@ -106,7 +106,8 @@
   min-height: 0;
 }
 /* Whoever speaks over the intercom shows in a picture of their own. */
-.said[data-away] {
+.scene-foot .said[data-away] {
+  min-height: 7.8rem;
   padding-left: 9.4rem;
 
   & .portrait {

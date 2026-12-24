@@ -14,7 +14,7 @@ export interface Spot {
   readonly place: Place;
   /** The furniture it belongs to; null for a patch of floor. */
   readonly use: Use | null;
-  /** What it belongs to, for the posts in billets.yaml: helm, desk, console … or floor. */
+  /** What it is, for the posts in billets.yaml: helm, desk, sensors … or floor. */
   readonly kind: string;
   /** Where their feet (or the mattress) are, and where they face: degrees, as on the plan. */
   readonly x: number;
@@ -46,7 +46,7 @@ const TRADES: Readonly<Record<string, string>> = { open_hatch: 'engineering' };
 const APART = 0.85;
 const DOORWAY = 1.15;
 
-export const kindOf = (use: Use): string => use.prop.split('~')[0]!;
+export const kindOf = (use: Use): string => use.post ?? use.prop.split('~')[0]!;
 
 export class Spots {
   private readonly rooms = new Map<string, readonly Spot[]>();

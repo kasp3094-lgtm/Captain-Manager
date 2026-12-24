@@ -405,7 +405,7 @@ export class Game implements GameControls {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
     post.blur = 0.35;
-    post.focus = 4.5;
+    post.focus = title.focus;
   }
 
   /** Watches how smooth it runs, and draws fewer pixels where it doesn't. */
@@ -472,7 +472,7 @@ export class Game implements GameControls {
     captain.place(mark.place, mark.x, mark.y, mark.z, mark.yaw, mark.pitch);
   }
 
-  /** The title view is over the bridge crew's shoulders; the captain isn't there yet. */
+  /** The title view is of the bridge at work; the captain isn't there yet. */
   private standForTitle(): void {
     const { captain, map } = this.world;
     const { title } = this.content.ship;

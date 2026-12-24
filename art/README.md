@@ -161,6 +161,8 @@ def crew_mess():
   console, `d.use` marks a place for somebody to be, `d.hazard`, `d.rail`, `d.platform`, `d.strip`,
   `d.slats`, `d.partition` and `d.services` build what they say. `d.check()` at the end complains
   about things that overlap, seats nobody can reach and walkways that are too narrow.
+- **Whose place it is**: in `content/crew/billets.yaml` a job's `post` is the name of the prop they
+  work at. Where a room has several alike, `put(…, post='sensors')` gives one a name of its own.
 - **The passages** are in `rooms/passages.py`: each deck's colours (`STYLES`), where the walls stay
   plain or have no handrail (`FURNISHED`, `BARE`), and one dressing function per deck. The lit sign by
   every door comes from the deck plan and `content/ship/symbols.yaml`.

@@ -4,6 +4,24 @@ import { Icon, type IconName } from '../icons';
 import type { GameControls } from '../state';
 
 const taken = new Map<string, string>();
+/** Those being taken: someone shown in two places sits for one picture. */
+const awaited = new Map<string, Promise<string | null>>();
+
+function sitFor(game: GameControls, id: string): Promise<string | null> {
+  let picture = awaited.get(id);
+  if (!picture) {
+    picture = game
+      .portrait(id)
+      .catch(() => null)
+      .then((url) => {
+        if (url) taken.set(id, url);
+        awaited.delete(id);
+        return url;
+      });
+    awaited.set(id, picture);
+  }
+  return picture;
+}
 
 export function Portrait({
   game,
@@ -23,8 +41,7 @@ export function Portrait({
     const watch = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       watch.disconnect();
-      void game.portrait(id).then((url) => {
-        if (url) taken.set(id, url);
+      void sitFor(game, id).then((url) => {
         if (!gone) setPicture(url);
       });
     });

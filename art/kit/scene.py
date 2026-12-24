@@ -207,11 +207,11 @@ class Room:
             return {'ceil': round(self.h - z, 3), **kw}
         return kw
 
-    def put(self, name, x, y, face='port', z=0.0, tint=None, solid=True, scale=1.0, tag='', use=True, **kw) -> Placed:
+    def put(self, name, x, y, face='port', z=0.0, tint=None, solid=True, scale=1.0, tag='', use=True, post='', **kw) -> Placed:
         """Stands a prop at (x, y) on the plan, its front looking towards `face`. `tint` is the prop's
         own colour if it has that option, else it multiplies all its colours; `use=False` keeps
-        people from using it (a chair that belongs to a console). Other keywords are the prop's
-        own options."""
+        people from using it (a chair that belongs to a console); `post` is what billets.yaml calls
+        this one, where there are several alike. Other keywords are the prop's own options."""
         if tint is not None and isinstance(name, str) and 'tint' in inspect.signature(PROPS[name]['fn']).parameters:
             kw['tint'], tint = tint, None
         kw = self.options(name, kw, z)
@@ -228,7 +228,7 @@ class Room:
             t = turn(face)
             # A person's facing on the plan, degrees clockwise from starboard.
             self.uses.append({**{k: v for k, v in s.items() if k not in 'xyz'}, 'x': at[0], 'y': -at[1], 'z': at[2] - self.z0,
-                              'yaw': (180 - (t + s.get('turn', 0))) % 360, 'prop': p.name})
+                              'yaw': (180 - (t + s.get('turn', 0))) % 360, 'prop': p.name, **({'post': post} if post else {})})
         return q
 
     @staticmethod

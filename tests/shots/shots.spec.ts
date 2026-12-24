@@ -8,13 +8,14 @@
  * without a graphics card, and is drawn in full for the picture.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { goTo, openGame, pose, untilChoices } from '../support';
+import { goTo, openGame, untilChoices } from '../support';
 
 const PICTURE = 'quality=high&scale=0.3';
 /** Fixed seed, the crew frozen in place, no interface. */
 const CREW = 'autostart&noui&seed=3&timescale=0';
-/** Before the first mission calls. */
-const EARLY = 'autostart&seed=3&time=0600&timescale=0';
+/** By day, but before the first mission calls: whoever is on the bridge after that is in its scene. */
+const EARLY = 'time=0745';
+const QUARTERS = `autostart&seed=3&timescale=0&${EARLY}`;
 
 interface Shot {
   readonly name: string;
@@ -32,7 +33,15 @@ async function snap(page: Page, name: string): Promise<void> {
 const tab = (name: string) => async (page: Page) => {
   await page.keyboard.press('Tab');
   await page.getByRole('tab', { name, exact: true }).click();
-  await page.waitForTimeout(4000); // the crew's portraits are drawn one by one
+  // The crew's portraits are drawn one by one, as they come into view.
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll('.portrait')].every(
+        (one) => one.querySelector('img') || one.getBoundingClientRect().top > innerHeight - 90,
+      ),
+    null,
+    { timeout: 120_000 },
+  );
 };
 
 function mapOfDeck(deck: number) {
@@ -50,18 +59,18 @@ const SHOTS: readonly Shot[] = [
     query: 'debug&seed=3',
     then: (page) => page.getByRole('button', { name: 'Settings' }).click(),
   },
-  { name: '03-quarters', query: EARLY },
-  { name: '04-lift', query: `${EARLY}&cam=lift-deck2` },
-  { name: '05-stairs', query: `${EARLY}&cam=ladder-fwd-deck2` },
-  { name: '06-map-deck-1', query: EARLY, then: mapOfDeck(1) },
-  { name: '07-map-deck-2', query: EARLY, then: mapOfDeck(2) },
-  { name: '08-map-deck-3', query: EARLY, then: mapOfDeck(3) },
-  { name: '09-map-deck-4', query: EARLY, then: mapOfDeck(4) },
-  { name: '10-crew-page', query: EARLY, then: tab('Crew') },
-  { name: '11-status-page', query: EARLY, then: tab('How we stand') },
+  { name: '03-quarters', query: QUARTERS },
+  { name: '04-lift', query: `${QUARTERS}&cam=lift-deck2` },
+  { name: '05-stairs', query: `${QUARTERS}&cam=ladder-fwd-deck2` },
+  { name: '06-map-deck-1', query: QUARTERS, then: mapOfDeck(1) },
+  { name: '07-map-deck-2', query: QUARTERS, then: mapOfDeck(2) },
+  { name: '08-map-deck-3', query: QUARTERS, then: mapOfDeck(3) },
+  { name: '09-map-deck-4', query: QUARTERS, then: mapOfDeck(4) },
+  { name: '10-crew-page', query: QUARTERS, then: tab('Crew') },
+  { name: '11-status-page', query: QUARTERS, then: tab('How we stand') },
   // The crew through the day.
   { name: '12-mess-at-lunch', query: `${CREW}&time=1210&cam=crew-mess` },
-  { name: '13-bridge-in-the-morning', query: `${CREW}&time=0600&cam=bridge` },
+  { name: '13-bridge-in-the-morning', query: `${CREW}&${EARLY}&cam=bridge` },
   { name: '14-berthing-at-night', query: `${CREW}&time=0300&cam=junior-berthing-a` },
   { name: '15-engineering', query: `${CREW}&time=1400&cam=main-engineering` },
   { name: '16-gym-in-the-evening', query: `${CREW}&time=1900&cam=gym` },
@@ -93,7 +102,7 @@ const SHOTS: readonly Shot[] = [
   // Saving: the pause menu's slots after a save, and Continue on the title screen.
   {
     name: '20-pause-save',
-    query: `${EARLY}&cam=bridge`,
+    query: `${QUARTERS}&cam=bridge`,
     then: async (page) => {
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: 'Save game' }).click();
@@ -103,7 +112,7 @@ const SHOTS: readonly Shot[] = [
   },
   {
     name: '21-title-continue',
-    query: `${EARLY}&cam=bridge`,
+    query: `${QUARTERS}&cam=bridge`,
     then: async (page) => {
       // Pausing autosaves; the title screen then offers to continue.
       await page.keyboard.press('Escape');
@@ -126,14 +135,13 @@ for (const shot of SHOTS) {
 for (const deck of [1, 2, 3, 4]) {
   test(`every room on deck ${deck}`, async ({ page }) => {
     test.setTimeout(20 * 60_000);
-    await openGame(page, `${CREW}&time=1000`, PICTURE);
-    const names = await page.evaluate(() => window.__captain!.marks());
-    for (const name of names.filter((one) => one !== 'spawn')) {
-      // Rooms with no deck of their own in the name are looked up by going there.
-      const shaft = /-deck(\d)$/.exec(name);
-      if (shaft && Number(shaft[1]) !== deck) continue;
-      await page.evaluate((mark) => window.__captain!.goTo(mark), name);
-      if ((await pose(page)).deck !== deck) continue;
+    await openGame(page, `${CREW}&${EARLY}`, PICTURE);
+    const names = await page.evaluate((deck) => {
+      const captain = window.__captain!;
+      const here = (name: string) => captain.goTo(name) && captain.pose().deck === deck;
+      return captain.marks().filter((name) => name !== 'spawn' && here(name));
+    }, deck);
+    for (const name of names) {
       await goTo(page, name);
       await snap(page, `rooms/${deck}-${name}`);
     }

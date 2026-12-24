@@ -49,6 +49,7 @@ function tinyShip(): Ship {
           [5, 4, 1.2],
           [5, 4, 1.2],
         ],
+        focus: 3,
       },
       deckHeight: 3.5,
       shafts: [

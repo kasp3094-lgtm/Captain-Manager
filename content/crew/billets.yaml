@@ -6,7 +6,8 @@
 #          day = works days, sleeps at night; A, B or C = always that section.
 #   station: the room they work in (an id from content/ship/deck*.yaml).
 #   post: the furniture they use there (helm, console, bench_console, range, desk...): a prop's name
-#         in art/props/, one that stands in that room.
+#         in art/props/, one that stands in that room, or the `post` it was given in art/rooms/
+#         where there are several alike (the bridge's sensors and navigation).
 #   patrol: rooms they make rounds of on duty instead of staying put.
 #
 # 9 officers + 6 chiefs + 24 petty officers + 48 junior enlisted + 12 marines = 99,
@@ -44,7 +45,7 @@ billets:
     watch: day
     station: ships-office
     post: desk
-    patrol: [ships-office, passage-2, ships-office, comms-room, passage-1]
+    patrol: [ships-office, passage-2, ships-office, comms-room, bridge, passage-1]
     ranks: [Yeoman]
 
   # ---- Operations: bridge, CIC, comms ----------------------------------------------------
@@ -115,7 +116,7 @@ billets:
     count: 3
     watch: rotating
     station: bridge
-    post: bench_console
+    post: navigation
     ranks: [Spacer, Spacer Apprentice]
 
   - id: sensor-supervisor
@@ -124,8 +125,8 @@ billets:
     group: petty-officer
     count: 3
     watch: rotating
-    station: cic
-    post: bench_console
+    station: bridge
+    post: sensors
     ranks: [PO3, PO2]
 
   - id: sensor-operator
@@ -338,7 +339,7 @@ billets:
     count: 3
     watch: rotating
     station: dc-central
-    patrol: [dc-central, passage-3, passage-2, laundry, galley, passage-4]
+    patrol: [dc-central, passage-3, passage-2, laundry, galley, passage-1, bridge, passage-4]
     ranks: [Spacer, Spacer Apprentice]
 
   # ---- Supply ----------------------------------------------------------------------------

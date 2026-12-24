@@ -96,10 +96,11 @@ export function MapPage({ ship }: { ship: Ship }) {
               </h3>
               <p className="muted">
                 {ROOM_KINDS[room.type]} · {room.code}
-                {room.racks && ` · ${room.racks} bunks${room.hotRacked ? ', shared by watch' : ''}`}
+                {room.racks &&
+                  ` · ${bunks(room.racks)}${room.hotRacked ? ', shared by watch' : ''}`}
               </p>
               {room.has.length > 0 && <p className="muted">{room.has.join(' · ')}</p>}
-              <p>{whoIsIn(inside)}</p>
+              <p>{whoIsIn(inside, room.id === here?.id)}</p>
             </>
           ) : (
             <p className="muted">Point at a room to see what it is and who is in it.</p>
@@ -137,8 +138,10 @@ export function MapPage({ ship }: { ship: Ship }) {
   );
 }
 
-function whoIsIn(crew: readonly CrewCard[]): string {
-  if (crew.length === 0) return 'Nobody is in there.';
+const bunks = (many: number) => (many === 1 ? '1 bunk' : `${many} bunks`);
+
+function whoIsIn(crew: readonly CrewCard[], here: boolean): string {
+  if (crew.length === 0) return here ? 'Nobody else is here.' : 'Nobody is in there.';
   const names = crew.slice(0, 6).map((one) => one.name);
   const more = crew.length - names.length;
   return more > 0 ? `${names.join(', ')} and ${more} more` : names.join(', ');

@@ -46,18 +46,19 @@ in vec2 aUv;
 in vec2 aLight;
 in vec4 aTint;
 out vec3 vPos;
-out vec3 vNormal;
-// Centroid: at a thin edge the light must come from inside the triangle, or it sparkles.
+// Centroid: at a thin edge these must be read inside the triangle. Outside it they can be anything,
+// light less than none included.
+centroid out vec3 vNormal;
 centroid out vec2 vUv;
 centroid out vec2 vLight;
-out vec3 vTint;
-out float vEdge;
+centroid out vec3 vTint;
+centroid out float vEdge;
 flat out int vLayer;
 flat out vec2 vGlow;
 flat out float vCorner;
-out vec3 vDay;
-out vec3 vNight;
-out vec4 vDir;
+centroid out vec3 vDay;
+centroid out vec3 vNight;
+centroid out vec4 vDir;
 
 vec3 fromOct(vec2 e) {
   vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
@@ -123,17 +124,17 @@ uniform float uGrime, uTime;
 uniform vec3 uDusk;
 uniform sampler2DArray uPictures;
 in vec3 vPos;
-in vec3 vNormal;
+centroid in vec3 vNormal;
 centroid in vec2 vUv;
 centroid in vec2 vLight;
-in vec3 vTint;
-in float vEdge;
+centroid in vec3 vTint;
+centroid in float vEdge;
 flat in int vLayer;
 flat in vec2 vGlow;
 flat in float vCorner;
-in vec3 vDay;
-in vec3 vNight;
-in vec4 vDir;
+centroid in vec3 vDay;
+centroid in vec3 vNight;
+centroid in vec4 vDir;
 out vec4 outColor;
 ${REFLECTION}
 ${SURFACE}
@@ -271,9 +272,9 @@ void main() {
   float nv = clamp(abs(dot(n, v)), 0.0, 1.0);
   float fresnel = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
   vec3 mirror = reflection(vPos, reflect(-v, n), 0.30);
-  outColor = vec4(min(mirror, vec3(1.2)) * fresnel * 0.7, clamp(fresnel * 0.8 + 0.03, 0.0, 1.0));
+  outColor = vec4(min(sane(mirror), vec3(1.2)) * fresnel * 0.7, clamp(fresnel * 0.8 + 0.03, 0.0, 1.0));
 #else
-  outColor = vec4(shade(vPos, v, n, albedo, rough, metal, light, dir.xyz, open), alpha);
+  outColor = vec4(sane(shade(vPos, v, n, albedo, rough, metal, light, dir.xyz, open)), alpha);
 #endif
 }
 `;
@@ -287,10 +288,10 @@ uniform sampler2D uScreens;
 uniform vec3 cameraPosition;
 uniform float uTime;
 in vec3 vPos;
-in vec3 vNormal;
+centroid in vec3 vNormal;
 centroid in vec2 vUv;
-in vec3 vTint;
-in float vEdge;
+centroid in vec3 vTint;
+centroid in float vEdge;
 flat in vec2 vGlow;
 out vec4 outColor;
 ${REFLECTION}
@@ -308,7 +309,7 @@ void main() {
   c *= mix(0.55, 1.0, face);
   c += vec3(0.010, 0.012, 0.014);
   vec3 mirror = reflection(vPos, reflect(-v, n), 0.12) * (0.035 + 0.6 * pow(1.0 - face, 5.0));
-  outColor = vec4(c * vGlow.y * vTint + mirror, 1.0);
+  outColor = vec4(sane(c * vGlow.y * vTint + mirror), 1.0);
 }
 `;
 
