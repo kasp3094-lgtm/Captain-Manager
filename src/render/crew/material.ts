@@ -38,6 +38,7 @@ out float vOpen;
 flat out vec3 vTint;
 flat out int vMaterial;
 flat out float vSheet;
+out float vLayer; // short hair: how far out this layer is, 0 to 1
 
 void main() {
   vec4 p = vec4(position.xyz / 16384.0, 1.0);
@@ -58,6 +59,14 @@ void main() {
   vTint = pow(aTint.rgb / 255.0, vec3(2.2));
   vSheet = aTint.a;
   vMaterial = int(aNormal.w + 0.5);
+  vLayer = 0.0;
+  if (vMaterial == ${MATERIAL.fur}) {
+    // The whole part of the texture coordinate says which layer it is, and whether it is beard.
+    vec2 whole = floor(vUv + 1e-5) + 2.0;
+    vUv -= whole - 2.0;
+    vSheet = floor(whole.y * 0.5);
+    vLayer = (whole.x + 4.0 * mod(whole.y, 2.0) + 1.0) / 6.0;
+  }
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }
 `;
@@ -100,6 +109,7 @@ uniform vec3 uHair, uTrim, uSecond, uIris;
 uniform vec4 uFace; // blood, stubble, freckles, age
 uniform vec4 uHead; // scalp hair, below this height only, brows, lips
 uniform vec2 uGaze;
+uniform float uMouth; // how far the mouth is open
 uniform vec4 uDetail; // pages of the ship's surfaces: cloth, leather, rubber, felt
 uniform float uTime;
 
@@ -133,7 +143,7 @@ void main() {
     n = tilt(g, vUv, bump, 1.0);
     float pale = smoothstep(0.02, 0.45, lum(vTint));
     albedo *= 0.52 + 0.96 * a.r;
-    albedo *= mix(vec3(1.0), mix(vec3(0.86, 0.62, 0.62), vec3(1.10, 0.66, 0.60), pale), clamp((a.g - 0.10) * uFace.x, 0.0, 1.0));
+    albedo *= mix(vec3(1.0), mix(vec3(0.90, 0.72, 0.72), vec3(1.06, 0.74, 0.70), pale), clamp((a.g - 0.10) * uFace.x, 0.0, 1.0));
     albedo = mix(albedo, albedo * mix(vec3(0.85, 0.60, 0.62), vec3(0.92, 0.50, 0.48), pale), a.b * uHead.w);
     albedo *= 1.0 - b.b * uFace.z * vec3(0.35, 0.52, 0.62);
     // Hair drawn on the skin: brows, stubble, and the scalp showing between strands.
@@ -143,11 +153,11 @@ void main() {
     albedo = mix(albedo, albedo * 0.55 + root * 0.25, b.r * uFace.y);
     albedo = mix(albedo, root * 0.9, a.a * uHead.z);
     float hairy = max(scalp, a.a * uHead.z);
-    rough = clamp(0.62 - 0.34 * b.a + 0.10 * uFace.y * b.r + hairy * 0.3, 0.28, 0.9);
+    rough = clamp(0.68 - 0.24 * b.a + 0.08 * uFace.y * b.r + hairy * 0.3, 0.38, 0.9);
     // Light travels a little way through skin, red the farthest.
     vec3 soft = normalize(mix(g, n, 0.25)), mid = normalize(mix(g, n, 0.6));
     diffuse = vec3(lit(soft).r, lit(mid).g, lit(n).b);
-    vec3 through = lightA * vec3(0.22, 0.05, 0.03) * (1.0 - hairy);
+    vec3 through = lightA * vec3(0.16, 0.05, 0.035) * (1.0 - hairy);
     diffuse += through * smoothstep(0.7, -0.4, dot(normalize(dir + 1e-4), g)) * 0.5;
     open *= 0.55 + 0.45 * smoothstep(0.22, 0.45, a.r);
   } else if (vMaterial == ${MATERIAL.cloth}) {
@@ -175,7 +185,7 @@ void main() {
     vec3 iris = uIris * (0.45 + 0.9 * streak * smoothstep(ring, pupil, r) + 0.55 * smoothstep(0.42, 0.28, r));
     iris *= 0.35 + 0.65 * smoothstep(ring + 0.01, ring - 0.10, r);
     iris = mix(vec3(0.006), iris, smoothstep(pupil - px, pupil + px + 0.02, r));
-    vec3 white = vec3(0.70, 0.66, 0.62) * mix(vec3(1.0), vec3(0.95, 0.62, 0.55), smoothstep(0.70, 1.25, r) * 0.7);
+    vec3 white = vec3(0.60, 0.57, 0.54) * mix(vec3(1.0), vec3(0.95, 0.62, 0.55), smoothstep(0.70, 1.25, r) * 0.7);
     float edge = smoothstep(ring + 0.035 + px, ring - 0.035 - px, r);
     albedo = mix(white, iris, edge);
     // Shaded by the lids, more from above.
@@ -184,8 +194,10 @@ void main() {
     rough = 0.07;
     diffuse = lit(normalize(g + vec3(0.0, 0.25, 0.0)));
   } else if (vMaterial == ${MATERIAL.mouth}) {
-    rough = 0.25;
-    open *= 0.55;
+    // Teeth and tongue: deep in shadow unless the mouth is open.
+    rough = 0.35;
+    open = 0.0;
+    albedo *= 0.10 + 0.75 * uMouth;
     diffuse = lit(g);
   } else {
     float page = vMaterial == ${MATERIAL.leather} ? uDetail.y : vMaterial == ${MATERIAL.felt} ? uDetail.w : uDetail.z;
@@ -198,7 +210,7 @@ void main() {
   }
   float nv = clamp(dot(n, v), 0.0, 1.0);
   vec3 shine = shade(vPos, v, n, metal > 0.5 ? albedo : vec3(0.0), rough, metal, lightA, dir, open);
-  if (vMaterial == ${MATERIAL.skin}) shine *= 0.75;
+  if (vMaterial == ${MATERIAL.skin}) shine *= 0.62 * smoothstep(0.10, 0.75, open);
   vec3 c = albedo * (1.0 - metal) * diffuse * mix(0.32, 1.0, open) + shine * mix(0.35, 1.0, open);
   c += albedo * diffuse * fuzz * pow(1.0 - nv, 3.0) * 1.6;
   outColor = vec4(c, 1.0);
@@ -208,43 +220,76 @@ void main() {
 const HAIR = /* glsl */ `
 ${COMMON}
 uniform sampler2D uStrands;
+uniform sampler2DArray uSkin;
 uniform vec4 uCoat; // grey strands, shine
+uniform vec4 uHead; // how much hair the scalp has
+in float vLayer;
+
+vec3 hash3(vec2 p) {
+  vec3 q = vec3(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)), dot(p, vec2(419.2, 371.9)));
+  return fract(sin(q) * 43758.5453);
+}
+
 void main() {
-  vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
-  vec4 s = texture(uStrands, uv);
-  // Keep strands from thinning out in the distance, and their edges one pixel wide.
-  vec2 texel = uv * vec2(1024.0, 512.0);
-  float level = max(0.0, 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))));
-  float a = s.a * (1.0 + level * 0.32);
-  a = clamp((a - 0.42) / max(fwidth(a), 0.08) + 0.5, 0.0, 1.0);
+  float a, tone, number, deep;
+  vec3 n = normalize(vNormal), t;
+  if (vMaterial == ${MATERIAL.fur}) {
+    // Layers of short hair: a dot for every strand, thinner the farther out.
+    vec4 zone = texture(uSkin, vec3(vUv.x, 1.0 - vUv.y, 1.0));
+    float thick = vSheet > 0.5 ? smoothstep(0.05, 0.85, zone.r) : smoothstep(0.05, 0.75, zone.g * uHead.x) * smoothstep(uHead.y + 0.002, uHead.y - 0.018, vRest.y);
+    vec2 q = vUv * vec2(2048.0, 1024.0) * 0.5;
+    vec2 cell = floor(q);
+    vec3 r = hash3(cell);
+    float px = max(length(dFdx(q)), length(dFdy(q)));
+    float tall = (0.55 + 0.45 * r.z) * (0.25 + 0.75 * thick);
+    float wide = 0.62 * sqrt(max(0.0, 1.0 - vLayer / tall));
+    float d = length(q - cell - 0.5 - (r.xy - 0.5) * 0.5);
+    a = smoothstep(wide + px * 0.5, wide - px * 0.5 - 0.05, d) * step(vLayer, tall);
+    // Too small to draw one by one: the share they cover.
+    float cover = 0.92 * thick * (1.0 - 0.80 * vLayer);
+    a = mix(a, cover, smoothstep(0.55, 1.6, px)) * smoothstep(0.0, 0.10, thick);
+    tone = 0.30 + 0.50 * r.x;
+    number = r.y;
+    deep = 0.55 + 0.28 * vLayer;
+    t = normalize(cross(n, vec3(1.0, 0.0, 0.01)));
+  } else {
+    vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+    vec4 s = texture(uStrands, uv);
+    // Keep strands from thinning out in the distance, and their edges one pixel wide.
+    vec2 texel = uv * vec2(1024.0, 512.0);
+    float level = max(0.0, 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))));
+    a = s.a * (1.0 + level * 0.32);
+    a = clamp((a - 0.42) / max(fwidth(a), 0.08) + 0.5, 0.0, 1.0);
+    tone = s.r;
+    number = s.g;
+    deep = 0.45 + 0.55 * s.b;
+    // The way the strand runs.
+    vec3 px = dFdx(vPos), py = dFdy(vPos);
+    vec2 ux = dFdx(vUv), uy = dFdy(vUv);
+    t = normalize(px * uy.x - py * ux.x + n * 1e-5);
+  }
 #ifdef CUT
   if (a < 0.5) discard;
 #else
   if (a < 0.02) discard;
 #endif
   vec3 v = normalize(cameraPosition - vPos);
-  vec3 n = normalize(vNormal);
   air(vPos);
   vec3 dir = mainLight();
-  // The way the strand runs.
-  vec3 px = dFdx(vPos), py = dFdy(vPos);
-  vec2 ux = dFdx(vUv), uy = dFdy(vUv);
-  vec3 t = px * uy.x - py * ux.x;
-  t = normalize(t + n * 1e-5);
-  float grey = step(s.g, uCoat.x);
+  float grey = step(number, uCoat.x);
   vec3 base = mix(vTint, vec3(0.42, 0.41, 0.40), grey);
-  vec3 albedo = base * (0.35 + 1.25 * s.r);
+  vec3 albedo = base * (0.62 + 0.88 * tone);
   vec3 e = lit(normalize(n + dir * 0.35));
   vec3 l = normalize(dir + n * 0.25 + vec3(0.0, 0.05, 0.0));
   float strength = clamp(length(dir) * 1.4, 0.15, 1.0);
   vec3 h = normalize(l + v);
-  float shift = (s.r - 0.5) * 0.35;
+  float shift = (tone - 0.5) * 0.35;
   float th1 = dot(normalize(t + n * (0.10 + shift)), h), th2 = dot(normalize(t - n * (0.18 - shift)), h);
-  float s1 = pow(sqrt(max(0.0, 1.0 - th1 * th1)), 90.0), s2 = pow(sqrt(max(0.0, 1.0 - th2 * th2)), 22.0);
+  float s1 = pow(sqrt(max(0.0, 1.0 - th1 * th1)), 60.0), s2 = pow(sqrt(max(0.0, 1.0 - th2 * th2)), 14.0);
   float facing = clamp(dot(n, l) * 0.7 + 0.45, 0.0, 1.0);
-  vec3 shine = lightA * strength * facing * (s1 * 0.10 * uCoat.y + s2 * 0.55 * (base + 0.03));
-  float open = vOpen * (0.55 + 0.45 * s.b);
-  outColor = vec4(albedo * e * open * 0.92 + shine * open * 1.6, a);
+  vec3 shine = lightA * strength * facing * (s1 * 0.13 * uCoat.y + s2 * (0.55 * base + 0.016)) * (0.4 + 0.9 * tone);
+  float open = vOpen * deep;
+  outColor = vec4(albedo * e * open * 0.95 + shine * open * 1.7, a);
 }
 `;
 
@@ -275,6 +320,7 @@ function personUniforms() {
     uFace: { value: new Vector4(1, 0, 0, 0) },
     uHead: { value: new Vector4(1, 9, 1, 1) },
     uGaze: { value: new Vector2() },
+    uMouth: { value: 0 },
     uCoat: { value: new Vector4(0, 1, 0, 0) },
     // The room they are in: filled from the room's own material.
     uRefl: { value: null as Texture | null },

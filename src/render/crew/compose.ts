@@ -111,7 +111,8 @@ export function compose(parts: CrewParts, recipe: Recipe): Body {
     solid.setAttribute(name, stream);
     hair.setAttribute(name, stream);
   }
-  const isHair = (part: PartData) => part.material[0] === MATERIAL.cards;
+  const isHair = ({ material: [first] }: PartData) =>
+    first === MATERIAL.cards || first === MATERIAL.fur;
   const solidRanges = index(solid, data, starts, count, (part) => !isHair(part));
   const hairRanges = index(hair, data, starts, count, isHair);
 

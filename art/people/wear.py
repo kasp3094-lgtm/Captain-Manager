@@ -108,10 +108,10 @@ class Sheet:
     def raise_(self, amount, where):
         self.h += amount * where
 
-    def seam(self, d, where, deep=0.0007, w=0.0016):
-        """A seam: a groove with a slight swell on both sides."""
+    def seam(self, d, where, deep=0.0007, w=0.0022):
+        """A seam: a groove with a slight swell on both sides. (A texel is about 2 mm.)"""
         self.h += where * (-deep * line(d, w) + deep * 0.5 * line(np.abs(d) - 2.6 * w, w * 1.4))
-        self.shade -= 0.10 * where * line(d, w * 1.2)
+        self.shade -= 0.055 * where * line(d, w * 1.3)
 
     def stitch(self, d, along, where, gap=0.0042):
         """A row of stitches."""

@@ -10,9 +10,10 @@ from functools import lru_cache
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.spatial import cKDTree
 
 from .human import base, order
-from .parts import CLOTH, FELT, LEATHER, METAL, RUBBER, Part, _islands, fix, garment, rest_joints
+from .parts import CLOTH, FELT, LEATHER, METAL, RUBBER, Part, _islands, cloth, fix, garment, rest_joints
 from .pattern import WORK  # noqa: F401  (the clothes this file reads are made there)
 from .shapes import average_body
 
@@ -232,16 +233,19 @@ def _neck_radius(h, a):
     return (w * r).sum() / max(1e-9, w.sum())
 
 
-def _collar(name, source, shape, mat=CLOTH, slot='main', n=48, closed=True, soft=0):
+def _collar(name, source, shape, mat=CLOTH, slot='main', n=96, closed=True, soft=0):
     """`shape(angle)` → rows (up along the neck, out from its skin) from the edge of the garment on."""
     on0, p0, ang = _neckline(source, n)
     side = np.array([1.0, 0, 0])
     front = np.cross(side, NECK_DIR)
     cols = []
-    for a, start in zip(ang, p0):
+    # The edge it is sewn to wavers with the folds; the collar's own edges run true.
+    level = np.fft.rfft((p0 - NECK_AT) @ NECK_DIR)
+    level[4:] = 0
+    level = np.fft.irfft(level, len(p0))
+    for a, start, h0 in zip(ang, p0, level):
         # Starts just outside the garment's edge and a little below it, so no gap shows.
         pts = [start + 0.0015 * np.array([np.sin(a), 0, np.cos(a)]) - [0, 0.006, 0], start + 0.0030 * np.array([np.sin(a), 0.6, np.cos(a)])]
-        h0 = (start - NECK_AT) @ NECK_DIR
         for up, out in shape(a):
             h = h0 + up
             r = _neck_radius(max(h, 0.0), a) + out
@@ -268,9 +272,9 @@ def _gap(a, w):
 @lru_cache
 def stand_collar(source='suit') -> Part:
     def shape(a):
-        g = _gap(a, 0.36)
-        h = 0.034 * (0.50 + 0.50 * g)
-        return [(h * 0.55, 0.0115), (h, 0.0095), (h + 0.0015, 0.0075), (h - 0.001, 0.0055), (h * 0.4, 0.0050)]
+        # Two rounded corners meet at the front.
+        h = 0.034 * (0.56 + 0.44 * np.sqrt(1 - (1 - min(1, abs(a) / 0.20)) ** 2))
+        return [(h * 0.55, 0.0095), (h, 0.0080), (h + 0.0013, 0.0064), (h - 0.001, 0.0046), (h * 0.4, 0.0040)]
 
     return _collar('stand-collar', source, shape)
 
@@ -366,6 +370,10 @@ def boards(source='jacket') -> Part:
             v2, t2, uv2 = grid(st)
             a = a + fix('boards', v2, t2[:, ::-1] if k > 0 else t2, uv2, METAL, 'trim', rigid=mid - [0, 0.008, 0])
         out = a if out is None else out + a
+    # They bend with the shoulder as the cloth under them does.
+    under = cloth('under', source)
+    _, near = cKDTree(under.at()).query(out.at(), k=6)
+    out.w = under.weights()[near].mean(1)
     return out
 
 
@@ -526,7 +534,11 @@ def glasses() -> Part:
     rims.append(tube([(-0.0085, ey + 0.002, z), (0, ey + 0.0045, z + 0.002), (0.0085, ey + 0.002, z)], 0.0015, 6))
     for s in (-1, 1):
         rims.append(tube([(s * (ex + 0.0265), ey + 0.003, z - 0.004), (s * (ex + 0.041), ey + 0.003, z - 0.012), (s * 0.0745, ey - 0.001, 0.045), (s * 0.0745, ey - 0.004, 0.030), (s * 0.0735, ey - 0.018, 0.020)], 0.0016, 6))
-    return fix('glasses', *join(*rims), METAL, 'dark', to='body', joint='head', rigid=(0, ey - 0.008, z - 0.015))
+    v, t, uv = join(*rims)
+    # The front rests on the nose; the ends of the arms go where the ears are.
+    behind = v[:, 2] < z - 0.03
+    at = np.where(behind[:, None], np.stack([np.sign(v[:, 0]) * 0.070, np.full(len(v), ey), v[:, 2]], 1), np.array([0, ey - 0.008, z - 0.015]))
+    return fix('glasses', v, t, uv, METAL, 'dark', to='body', joint='head', rigid=at)
 
 
 @lru_cache

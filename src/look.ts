@@ -55,7 +55,7 @@ async function main() {
     rooms.push(room);
     triangles += room.triangles;
   }
-  // People to judge: people=okafor:duty@21,8.5,90;crew-07:leisure@22,8,270 (who, doing what, x, y, yaw).
+  // People to judge: people=okafor:duty@21,8.5,90;crew-07:leisure@22,8,270 (who, doing what, x, y, yaw). A third word after the second colon picks another hairstyle.
   const people: Person[] = [];
   if (q.get('people')) {
     const [parts, maps] = await Promise.all([
@@ -72,11 +72,12 @@ async function main() {
     );
     const { members } = buildRoster(crew, ship);
     for (const wanted of q.get('people')!.split(';')) {
-      const [, id = '', doing = 'duty', at = ''] = /^([^:@]+):?([a-z]*)@(.*)$/.exec(wanted) ?? [];
+      const [, id = '', doing = 'duty', style, at = ''] =
+        /^([^:@]+):?([a-z]*):?([a-z-]*)@(.*)$/.exec(wanted) ?? [];
       const member = members.find((one) => one.id === id) ?? members[Number(id) || 0]!;
       const start = performance.now();
       const look = portrait(
-        { seed: hash(member.id), ...member.look },
+        { seed: hash(member.id), ...member.look, ...(style ? { style } : {}) },
         outfitFor(member, (doing || 'duty') as Doing, crew.uniforms),
         { has: (n) => parts.has(n), face: parts.head.face },
       );

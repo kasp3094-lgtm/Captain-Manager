@@ -14,7 +14,6 @@ A corner:  0 int16 x3 place (1/16384 m)   6 int8 x3 normal   9 uint8 material (p
 """
 from __future__ import annotations
 
-import ctypes
 import os
 import subprocess
 import sys
@@ -28,6 +27,7 @@ from kit.export import Pack  # noqa: E402
 from kit.paths import PUBLIC  # noqa: E402
 from people import gear, hair  # noqa: E402
 from people.human import joints, order, rig  # noqa: E402
+from people.lod import simplify  # noqa: E402
 from people.parts import SLOTS, all_deltas, cloth, face_extras, head, skin  # noqa: E402
 from people.pattern import WORK  # noqa: E402
 from people.shapes import BODY, EXPRESSIONS, FACE, average_body, deltas  # noqa: E402
@@ -35,11 +35,6 @@ from people.wear import LAYERS  # noqa: E402
 
 UNIT = 16384
 
-# The Python package calls this one function without saying how wide its numbers are.
-_simplify = mo.simplifier.lib.meshopt_simplifyWithAttributes
-_u, _f, _n = ctypes.POINTER(ctypes.c_uint), ctypes.POINTER(ctypes.c_float), ctypes.c_size_t
-_simplify.argtypes = [_u, _u, _n, _f, _n, _n, _f, _n, _f, _n, ctypes.POINTER(ctypes.c_ubyte), _n, ctypes.c_float, ctypes.c_uint, _f]
-_simplify.restype = _n
 CORNER = np.dtype([('p', '<i2', 3), ('n', 'i1', 3), ('m', 'u1'), ('uv', '<i2', 2), ('j', 'u1', 4), ('w', 'u1', 4), ('s', 'u1'), ('ao', 'u1')])
 
 
@@ -99,17 +94,6 @@ PARTS = {
 }
 
 
-def simplify(p, n, t, target):
-    if len(t) <= target:
-        return t
-    idx = t.reshape(-1).astype(np.uint32)
-    out = np.zeros_like(idx)
-    pos = np.ascontiguousarray(p, np.float32)
-    att = np.ascontiguousarray(n, np.float32)
-    k = mo.simplify_with_attributes(out, idx, pos, att, np.array([0.35, 0.35, 0.35], np.float32), target_index_count=int(target) * 3, target_error=0.05)
-    return out[:k].reshape(-1, 3).astype(int)
-
-
 def prepare(name):
     """One part, ready to write."""
     make, targets = PARTS[name] if name in PARTS else (None, None)
@@ -142,7 +126,7 @@ def finish(part, targets):
     v['p'] = np.round(p[keep] * UNIT)
     v['n'] = np.round(n[keep] * 127)
     v['m'] = part.mat[keep]
-    v['uv'] = np.round(np.clip(part.uv[keep], -1.99, 1.99) * UNIT)
+    v['uv'] = np.round(np.clip(part.uv[keep], -2, 1.9999) * UNIT)
     v['s'], v['ao'] = part.slot[keep], np.round(part.ao[keep] * 255)
     w = np.asarray(part.weights())[keep]
     top = np.argsort(-w, 1)[:, :4]
@@ -237,7 +221,7 @@ def write_sheets():
     small = ['-q', '200', '-linear', '-mip_linear']
     jobs = {
         'wear_n': (fine, [f'{n}_n' for n in LAYERS]),
-        'wear_m': (small, [f'{n}_m' for n in LAYERS]),
+        'wear_m': ([*fine[:4], '3', '-linear', '-mip_linear'], [f'{n}_m' for n in LAYERS]),
         'skin': (['-q', '235', '-linear', '-mip_linear'], ['skin_a', 'skin_b']),
         'skin_n': (fine, ['skin_n']),
         'hair': (small, ['hair']),

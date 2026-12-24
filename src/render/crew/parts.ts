@@ -14,7 +14,7 @@ export const MATERIAL = {
   metal: 3,
   eye: 4,
   mouth: 5,
-  hair: 6,
+  fur: 6,
   cards: 7,
   felt: 8,
   rubber: 9,

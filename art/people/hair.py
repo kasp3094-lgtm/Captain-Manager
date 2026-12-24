@@ -16,7 +16,8 @@ from scipy.spatial import cKDTree
 if __name__ == '__main__':
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from people.human import base, order  # noqa: E402
-from people.parts import CARDS, Part, _islands, fix, from_quads, quads_to_tris, tri_normals  # noqa: E402
+from people.lod import simplify  # noqa: E402
+from people.parts import CARDS, HAIR as FUR, SLOTS, Part, _islands, fix, from_quads, quads_to_tris, tri_normals  # noqa: E402
 from people.pattern import WORK  # noqa: E402
 from people.shapes import average_body  # noqa: E402
 from people.skin import beard_zone, hairline, marks  # noqa: E402
@@ -70,7 +71,7 @@ def _roots(keep, n, seed):
     return p[pick], N[k][pick]
 
 
-def grow(name, roots, normals, comb, *, segments=4, strips=('dense',), width=0.015, seed=1, layers=(0.0, 1.0), close=0.0016, slot='hair'):
+def grow(name, roots, normals, comb, *, segments=4, strips=('dense',), width=0.015, seed=1, layers=(0.0, 1.0), close=0.0016, slot='hair', hug=True):
     """Cards from roots. `comb(p, n, t, root, layer)` → the way to go (need not lie on the skin),
     how far from the skin to be, for t in 0…1 along the hair; plus `comb.length(root)` in metres."""
     tree, P, N = _form()
@@ -79,15 +80,19 @@ def grow(name, roots, normals, comb, *, segments=4, strips=('dense',), width=0.0
     layer = g.uniform(*layers, m)
     L = comb.length(roots) * g.uniform(0.82, 1.12, m)
     p, n = roots.copy(), normals.copy()
-    rows, norms = [], []
+    rows, norms, holds = [], [], []
+    hold = roots.copy()
     sub = 3
     p = p + n * close
     for s in range(segments * sub + 1):
         t = s / (segments * sub)
         if s % sub == 0:
-            rows.append(p.copy()), norms.append(n.copy())
+            rows.append(p.copy()), norms.append(n.copy()), holds.append(hold.copy())
         want, high = comb(p, n, t, roots, layer)
         want = _u(want + g.normal(0, 0.10, (m, 3)))
+        if hug:  # what lies on the head runs along it, not into it
+            lies = np.isfinite(high)[:, None]
+            want = np.where(lies, _u(want - n * (want * n).sum(1, keepdims=True)), want)
         p = p + want * (L / (segments * sub))[:, None]
         dist, k = tree.query(p, k=6)
         w = 1 / np.maximum(dist, 1e-4)
@@ -97,9 +102,12 @@ def grow(name, roots, normals, comb, *, segments=4, strips=('dense',), width=0.0
         low = close + layer * 0.004
         stay = np.where(np.isfinite(high), high, np.maximum(h, low))
         lift = np.maximum(stay, low)
-        follow = np.where(np.isfinite(high), 0.55, 1.0) * np.where(np.isfinite(high) | (h < low), 1, 0)
+        follow = np.where(np.isfinite(high), 0.8 if hug else 0.55, 1.0) * np.where(np.isfinite(high) | (h < low), 1, 0)
         p = p + nn * ((lift - h) * follow)[:, None]
         n = _u(n * 0.5 + nn * 0.5)
+        # Lying on the skin, it moves with the skin under it; hanging free, with where it left it.
+        lying = (np.linalg.norm(p - near, axis=1) < 0.024) & np.isfinite(high)
+        hold = np.where(lying[:, None], near, hold)
     rows, norms = np.array(rows), np.array(norms)  # (rows, cards, 3)
     d = _u(np.gradient(rows, axis=0))
     side = _u(np.cross(d, norms))
@@ -122,8 +130,7 @@ def grow(name, roots, normals, comb, *, segments=4, strips=('dense',), width=0.0
     quads = np.stack([ix[:-1, :, 0], ix[:-1, :, 1], ix[1:, :, 1], ix[1:, :, 0]], -1)  # (segments, cards, 4)
     q = quads.reshape(-1, 4)
     v = pts.reshape(-1, 3)
-    # Each card hangs on its root.
-    at = np.broadcast_to(roots[None, :, None], pts.shape).reshape(-1, 3)
+    at = np.broadcast_to(np.array(holds)[:, :, None], pts.shape).reshape(-1, 3)
     part = fix(name, v, quads_to_tris(q), uv.reshape(-1, 2), CARDS, slot, to='body', rigid=at)
     bend = 0.42
     nn = np.stack([_u(nrm - side * bend), _u(nrm + side * bend)], 2).reshape(-1, 3)
@@ -136,6 +143,42 @@ def grow(name, roots, normals, comb, *, segments=4, strips=('dense',), width=0.0
     step = next(k for k in (2, 3, segments) if segments % k == 0)
     part.levels = [part.t, _coarser(ix, step), _coarser(ix[:, ::2], segments if segments < 5 else segments // 2)]
     return part
+
+
+LAYERS = 6  # shells of short hair; the shader knows this number
+
+
+def fur(name, zone, depth, lean, *, beard=False, most=1000):
+    """Hair too short for cards: the skin again, six times, each layer farther out. The shader draws a
+    dot for every strand on every layer. `zone(p)`: which corners have any; `depth(p)`: metres;
+    `lean(p)`: which way it lies."""
+    from people.parts import head
+
+    h = head()
+    p, n = h.at(), h.normals()
+    on = zone(p) & (h.mat == 0)
+    t = simplify(p, n, h.t[on[h.t].any(1)], most)
+    used = np.unique(t)
+    new = np.full(len(p), -1)
+    new[used] = np.arange(len(used))
+    t, m = new[t], len(used)
+    P, N = p[used], n[used]
+    way = _u(lean(P) - N * (lean(P) * N).sum(1, keepdims=True))
+    parts = []
+    for k in range(LAYERS):
+        x = (k + 1) / LAYERS
+        d = depth(P)[:, None]
+        q = Part.__new__(Part)
+        q.name, q.on, q.t = name, h.on[used], t
+        q.off = P + (N * x + way * 0.75 * x**1.6) * d - h.on[used] @ average_body()
+        # Which layer, and whether it is beard, is in the whole part of the texture coordinate.
+        q.uv = np.clip(h.uv[used], 0.0005, 0.9995) + [k % 4 - 2, k // 4 + (2 if beard else 0) - 2]
+        q.mat, q.slot = np.full(m, FUR), np.full(m, SLOTS.index('hair'))
+        q.ao = np.full(m, 0.35 + 0.42 * x)
+        q.soft, q.w, q.n0, q.dn = 0, h.weights()[used], _u(N + way * 0.35), _Same(m)
+        q.levels = [t, t if k % 2 else t[:0], t if k == 3 else t[:0]]
+        parts.append(q)
+    return merge(parts)
 
 
 class _Same(dict):
@@ -234,11 +277,37 @@ def _inside(edge=0.0, below=None, above=None):
 
 def _split(name, comb, n, hat=True, **o):
     """Grows in two parts, so that a hat can hide the upper one."""
-    lo = _roots(_inside(o.pop('edge', 0.001), below=HAT), round(n * 0.42), 3)
-    hi = _roots(_inside(0.001, above=HAT), round(n * 0.58), 4)
+    edge = o.pop('edge', 0.001)
+    ey, _ = _ground()
+    inner = _inside(edge, below=HAT)
+    # Nothing long grows in front of the ears.
+    clear = lambda p: inner(p) & ~((p[:, 2] > 0.028) & (p[:, 1] < ey + 0.012))
+    lo = _roots(clear, round(n * 0.42), 3)
+    hi = _roots(_inside(edge, above=HAT), round(n * 0.58), 4)
     a = [grow(name, *lo, comb, seed=5, **o), grow(name, *lo, comb, seed=6, **{**o, 'layers': (0.0, 0.3)})]
     b = [grow(name, *hi, comb, seed=7, **o), grow(name, *hi, comb, seed=8, **{**o, 'layers': (0.0, 0.3)})]
     return merge(a), merge(b)
+
+
+def _lie(p):
+    """Which way short hair lies: down at the sides and back, forward on top."""
+    k = _up(p, 0.02, 0.07)
+    return np.array([[0.0, -1.0, -0.30]]) * (1 - k) + np.array([[0.12, 0.0, 1.0]]) * k
+
+
+def _under(name, low, high, lean=_lie):
+    """A layer of fur, `low` metres deep at the sides and `high` on top: below and above a cap."""
+    deep = lambda p: (low + (high - low) * _up(p, 0.0, 0.07)[:, 0]) * smooth(-0.004, 0.010, hairline(p))
+    return tuple(fur(name, keep, deep, lean) for keep in (_inside(-0.003, below=HAT), _inside(-0.003, above=HAT - 0.004)))
+
+
+def _both(under, cards):
+    return tuple(merge([a, b]) for a, b in zip(under, cards))
+
+
+def buzz():
+    """Clipped to a few millimetres."""
+    return _under('buzz', 0.0022, 0.0036)
 
 
 def crop():
@@ -250,7 +319,10 @@ def crop():
         top = _u(np.stack([0.35 + 0 * r[:, 0], 0.15 * np.ones(len(r)), np.ones(len(r))], 1))
         return side * (1 - k) + top * k, 0.0030 + (0.0095 * k[:, 0] + 0.0015) * np.sin(np.pi * min(1, t * 0.8 + 0.2)) * (0.5 + layer)
 
-    return _split('crop', Comb(way, lambda r: 0.016 + 0.022 * _up(r)[:, 0]), 300, segments=3, strips=('dense', 'dense', 'loose'), width=0.013)
+    lo, hi = _under('crop', 0.0050, 0.0085)
+    r, n = _roots(_inside(0.004, above=0.040), 190, 4)
+    top = grow('crop', r, n, Comb(way, lambda r: 0.018 + 0.020 * _up(r)[:, 0]), seed=7, segments=3, strips=('loose', 'dense'), width=0.012)
+    return lo, merge([hi, top])
 
 
 def parted(length=0.062):
@@ -263,10 +335,10 @@ def parted(length=0.062):
         top = np.where(over[:, None], _u(np.array([[-1.0, 0.1 - 0.9 * t, 0.10]])), _u(np.array([[0.8, -0.8, -0.35]])))
         front = smooth(0.09, 0.13, r[:, 2])[:, None]
         top = _u(top + front * np.array([[0.0, 0.25, -0.75 * t]]))
-        rise = 0.0055 + 0.0125 * np.exp(-(((r[:, 0] - 0.02) / 0.03) ** 2))
+        rise = 0.0040 + 0.0065 * np.exp(-(((r[:, 0] - 0.02) / 0.03) ** 2))
         return side * (1 - k) + top * k, 0.0028 + rise * k[:, 0] * np.sin(np.pi * min(1, 0.25 + 0.75 * t)) * (0.45 + 0.75 * layer)
 
-    return _split('parted', Comb(way, lambda r: 0.018 + (length - 0.018) * _up(r, 0.036, 0.066)[:, 0]), 300, segments=4, strips=('dense', 'dense', 'loose'), width=0.015)
+    return _both(_under('parted', 0.0050, 0.0030), _split('parted', Comb(way, lambda r: 0.018 + (length - 0.018) * _up(r, 0.036, 0.066)[:, 0]), 300, segments=4, strips=('dense', 'dense', 'loose'), width=0.015))
 
 
 def swept():
@@ -277,20 +349,16 @@ def swept():
         side = _u(np.stack([0 * r[:, 0], -0.55 * np.ones(len(r)), -np.ones(len(r))], 1))
         top = _u(np.stack([0.4 * r[:, 0] / 0.07, 0.25 - 0.6 * t + 0 * r[:, 0], -np.ones(len(r))], 1))
         front = smooth(0.075, 0.12, r[:, 2])
-        return side * (1 - k) + top * k, 0.0028 + (0.0040 + 0.0115 * front) * k[:, 0] * np.sin(np.pi * min(1, 0.3 + 0.7 * t)) * (0.5 + 0.7 * layer)
+        return side * (1 - k) + top * k, 0.0028 + (0.0035 + 0.0075 * front) * k[:, 0] * np.sin(np.pi * min(1, 0.3 + 0.7 * t)) * (0.5 + 0.7 * layer)
 
-    return _split('swept', Comb(way, lambda r: 0.022 + 0.050 * _up(r, 0.02, 0.06)[:, 0]), 290, segments=4, strips=('dense', 'loose'), width=0.015)
+    return _both(_under('swept', 0.0050, 0.0030), _split('swept', Comb(way, lambda r: 0.022 + 0.050 * _up(r, 0.02, 0.06)[:, 0]), 290, segments=4, strips=('dense', 'loose'), width=0.015))
 
 
 def sides():
     """Only a ring round the back and sides is left."""
-
-    def way(p, n, t, r, layer):
-        return np.tile([[0.0, -1.0, -0.4]], (len(r), 1)), 0.0028 + 0.0020 * layer
-
-    lo = _roots(_inside(0.001, below=0.044), 170, 3)
-    a = merge([grow('sides', *lo, Comb(way, 0.016), seed=5, segments=2, width=0.012), grow('sides', *lo, Comb(way, 0.014), seed=9, segments=2, width=0.012, layers=(0, 0.3))])
-    return a, None
+    ey, _ = _ground()
+    deep = lambda p: 0.0055 * smooth(-0.004, 0.010, hairline(p)) * smooth(0.052, 0.036, p[:, 1] - ey)
+    return fur('sides', _inside(-0.003, below=0.052), deep, _lie), None
 
 
 def curly(length=0.030, name='curly'):
@@ -302,9 +370,8 @@ def curly(length=0.030, name='curly'):
         out = n * 1.0 + 0.75 * _u(g.normal(0, 1, (len(r), 3))) + np.array([[0, -0.25, 0]])
         return out, 0.003 + (0.35 + 0.65 * k) * length * 0.85 * t * (0.55 + 0.6 * layer)
 
-    o = dict(segments=2, strips=('curl',), width=0.022)
-    a, b = _split(name, Comb(way, lambda r: length * (0.55 + 0.6 * _up(r, 0.0, 0.07)[:, 0])), 430, **o)
-    return a, b
+    o = dict(segments=2, strips=('curl',), width=0.018, hug=False)
+    return _both(_under(name, 0.0055, 0.0090), _split(name, Comb(way, lambda r: length * (0.55 + 0.6 * _up(r, 0.0, 0.07)[:, 0])), 520, **o))
 
 
 def _tie(p, at):
@@ -314,7 +381,7 @@ def _tie(p, at):
 def tied(tail=True):
     """Pulled back tightly, to a tail or a bun."""
     ey, _ = _ground()
-    at = np.array([0, ey + (0.022 if tail else 0.040), -0.062 if tail else -0.056])
+    at = np.array([0, ey + (0.022 if tail else 0.040), -0.052 if tail else -0.049])
 
     def way(p, n, t, r, layer):
         return _tie(p, at) + 0.25 * _tie(r, at), 0.0026 + 0.0030 * layer + 0.0030 * np.sin(np.pi * t) * _up(r, 0.02, 0.06)[:, 0]
@@ -324,12 +391,12 @@ def tied(tail=True):
         return d * 1.22
 
     name = 'tail' if tail else 'bun'
-    a, b = _split(name, Comb(way, length), 250, segments=6, strips=('dense',), width=0.017)
+    a, b = _both(_under(name, 0.0016, 0.0020, lambda p: at - p), _split(name, Comb(way, length), 330, segments=6, strips=('dense', 'dense', 'loose'), width=0.014, edge=0.004))
     # What hangs from the tie, or is wound round it.
     g = np.random.default_rng(3)
     if tail:
         n = 46
-        r = np.tile(at + [0, 0, -0.012], (n, 1)) + g.normal(0, 0.0055, (n, 3)) * [1, 1, 0.5]
+        r = np.tile(at + [0, 0, -0.001], (n, 1)) + g.normal(0, 0.0055, (n, 3)) * [1, 1, 0.5]
         nn = _u(g.normal(0, 1, (n, 3)) * [1, 0.3, 0.6] + [0, 0.3, -0.7])
 
         def fall(p, nrm, t, root, layer):
@@ -342,7 +409,7 @@ def tied(tail=True):
         return a, b
     pts, tri, uv, nrm = [], [], [], []
     k = 0
-    c = at + np.array([0, 0.004, -0.022])
+    c = at + np.array([0, 0.004, -0.013])
     for i in range(30):
         ax = _u(g.normal(0, 1, 3) * [0.55, 0.55, 1.0])
         e1 = _u(np.cross(ax, [0.3, 1, 0.2]))
@@ -379,6 +446,9 @@ def long(length=0.30, name='long', part=0.012):
         first = np.clip(1 - 3.2 * t, 0, 1) * on_top
         ear = smooth(0.02, 0.06, p[:, 2]) * smooth(ey + 0.02, ey - 0.03, p[:, 1])
         d = np.stack([s * (0.9 * first + 0.02), -0.25 * first - (1 - first), -(0.55 * first + 0.50 * ear + 0.10 * (p[:, 1] > ey - 0.02))], 1)
+        # Past the face, never over it.
+        face = smooth(ey + 0.078, ey + 0.040, p[:, 1]) * smooth(0.030, 0.062, p[:, 2]) * smooth(0.082, 0.066, np.abs(p[:, 0]))
+        d = d + np.stack([2.6 * s * face, 0.35 * face, -1.6 * face], 1)
         near = p[:, 1] > ey - 0.045
         high = 0.0045 + 0.009 * on_top * np.sin(np.pi * min(1, 0.2 + t)) + 0.006 * layer
         # Below the ears it hangs free and only rests on the neck and shoulders.
@@ -392,41 +462,36 @@ def long(length=0.30, name='long', part=0.012):
     return merge(a), None
 
 
-def beard(length=0.016, name='beard'):
-    """A full, trimmed beard with a moustache."""
-    ey, k = _ground()
-    my, ny = k['mouth_y'], k['nose'][1]
-    r, n = _roots(lambda p: beard_zone(p) > 0.30, 250, 3)
+def beard():
+    """Short and trimmed, fuller at the chin, with a moustache."""
+    _, k = _ground()
 
-    def way(p, nrm, t, root, layer):
-        lip = (root[:, 1] > my + 0.002) & (np.abs(root[:, 0]) < 0.034) & (root[:, 2] > 0.10)
-        d = np.stack([0.15 * np.sign(root[:, 0]), -np.ones(len(root)), 0.35 * np.ones(len(root))], 1)
-        m = np.stack([0.9 * np.sign(root[:, 0]), -0.75 * np.ones(len(root)), 0.0 * root[:, 0]], 1)
-        return np.where(lip[:, None], m, d) + 0.25 * nrm, 0.0018 + (0.0045 + 0.45 * length * smooth(0.02, 0.0, root[:, 1] - k['chin'])) * t * (0.6 + 0.6 * layer)
+    def lean(p):
+        lip = (p[:, 1] > k['mouth_y'] + 0.002) & (np.abs(p[:, 0]) < 0.034)
+        out = np.sign(p[:, 0])
+        return np.where(lip[:, None], np.stack([0.9 * out, -0.7 + 0 * out, 0 * out], 1), np.stack([0.1 * out, -1 + 0 * out, 0.25 + 0 * out], 1))
 
-    c = Comb(way, lambda q: length * (0.65 + 0.65 * smooth(my, k['chin'], q[:, 1])) * np.where((q[:, 1] > my + 0.002) & (q[:, 2] > 0.10), 0.62, 1))
-    return merge([grow(name, r, n, c, seed=5, segments=2, strips=('short', 'wavy'), width=0.011), grow(name, r, n, c, seed=6, segments=2, strips=('short',), width=0.012, layers=(0, 0.4))]), None
+    deep = lambda p: (0.0048 + 0.0052 * smooth(k['mouth_y'], k['chin'], p[:, 1])) * smooth(0.0, 0.7, beard_zone(p)) + 0.0004
+    return fur('beard', lambda p: (beard_zone(p) > 0.02) & (p[:, 1] < k['eye'][1]), deep, lean, beard=True), None
 
 
 def lashes() -> Part:
     """MakeHuman's own strips along the eyelids, with painted lashes."""
     _, f, vt, ft, fg = base()
     out = None
-    for g in ('helper-l-eyelashes-1', 'helper-l-eyelashes-2', 'helper-r-eyelashes-1', 'helper-r-eyelashes-2'):
+    for g in ('helper-l-eyelashes-2', 'helper-r-eyelashes-2'):  # the upper lids'
         s = fg == g
         uv = vt[ft[s]]
         lo, hi = uv.reshape(-1, 2).min(0), uv.reshape(-1, 2).max(0)
         q = (uv - lo) / (hi - lo)
-        if g.endswith('1'):
-            q[..., 1] = q[..., 1]
-        u = np.stack([(7.0 + 0.02 + 0.46 * q[..., 0]) / 8, 0.02 + 0.10 * q[..., 1]], -1)
+        u = np.stack([(7.0 + 0.03 + 0.94 * q[..., 0]) / 8, 0.004 + 0.13 * q[..., 1]], -1)
         p = from_quads('lashes', f[s], u, CARDS, 'dark')
         out = p if out is None else out + p
     return out
 
 
 STYLES = {
-    'crop': crop, 'parted': parted, 'swept': swept, 'sides': sides, 'curly': curly, 'tail': lambda: tied(True), 'bun': lambda: tied(False),
+    'buzz': buzz, 'crop': crop, 'parted': parted, 'swept': swept, 'sides': sides, 'curly': curly, 'tail': lambda: tied(True), 'bun': lambda: tied(False),
     'long': long, 'bob': lambda: long(0.185, 'bob', -0.02), 'beard': beard,
 }
 
@@ -493,27 +558,30 @@ def paint():
             f = g.uniform(0.5, 1.3) if kind != 'wavy' else g.uniform(1.5, 2.3)
             pull = (w / 2 - x0) * g.uniform(0.0, 0.35 if kind != 'loose' else 0.15)
             x = x0 + pull * (y / H) ** 1.5 + wave * np.sin(2 * np.pi * f * y / H + (0.6 * x0 / w * 6 + g.uniform(0, 1.0))) * (0.2 + 0.8 * y / H)
-            end = H * (1 - (g.beta(1.1, 4.0) * 0.55 if kind != 'loose' else g.beta(1.2, 2.2) * 0.75))
-            strand(strip, x, 0, end, g.uniform(1.4, 2.6) if kind != 'loose' else g.uniform(1.1, 1.9), tone, i / n, deep)
+            end = H * (1 - (g.beta(1.1, 2.6) * 0.62 if kind != 'loose' else g.beta(1.2, 2.0) * 0.80))
+            strand(strip, x, H * g.uniform(0, 0.07), end, g.uniform(1.4, 2.6) if kind != 'loose' else g.uniform(1.1, 1.9), tone, i / n, deep)
         if kind == 'short':
             # Bristles for beards on the upper part, lashes at the very bottom (left half).
             for i in range(130):
                 x0, y0 = g.uniform(4, w - 4), g.uniform(0, 210)
                 x = x0 + (y - y0) / H * g.normal(0, 40) + 3 * np.sin(y / 60 + i)
                 strand(strip, x, y0, y0 + g.uniform(90, 190), g.uniform(1.6, 2.6), np.clip(0.35 + g.normal(0.1, 0.14), 0.1, 0.95), i / 130, i / 130)
-            for i in range(34):
-                x0 = 3 + i * (w * 0.46) / 34
-                top = H - 1
-                L = g.uniform(26, 48)
-                for s in np.linspace(0, 1, 60):
-                    px, py = x0 + 9 * (x0 / (w * 0.46) - 0.4) * s * s, top - L * s
-                    c, q = round(px), round(py)
-                    a = np.clip(1.25 * (1 - 0.7 * s), 0, 1)
-                    for dc in (0, 1):
-                        if 0 < c + dc < w - 1:
-                            z = img[q, c + dc + strip * w]
-                            z[3] = max(z[3], a * (1 if dc == 0 else 0.5))
-                            z[:3] = (0.3, i / 34, 0.5)
+            # Lashes along the bottom.
+            for left, count, long_, thick in ((3, 34, 58, 1.7),):
+                wide = w - 6
+                for i in range(count):
+                    x0 = left + (i + g.uniform(0.2, 0.8)) * wide / count
+                    L = long_ * g.uniform(0.62, 1.0)
+                    lean = 10 * ((x0 - left) / wide - 0.42) + g.normal(0, 1.6)
+                    for s in np.linspace(0, 1, 90):
+                        px, py = x0 + lean * s * s, H - 1 - L * s
+                        th = thick * (1 - 0.75 * s)
+                        for c in range(int(px) - 1, int(px) + 3):
+                            if left <= c < left + wide:
+                                al = np.clip(th / 2 + 0.5 - abs(c - px), 0, 1)
+                                z = img[round(py), c + strip * w]
+                                z[3] = max(z[3], al)
+                                z[:3] = (0.30, i / count, 0.5)
     # Spread colour under the see-through parts.
     from people.paint import spread
 

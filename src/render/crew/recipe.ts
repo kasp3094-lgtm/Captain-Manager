@@ -46,17 +46,17 @@ export interface Portrait {
   readonly coat: readonly [number, number];
 }
 
-const SKIN: readonly string[] = ['#efc9b2', '#e2b496', '#cf9f7c', '#b17f5a', '#8a5a3d', '#5c3a29'];
+const SKIN: readonly string[] = ['#efc9b2', '#e2b496', '#cf9f7c', '#b17f5a', '#926248', '#654232'];
 const HAIR: Record<HairColour, string> = {
-  black: '#1c1715',
-  'dark-brown': '#33231a',
+  black: '#2a2421',
+  'dark-brown': '#3a291f',
   brown: '#553a27',
   auburn: '#6e3520',
   blonde: '#b08a56',
   grey: '#8b8883',
 };
 const IRIS = {
-  light: ['#5f86a3', '#6f8f74', '#7a6a45', '#6b7f8c', '#5b3d24'],
+  light: ['#5c7688', '#66745c', '#6a5a3c', '#65727a', '#5b3d24'],
   dark: ['#4a2d1a', '#3a2214', '#5b3d24', '#2f1b10'],
 };
 
@@ -73,7 +73,7 @@ const STOCK: readonly (readonly [number, number, number])[] = [
 /** Hair parts for a style; under a hat only the lower part shows. */
 const STYLES: Record<string, readonly string[]> = {
   short: ['crop', 'parted', 'swept'],
-  buzz: [],
+  buzz: ['buzz'],
   long: ['long', 'bob'],
   bun: ['bun'],
   ponytail: ['tail'],
@@ -166,11 +166,9 @@ export function portrait(
   }
   const hat = outfit.pieces.some(({ part }) => HATS.has(part));
   const choices = STYLES[figure.style] ?? ['crop'];
-  const style = choices.length ? choices[Math.floor(rng.next() * choices.length)]! : null;
-  if (style) {
-    pieces.push({ part: `hair-${style}` });
-    if (!hat && parts.has(`hair-${style}-top`)) pieces.push({ part: `hair-${style}-top` });
-  }
+  const style = choices[Math.floor(rng.next() * choices.length)]!;
+  pieces.push({ part: `hair-${style}` });
+  if (!hat && parts.has(`hair-${style}-top`)) pieces.push({ part: `hair-${style}-top` });
   if (figure.beard) pieces.push({ part: 'hair-beard' });
 
   const eyes = figure.skin <= 1 ? IRIS.light : IRIS.dark;
@@ -190,7 +188,7 @@ export function portrait(
       ease(26, 68, figure.age) * 0.95,
     ],
     head: [
-      figure.style === 'bald' && figure.age < 40 ? 0.25 : style ? 0.95 : 0.86,
+      style === 'buzz' ? 0.88 : 0.95,
       style === 'sides' ? 1.6 : 9,
       0.72 + rng.next() * 0.28,
       0.5 + rng.next() * 0.35 + (figure.frame < 0 ? 0.15 : 0),
