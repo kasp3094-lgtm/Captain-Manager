@@ -170,7 +170,7 @@ void main() {
   c = film(c);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c *= mix(uShadowTint, uLightTint, smoothstep(0.0, 0.85, l));
-  c = mix(vec3(l), c, 1.06);
+  c = mix(vec3(l), c, 0.92);
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
   c += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * (0.018 * (1.0 - l) + 0.006);
   outColor = vec4(c * uFade, dot(c, vec3(0.299, 0.587, 0.114)));

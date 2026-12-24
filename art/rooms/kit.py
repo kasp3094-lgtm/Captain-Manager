@@ -20,16 +20,16 @@ DOOR_W, DOOR_H = 1.1, 2.08
 @dataclass(frozen=True)
 class Style:
     low: str = '#7f8d83'  # wall, below the rail
-    high: str = '#d9d2c0'  # wall, above it
-    rib: str = '#a9aca4'
-    ceiling: str = '#c6c7bf'
+    high: str = '#e6e2d8'  # wall, above it
+    rib: str = '#b9bab2'
+    ceiling: str = '#e2e2dc'
     frame: str = '#50575a'
     accent: str = '#cf6f2a'
     backing: str = '#2a2c2d'
-    light: str = '#ffe9cc'
+    light: str = '#fff0de'
     night: str = '#ff9a4d'
     floor: str = 'rubber'
-    floor_tint: str | None = '#8d9698'
+    floor_tint: str | None = '#b4b7b2'
     side: str = 'plate'
     wall_mat: str = 'paint'
 
@@ -42,7 +42,7 @@ MEDICAL = Style(low='#7fa9a6', high='#e6ebe8', rib='#c3cfcc', ceiling='#dfe4e1',
 
 
 def screw(x, z, r=0.0055) -> Mesh:
-    return cyl(r, 0.002, 6, 0).rx(90).at(x, 0.0, z).mat('steel')
+    return cyl(r, 0.002, 6, 0).rx(90).at(x, 0.0, z).mat('steel').thin()
 
 
 def panel(w, h, tint, mat='paint', t=0.018, r=0.005, screws=True, worn=0.35) -> Mesh:
@@ -64,8 +64,8 @@ def vent(w, h, tint, slats=None) -> Mesh:
     n = slats or max(4, int((h - 2 * f) / 0.032))
     for i in range(n):
         z = f + (h - 2 * f) * (i + 0.5) / n
-        m += box(w - 2 * f, 0.026, 0.003, 0).rx(-35).at(w / 2, 0.006, z).mat('paint', tint)
-    m += slab(f, 0.019, f, w - f, 0.021, h - f, 0).mat('steel_dark')
+        m += box(w - 2 * f, 0.026, 0.003, 0).rx(-35).at(w / 2, 0.006, z).mat('paint', tint).thin()
+    m += slab(f, 0.019, f, w - f, 0.021, h - f, 0).mat('steel_dark').thin()
     return m
 
 
@@ -105,8 +105,7 @@ def cables(path, n=5, seed=0, spread=0.16, colours=('#22262a', '#1f2a33', '#5a2a
         w = np.cumsum(g.normal(0, 0.006, k + 1))
         w -= np.linspace(w[0], w[-1], k + 1)
         q = base + side * (off + w)[:, None] + np.array([0, 0, 1.0]) * (r + np.abs(g.normal(0, 0.004, k + 1)))[:, None]
-        m += sweep(q, circle(r, 6), caps=False, angle=100).mat('rubber_flat', '#ffffff').tint(colours[i % len(colours)] if i % 2 else '#ffffff')
-        m.m[-1:] = m.m[-1:]
+        m += sweep(q, circle(r, 6), caps=False, angle=100).mat('plastic', colours[i % len(colours)] if i % 2 else '#1b1d1f')
     return m
 
 
@@ -122,11 +121,7 @@ def tray(x0, x1, y, z, seed=0, w=0.2) -> Mesh:
     for i in range(n + 1):
         x = x0 + (x1 - x0) * (i + 0.5) / (n + 1)
         m += slab(x - 0.012, y - w / 2, z, x + 0.012, y + w / 2, z + 0.006, 0).mat('galv')
-    c = cables([(x0, y, z + 0.008), (x1, y, z + 0.008)], 5, seed, w - 0.05)
-    c.m[:] = __import__('kit.materials', fromlist=['MATERIALS']).MATERIALS['plastic']['index']
-    dark = c.c.max(1) > 0.9
-    c.c[dark] = (0.012, 0.013, 0.015)
-    m += c
+    m += cables([(x0, y, z + 0.008), (x1, y, z + 0.008)], 5, seed, w - 0.05)
     return m
 
 
@@ -198,7 +193,7 @@ def passage_bay(x0, x1, style: Style, seed, kind='plain') -> Mesh:
     m = Mesh()
     L = x1 - x0
     gap = 0.007
-    m += slab(x0, 0.034, 0, x1, 0.045, P_WALL + 0.02, 0).mat('steel_dark')
+    m += slab(x0, 0.034, 0, x1, 0.045, P_WALL + 0.02, 0).mat('steel_dark').behind()
     m += slab(x0, 0.02, 0.0, x1, 0.045, 0.115, 0.004).mat('steel').worn(0.4)
     n = max(1, round(L / 1.15))
     w = L / n
@@ -222,7 +217,7 @@ def passage_bay(x0, x1, style: Style, seed, kind='plain') -> Mesh:
         q = panel(lw, s - gap, style.high, 'paint', screws=False)
         q.rx(math.degrees(math.atan2(P_IN, P_TOP - P_WALL))).at(a, 0.014, P_WALL)
         m += q
-    b = slab(x0, 0.034, 0, x1, 0.045, math.hypot(P_IN, P_TOP - P_WALL) + 0.03, 0).mat('steel_dark')
+    b = slab(x0, 0.034, 0, x1, 0.045, math.hypot(P_IN, P_TOP - P_WALL) + 0.03, 0).mat('steel_dark').behind()
     m += b.at(0, 0, 0).rx(math.degrees(math.atan2(P_IN, P_TOP - P_WALL))).at(0, 0.0, P_WALL - 0.01)
     # Rubbing strake between the two colours.
     m += slab(x0, -0.004, 0.972, x1, 0.03, 1.038, 0.006).mat('steel_dark')
@@ -306,6 +301,19 @@ def passage(room: Room, style: Style, doors, y0, y1, seed=1, ribs=None, lights=T
                 run += door_light(style, w).at(c, 0, 0)
         for r in ribs:
             run += rib_wall(style).at(tox(r), 0, 0)
+        # A strip of light along the foot of the slope washes the slope, the signs and the ceiling.
+        for a, b in zip(edges[:-1], edges[1:]):
+            p, q = sorted((tox(a), tox(b)))
+            p, q = p + 0.07, q - 0.07
+            run += slab(p, -0.034, P_WALL - 0.030, q, 0.012, P_WALL - 0.004, 0.004).mat('paint', style.rib)
+            g1 = plane(q - p - 0.03, 0.016).at((p + q) / 2, -0.016, P_WALL - 0.002).glow(style.light, 5.0, 'day')
+            g2 = plane(q - p - 0.03, 0.006).at((p + q) / 2, -0.003, P_WALL - 0.002).glow(style.night, 1.6, 'night')
+            run += g1 + g2
+            if lights:
+                s = 1 if side == 'stbd' else -1
+                c = (a + b) / 2
+                room.lamp((c, y + s * 0.024, P_WALL + 0.003), ((q - p) / 2, 0, 0), (0, -0.012, 0), style.light, 15)
+                room.lamp((c, y + s * 0.024, P_WALL + 0.003), ((q - p) / 2, 0, 0), (0, -0.012, 0), style.night, 2.4, group=1)
         # Long walls are lit in pieces, so each piece's light sheet stays small.
         cut_wall(room, run, X0, X1, y, face, flip)
     passage_ceiling(room, style, edges, yc, seed, lights)
@@ -346,7 +354,7 @@ def passage_over_door(a, b, style: Style) -> Mesh:
     s = math.hypot(P_IN, P_TOP - P_WALL)
     ang = math.degrees(math.atan2(P_IN, P_TOP - P_WALL))
     m += panel(b - a - 0.007, s - 0.007, style.high, 'paint', screws=False).rx(ang).at(a + 0.0035, 0.014, P_WALL)
-    m += slab(a, 0.034, 0, b, 0.045, s + 0.03, 0).mat('steel_dark').rx(ang).at(0, 0, P_WALL - 0.01)
+    m += slab(a, 0.034, 0, b, 0.045, s + 0.03, 0).mat('steel_dark').behind().rx(ang).at(0, 0, P_WALL - 0.01)
     m += slab(a, 0.014, DOOR_H + 0.12, b, 0.045, P_WALL + 0.004, 0).mat('paint', style.high)
     return m
 
@@ -377,7 +385,7 @@ def passage_ceiling(room: Room, style: Style, edges, yc, seed, lights=True) -> N
             lamps.append((c, l, w))
         else:
             m += slab(a + 0.006, -yc - w / 2, z, b - 0.006, -yc + w / 2, z + 0.02, 0.004).mat('paint', style.ceiling)
-    m += slab(X0, -yc - half - 0.05, z + 0.03, X1, -yc + half + 0.05, z + 0.04, 0).mat('steel_dark')
+    m += slab(X0, -yc - half - 0.05, z + 0.03, X1, -yc + half + 0.05, z + 0.04, 0).mat('steel_dark').behind()
     for r in edges[1:-1]:
         m += slab(r - 0.065, -yc - half - 0.05, z - 0.075, r + 0.065, -yc + half + 0.05, z + 0.02, 0.008).mat('paint_worn', style.rib).worn(0.5)
     # Services hang below the ribs on both sides. They get their own light, corner by corner.

@@ -9,3 +9,7 @@ test-results/
 # Art previews
 public/assets/ship/_*
 public/assets/ship/rooms/_*
+
+# Python
+__pycache__/
+*.pyc

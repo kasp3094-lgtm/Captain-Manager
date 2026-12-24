@@ -52,7 +52,7 @@ def corners(m: Mesh, uv2, per_vertex, origin, scale) -> np.ndarray:
     v['e'] = np.round(np.clip(m.e, 0, 1) * 255)
     v['m'] = m.m
     v['n'] = oct8(m.n @ TO_GAME.T)
-    v['g'] = m.g[:, 0].astype(int) | (128 if per_vertex else 0)
+    v['g'] = np.where(m.g[:, 0] < 8, m.g[:, 0], 0).astype(int) | (128 if per_vertex else 0)
     v['s'] = np.round(np.clip(m.g[:, 1] / 12, 0, 1) * 255)
     pic = np.isin(m.m, PICTURES)
     uv = np.where(pic[:, None], m.uv * 16384, m.uv * 512)

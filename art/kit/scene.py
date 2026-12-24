@@ -9,6 +9,7 @@ z metres above the deck. `face` says which way a thing's front looks: 'fwd', 'af
 """
 from __future__ import annotations
 
+import hashlib
 import math
 from dataclasses import dataclass, field
 
@@ -71,7 +72,7 @@ def build_prop(name: str, **kw) -> Prop:
     if solid == 'box':
         solid = [[*lo.tolist(), *hi.tolist()]]
     p = Prop(
-        name if not kw else name + '~' + '_'.join(f'{k}{v}' for k, v in sorted(kw.items())),
+        name if not kw else f'{name}~{hashlib.md5(repr(key).encode()).hexdigest()[:7]}',
         out, extra.get('lit', d['lit']), extra.get('density', d['density']), solid or [],
         extra.get('spots', d['spots']), extra.get('lamps', d['lamps'] or []),
     )

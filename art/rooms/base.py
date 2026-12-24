@@ -120,12 +120,12 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
     top = H - 0.24
     # Backing, with holes where the openings are.
     for a, b in spans(L, [(o[0] + 0.03, o[1] - 0.03) for o in ops]):
-        m += slab(a, 0.036, 0, b, 0.045, H + 0.02, 0).mat('steel_dark')
+        m += slab(a, 0.036, 0, b, 0.045, H + 0.02, 0).mat('steel_dark').behind()
     for o in ops:
         if o[3] < H:
-            m += slab(o[0] + 0.03, 0.036, o[3] - 0.03, o[1] - 0.03, 0.045, H + 0.02, 0).mat('steel_dark')
+            m += slab(o[0] + 0.03, 0.036, o[3] - 0.03, o[1] - 0.03, 0.045, H + 0.02, 0).mat('steel_dark').behind()
         if o[2] > 0:
-            m += slab(o[0] + 0.03, 0.036, 0, o[1] - 0.03, 0.045, o[2] + 0.03, 0).mat('steel_dark')
+            m += slab(o[0] + 0.03, 0.036, 0, o[1] - 0.03, 0.045, o[2] + 0.03, 0).mat('steel_dark').behind()
     # Pilasters at a steady pitch, clear of the openings.
     posts = []
     if pilasters:
@@ -142,18 +142,20 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
     lowcut = doors + cuts
     full = [(o[0], o[1]) for o in ops]
     # Skirting, lower band, strake.
+    wins = [(o[0] - 0.07, o[1] + 0.07) for o in ops if o[2] > 0]
     for a, b in spans(L, lowcut):
         m += slab(a, 0.016, 0, b, 0.04, 0.10, 0.004).mat('steel').worn(0.5)
-        hi = 0.98
-        for p, q in split_span(a, b, 1.05):
+        # Under a window the band is lower: cut it at the window's edges.
+        marks = sorted({a, b, *[min(max(e, a), b) for w in wins for e in w]})
+        for p, q, hi in [(p, q, 0.80 if any(w[0] < (e + f) / 2 < w[1] for w in wins) else 0.98) for e, f in zip(marks[:-1], marks[1:]) if f - e > 0.05 for p, q in split_span(e, f, 1.05)]:
             wide = q - p - gap
             k = g.random()
-            if k < 0.10 and wide > 0.7 and not any(o[0] < q and o[1] > p for o in ops):
+            if k < 0.10 and wide > 0.7 and hi > 0.9:
                 m += panel(wide, hi - 0.11, style.low, 'paint_worn', screws=False).at(p + gap / 2, 0.014, 0.11)
                 m += hatch(0.46, 0.56, style.low, style.accent).at((p + q) / 2 - 0.23, 0.012, 0.24)
             else:
-                m += panel(wide, min(hi, 0.80 if any(o[2] > 0 and o[0] < q and o[1] > p for o in ops) else hi) - 0.11, style.low, low_mat).at(p + gap / 2, 0.014, 0.11)
-        for p, q in spans(b - a, [(o[0] - a, o[1] - a) for o in ops if o[2] > 0]):
+                m += panel(wide, hi - 0.11, style.low, low_mat).at(p + gap / 2, 0.014, 0.11)
+        for p, q in spans(b - a, [(w[0] - a, w[1] - a) for w in wins]):
             m += slab(a + p, -0.002, 0.985, a + q, 0.03, 1.03, 0.005).mat('steel_dark')
     # Upper band.
     for a, b in spans(L, full + cuts):
@@ -225,12 +227,12 @@ def window(r: Room, side, style: Style, o) -> None:
         xx = -w / 2 + w * i / n
         m += slab(xx - 0.035, deep - 0.12, -h / 2 + 0.06, xx + 0.035, deep + 0.02, h / 2 - 0.06, 0.012).mat('paint_worn', style.frame).worn(0.6)
     m += slab(-w / 2 + 0.04, 0.03, -h / 2 + 0.004, w / 2 - 0.04, deep, -h / 2 + 0.028, 0.004).mat('steel').worn(0.5)
-    m.at((a + b) / 2, 0, (z0 + z1) / 2)
-    r.wall(m, x, y, face, density=36)
-    g = sheet(w - 0.12, h - 0.12).mat('glass', '#dbe9ec').at((a + b) / 2, deep - 0.02, z0 + 0.06)
     from kit.scene import matrix
 
     q = matrix(x, y, r.z0, face)
+    m.at((a + b) / 2, 0, (z0 + z1) / 2)._rot(q[:3, :3]).at(*q[:3, 3])
+    r.add(m, lit='atlas', density=22)
+    g = sheet(w - 0.12, h - 0.12).mat('glass', '#dbe9ec').at((a + b) / 2, deep - 0.02, z0 + 0.06)
     r.loose.append(g._rot(q[:3, :3]).at(*q[:3, 3]))
 
 
@@ -259,7 +261,7 @@ def ceiling(r: Room, style: Style, seed=0, lights=None, strength=9.0, beams=True
             mat = 'perf' if g.random() < 0.6 else 'paint'
             for p0, q0, p1, q1 in subtract((a + 0.004, c + 0.004, b - 0.004, d - 0.004), holes):
                 m += slab(p0, -q1, z, p1, -q0, z + 0.02, 0.003).mat(mat, style.ceiling)
-    m += slab(r.x0 - 0.05, -r.y1 - 0.05, z + 0.03, r.x1 + 0.05, -r.y0 + 0.05, z + 0.04, 0).mat('steel_dark')
+    m += slab(r.x0 - 0.05, -r.y1 - 0.05, z + 0.03, r.x1 + 0.05, -r.y0 + 0.05, z + 0.04, 0).mat('steel_dark').behind()
     if beams:
         for x in xs[1:-1]:
             m += slab(x - 0.055, -r.y1, z - 0.10, x + 0.055, -r.y0, z + 0.02, 0.008).mat('paint_worn', style.rib).worn(0.5)
@@ -273,7 +275,6 @@ def ceiling(r: Room, style: Style, seed=0, lights=None, strength=9.0, beams=True
         r.lamp((x, y, r.h - 0.006), u, v, style.night, strength * night, group=1)
     # Sprinklers, a speaker.
     for x in xs[:-1]:
-        q = lambda: Mesh()
         px, py = x + (xs[1] - xs[0]) * 0.5, r.y0 + D * 0.5
         if all(not (h[0] - 0.1 < px < h[2] + 0.1 and h[1] - 0.1 < py < h[3] + 0.1) for h in holes):
             m += cyl(0.035, 0.012, 14, 0.003).at(px, -py, z - 0.012).mat('paint', style.ceiling)
@@ -345,7 +346,6 @@ def shell(r: Room, style: Style, seed=1, floor_mat=None, floor_tint=None, lights
         w = d[2] if len(d) > 2 else DOOR_W
         s = side_of(r, d[0], d[1])
         r.ghost(slab(d[0] - w / 2 - 0.1, -d[1] - 0.02, r.z0, d[0] + w / 2 + 0.1, -d[1] + 0.02, r.z0 + DOOR_H + 0.05, 0) if s in ('stbd', 'port') else slab(d[0] - 0.02, -d[1] - w / 2 - 0.1, r.z0, d[0] + 0.02, -d[1] + w / 2 + 0.1, r.z0 + DOOR_H + 0.05, 0))
-    r.block(r.x0 - 0.3, r.y0 - 0.3, r.x1 + 0.3, r.y0, 0, r.h) if False else None
     if r.plan.get('windows'):
         outside(r)
     return r

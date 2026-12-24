@@ -49,11 +49,11 @@ def studio(names):
             kw = dict(a.split('=', 1) for a in args.split(','))
             kw = {k: (float(v) if v.replace('.', '', 1).lstrip('-').isdigit() else v) for k, v in kw.items()}
         built.append((n, kw, build_prop(n, **kw)))
-    gap = max(0.25, 0.25 * max(p.mesh.size.max() for *_, p in built))
+    gap = max(0.08, 0.16 * max(p.mesh.size.max() for *_, p in built))
     total = sum(p.mesh.size[0] for *_, p in built) + gap * (len(built) + 1)
     deep = max(p.mesh.size[1] for *_, p in built)
     tall = max(p.mesh.bounds()[1][2] for *_, p in built)
-    W, D, H = max(total, 1.2), deep + 1.6 + tall * 0.8, max(tall * 1.5, 1.2)
+    W, D, H = max(total, 0.8), deep + 1.6 + tall * 0.8, max(tall * 1.5, 1.2)
     r = Room(f'_props{os.getpid()}', 0, 0, W, D, 0, H)
     r.floor(plane(W, D, 8, 8).at(W / 2, -D / 2, 0).mat('vinyl', '#a9aaa6'))
     r.wall(sheet(W, H, 6, 4).at(W / 2, 0, 0).mat('paint', '#b9bab4'), 0, 0, 'port')
@@ -68,8 +68,9 @@ def studio(names):
         lo, hi = p.mesh.bounds()
         r.put(n, x - lo[0], 0.12 + hi[1], 'port', z=-min(0, lo[2]), **kw)
         x += p.mesh.size[0] + gap
-    dist = max(W / 2 / 0.95, H / 2 / 0.60) + 0.2
-    return r, f'{W * 0.5:.3f},{0.12 + deep / 2 + dist:.3f},{tall * 0.5 + dist * 0.30:.3f},0,{16}'
+    # A wide, low picture: the row fills it.
+    dist = max(W / 2 / 0.80, tall / 2 / 0.215) + deep / 2
+    return r, f'{W * 0.5:.3f},{0.12 + deep / 2 + dist:.3f},{tall * 0.5 + dist * 0.25:.3f},0,{14}'
 
 
 def server():
@@ -102,12 +103,13 @@ if __name__ == '__main__':
     if o.kind == 'prop':
         room, view = studio(o.names)
         views = o.at or [view]
-        o.fov = '62' if o.at else '62'
+        if not o.at:
+            o.fov, o.size = '28', '1600x520' if o.size == '1280x720' else o.size
     else:
         import rooms
 
         for m in pkgutil.iter_modules(rooms.__path__):
-            if m.name.startswith('deck'):
+            if m.name.startswith('deck') or m.name == 'passages':
                 importlib.import_module(f'rooms.{m.name}')
         from rooms.registry import ROOMS
 

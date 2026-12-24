@@ -158,6 +158,18 @@ class Mesh:
         self.g[:, 1] = strength
         return self
 
+    def thin(self) -> 'Mesh':
+        """Too small to matter to the light (screws, slats, seams): takes the light of the
+        surface it sits on, and casts no shadow."""
+        self.g[:, 0] = 9
+        return self
+
+    def behind(self) -> 'Mesh':
+        """Blocks light but is only seen through gaps (backing plates): takes the light of the
+        surface in front."""
+        self.g[:, 0] = 8
+        return self
+
     def worn(self, amount: float) -> 'Mesh':
         """How worn the edges are: 0 pristine, 1 bare metal."""
         self.e = np.where(self.e > 0, amount, 0.0)
@@ -282,7 +294,7 @@ def box(w: float, d: float, h: float, r: float = 0.006, seg: int = 1) -> Mesh:
                     q = (i + 2 * j, i + 2 * j + 1, i + 2 * j + 3, i + 2 * j + 2)
                     if sa * sb < 0:
                         q = q[::-1]
-                    tris += [(q[0], q[3], q[2]), (q[0], q[2], q[1])] if False else [(q[0], q[2], q[1]), (q[0], q[3], q[2])]
+                    tris += [(q[0], q[2], q[1]), (q[0], q[3], q[2])]
     for sx in (1, -1):
         for sy in (1, -1):
             for sz in (1, -1):

@@ -53,6 +53,7 @@ enum Flags : uint32_t {
   LAMP = 8,        // its glow is already sampled as an area light: don't count it when hit
   NO_SHADOW = 16,  // rays ignore it
   PER_VERTEX = 32, // lit at its corners: each corner has a texel of its own
+  NO_RASTER = 64,  // blocks light but has no texels of its own (backs of panels)
 };
 
 struct Vert { V3 p, n; float u, v, h; }; // h: which of two overlapping surfaces wins (the higher)
@@ -177,22 +178,23 @@ static void direct(V3 p, V3 n, bool surface, uint32_t seed, float quality,
   uint32_t s = seed;
   for (const Area &l : areas) {
     V3 to = l.c - p;
-    float d2 = dot(to, to);
     V3 ln = cross(l.u, l.v);
     float area = 4 * len(ln);
     ln = norm(ln);
-    float ext = std::max(len(l.u), len(l.v));
-    if (surface && dot(to, n) + ext * 1.5f < 0) { s++; continue; }
-    if (!l.twoSided && dot(to, ln) - ext * 0.1f > 0) { s++; continue; }
-    float estimate = lum(l.rgb) * area / std::max(d2, 0.02f);
+    if (surface && dot(to, n) + std::fabs(dot(l.u, n)) + std::fabs(dot(l.v, n)) <= 0) { s++; continue; }
+    if (!l.twoSided && dot(to, ln) >= 0) { s++; continue; }
+    // How near the lamp's nearest point is: long thin strips need many samples up close.
+    float lu = std::max(1e-5f, len(l.u)), lv = std::max(1e-5f, len(l.v));
+    V3 uu = l.u * (1 / lu), vv = l.v * (1 / lv), back = p - l.c;
+    float pu = dot(back, uu), pv = dot(back, vv), pn = dot(back, ln);
+    float du = std::max(0.f, std::fabs(pu) - lu), dv = std::max(0.f, std::fabs(pv) - lv);
+    float near2 = std::max(1e-4f, du * du + dv * dv + pn * pn), near = std::sqrt(near2);
+    // What it could give at most: the part of it within reach.
+    float estimate = lum(l.rgb) * std::min(4 * lu * lv, 4 * std::min(lu, near * 1.5f) * std::min(lv, near * 1.5f)) / near2;
     if (estimate < 0.004f) { s++; continue; }
-    float solid = area / std::max(d2, 1e-4f);
-    int side = std::max(2, std::min(8, (int)std::ceil(std::sqrt(solid) * 7.f * quality)));
-    if (estimate < 0.02f) side = 1;
-    int sideU = side, sideV = side;
-    float ratio = len(l.u) / std::max(1e-5f, len(l.v));
-    if (ratio > 3) { sideU = std::min(12, side * 3); sideV = std::max(1, side / 2); }
-    if (ratio < 1 / 3.f) { sideV = std::min(12, side * 3); sideU = std::max(1, side / 2); }
+    int sideU = std::max(2, std::min(28, (int)std::ceil(2 * lu / near * 2.2f * quality)));
+    int sideV = std::max(estimate < 0.05f ? 1 : 2, std::min(8, (int)std::ceil(2 * lv / near * 2.2f * quality)));
+    if (estimate < 0.02f) { sideU = std::min(sideU, 3); sideV = 1; }
     float r1 = hashF(s * 2654435761u + 17), r2 = hashF(s * 2246822519u + 71);
     s = s * 1664525u + 1013904223u;
     float inv = 1.f / (sideU * sideV);
@@ -269,7 +271,7 @@ static void rasterise() {
     best[q.texel] = -1;
   }
   for (size_t k = 0; k < tris.size(); k++) {
-    if (triFlag[k] & (NO_LIGHTMAP | PER_VERTEX)) continue;
+    if (triFlag[k] & (NO_LIGHTMAP | PER_VERTEX | NO_RASTER)) continue;
     const Vert &A = verts[tris[k].a], &B = verts[tris[k].b], &C = verts[tris[k].c];
     float minx = std::min({A.u, B.u, C.u}) - 1, maxx = std::max({A.u, B.u, C.u}) + 1;
     float miny = std::min({A.v, B.v, C.v}) - 1, maxy = std::max({A.v, B.v, C.v}) + 1;
@@ -355,6 +357,10 @@ static void gather(const std::vector<std::vector<V3>> &from, std::vector<std::ve
           if (h.back && !(triFlag[h.tri] & TWO_SIDED) && h.t < 0.4f) back++;
           closed += 1 - std::min(1.f, h.t / 0.4f);
           leaving(h, got.data(), from);
+          for (uint32_t g = 0; g < G; g++) {
+            float y = lum(got[g]), most = 2.5f;
+            if (y > most) got[g] = got[g] * (most / y);
+          }
         } else {
           for (uint32_t g = 0; g < G; g++) got[g] += environment(g) * h.tint;
         }
@@ -367,6 +373,37 @@ static void gather(const std::vector<std::vector<V3>> &from, std::vector<std::ve
       if (last) t.ao = 1 - closed / rays;
     }
   });
+}
+
+/** Texels that stand out from all their neighbours are sampling accidents: pull them in. */
+static void despeckle(std::vector<std::vector<V3>> &map) {
+  for (uint32_t g = 0; g < G; g++) {
+    std::vector<V3> src = map[g];
+    parallel(H, 16, [&](size_t y0, size_t y1) {
+      for (size_t y = y0; y < y1; y++)
+        for (size_t x = 0; x < W; x++) {
+          size_t i = y * W + x;
+          const Texel &t = texels[i];
+          if (t.used != 1 || t.valid == 0) continue;
+          float around[8];
+          int k = 0;
+          for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++) {
+              int nx = (int)x + dx, ny = (int)y + dy;
+              if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= (int)W || ny >= (int)H) continue;
+              size_t j = (size_t)ny * W + nx;
+              const Texel &q = texels[j];
+              if (q.used != 1 || q.valid == 0 || dot(q.n, t.n) < 0.8f || len(q.p - t.p) > 0.3f) continue;
+              around[k++] = lum(src[j]);
+            }
+          if (k < 4) continue;
+          std::sort(around, around + k);
+          float hi = around[k - 2] * 1.05f + 1e-4f, lo = around[1] * 0.95f, y0l = lum(src[i]);
+          if (y0l > hi) map[g][i] = src[i] * (hi / y0l);
+          else if (y0l < lo && y0l > 1e-6f) map[g][i] = src[i] * (lo / y0l);
+        }
+    });
+  }
 }
 
 /**
@@ -511,6 +548,7 @@ int main(int argc, char **argv) {
   size_t used = 0;
   for (auto &t : texels) used += t.used;
   if (N) directPass(quality);
+  if (N) despeckle(light);
   double tDirect = secs();
 
   // Radiosity: `light` grows by one bounce per pass; the last pass uses many more rays.
@@ -518,7 +556,7 @@ int main(int argc, char **argv) {
   for (int b = 0; b < bounces && N; b++) {
     bool last = b == bounces - 1;
     gather(light, bounced, last ? rays : 40, last);
-    if (last) smooth(bounced, 3, 24.f);
+    if (last) { despeckle(bounced); despeckle(bounced); smooth(bounced, 3, 24.f); }
     for (uint32_t g = 0; g < G; g++)
       for (size_t i = 0; i < N; i++) light[g][i] = lamps[g][i] + bounced[g][i];
   }

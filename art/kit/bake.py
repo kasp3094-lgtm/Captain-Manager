@@ -17,7 +17,7 @@ from .scene import Room
 # Ship space (X, Y = -plan y, Z up) to the game's space (X, Y up, Z = plan y).
 TO_GAME = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
 
-NO_LIGHTMAP, GLASS, LAMP, NO_SHADOW, PER_VERTEX, TWO_SIDED = 2, 4, 8, 16, 32, 1
+NO_LIGHTMAP, GLASS, LAMP, NO_SHADOW, PER_VERTEX, TWO_SIDED, NO_RASTER = 2, 4, 8, 16, 32, 1, 64
 GROUPS = 2  # day lamps, night lamps
 
 
@@ -87,6 +87,10 @@ def bake(room: Room, quality='draft', log=print):
     for kind, o, uv, h, _ in items:
         if kind == 'flat':
             add(o.mesh.p, o.mesh.n, uv, h, o.mesh.t, o.mesh.m, o.mesh.c, o.mesh.g, 0)
+            # Backs and sides of panels read the light of the front.
+            t, p = o.mesh.t, o.mesh.p
+            fc = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+            FL[-1] = np.where(fc @ o.n < 0.3 * np.linalg.norm(fc, axis=1), NO_RASTER, 0)
         else:
             me, mt = o.prop.mesh, o.m
             p = me.p @ mt[:3, :3].T + mt[:3, 3]
@@ -115,6 +119,8 @@ def bake(room: Room, quality='draft', log=print):
     is_glow = (tm == glow) | (tm == screen)
     emi[is_glow] = tc[is_glow] * tg[is_glow][:, 1:2]
     alb[is_glow] = 0.3
+    fl[tg[:, 0] == 9] |= NO_LIGHTMAP | NO_SHADOW
+    fl[tg[:, 0] == 8] |= NO_RASTER
     # Lamps that are on day and night count in both light sets: sampled as lamps, see below.
     fl[is_glow] |= NO_LIGHTMAP | LAMP
     fl[tm == glass] |= NO_LIGHTMAP | GLASS
