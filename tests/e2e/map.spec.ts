@@ -1,51 +1,59 @@
-/** End-to-end tests of the minimap and the full ship map. */
+/** End-to-end tests of the small map and the captain's tablet: the ship map and the crew. */
 import { expect, test, type Page } from '@playwright/test';
 import { openGame } from '../support';
 
-const mapDialog = (page: Page) => page.getByRole('dialog', { name: 'Ship map' });
+const tablet = (page: Page, name = 'Ship map') => page.getByRole('dialog', { name });
 
-test('the minimap shows the deck, the room and the nearest point of interest', async ({ page }) => {
-  const { errors } = await openGame(page, '?autostart&cam=junior-berthing-a');
+test('the small map shows the deck and the room', async ({ page }) => {
+  const { errors } = await openGame(page, 'autostart&cam=junior-berthing-a');
   const minimap = page.locator('.minimap');
+  await expect(minimap).toContainText('Junior berthing A');
   await expect(minimap).toContainText('Deck 2 · Habitation');
-  await expect(minimap).toContainText('2-30-2-L');
-  await expect(minimap).toContainText('Junior Enlisted Berthing A');
-  // The viewpoint is just inside the hatch, by the watch bill.
-  await expect(minimap).toContainText('Watch bill');
   await expect(minimap.locator('.map-player')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
-test('M opens the ship map on the current deck, and M closes it', async ({ page }) => {
-  const { errors } = await openGame(page, '?autostart');
+test('M opens the ship map: decks, rooms and who is in them', async ({ page }) => {
+  const { errors } = await openGame(page, 'autostart&seed=3&time=0600&cam=bridge');
   await page.keyboard.press('KeyM');
-  await expect(mapDialog(page)).toBeVisible();
-  await expect(page.getByRole('tab', { name: /Deck 1/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.map-info')).toContainText('You are here: 1-30-1-L');
-  expect(await page.evaluate(() => window.__captain?.mode())).toBe('map');
+  await expect(tablet(page)).toBeVisible();
+  expect(await page.evaluate(() => window.__captain!.mode())).toBe('pad');
+  const decks = page.getByRole('tablist', { name: 'Decks' });
+  await expect(decks.getByRole('tab', { name: /Deck 1/ })).toHaveAttribute('aria-selected', 'true');
+  const info = page.locator('.map-room-info');
+  await expect(info).toContainText('Bridge');
+  await expect(info).toContainText('You are here');
+
+  await decks.getByRole('tab', { name: /Deck 2/ }).click();
+  await expect(tablet(page).locator('.map-label', { hasText: 'Crew mess' })).toBeVisible();
+  // The first is the passageway, then the sickbay.
+  await tablet(page).locator('.map-room').nth(1).hover();
+  await expect(info).toContainText('Sickbay');
 
   await page.keyboard.press('KeyM');
-  await expect(mapDialog(page)).toBeHidden();
+  await expect(tablet(page)).toBeHidden();
   await expect(page.locator('.minimap')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('deck tabs switch the plan, and pointing at a room names it', async ({ page }) => {
-  const { errors } = await openGame(page, '?autostart');
-  await page.keyboard.press('KeyM');
-  await page.getByRole('tab', { name: /Deck 1/ }).click();
-  await expect(mapDialog(page).locator('.map-label', { hasText: 'Bridge' })).toBeVisible();
-  // The bridge is the first room on deck 1.
-  await mapDialog(page).locator('.map-room').first().hover();
-  await expect(page.locator('.map-info')).toHaveText('1-10-0-C · Bridge');
-  expect(errors).toEqual([]);
-});
+test('the tablet lists everyone aboard, and Esc puts it away', async ({ page }) => {
+  const { errors } = await openGame(page, 'autostart&seed=3&time=1000');
+  await page.keyboard.press('Tab');
+  await page.getByRole('tab', { name: 'Crew' }).click();
+  const crew = tablet(page, 'Crew');
+  await expect(crew.locator('.crew-list button')).toHaveCount(99);
+  // Typed key by key: the m in it must not put the tablet away.
+  await crew.getByRole('searchbox').pressSequentially('tactical officer m');
+  await expect(crew).toContainText('Nobody aboard');
+  await crew.getByRole('searchbox').fill('tactical officer');
+  await expect(crew.locator('.crew-list button')).toHaveCount(1);
+  await crew.locator('.crew-list button').click();
+  await expect(crew.locator('.crew-card h2')).toContainText('Sethi');
 
-test('Esc on the map pauses the game', async ({ page }) => {
-  const { errors } = await openGame(page, '?autostart');
-  await page.keyboard.press('KeyM');
-  await expect(mapDialog(page)).toBeVisible();
+  await page.getByRole('tab', { name: 'How we stand' }).click();
+  await expect(tablet(page, 'How we stand')).toContainText('Budget');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
+  await expect(page.locator('.pad')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__captain!.mode())).toBe('playing');
   expect(errors).toEqual([]);
 });

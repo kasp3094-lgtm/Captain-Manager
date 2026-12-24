@@ -16,10 +16,14 @@ export interface TestHook {
   place(deck: number, x: number, y: number, yaw: number): void;
   /** Every viewpoint's name. */
   marks(): string[];
+  /** The way on foot from where the captain stands to a viewpoint: points [x, y, z] on the plan. */
+  way(mark: string): (readonly [number, number, number])[] | null;
   /** What pressing E would do now, if anything. */
   prompt(): string | null;
   /** True once everything near the captain is there (after a jump, too). */
   ready(): boolean;
+  /** Draws every pixel of the page while on, whatever the scale asked for: for screenshots. */
+  sharp(on: boolean): Promise<unknown>;
   frames(): number;
   mode(): GameMode;
   /** Ship's time, "HH:MM". */

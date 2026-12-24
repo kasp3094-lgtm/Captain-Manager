@@ -1,6 +1,6 @@
 /**
  * Draws one deck as SVG, in deck-plan metres: hull, rooms coloured by what they are for, doors,
- * stairs and the lift, and room names; plus the captain's marker and the sign over the room they
+ * stairs and the lift; the rooms' names; and the captain's marker and the sign over the room they
  * are wanted in. The small map and the tablet's map share it; each sets its own viewBox.
  */
 import { memo } from 'react';
@@ -15,7 +15,6 @@ interface DeckPlanProps {
   /** The room the captain is in, and the one they are wanted in. */
   readonly currentRoomId: string | null;
   readonly goalRoomId: string | null;
-  readonly labels?: boolean;
   /** Reports which room the pointer is over. */
   readonly onHover?: (room: Room | null) => void;
 }
@@ -26,7 +25,6 @@ export const DeckPlan = memo(function DeckPlan({
   deck,
   currentRoomId,
   goalRoomId,
-  labels = true,
   onHover,
 }: DeckPlanProps) {
   return (
@@ -60,7 +58,17 @@ export const DeckPlan = memo(function DeckPlan({
           <DoorMark key={`${room.id}-${index}`} room={room} x={x} y={y} width={width} />
         )),
       )}
-      {labels && deck.rooms.map((room) => <RoomLabel key={room.id} room={room} />)}
+    </g>
+  );
+});
+
+/** The rooms' names: drawn last, so that nobody stands on them. */
+export const RoomNames = memo(function RoomNames({ deck }: { deck: Deck }) {
+  return (
+    <g>
+      {deck.rooms.map((room) => (
+        <RoomLabel key={room.id} room={room} />
+      ))}
     </g>
   );
 });

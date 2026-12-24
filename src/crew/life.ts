@@ -575,8 +575,9 @@ export class CrewLife {
       walker.z = spot.z;
       walker.yaw = spot.yaw;
       walker.space = spot.place.id;
-      walker.deck = this.map.deckAt(spot.z);
       const pose = postureAt(spot);
+      // An upper bunk is nearer to the deck above, but belongs to this one.
+      walker.deck = pose === 'lie' ? spot.place.deck : this.map.deckAt(spot.z);
       if (walker.pose !== pose || pose === 'stand') walker.stint++;
       walker.pose = pose;
     }

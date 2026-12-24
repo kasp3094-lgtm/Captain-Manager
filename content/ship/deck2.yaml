@@ -15,6 +15,7 @@ rooms:
   # Starboard side
   - id: sickbay
     name: Sickbay
+    spoken: sickbay
     code: 2-10-1-L
     type: medical
     rect: [10, 0.5, 13, 6.5]
@@ -22,7 +23,7 @@ rooms:
     has: [Surgery, Sickbay beds]
 
   - id: ships-office
-    name: Ship's Office
+    name: Ship's office
     code: 2-23-1-Q
     type: habitation
     rect: [23, 0.5, 6, 6.5]
@@ -30,7 +31,7 @@ rooms:
     has: [Yeoman's desk]
 
   - id: crew-mess
-    name: Crew Mess
+    name: Crew mess
     code: 2-29-1-L
     type: habitation
     rect: [29, 0.5, 17, 6.5]
@@ -47,7 +48,8 @@ rooms:
     has: [Galley range]
 
   - id: po-berthing-a
-    name: Petty Officers' Berthing A
+    name: Petty officers' berthing A
+    spoken: PO berthing A
     short: PO berthing A
     code: 2-55-1-L
     type: berthing
@@ -56,7 +58,8 @@ rooms:
     racks: 12
 
   - id: po-berthing-b
-    name: Petty Officers' Berthing B
+    name: Petty officers' berthing B
+    spoken: PO berthing B
     short: PO berthing B
     code: 2-64-1-L
     type: berthing
@@ -65,7 +68,7 @@ rooms:
     racks: 12
 
   - id: chiefs-quarters
-    name: Chiefs' Quarters & Mess
+    name: Chiefs' quarters & mess
     short: Chiefs' quarters
     code: 2-72-1-L
     type: berthing
@@ -75,7 +78,7 @@ rooms:
 
   # Port side
   - id: quiet-room
-    name: Quiet Room
+    name: Quiet room
     code: 2-10-2-Q
     type: habitation
     rect: [10, 10, 6, 6.5]
@@ -91,7 +94,8 @@ rooms:
     has: [Washers and dryers]
 
   - id: heads-fwd
-    name: Crew Heads & Showers (forward)
+    name: Crew heads & showers (forward)
+    spoken: the forward washroom
     short: Washroom, forward
     code: 2-24-2-L
     type: habitation
@@ -99,7 +103,8 @@ rooms:
     doors: [[27, 10]]
 
   - id: junior-berthing-a
-    name: Junior Enlisted Berthing A
+    name: Junior enlisted berthing A
+    spoken: junior berthing A
     short: Junior berthing A
     code: 2-30-2-L
     type: berthing
@@ -110,7 +115,8 @@ rooms:
     has: [Watch bill, Card table]
 
   - id: heads-aft
-    name: Crew Heads & Showers (aft)
+    name: Crew heads & showers (aft)
+    spoken: the aft washroom
     short: Washroom, aft
     code: 2-41-2-L
     type: habitation
@@ -118,7 +124,7 @@ rooms:
     doors: [[43.6, 10]]
 
   - id: food-stores
-    name: Cold & Dry Stores
+    name: Cold & dry stores
     short: Food stores
     code: 2-48-2-A
     type: stores
@@ -134,7 +140,7 @@ rooms:
     has: [Exercise machines]
 
   - id: rec-room
-    name: Recreation Room
+    name: Recreation room
     short: Rec room
     code: 2-68-2-Q
     type: habitation
@@ -145,7 +151,7 @@ rooms:
 
   # Aft
   - id: fresh-water-tank
-    name: Fresh Water Tank
+    name: Fresh water tank
     code: 2-80-0-W
     type: tank
     rect: [80, 0.5, 2, 16]

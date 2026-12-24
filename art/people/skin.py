@@ -235,10 +235,10 @@ def main():
     for s in (-1, 1):
         for i in range(520):
             t = g.beta(1.15, 1.35)
-            wide = 0.0052 * (1 - 0.62 * t) * (0.55 + 0.45 * min(1, t / 0.12))
+            wide = 0.0046 * (1 - 0.58 * t) * (0.50 + 0.50 * min(1, t / 0.2))
             off = np.clip(g.normal(0, 0.42), -1, 1) * wide
             px = 0.0125 + 0.040 * t
-            py = ey + 0.0185 + 0.0085 * np.sin(min(1, t / 0.68) * np.pi / 2) - 0.0125 * max(0, t - 0.62) ** 1.25 / 0.38 ** 1.25 * 0.95 + off
+            py = ey + 0.0178 + 0.0060 * np.sin(min(1, t / 0.66) * np.pi / 2) - 0.0082 * max(0, t - 0.60) ** 1.3 / 0.40 ** 1.3 + off
             ang = np.interp(t, [0, 0.12, 0.35, 0.7, 1], [1.45, 1.0, 0.42, -0.05, -0.42]) + g.normal(0, 0.16) - 0.55 * off / max(wide, 1e-4) * (t > 0.1)
             L = g.uniform(0.0050, 0.0085) * (1 - 0.35 * t)
             q = np.linspace(0, 1, 16)
@@ -246,9 +246,9 @@ def main():
             _, j = tree.query(np.stack([s * bx, by], 1), distance_upper_bound=0.002)
             ok = j < tree.n
             r0, c0 = sel[0][j[ok]], sel[1][j[ok]]
-            al = 0.62 * (1 - q[ok] ** 2)
+            al = 0.50 * (1 - q[ok] ** 2) * min(1, 0.35 + t / 0.16) * min(1, (1.02 - t) / 0.2)
             brows[r0, c0] = 1 - (1 - brows[r0, c0]) * (1 - al)
-    brows = np.clip(ndimage.gaussian_filter(brows, 0.55) * 1.25 + 0.25 * ndimage.gaussian_filter(brows, 3), 0, 1)
+    brows = np.clip(ndimage.gaussian_filter(brows, 0.55) * 1.05 + 0.30 * ndimage.gaussian_filter(brows, 3.5), 0, 1)
 
     # ---- Where hair and beard grow, spots, gloss ----
     dots = ndimage.gaussian_filter(g.standard_normal(shape), 0.6)

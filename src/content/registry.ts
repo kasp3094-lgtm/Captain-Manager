@@ -30,6 +30,7 @@ import {
   type Ship,
   type ShipInfo,
 } from './ship';
+import { SoundsSchema, type Sounds } from './sounds';
 
 /** A kind of file in content/ and the schema every file of that kind must match. */
 export interface ContentKind {
@@ -51,6 +52,7 @@ export const CONTENT_KINDS: readonly ContentKind[] = [
   { name: 'balance', pattern: /^balance\.yaml$/, schema: BalanceSchema },
   { name: 'ship', pattern: /^ship\/ship\.yaml$/, schema: ShipInfoSchema },
   { name: 'deck plan', pattern: DECK_FILE, schema: DeckSchema },
+  { name: 'sounds', pattern: /^ship\/sounds\.yaml$/, schema: SoundsSchema },
   { name: 'billets', pattern: /^crew\/billets\.yaml$/, schema: BilletsSchema },
   { name: 'characters', pattern: /^crew\/characters\.yaml$/, schema: CharactersSchema },
   { name: 'names', pattern: /^crew\/names\.yaml$/, schema: NamesSchema },
@@ -104,6 +106,19 @@ export const CONTENT_CHECKS: readonly ContentCheck[] = [
       const crew = crewFrom(data);
       // Whether the 3D ship matches the plans, once those are sound.
       return problems.length > 0 || !crew ? problems : checkBuilt(ship, plan, crew);
+    },
+  },
+  {
+    name: 'sounds',
+    files: 'ship/sounds.yaml',
+    run(data) {
+      const ship = shipFrom(data);
+      const sounds = data.get('ship/sounds.yaml') as Sounds | undefined;
+      if (!ship || !sounds) return ['ship/ship.yaml and ship/sounds.yaml are both needed'];
+      const known = new Set(ship.decks.flatMap(({ rooms }) => rooms.map(({ id }) => id)));
+      return Object.keys(sounds.rooms)
+        .filter((id) => !known.has(id))
+        .map((id) => `ship/sounds.yaml: rooms: there is no room "${id}" in the deck plans`);
     },
   },
   {

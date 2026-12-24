@@ -29,7 +29,7 @@ jobs:
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
       - name: Screenshots
-        run: npm run shots
+        run: npm run shots -- --workers=2 --trace off
         env:
           PW_SKIP_BUILD: '1'
       - name: Upload screenshots

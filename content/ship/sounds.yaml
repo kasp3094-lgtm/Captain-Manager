@@ -1,0 +1,71 @@
+# What the ship sounds like, room by room. The game makes every sound itself (src/sound/), so
+# there are no recordings here, only how loud each kind of sound is: 0 is silent, 1 is loud.
+#
+# All the time:
+#   hum          the drive, through the hull
+#   air          ventilation
+#   electronics  racks and screens
+#   machines     pumps and compressors
+#   whine        turbines and big fans
+#   reactor      the slow beat of the reactor
+#   hood         the galley's extractor
+# Now and then (louder also means more often):
+#   consoles     beeps, relays, someone typing
+#   radio        a voice on a far-off channel
+#   tools        spanners, ratchets, something put down hard
+#   dishes       plates and cutlery
+#   weights      iron in the gym
+#   steam        a valve letting go
+#   water        a tap, a drain
+#   monitor      the sickbay's heartbeat
+#   creak        the hull settling
+# What the crew say and where they step comes from the crew themselves.
+#
+# size: how much a room rings, 0 (a cabin full of cloth) to 1 (the hangar).
+# soft: true where the floor is carpet or matting, so that steps are quiet.
+
+# Everywhere, unless a line below says otherwise.
+everywhere: { hum: 0.4, air: 0.4, creak: 0.3, size: 0.25 }
+
+# By the room's type in the deck plans.
+types:
+  passage: { hum: 0.5, air: 0.55, size: 0.5 }
+  command: { electronics: 0.4 }
+  berthing: { hum: 0.35, air: 0.35, size: 0.12 }
+  medical: { electronics: 0.3, monitor: 0.4 }
+  weapons: { electronics: 0.35, hum: 0.5 }
+  engineering: { hum: 0.8, machines: 0.5, tools: 0.4, steam: 0.3, size: 0.45 }
+  stores: { air: 0.3, size: 0.3 }
+
+# By room.
+rooms:
+  bridge: { consoles: 0.6, radio: 0.35, size: 0.4 }
+  cic: { consoles: 0.9, radio: 0.6, electronics: 0.7 }
+  comms-room: { consoles: 0.5, radio: 1, electronics: 0.6 }
+  captains-quarters: { electronics: 0, hum: 0.3, air: 0.3, size: 0.1, soft: true }
+  ready-room: { electronics: 0, size: 0.12, soft: true }
+  xo-cabin: { electronics: 0, size: 0.1 }
+  wardroom: { dishes: 0.25, size: 0.2, soft: true }
+  observation: { hum: 0.3, air: 0.25, size: 0.3 }
+  officers-head: { water: 0.5, size: 0.4 }
+  crew-mess: { dishes: 1, size: 0.4 }
+  galley: { dishes: 0.9, hood: 0.7, water: 0.4, size: 0.35 }
+  heads-fwd: { water: 0.6, size: 0.4 }
+  heads-aft: { water: 0.6, size: 0.4 }
+  laundry: { machines: 0.6, water: 0.5, size: 0.3 }
+  gym: { weights: 0.9, size: 0.4 }
+  quiet-room: { hum: 0.25, air: 0.2, creak: 0.15, size: 0.1, soft: true }
+  railgun-room: { machines: 0.3, tools: 0.3, whine: 0.25, size: 0.45 }
+  pd-control: { consoles: 0.7 }
+  missile-magazine: { machines: 0.2, size: 0.45 }
+  hangar: { tools: 0.6, machines: 0.25, steam: 0.3, size: 1 }
+  dc-central: { consoles: 0.6, radio: 0.3 }
+  workshop: { tools: 1, machines: 0.3, steam: 0 }
+  main-engineering: { machines: 0.8, whine: 0.5, consoles: 0.3, size: 0.6 }
+  reactor: { reactor: 1, machines: 0.5, whine: 0.6, tools: 0.1, size: 0.7 }
+  jump-drive: { whine: 0.9, machines: 0.4, reactor: 0.3, tools: 0.1, size: 0.6 }
+  electrical: { electronics: 1, whine: 0.35, machines: 0.2 }
+  coolant-pumps: { machines: 1, water: 0.4 }
+  drive-room: { hum: 1, machines: 0.8, whine: 0.7 }
+  shaft-alley: { hum: 1, machines: 0.6 }
+  aux-machinery: { machines: 0.9, steam: 0.5 }

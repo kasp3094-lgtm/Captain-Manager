@@ -70,9 +70,11 @@ export function TitleScreen({ game, ship }: { game: GameControls; ship: Ship }) 
           <SubPage page={page} game={game} onBack={() => setPage('main')} />
         )}
       </div>
-      <p className="menu-foot">
-        Early version: walk the ship, meet the crew, answer the first distress call.
-      </p>
+      {page === 'main' && (
+        <p className="menu-foot">
+          Early version: walk the ship, meet the crew, answer the first distress call.
+        </p>
+      )}
     </div>
   );
 }
@@ -111,7 +113,7 @@ export function PauseMenu({ game }: { game: GameControls }) {
           <SubPage page={page} game={game} onBack={() => setPage('main')} />
         )}
       </div>
-      {objective && (
+      {objective && page === 'main' && (
         <p className="menu-foot">
           <Icon name="goal" /> {objective.text}
         </p>

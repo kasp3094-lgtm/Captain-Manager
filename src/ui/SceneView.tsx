@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Key } from './icons';
+import { Portrait } from './pad/Portrait';
 import { eventUi, type EventLine, type GameControls } from './state';
 import { useStore } from './store';
 
@@ -38,9 +39,7 @@ export function SceneView({ game }: { game: GameControls }) {
         <History lines={lines} />
       ) : (
         <div className="scene-foot" data-choosing={choices ? '' : undefined}>
-          {line && (
-            <Said key={line.key} line={line} waiting={!choices} onNext={game.continueEvent} />
-          )}
+          {line && <Said key={line.key} line={line} waiting={!choices} game={game} />}
           {choices && (
             <ol className="event-choices" aria-label="Your orders">
               {choices.map((choice, i) => (
@@ -68,31 +67,24 @@ export function SceneView({ game }: { game: GameControls }) {
 }
 
 /** One line: who says it, and what. A click anywhere on it goes on. */
-function Said({
-  line,
-  waiting,
-  onNext,
-}: {
-  line: EventLine;
-  waiting: boolean;
-  onNext: () => void;
-}) {
+function Said({ line, waiting, game }: { line: EventLine; waiting: boolean; game: GameControls }) {
   const { speaker, text } = line;
   return (
     <button
       type="button"
       className="said"
       data-narrator={speaker ? undefined : ''}
-      onClick={onNext}
+      data-away={speaker?.away ? '' : undefined}
+      onClick={game.continueEvent}
       disabled={!waiting}
     >
+      {speaker?.away && <Portrait game={game} id={speaker.id} icon="radio" />}
       {speaker && (
         <span className="said-who">
           <span className="said-name">{speaker.name}</span>
           <span className="said-role">{speaker.role}</span>
           {speaker.away && (
             <span className="said-away" title="Over the intercom">
-              <Icon name="radio" />
               <span className="wave">
                 {[0, 1, 2, 3, 4, 5, 6].map((i) => (
                   <i key={i} style={{ animationDelay: `${i * -0.37}s` }} />

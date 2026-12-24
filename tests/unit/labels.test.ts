@@ -5,7 +5,7 @@ describe('placeLabel', () => {
   it('centres a short name on one line at full size in a big room', () => {
     expect(placeLabel('Bridge', [0, 0, 12, 12])).toEqual({
       lines: ['Bridge'],
-      size: 0.95,
+      size: 1.1,
       x: 6,
       y: 6,
     });
@@ -42,7 +42,7 @@ describe('placeLabel', () => {
     for (const width of [2, 4, 6]) {
       const label = placeLabel('Crew Heads & Showers (forward)', [0, 0, width, 6]);
       for (const line of label?.lines ?? []) {
-        expect(line.length * label!.size * 0.56).toBeLessThanOrEqual(width - 0.6 + 1e-9);
+        expect(line.length * label!.size * 0.45).toBeLessThanOrEqual(width - 0.5 + 1e-9);
       }
     }
   });

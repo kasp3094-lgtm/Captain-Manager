@@ -23,6 +23,7 @@ import { portrait, type Portrait } from './crew/recipe';
 import { FloorShadows } from './crew/shadows';
 import { BONE } from './crew/skeleton';
 import type { ShipView } from './ship';
+import { Studio } from './studio';
 import type { ShipTextures } from './shipMaterial';
 
 export interface CrewFiles {
@@ -86,13 +87,16 @@ export class Crowd {
   });
   private readonly waiting = new Map<number, (reply: BodyReply) => void>();
   private readonly base: string;
-  private readonly materials: CrewMaterials;
+  readonly materials: CrewMaterials;
   private readonly average: Float32Array;
   private next = 0;
   private look = 0;
   private near: readonly CrewView[] = [];
+  private studio: Studio | null = null;
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
+    private readonly renderer: WebGLRenderer,
     private readonly ship: ShipView,
     private readonly map: ShipMap,
     private readonly people: readonly CrewView[],
@@ -126,6 +130,31 @@ export class Crowd {
     const wanted = this.near.slice(0, this.quality.people);
     if (wanted.length === 0) return 1;
     return wanted.filter((view) => this.bodies.has(view.member.id)).length / wanted.length;
+  }
+
+  /** The picture for someone's file, in their working clothes. One is taken at a time. */
+  picture(view: CrewView): Promise<string | null> {
+    const taken = this.queue.then(async () => {
+      const { id } = view.member;
+      const { look } = this.outfit(view, 'duty');
+      const person = new Person(
+        id,
+        this.files.parts,
+        this.materials,
+        look,
+        await this.make(look.recipe),
+      );
+      const actor = new Actor(person, this.files.moves, hash(id), this.average);
+      actor.do({ body: 'stand' }, 0.01);
+      this.studio ??= new Studio(this.renderer, this.materials);
+      try {
+        return await this.studio.take(person, actor);
+      } finally {
+        person.dispose();
+      }
+    });
+    this.queue = taken.catch(() => null);
+    return taken;
   }
 
   /** Whether someone is on screen now. */
@@ -304,9 +333,8 @@ export class Crowd {
     });
   }
 
-  private outfit(view: CrewView): { name: string; look: Portrait } {
+  private outfit(view: CrewView, doing = doingOf(view)): { name: string; look: Portrait } {
     const { member } = view;
-    const doing = doingOf(view);
     const key = `${member.id}:${doing}`;
     let out = this.outfits.get(key);
     if (!out) {

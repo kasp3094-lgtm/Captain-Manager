@@ -80,6 +80,8 @@ precision highp sampler2DArray;
 uniform vec3 cameraPosition;
 uniform vec3 uAir[8]; // light near the floor and at eye height: even part, slopes along x, y, z
 uniform vec2 uFloor; // the floor under them, and one over the height between both
+uniform vec4 uKeyAt; // the face a scene is about, and how much a lamp of its own lights it
+uniform vec3 uKeyFrom; // the way to that lamp
 in vec3 vPos;
 in vec3 vNormal;
 in vec3 vRest;
@@ -100,6 +102,10 @@ void air(vec3 p) {
   lightZ = mix(uAir[3], uAir[7], t);
 }
 vec3 lit(vec3 n) { return max(lightA * 0.26, lightA + lightX * n.x + lightY * n.y + lightZ * n.z); }
+/** The scene's own lamp: how strongly it reaches p. */
+float keyLight(vec3 p) {
+  return uKeyAt.w <= 0.0 ? 0.0 : uKeyAt.w * (1.0 - smoothstep(0.30, 0.85, distance(p, uKeyAt.xyz)));
+}
 vec3 mainLight() { return vec3(lum(lightX), lum(lightY), lum(lightZ)) / max(2.0 * lum(lightA), 1e-4); }
 `;
 
@@ -136,8 +142,9 @@ void main() {
   float inside = gl_FrontFacing ? 1.0 : 0.45;
   if (!gl_FrontFacing) g = -g;
   air(vPos);
-  vec3 dir = mainLight();
-  vec3 albedo = vTint, n = g, diffuse;
+  float key = keyLight(vPos);
+  vec3 dir = mix(mainLight(), uKeyFrom * 0.72, min(1.0, key));
+  vec3 albedo = vTint, n = g, diffuse, turned = vec3(-2.0);
   float rough = 0.6, metal = 0.0, open = vOpen * inside, fuzz = 0.0;
   bool done = false;
 
@@ -163,6 +170,7 @@ void main() {
     // Light travels a little way through skin, red the farthest.
     vec3 soft = normalize(mix(g, n, 0.25)), mid = normalize(mix(g, n, 0.6));
     diffuse = vec3(lit(soft).r, lit(mid).g, lit(n).b);
+    turned = (vec3(dot(soft, uKeyFrom), dot(mid, uKeyFrom), dot(n, uKeyFrom)) + vec3(0.42, 0.26, 0.18)) / vec3(1.42, 1.26, 1.18);
     vec3 through = lightA * vec3(0.16, 0.05, 0.035) * (1.0 - hairy);
     diffuse += through * smoothstep(0.7, -0.4, dot(normalize(dir + 1e-4), g)) * 0.5;
     open *= 0.55 + 0.45 * smoothstep(0.22, 0.45, a.r);
@@ -226,6 +234,10 @@ void main() {
     rough = 0.15;
     n = g;
     fuzz = 0.0;
+  }
+  if (key > 0.0) {
+    if (turned.x < -1.5) turned = vec3((dot(n, uKeyFrom) + 0.15) / 1.15);
+    diffuse = diffuse * (1.0 - 0.45 * min(1.0, key)) + lightA * vec3(1.06, 1.0, 0.92) * key * 1.55 * max(vec3(0.0), turned) * mix(0.5, 1.0, open);
   }
   float nv = clamp(dot(n, v), 0.0, 1.0);
   vec3 shine = shade(vPos, v, n, metal > 0.5 ? albedo : vec3(0.0), rough, metal, lightA, dir, open);
@@ -294,11 +306,13 @@ void main() {
 #endif
   vec3 v = normalize(cameraPosition - vPos);
   air(vPos);
-  vec3 dir = mainLight();
+  float key = keyLight(vPos);
+  vec3 dir = mix(mainLight(), uKeyFrom * 0.72, min(1.0, key));
   float grey = step(number, uCoat.x);
   vec3 base = mix(vTint, vec3(0.42, 0.41, 0.40), grey);
   vec3 albedo = base * (0.62 + 0.88 * tone);
   vec3 e = lit(normalize(n + dir * 0.35));
+  e = e * (1.0 - 0.45 * min(1.0, key)) + lightA * key * 1.55 * max(0.0, (dot(n, uKeyFrom) + 0.35) / 1.35);
   vec3 l = normalize(dir + n * 0.25 + vec3(0.0, 0.05, 0.0));
   float strength = clamp(length(dir) * 1.4, 0.15, 1.0);
   vec3 h = normalize(l + v);
@@ -356,6 +370,9 @@ function personUniforms() {
 
 export class CrewMaterials {
   private readonly shared: Record<string, { value: unknown }>;
+  /** A lamp for the face a scene is about (x, height, y and how strong), and the way to it. */
+  readonly keyAt = new Vector4(0, 0, 0, 0);
+  readonly keyFrom = new Vector3(0, 1, 0);
 
   constructor(
     maps: CrewTextures,
@@ -377,6 +394,8 @@ export class CrewMaterials {
       uDetail: { value: new Vector4(page('cloth'), page('leather'), page('rubber'), page('wool')) },
       uLamps: lamps,
       uTime: time,
+      uKeyAt: { value: this.keyAt },
+      uKeyFrom: { value: this.keyFrom },
     };
   }
 

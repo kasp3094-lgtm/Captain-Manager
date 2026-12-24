@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { Room, Ship } from '../../content/ship';
-import { DeckPlan, PlayerMarker, Wanted } from '../map/DeckPlan';
+import { DeckPlan, PlayerMarker, RoomNames, Wanted } from '../map/DeckPlan';
 import { gameUi, padUi, playerPose, type CrewCard } from '../state';
 import { useStore } from '../store';
 
@@ -78,6 +78,7 @@ export function MapPage({ ship }: { ship: Ship }) {
               r={0.27}
             />
           ))}
+        <RoomNames deck={deck} />
         <Wanted deck={deck} room={goal} />
         {deck.deck === pose.deck && <PlayerMarker pose={pose} />}
       </svg>
@@ -94,6 +95,7 @@ export function MapPage({ ship }: { ship: Ship }) {
                 {ROOM_KINDS[room.type]} · {room.code}
                 {room.racks && ` · ${room.racks} bunks${room.hotRacked ? ', shared by watch' : ''}`}
               </p>
+              {room.has.length > 0 && <p className="muted">{room.has.join(' · ')}</p>}
               <p>{whoIsIn(inside)}</p>
             </>
           ) : (

@@ -118,7 +118,7 @@ export function portrait(
   ['african', 'asian', 'caucasian'].forEach((name, i) => (shapes[name] = mixed[i]! / sum));
 
   // The face: every feature a little to one side or the other.
-  for (const feature of parts.face) shapes[feature] = clamp(near(0.42), -0.85, 0.85);
+  for (const feature of parts.face) shapes[feature] = clamp(near(0.36), -0.75, 0.75);
   if (heavy > 0) {
     shapes['cheek-volume'] = (shapes['cheek-volume'] ?? 0) * 0.5 + heavy * 0.6;
     if (parts.face.includes('head-fat')) shapes['head-fat'] = heavy * 0.5;
@@ -188,7 +188,8 @@ export function portrait(
       ease(26, 68, figure.age) * 0.95,
     ],
     head: [
-      style === 'buzz' ? 0.88 : 0.95,
+      // Under longer hair the scalp is dark all over, so that a parting never shows bare skin.
+      style === 'buzz' ? 0.88 : style === 'sides' ? 0.95 : 1.9,
       style === 'sides' ? 1.6 : 9,
       0.72 + rng.next() * 0.28,
       0.5 + rng.next() * 0.35 + (figure.frame < 0 ? 0.15 : 0),

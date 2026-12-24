@@ -3,7 +3,7 @@ import type { Ship } from '../../content/ship';
 import { Key } from '../icons';
 import { gameUi, playerPose } from '../state';
 import { useStore } from '../store';
-import { DeckPlan, PlayerMarker, Wanted } from './DeckPlan';
+import { DeckPlan, PlayerMarker, RoomNames, Wanted } from './DeckPlan';
 
 /** How much of the deck it shows, in metres. */
 const VIEW = { width: 25, height: 14.5 };
@@ -19,6 +19,7 @@ export function MiniMap({ ship }: { ship: Ship }) {
     <section className="minimap" aria-label="Where you are">
       <svg viewBox={box} aria-hidden="true">
         <DeckPlan ship={ship} deck={deck} currentRoomId={here?.id ?? null} goalRoomId={goal} />
+        <RoomNames deck={deck} />
         <Wanted deck={deck} room={goal} />
         <PlayerMarker pose={pose} />
       </svg>

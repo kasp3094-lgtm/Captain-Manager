@@ -3,9 +3,10 @@
  * are doing right now, and what has happened so far. Texts only; src/ui/pad/ draws them.
  */
 import type { CrewLife, CrewView } from '../crew/life';
-import type { ShipMap } from '../ship/map';
+import type { Place, ShipMap } from '../ship/map';
 import type { Command, Target } from '../sim/command';
 import { callSign, fullName, type CrewMember } from '../sim/crew';
+import { spokenName } from '../sim/ship';
 import type { CrewCard, LogLine, MeterView } from '../ui/state';
 import { changeOf, standing } from './eventPlayer';
 
@@ -100,13 +101,22 @@ export function cards(
   });
 }
 
-/** "On watch · Bridge", "Asleep · Chiefs' Quarters", "On the way to Crew Mess". */
+type Room = Parameters<typeof spokenName>[0];
+
+const roomOf = (place: Place | undefined): Room => place?.room ?? { name: place?.name ?? '' };
+
+/** "On duty · Bridge", "Asleep · Chiefs' quarters", "On the way to the crew mess". */
 export function doing(view: CrewView, map: ShipMap): string {
-  const place = view.spot?.place ?? map.places.get(view.space);
-  const where = place?.name ?? '';
-  if (!view.settled && view.spot && view.spot.place.id !== view.space)
-    return `On the way to ${where}`;
-  return `${short(view)} · ${where}`;
+  const way = onTheWay(view);
+  if (way) return way;
+  const room = roomOf(view.spot?.place ?? map.places.get(view.space));
+  return `${short(view)} · ${room.short ?? room.name}`;
+}
+
+/** Where someone is walking to, if it is another room. */
+function onTheWay({ settled, spot, space }: CrewView): string | null {
+  if (settled || !spot || spot.place.id === space) return null;
+  return `On the way to ${spokenName(roomOf(spot.place))}`;
 }
 
 /** What someone is up to, in a word or two. */
@@ -127,9 +137,10 @@ export function short(view: CrewView): string {
   }
 }
 
-/** "Helmsman, on duty": under someone's name when the captain looks at them. */
+/** "Helmsman · on duty": under someone's name when the captain looks at them. */
 export function note(member: CrewMember, view: CrewView): string {
-  return `${member.title} · ${short(view).toLowerCase()}`;
+  const now = onTheWay(view) ?? short(view);
+  return `${member.title} · ${now.charAt(0).toLowerCase()}${now.slice(1)}`;
 }
 
 export function logLines(command: Command, nameOf: (id: string) => string): LogLine[] {

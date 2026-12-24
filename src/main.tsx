@@ -5,7 +5,7 @@
  */
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { balance, crew, dialog, events, ship } from './content/gameContent';
+import { balance, crew, dialog, events, ship, sounds } from './content/gameContent';
 import { Game } from './play/game';
 import { parseLaunchParams } from './play/params';
 import { App } from './ui/App';
@@ -23,7 +23,7 @@ const show = (page: ReactNode) => root.render(<StrictMode>{page}</StrictMode>);
 
 show(<App game={null} params={params} ship={ship} />);
 try {
-  const game = await Game.load(canvas, params, { balance, ship, crew, dialog, events });
+  const game = await Game.load(canvas, params, { balance, ship, sounds, crew, dialog, events });
   show(<App game={game} params={params} ship={ship} />);
 } catch (error) {
   console.error(error);

@@ -127,8 +127,13 @@ export class Actor {
   private looking = 0;
   private yaw = 0;
   private pitch = 0;
+  private lean = 0;
   private glance: [number, number, number] = [0, 0, 0];
   private blink = 1.5;
+  /** How wide awake they look, and brows raised for a word that matters. */
+  private eager = 0;
+  private stress = 0;
+  private stressTo = 0;
   private talking = 0;
   private mouth = 0;
   private mouthTo = 0;
@@ -416,6 +421,10 @@ export class Actor {
     rotate(P3, 0, turn, h * 4, 0, 0, 1);
     const yaw = Math.atan2(P3[0]!, P3[2]!);
     const pitch = Math.asin(clamp(P3[1]!, -1, 1));
+    // How far it leans to one side: eyes meet more upright than most movements have it.
+    rotate(P3, 0, turn, h * 4, 1, 0, 0);
+    const lean = Math.asin(clamp(P3[1]!, -1, 1));
+    const toLean = this.looking ? clamp(lean, -0.05, 0.05) - lean : 0;
     // The eyes jump a little even when looking at one thing.
     glance[2] -= dt;
     if (glance[2] < 0) {
@@ -463,18 +472,21 @@ export class Actor {
     const k = close(5.5, dt);
     this.yaw += (toYaw - this.yaw) * k;
     this.pitch += (toPitch - this.pitch) * k;
+    this.lean += (toLean - this.lean) * k;
     person.gaze(eyeYaw, eyePitch);
     const bow = this.busy * (this.hold?.then?.bow ?? 0);
     for (const [bone, share] of NOD)
-      this.steer(bone, this.yaw * share, (this.pitch - bow) * share, yaw);
+      this.steer(bone, this.yaw * share, (this.pitch - bow) * share, yaw, this.lean * share);
   }
 
-  /** Turns a bone (and all it carries) about the upright and up or down, as seen from outside. */
-  private steer(bone: number, yaw: number, pitch: number, heading: number): void {
+  /** Turns a bone (and all it carries) about the upright, up or down, and to the side. */
+  private steer(bone: number, yaw: number, pitch: number, heading: number, lean = 0): void {
     const { pose, bones } = this.person;
-    if (Math.abs(yaw) + Math.abs(pitch) < 1e-4) return;
+    if (Math.abs(yaw) + Math.abs(pitch) + Math.abs(lean) < 1e-4) return;
     // Up and down about the axis from ear to ear.
     about(Q4, 0, Math.cos(heading), 0, -Math.sin(heading), -pitch);
+    about(Q4, 4, Math.sin(heading), 0, Math.cos(heading), lean);
+    mul(Q4, 0, Q4, 4, Q4, 0);
     about(Q4, 4, 0, 1, 0, yaw);
     mul(Q4, 0, Q4, 4, Q4, 0);
     const parent = bones.parent(bone);
@@ -678,7 +690,8 @@ export class Actor {
       : this.blink < 0
         ? Math.sin((-this.blink / 0.17) * Math.PI)
         : 0;
-    const lids = Math.max(0.05, shut);
+    // Eyes open up for whoever they look at.
+    this.eager += ((this.looking || this.talking > 0 ? 1 : 0) - this.eager) * close(4, dt);
     if (this.talking > 0) {
       this.talking -= dt;
       this.syllable -= dt;
@@ -686,20 +699,26 @@ export class Actor {
         this.syllable = 0.07 + this.rng.next() * 0.1;
         this.mouthTo = this.rng.next() < 0.16 ? 0.02 : 0.12 + this.rng.next() * 0.5;
         this.round = this.rng.next();
+        if (this.rng.next() < 0.12) this.stressTo = this.rng.next();
+        else if (this.rng.next() < 0.3) this.stressTo = 0;
       }
     } else if (this.chewing > 0) this.mouthTo = 0.05 + 0.05 * Math.sin(this.clock * 9);
     else this.mouthTo = this.act.hands === 'eat' && this.busy > 0.7 && this.busyTo ? 0.4 : 0;
+    if (this.talking <= 0) this.stressTo = 0;
+    this.stress += (this.stressTo - this.stress) * close(9, dt);
     this.mouth += (this.mouthTo - this.mouth) * close(22, dt);
     const m = this.mouth;
     person.show(
       {
         smile: this.content,
         ...this.mood,
-        'blink-left': lids,
-        'blink-right': lids,
+        'blink-left': shut,
+        'blink-right': shut,
+        wide: (0.1 + 0.26 * this.eager) * (1 - shut),
+        'brow-up': (this.mood['brow-up'] ?? 0) + 0.3 * this.stress,
         open: m * 0.62,
         forward: this.round > 0.6 ? m * 0.8 : 0,
-        stretch: this.round < 0.3 ? m * 0.6 : 0,
+        stretch: this.round < 0.3 ? m * 0.28 : 0,
       },
       m,
     );

@@ -31,6 +31,15 @@ export function findRoom(ship: Ship, id: string): { deck: Deck; room: Room } | n
 }
 
 /** Ladders and lifts that stop at this deck. */
+/** A room as people say it in a sentence: "the crew mess", "sickbay". */
+export function spokenName(room: Pick<Room, 'name' | 'short' | 'spoken'>): string {
+  if (room.spoken) return room.spoken;
+  const name = room.short ?? room.name;
+  // Abbreviations keep their capitals.
+  const plain = /^[A-Z][^A-Z]/.test(name);
+  return `the ${plain ? name.charAt(0).toLowerCase() + name.slice(1) : name}`;
+}
+
 export function shaftsOnDeck(ship: Ship, deck: number): Shaft[] {
   return ship.shafts.filter((shaft) => shaft.decks.includes(deck));
 }

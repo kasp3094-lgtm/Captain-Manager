@@ -5,7 +5,7 @@
  * captain passes close by may say something to them, and talking to someone (E) gets a reply.
  * One line shows at a time, so it stays readable.
  *
- * Plain logic with no 3D library: the game shows `current` (src/ui/Speech.tsx).
+ * Plain logic with no 3D library: the game shows `current` (src/ui/Hud.tsx).
  */
 import type { CrewMember } from '../sim/crew';
 import { callSign } from '../sim/crew';

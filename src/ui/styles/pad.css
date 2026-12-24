@@ -244,6 +244,9 @@
   background: rgb(var(--cream) / 0.1);
   color: rgb(var(--cream) / 0.35);
 
+  & > * {
+    grid-area: 1 / 1;
+  }
   & img {
     width: 100%;
     height: 100%;

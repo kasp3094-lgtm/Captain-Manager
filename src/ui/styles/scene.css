@@ -2,23 +2,19 @@
 .scene {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    to top,
-    rgb(var(--ink) / 0.95) 0,
-    rgb(var(--ink) / 0.8) 20%,
-    rgb(var(--ink) / 0.3) 38%,
-    transparent 52%
-  );
   animation: appear 0.4s;
 
   &[data-cut] {
     display: grid;
     place-items: center;
-    background: none;
 
     & .scene-foot {
       position: static;
       translate: none;
+
+      &::before {
+        content: none;
+      }
     }
     & .said {
       text-align: center;
@@ -76,6 +72,21 @@
   gap: 1.1rem;
   width: min(56rem, 88vw);
   translate: -50% 0;
+
+  /* Shade behind the words, as high as they reach. */
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -7rem -50vw -5vh;
+    background: linear-gradient(
+      to top,
+      rgb(var(--ink) / 0.95) 0,
+      rgb(var(--ink) / 0.78) calc(100% - 9rem),
+      rgb(var(--ink) / 0.45) calc(100% - 5rem),
+      transparent 100%
+    );
+  }
 }
 
 .said {
@@ -93,6 +104,20 @@
 }
 .scene-foot[data-choosing] .said {
   min-height: 0;
+}
+/* Whoever speaks over the intercom shows in a picture of their own. */
+.said[data-away] {
+  padding-left: 9.4rem;
+
+  & .portrait {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 7.8rem;
+    height: 7.8rem;
+    color: var(--accent);
+    box-shadow: 0 0 0 1px rgb(255 174 74 / 0.5);
+  }
 }
 .said-who {
   display: flex;

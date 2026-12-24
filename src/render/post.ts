@@ -7,6 +7,7 @@ import {
   GLSL3,
   HalfFloatType,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   NearestFilter,
@@ -28,11 +29,25 @@ import {
   type WebGLRenderer,
 } from 'three';
 
-const quad = /* glsl */ `
+/** One triangle pair over the whole picture. */
+export const quad = /* glsl */ `
 precision highp float;
 in vec3 position;
 out vec2 vUv;
 void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }
+`;
+
+export const FILM = /* glsl */ `
+/** Film-like response: bright lights roll off gently and keep their colour. */
+vec3 film(vec3 x) {
+  // Hue-preserving mix of a per-channel curve and a brightness curve.
+  const float a = 2.35, b = 0.04, c = 2.25, d = 0.62, e = 0.14;
+  vec3 per = clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+  float l = max(dot(x, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
+  float ll = clamp((l * (a * l + b)) / (l * (c * l + d) + e), 0.0, 1.0);
+  vec3 keep = min(x * (ll / l), vec3(1.0));
+  return mix(per, keep, 0.35);
+}
 `;
 
 const HEAD = /* glsl */ `precision highp float;
@@ -126,23 +141,38 @@ void main() {
 }
 `;
 
+/**
+ * What lies behind the one in focus, at half size, to blur from: colours count only where they
+ * are far away (that share is in the fourth channel), so nobody smears into the wall behind them.
+ */
+const behind = `${HEAD}
+uniform sampler2D uMap, uDepth;
+uniform vec2 uPixel;
+uniform vec4 uProj;
+uniform float uFocus;
+void main() {
+  vec4 s = vec4(0.0);
+  for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) {
+    vec2 q = vUv + vec2(x, y) * 0.5 * uPixel;
+    float z = texture(uDepth, q).r;
+    float far = uProj.z * uProj.w / (uProj.w - z * (uProj.w - uProj.z));
+    vec3 c = min(texture(uMap, q).rgb, vec3(10.0));
+    // Single bright dots would show up as rings.
+    float w = smoothstep(1.08, 1.2, far / uFocus) / (1.0 + 0.35 * max(c.r, max(c.g, c.b))) + 1e-4;
+    s += vec4(c * w, w);
+  }
+  outColor = s;
+}
+`;
+
 const finish = `${HEAD}
-uniform sampler2D uMap, uAo, uBloom, uDepth;
+uniform sampler2D uMap, uAo, uBloom, uDepth, uBehind;
 uniform float uExposure, uBloomAmount, uAoOn, uTime, uVignette, uFade, uFocus, uBlur;
 uniform vec3 uShadowTint, uLightTint;
 uniform vec2 uPixel;
 uniform vec4 uProj;
 
-/** Film-like response: bright lights roll off gently and keep their colour. */
-vec3 film(vec3 x) {
-  // Hue-preserving mix of a per-channel curve and a brightness curve.
-  const float a = 2.35, b = 0.04, c = 2.25, d = 0.62, e = 0.14;
-  vec3 per = clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
-  float l = max(dot(x, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
-  float ll = clamp((l * (a * l + b)) / (l * (c * l + d) + e), 0.0, 1.0);
-  vec3 keep = min(x * (ll / l), vec3(1.0));
-  return mix(per, keep, 0.35);
-}
+${FILM}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec2 q = vUv - 0.5;
@@ -151,17 +181,18 @@ void main() {
     float z = texture(uDepth, vUv).r;
     float dist = uProj.z * uProj.w / (uProj.w - z * (uProj.w - uProj.z));
     float coc = clamp(abs(dist - uFocus) / max(dist, 0.1) * 1.6 - 0.12, 0.0, 1.0) * uBlur;
-    if (coc > 0.02) {
-      vec3 s = c; float w = 1.0;
+    // How far it spreads: a share of the picture's height, whatever the resolution.
+    float reach = coc * 0.018 / uPixel.y;
+    if (reach > 0.4) {
+      vec4 s = vec4(0.0);
+      bool far = dist > uFocus;
+      float level = max(0.0, log2(reach * 0.2));
       for (int i = 0; i < 28; i++) {
         float r = sqrt((float(i) + 0.5) / 28.0), a = float(i) * 2.39996;
-        vec2 o = vec2(cos(a), sin(a)) * r * coc * uPixel * 13.0;
-        float zz = texture(uDepth, vUv + o).r;
-        float dd = uProj.z * uProj.w / (uProj.w - zz * (uProj.w - uProj.z));
-        float k = dd < uFocus * 1.15 && dist > uFocus * 1.2 ? 0.0 : 1.0;
-        s += min(texture(uMap, vUv + o).rgb, vec3(8.0)) * k; w += k;
+        vec2 o = vUv + vec2(cos(a), sin(a)) * r * reach * uPixel;
+        s += far ? textureLod(uBehind, o, level) : vec4(min(texture(uMap, o).rgb, vec3(8.0)), 1.0);
       }
-      c = s / w;
+      c = mix(c, s.rgb / max(s.a, 1e-4), smoothstep(0.4, 1.6, reach) * smoothstep(0.0, 0.5, s.a));
     }
   }
   if (uAoOn > 0.5) {
@@ -242,6 +273,7 @@ export class Post {
   private aoA!: WebGLRenderTarget;
   private aoB!: WebGLRenderTarget;
   private last!: WebGLRenderTarget;
+  private far: WebGLRenderTarget | null = null;
   private readonly downs: WebGLRenderTarget[] = [];
   private readonly ups: WebGLRenderTarget[] = [];
   private readonly unproject = new Matrix4();
@@ -255,8 +287,16 @@ export class Post {
   private readonly soft = pass(smoothAo, { uMap: null, uStep: new Vector2() });
   private readonly down = pass(down, { uMap: null, uPixel: new Vector2(), uFirst: 0 });
   private readonly up = pass(up, { uMap: null, uBase: null, uPixel: new Vector2(), uMix: 0.6 });
+  private readonly back = pass(behind, {
+    uMap: null,
+    uDepth: null,
+    uPixel: new Vector2(),
+    uProj: null,
+    uFocus: 2,
+  });
   private readonly end = pass(finish, {
     uMap: null,
+    uBehind: null,
     uAo: null,
     uBloom: null,
     uDepth: null,
@@ -288,13 +328,16 @@ export class Post {
 
   dispose(): void {
     this.release();
-    for (const one of [this.ao, this.soft, this.down, this.up, this.end, this.edge]) one.dispose();
+    const { ao, soft, down, up, back, end, edge } = this;
+    for (const one of [ao, soft, down, up, back, end, edge]) one.dispose();
   }
 
   private release(): void {
     this.main?.depthTexture?.dispose();
     for (const t of [this.main, this.aoA, this.aoB, this.last, ...this.downs, ...this.ups])
       t?.dispose();
+    this.far?.dispose();
+    this.far = null;
     this.downs.length = this.ups.length = 0;
   }
 
@@ -378,7 +421,28 @@ export class Post {
         above = this.ups[i]!;
       }
     }
+    if (this.blur > 0.001) {
+      this.far ??= new WebGLRenderTarget(
+        Math.max(1, this.main.width >> 1),
+        Math.max(1, this.main.height >> 1),
+        {
+          type: HalfFloatType,
+          depthBuffer: false,
+          minFilter: LinearMipmapLinearFilter,
+          magFilter: LinearFilter,
+          generateMipmaps: true,
+        },
+      );
+      const u = this.back.uniforms;
+      u['uMap']!.value = this.main.texture;
+      u['uDepth']!.value = depth;
+      u['uProj']!.value = this.proj;
+      u['uFocus']!.value = this.focus;
+      u['uPixel']!.value.set(1 / this.main.width, 1 / this.main.height);
+      this.draw(this.back, this.far);
+    }
     const u = this.end.uniforms;
+    u['uBehind']!.value = this.far?.texture ?? null;
     u['uMap']!.value = this.main.texture;
     u['uAo']!.value = this.aoA.texture;
     u['uDepth']!.value = depth;

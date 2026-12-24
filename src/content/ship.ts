@@ -22,7 +22,7 @@ const Point3Schema = z.tuple([z.number(), z.number(), z.number()]);
 const RectSchema = z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()]);
 
 /** What a room is for; sets its colour on the map. `tank` covers tanks and voids: no one goes in. */
-const ROOM_TYPES = [
+export const ROOM_TYPES = [
   'command',
   'habitation',
   'berthing',
@@ -39,6 +39,8 @@ const RoomSchema = z.strictObject({
   name: z.string().min(1),
   /** Shorter name for map labels; defaults to `name`. */
   short: z.string().min(1).optional(),
+  /** As people say it in a sentence, if not "the" and the short name: "sickbay", "stateroom 1". */
+  spoken: z.string().min(1).optional(),
   /** Naval compartment number, deck-frame-position-use, e.g. 2-30-2-L. */
   code: z.string().regex(/^\d-\d+-\d+-[A-Z]$/, 'expected deck-frame-position-use, e.g. 2-30-2-L'),
   type: z.enum(ROOM_TYPES),

@@ -70,9 +70,15 @@
 
 .map-label {
   fill: var(--paper);
-  font-family: Barlow, sans-serif;
+  font-family: 'Barlow Condensed', sans-serif;
   font-weight: 600;
+  letter-spacing: 0.02em;
   pointer-events: none;
+  /* Readable over the dots of whoever is in there. */
+  paint-order: stroke;
+  stroke: rgb(var(--ink) / 0.55);
+  stroke-width: 0.16;
+  stroke-linejoin: round;
 
   &[data-type='tank'] {
     fill: rgb(var(--cream) / 0.45);

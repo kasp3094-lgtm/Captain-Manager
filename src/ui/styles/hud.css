@@ -64,7 +64,7 @@
   position: absolute;
   top: 1.5rem;
   left: 1.5rem;
-  max-width: min(23rem, 38vw);
+  max-width: min(27rem, 38vw);
 }
 
 .objective {
@@ -94,6 +94,7 @@
 .objective-hint {
   margin-top: 0.3rem;
   line-height: 1.3;
+  text-wrap: balance;
 
   & .icon {
     margin-right: 0.2rem;
@@ -223,10 +224,10 @@
 
 .subtitle {
   position: absolute;
-  bottom: 12%;
+  bottom: 5rem;
   left: 50%;
   width: max-content;
-  max-width: min(38rem, 46vw);
+  max-width: min(38rem, 42vw);
   padding: 0.55rem 1.2rem 0.65rem;
   translate: -50% 0;
   border-radius: var(--round);
@@ -395,7 +396,7 @@
 
 .click-to-look {
   position: absolute;
-  bottom: 4.5rem;
+  bottom: 1.5rem;
   left: 50%;
   padding: 0.4rem 1.1rem;
   translate: -50% 0;

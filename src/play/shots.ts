@@ -26,16 +26,23 @@ const CLOSE = { far: [1.15, 1.35, 0.98, 1.65], view: 30, blur: 1 };
 const WIDE = { view: 47, blur: 0.25 };
 /** Degrees off the line to the captain that suit a face best, and how the camera drifts. */
 const ASIDE = 9;
+/** The lamp that brings out a face: how far to its side and above it, degrees. */
+const LAMP = { aside: 48, up: 34 };
+/** How far above the middle the face is, for the words below it: a share of half the picture. */
+const RAISE = { talking: 0.2, choosing: 0.47 };
 const DRIFT = 0.11;
 const CREEP = 0.045;
 
 export class Shots {
   private shot: Shot | null = null;
   private time = 0;
+  private raise = RAISE.talking;
   /** Gliding from the last view into this one: how long it takes and how far along it is. */
   private glide = { long: 0, at: 0, eye: new Vector3(), turn: new Quaternion(), view: 50, blur: 0 };
   private readonly face = new Float32Array(3);
   private readonly steady = new Vector3();
+  /** The lamp for the face in the picture: where the face is, the way to the lamp, how strong. */
+  readonly lamp = { at: new Vector3(), from: new Vector3(), power: 0 };
 
   constructor(
     private readonly map: ShipMap,
@@ -96,13 +103,17 @@ export class Shots {
 
   /**
    * Aims the camera, which already stands at the captain's eyes with their field of view.
-   * Returns how much to blur, and how far away is sharp.
+   * `choosing`: the captain's choices take up more room below the face. Returns how much to blur,
+   * and how far away is sharp.
    */
-  aim(camera: PerspectiveCamera, dt: number): { blur: number; focus: number } {
+  aim(camera: PerspectiveCamera, dt: number, choosing = false): { blur: number; focus: number } {
     this.time += dt;
+    this.raise +=
+      ((choosing ? RAISE.choosing : RAISE.talking) - this.raise) * (1 - Math.exp(-dt * 5));
     const { shot, glide } = this;
     let blur = 0;
     let focus = 3;
+    let lamp = 0;
     if (shot) {
       const person = shot.who && this.people.find((one) => one.member.id === shot.who);
       // Follow the face, but not its every nod.
@@ -111,9 +122,8 @@ export class Shots {
       focus = shot.eye.distanceTo(at);
       const near = Math.min(1, this.time / 9);
       camera.position.lerpVectors(shot.eye, at, person ? near * CREEP : 0);
-      // The face a little above the middle: what they say is written below.
       AIM.copy(at);
-      if (person) AIM.y -= focus * Math.tan((shot.view / 2) * TURN) * 0.2;
+      if (person) AIM.y -= focus * Math.tan((shot.view / 2) * TURN) * this.raise;
       camera.up.set(0, 1, 0);
       camera.lookAt(AIM);
       const t = this.time;
@@ -121,6 +131,16 @@ export class Shots {
       camera.rotateX((Math.sin(t * 0.53 + 2) + Math.sin(t * 0.29)) * DRIFT * TURN);
       camera.fov = shot.view;
       blur = shot.blur;
+      if (person) {
+        // From the side the face is turned to, so that the near cheek falls into soft shade.
+        const back = heading(at.x, at.z, shot.eye.x, shot.eye.z);
+        const side = between(back, person.yaw) < 0 ? -1 : 1;
+        const yaw = (back + side * LAMP.aside) * TURN;
+        const flat = Math.cos(LAMP.up * TURN);
+        this.lamp.at.copy(at);
+        this.lamp.from.set(Math.sin(yaw) * flat, Math.sin(LAMP.up * TURN), -Math.cos(yaw) * flat);
+        lamp = 1;
+      }
     }
     if (glide.at < glide.long) {
       glide.at += dt;
@@ -131,6 +151,8 @@ export class Shots {
       camera.fov = glide.view + (camera.fov - glide.view) * e;
       blur = glide.blur + (blur - glide.blur) * e;
     }
+    // Cuts change it at once; when the scene ends it fades with the glide.
+    this.lamp.power = shot ? lamp : Math.max(0, this.lamp.power - dt * 1.5);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
     return { blur, focus };

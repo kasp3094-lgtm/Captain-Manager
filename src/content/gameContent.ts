@@ -10,6 +10,7 @@ import namesData from '../../content/crew/names.yaml';
 import routineData from '../../content/crew/routine.yaml';
 import uniformsData from '../../content/crew/uniforms.yaml';
 import shipData from '../../content/ship/ship.yaml';
+import soundsData from '../../content/ship/sounds.yaml';
 import { readDialog, type DialogEntry } from '../sim/dialog';
 import type { GameEvent } from '../sim/events';
 import { BalanceSchema, type Balance } from './balance';
@@ -24,6 +25,7 @@ import {
 import { DialogFileSchema } from './dialog';
 import { EventSchema } from './events';
 import { DeckSchema, ShipInfoSchema, assembleShip, type Ship } from './ship';
+import { SoundsSchema, type Sounds } from './sounds';
 
 const deckData = import.meta.glob<unknown>('../../content/ship/deck*.yaml', {
   eager: true,
@@ -51,6 +53,9 @@ export const ship: Ship = assembleShip(
   ShipInfoSchema.parse(shipData),
   Object.values(deckData).map((deck) => DeckSchema.parse(deck)),
 );
+
+/** What each room sounds like (content/ship/sounds.yaml). */
+export const sounds: Sounds = SoundsSchema.parse(soundsData);
 
 /** Who is aboard and how their day runs (content/crew/). */
 export const crew: CrewContent = {

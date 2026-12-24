@@ -1,11 +1,20 @@
 /** A picture of someone aboard, taken the first time it comes into view. */
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from '../icons';
+import { Icon, type IconName } from '../icons';
 import type { GameControls } from '../state';
 
 const taken = new Map<string, string>();
 
-export function Portrait({ game, id }: { game: GameControls; id: string }) {
+export function Portrait({
+  game,
+  id,
+  icon = 'person',
+}: {
+  game: GameControls;
+  id: string;
+  /** Shown until the picture is there, and for people who aren't aboard. */
+  icon?: IconName;
+}) {
   const [picture, setPicture] = useState<string | null>(taken.get(id) ?? null);
   const box = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -27,7 +36,8 @@ export function Portrait({ game, id }: { game: GameControls; id: string }) {
   }, [game, id, picture]);
   return (
     <span className="portrait" ref={box}>
-      {picture ? <img src={picture} alt="" /> : <Icon name="person" size="60%" />}
+      <Icon name={icon} size="60%" />
+      {picture && <img src={picture} alt="" />}
     </span>
   );
 }

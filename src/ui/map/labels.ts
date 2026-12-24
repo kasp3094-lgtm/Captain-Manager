@@ -5,16 +5,16 @@
  */
 import type { Point, Rect } from '../../content/ship';
 
-/** Average glyph width as a fraction of the font size (system sans-serif, semibold). */
-const CHAR_WIDTH = 0.56;
+/** Average glyph width as a fraction of the font size (Barlow Condensed, semibold). */
+const CHAR_WIDTH = 0.45;
 /** Line spacing as a multiple of the font size. */
 export const LINE_HEIGHT = 1.15;
 const MAX_LINES = 3;
-const MAX_SIZE = 0.95;
-const MIN_SIZE = 0.45;
+const MAX_SIZE = 1.1;
+const MIN_SIZE = 0.5;
 const SIZE_STEP = 0.05;
 /** Space kept clear between the text and the room's walls. */
-const PADDING = 0.3;
+const PADDING = 0.25;
 /** Space kept clear between the text and the centre of a symbol (about one symbol's radius). */
 const SYMBOL_CLEARANCE = 0.55;
 /** Where to try the label, as a fraction of the room's depth: middle, then upper, then lower. */

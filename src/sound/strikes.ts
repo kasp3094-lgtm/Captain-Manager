@@ -1,0 +1,294 @@
+/**
+ * Every short sound aboard, as recipes of tones and noise for the desk: steps, doors, the lift,
+ * what goes on in the rooms now and then, the interface. `any` gives a random number from 0 to 1.
+ */
+import type { ChanceSound } from '../content/sounds';
+import type { Burst, Strike, Tone } from './desk';
+
+type Any = () => number;
+const between = (any: Any, a: number, b: number) => a + (b - a) * any();
+const pick = <T>(any: Any, list: readonly T[]): T => list[Math.floor(any() * list.length)]!;
+
+/** Struck metal: notes that don't belong together, dying away one after the other. */
+function metal(any: Any, freq: number, level: number, fall: number, notes = 5): Tone[] {
+  const ratios = [1, 2.27, 3.64, 5.12, 7.13, 9.4];
+  return ratios.slice(0, notes).map((ratio, i) => ({
+    freq: freq * ratio * between(any, 0.97, 1.03),
+    level: level / (1 + i * 0.7),
+    fall: fall / (1 + i * 0.55),
+    attack: 0.001,
+  }));
+}
+
+function tick(freq: number, level: number, at = 0, fall = 0.012): Burst {
+  return { noise: 'white', band: 'bandpass', freq, q: 1.4, level, at, fall, attack: 0.001 };
+}
+
+/** A foot put down: heel, then sole. */
+export function step(any: Any, soft: boolean, hurry: boolean): Strike {
+  const weight = (hurry ? 1.25 : 1) * between(any, 0.8, 1.1);
+  if (soft)
+    return {
+      tones: [{ freq: 82, to: 48, level: 0.1 * weight, fall: 0.08 }],
+      bursts: [
+        { noise: 'pink', band: 'lowpass', freq: 700, level: 0.16 * weight, fall: 0.07 },
+        { noise: 'pink', band: 'lowpass', freq: 900, level: 0.08 * weight, at: 0.07, fall: 0.06 },
+      ],
+    };
+  return {
+    tones: [
+      { freq: between(any, 92, 108), to: 54, level: 0.2 * weight, fall: 0.09 },
+      { freq: between(any, 390, 440), level: 0.018 * weight, fall: 0.11 },
+      { freq: between(any, 980, 1150), level: 0.007 * weight, fall: 0.06 },
+    ],
+    bursts: [
+      tick(between(any, 1500, 2100), 0.36 * weight, 0, 0.03),
+      tick(between(any, 800, 1200), 0.26 * weight, between(any, 0.055, 0.075), 0.05),
+    ],
+  };
+}
+
+/** A door sliding into the wall, or out of it. */
+export function door(any: Any, opening: boolean): Strike {
+  const long = opening ? 0.42 : 0.5;
+  return {
+    tones: [
+      {
+        freq: opening ? 74 : 96,
+        to: opening ? 104 : 66,
+        wave: 'sawtooth',
+        cut: 420,
+        level: 0.13,
+        attack: 0.05,
+        fall: long,
+      },
+      { freq: 86, to: 50, level: 0.3, at: opening ? 0.01 : long - 0.02, fall: 0.13 },
+      ...metal(any, 310, 0.035, 0.2, 4).map((note) => ({ ...note, at: opening ? 0 : long })),
+    ],
+    bursts: [
+      {
+        noise: 'white',
+        band: 'bandpass',
+        freq: opening ? 2600 : 1500,
+        to: opening ? 1300 : 2300,
+        q: 0.8,
+        level: 0.2,
+        attack: 0.06,
+        fall: long,
+      },
+      tick(1400, 0.3, opening ? 0 : long, 0.035),
+    ],
+  };
+}
+
+/** The lift arriving. */
+export const DING: Strike = {
+  tones: [
+    { freq: 1318.5, level: 0.05, fall: 0.7 },
+    { freq: 2637, level: 0.01, fall: 0.4 },
+    { freq: 1046.5, level: 0.04, at: 0.2, fall: 0.9 },
+  ],
+};
+
+/** The boatswain's pipe before a ship-wide call. */
+export const PIPE: Strike = {
+  tones: [
+    { freq: 1180, to: 1220, level: 0.07, attack: 0.03, fall: 0.3 },
+    { freq: 1220, to: 1860, level: 0.09, at: 0.2, attack: 0.09, fall: 0.35 },
+    { freq: 1850, to: 1835, level: 0.1, at: 0.42, attack: 0.05, fall: 1.1 },
+    { freq: 3700, to: 3670, level: 0.015, at: 0.42, attack: 0.05, fall: 0.8 },
+    { freq: 1835, to: 1190, level: 0.07, at: 1.05, attack: 0.05, fall: 0.35 },
+  ],
+  bursts: [
+    { noise: 'white', band: 'bandpass', freq: 1840, q: 3, level: 0.09, attack: 0.1, fall: 1.2 },
+  ],
+};
+
+/** What is heard now and then, and seconds between two of them at level 1. */
+export const CHANCES: Readonly<
+  Record<Exclude<ChanceSound, 'radio'>, { every: number; make: (any: Any) => Strike }>
+> = {
+  consoles: {
+    every: 2.6,
+    make: (any) => {
+      const kind = any();
+      const freq = pick(any, [1046.5, 1318.5, 1568, 1760]);
+      const beep = (at: number, up = 1): Tone => ({
+        freq: freq * up,
+        wave: 'triangle',
+        level: 0.035,
+        attack: 0.004,
+        fall: 0.11,
+        at,
+      });
+      if (kind < 0.25) return { tones: [beep(0)] };
+      if (kind < 0.42) return { tones: [beep(0), beep(0.13, pick(any, [1, 1.335, 0.75]))] };
+      if (kind < 0.55) return { bursts: [tick(2400, 0.1), tick(1500, 0.08, 0.03)] };
+      // Someone typing.
+      let at = 0;
+      return {
+        bursts: Array.from({ length: 4 + Math.floor(any() * 7) }, () => {
+          at += between(any, 0.07, 0.19);
+          return tick(between(any, 1700, 3300), between(any, 0.05, 0.1), at, 0.014);
+        }),
+      };
+    },
+  },
+  tools: {
+    every: 6.5,
+    make: (any) => {
+      if (any() < 0.4) {
+        const pace = between(any, 0.035, 0.06);
+        const clicks = 5 + Math.floor(any() * 8);
+        return {
+          bursts: Array.from({ length: clicks }, (_, i) => tick(2900, 0.13, i * pace, 0.01)),
+          tones: Array.from({ length: clicks }, (_, i) => ({
+            freq: 1900,
+            level: 0.012,
+            at: i * pace,
+            fall: 0.02,
+          })),
+        };
+      }
+      const freq = between(any, 420, 980);
+      const again = any() < 0.5 ? between(any, 0.16, 0.4) : 0;
+      return {
+        tones: [
+          ...metal(any, freq, 0.07, between(any, 0.25, 0.7)),
+          ...(again ? metal(any, freq, 0.05, 0.3).map((note) => ({ ...note, at: again })) : []),
+        ],
+        bursts: [tick(2200, 0.2, 0, 0.02)],
+      };
+    },
+  },
+  dishes: {
+    every: 1.5,
+    make: (any) => {
+      const freq = between(any, 1900, 3600);
+      const cup = any() < 0.3;
+      return {
+        tones: [
+          ...metal(any, cup ? freq * 0.45 : freq, 0.035, cup ? 0.14 : 0.24, 3),
+          ...(any() < 0.4
+            ? metal(any, freq * 1.1, 0.02, 0.15, 3).map((note) => ({ ...note, at: 0.09 }))
+            : []),
+        ],
+        bursts: [tick(cup ? 900 : 4200, 0.07, 0, 0.012)],
+      };
+    },
+  },
+  weights: {
+    every: 4,
+    make: (any) => ({
+      tones: [
+        { freq: 72, to: 44, level: 0.26, fall: 0.16 },
+        ...metal(any, between(any, 260, 420), 0.07, 0.4, 5),
+        ...metal(any, 340, 0.03, 0.25, 4).map((note) => ({ ...note, at: 0.11 })),
+      ],
+      bursts: [tick(900, 0.18, 0, 0.03)],
+    }),
+  },
+  steam: {
+    every: 11,
+    make: (any) => ({
+      bursts: [
+        {
+          noise: 'white',
+          band: 'highpass',
+          freq: between(any, 2200, 3400),
+          to: 5200,
+          level: 0.09,
+          attack: 0.05,
+          fall: between(any, 0.5, 1.3),
+        },
+        tick(700, 0.12, 0, 0.03),
+      ],
+    }),
+  },
+  water: {
+    every: 9,
+    make: (any) => {
+      const drops = 4 + Math.floor(any() * 6);
+      return {
+        tones: Array.from({ length: drops }, (_, i) => {
+          const freq = between(any, 700, 1500);
+          return { freq, to: freq * 1.7, level: 0.02, at: i * between(any, 0.1, 0.16), fall: 0.05 };
+        }),
+        bursts: [
+          {
+            noise: 'pink',
+            band: 'bandpass',
+            freq: 1900,
+            q: 0.6,
+            level: 0.12,
+            attack: 0.12,
+            fall: between(any, 0.8, 2),
+          },
+        ],
+      };
+    },
+  },
+  monitor: {
+    every: 1.25,
+    make: () => ({ tones: [{ freq: 988, level: 0.03, attack: 0.006, fall: 0.12 }] }),
+  },
+  creak: {
+    every: 22,
+    make: (any) => {
+      const freq = between(any, 70, 130);
+      return {
+        tones: [
+          {
+            freq,
+            to: freq * between(any, 0.7, 1.35),
+            wave: 'sawtooth',
+            cut: 330,
+            level: 0.09,
+            attack: between(any, 0.2, 0.5),
+            fall: between(any, 0.7, 1.6),
+          },
+          ...metal(any, freq * 3.1, 0.02, 1.1, 3),
+        ],
+      };
+    },
+  },
+};
+
+export type Ui =
+  'tap' | 'open' | 'shut' | 'order' | 'saved' | 'good' | 'bad' | 'known' | 'ready' | 'outcome';
+
+const note = (freq: number, at: number, fall: number, level = 0.06): Tone => ({
+  freq,
+  at,
+  fall,
+  level,
+  wave: 'triangle',
+  attack: 0.006,
+});
+
+/** The interface. */
+export const UI: Readonly<Record<Ui, Strike>> = {
+  tap: { tones: [note(740, 0, 0.05, 0.03)], bursts: [tick(2600, 0.05)] },
+  open: {
+    tones: [note(523.3, 0, 0.12, 0.035), note(784, 0.05, 0.16, 0.035)],
+    bursts: [{ noise: 'pink', band: 'bandpass', freq: 900, to: 2600, level: 0.06, fall: 0.16 }],
+  },
+  shut: {
+    tones: [note(784, 0, 0.1, 0.03), note(523.3, 0.05, 0.14, 0.03)],
+    bursts: [{ noise: 'pink', band: 'bandpass', freq: 2400, to: 800, level: 0.05, fall: 0.14 }],
+  },
+  order: { tones: [note(587.3, 0, 0.12), note(880, 0.07, 0.24)], bursts: [tick(1800, 0.08)] },
+  saved: { tones: [note(659.3, 0, 0.1, 0.035), note(880, 0.09, 0.2, 0.035)] },
+  good: { tones: [note(659.3, 0, 0.3, 0.05), note(987.8, 0.09, 0.45, 0.045)] },
+  bad: { tones: [note(392, 0, 0.3, 0.06), note(369.9, 0.1, 0.5, 0.055)] },
+  known: { tones: [note(587.3, 0, 0.3, 0.045)] },
+  ready: { tones: [note(440, 0, 0.18, 0.025), note(659.3, 0.06, 0.24, 0.02)] },
+  outcome: {
+    tones: [
+      note(293.7, 0, 1.6, 0.06),
+      note(440, 0.06, 1.6, 0.05),
+      note(587.3, 0.12, 1.8, 0.045),
+      note(740, 0.2, 2, 0.035),
+    ],
+  },
+};

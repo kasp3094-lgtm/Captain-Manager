@@ -146,7 +146,7 @@ export class Person {
   }
 
   /** The light around them: the numbers of uAir (material.ts). */
-  get air(): Readonly<Float32Array> {
+  get air(): Float32Array {
     return this.material.uniforms.uAir.value;
   }
 

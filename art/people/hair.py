@@ -22,8 +22,11 @@ from people.pattern import WORK  # noqa: E402
 from people.shapes import average_body  # noqa: E402
 from people.skin import beard_zone, hairline, marks  # noqa: E402
 
-# The strand sheet: eight strips side by side, roots at the top.
-STRIPS = {'dense': (0, 1, 2), 'loose': (3, 4), 'wavy': (5,), 'curl': (6,), 'short': (7,)}
+# The strand sheet: strips side by side, roots at the top. In sixteenths of its width: from, to.
+STRIPS = {
+    'dense': tuple((i, i + 1) for i in range(5)), 'loose': tuple((i, i + 1) for i in range(5, 9)),
+    'wavy': tuple((i, i + 1) for i in range(9, 12)), 'curl': ((12, 14),), 'short': ((14, 16),),
+}
 SHEET = (1024, 512)
 
 
@@ -123,7 +126,7 @@ def grow(name, roots, normals, comb, *, segments=4, strips=('dense',), width=0.0
     pts = np.stack([a, b], 2)  # rows, cards, 2, 3
     ids = np.array([k for s in strips for k in STRIPS[s]])[g.integers(0, sum(len(STRIPS[s]) for s in strips), m)]
     flip = g.integers(0, 2, m)
-    u0, u1 = (ids + 0.03) / 8, (ids + 0.97) / 8
+    u0, u1 = (ids[:, 0] + 0.03) / 16, (ids[:, 1] - 0.03) / 16
     u0, u1 = np.where(flip, u1, u0), np.where(flip, u0, u1)
     uv = np.stack([np.stack([np.broadcast_to(u0, (R, m)), np.broadcast_to(u1, (R, m))], 2), np.broadcast_to(1 - t[:, None, None], (R, m, 2))], -1)
     ix = np.arange(R * m * 2).reshape(R, m, 2)
@@ -141,7 +144,8 @@ def grow(name, roots, normals, comb, *, segments=4, strips=('dense',), width=0.0
     part.w = _head_weights(v)
     # Farther away: fewer segments, then fewer cards.
     step = next(k for k in (2, 3, segments) if segments % k == 0)
-    part.levels = [part.t, _coarser(ix, step), _coarser(ix[:, ::2], segments if segments < 5 else segments // 2)]
+    some = np.arange(m) % 5 < 3
+    part.levels = [part.t, _coarser(ix[:, some], step), _coarser(ix[:, ::3], segments if segments < 5 else segments // 2)]
     return part
 
 
@@ -320,8 +324,8 @@ def crop():
         return side * (1 - k) + top * k, 0.0030 + (0.0095 * k[:, 0] + 0.0015) * np.sin(np.pi * min(1, t * 0.8 + 0.2)) * (0.5 + layer)
 
     lo, hi = _under('crop', 0.0050, 0.0085)
-    r, n = _roots(_inside(0.004, above=0.040), 190, 4)
-    top = grow('crop', r, n, Comb(way, lambda r: 0.018 + 0.020 * _up(r)[:, 0]), seed=7, segments=3, strips=('loose', 'dense'), width=0.012)
+    r, n = _roots(_inside(0.003, above=0.036), 520, 4)
+    top = grow('crop', r, n, Comb(way, lambda r: 0.018 + 0.020 * _up(r)[:, 0]), seed=7, segments=3, strips=('loose', 'dense'), width=0.0065)
     return lo, merge([hi, top])
 
 
@@ -338,7 +342,7 @@ def parted(length=0.062):
         rise = 0.0040 + 0.0065 * np.exp(-(((r[:, 0] - 0.02) / 0.03) ** 2))
         return side * (1 - k) + top * k, 0.0028 + rise * k[:, 0] * np.sin(np.pi * min(1, 0.25 + 0.75 * t)) * (0.45 + 0.75 * layer)
 
-    return _both(_under('parted', 0.0050, 0.0030), _split('parted', Comb(way, lambda r: 0.018 + (length - 0.018) * _up(r, 0.036, 0.066)[:, 0]), 300, segments=4, strips=('dense', 'dense', 'loose'), width=0.015))
+    return _both(_under('parted', 0.0050, 0.0030), _split('parted', Comb(way, lambda r: 0.018 + (length - 0.018) * _up(r, 0.036, 0.066)[:, 0]), 700, segments=4, strips=('dense', 'dense', 'loose'), width=0.0075))
 
 
 def swept():
@@ -351,7 +355,7 @@ def swept():
         front = smooth(0.075, 0.12, r[:, 2])
         return side * (1 - k) + top * k, 0.0028 + (0.0035 + 0.0075 * front) * k[:, 0] * np.sin(np.pi * min(1, 0.3 + 0.7 * t)) * (0.5 + 0.7 * layer)
 
-    return _both(_under('swept', 0.0050, 0.0030), _split('swept', Comb(way, lambda r: 0.022 + 0.050 * _up(r, 0.02, 0.06)[:, 0]), 290, segments=4, strips=('dense', 'loose'), width=0.015))
+    return _both(_under('swept', 0.0050, 0.0030), _split('swept', Comb(way, lambda r: 0.022 + 0.050 * _up(r, 0.02, 0.06)[:, 0]), 680, segments=4, strips=('dense', 'loose'), width=0.0075))
 
 
 def sides():
@@ -370,8 +374,8 @@ def curly(length=0.030, name='curly'):
         out = n * 1.0 + 0.75 * _u(g.normal(0, 1, (len(r), 3))) + np.array([[0, -0.25, 0]])
         return out, 0.003 + (0.35 + 0.65 * k) * length * 0.85 * t * (0.55 + 0.6 * layer)
 
-    o = dict(segments=2, strips=('curl',), width=0.018, hug=False)
-    return _both(_under(name, 0.0055, 0.0090), _split(name, Comb(way, lambda r: length * (0.55 + 0.6 * _up(r, 0.0, 0.07)[:, 0])), 520, **o))
+    o = dict(segments=2, strips=('curl',), width=0.016, hug=False)
+    return _both(_under(name, 0.0055, 0.0090), _split(name, Comb(way, lambda r: length * (0.55 + 0.6 * _up(r, 0.0, 0.07)[:, 0])), 640, **o))
 
 
 def _tie(p, at):
@@ -391,11 +395,11 @@ def tied(tail=True):
         return d * 1.22
 
     name = 'tail' if tail else 'bun'
-    a, b = _both(_under(name, 0.0016, 0.0020, lambda p: at - p), _split(name, Comb(way, length), 330, segments=6, strips=('dense', 'dense', 'loose'), width=0.014, edge=0.004))
+    a, b = _both(_under(name, 0.0016, 0.0020, lambda p: at - p), _split(name, Comb(way, length), 720, segments=6, strips=('dense', 'dense', 'loose'), width=0.0075, edge=0.003))
     # What hangs from the tie, or is wound round it.
     g = np.random.default_rng(3)
     if tail:
-        n = 46
+        n = 90
         r = np.tile(at + [0, 0, -0.001], (n, 1)) + g.normal(0, 0.0055, (n, 3)) * [1, 1, 0.5]
         nn = _u(g.normal(0, 1, (n, 3)) * [1, 0.3, 0.6] + [0, 0.3, -0.7])
 
@@ -403,7 +407,7 @@ def tied(tail=True):
             away = _u(np.array([[0, 0.15, -1.0]])) * max(0, 1 - 3.2 * t) + np.array([[0, -1.0, 0.06]]) * min(1, 3.2 * t)
             return away + 0.25 * nn * (0.6 - t), np.full(len(p), np.inf)
 
-        c = grow(name, r, nn, Comb(fall, 0.215), seed=11, segments=7, strips=('dense', 'loose', 'wavy'), width=0.020, layers=(1.0, 4.0))
+        c = grow(name, r, nn, Comb(fall, 0.215), seed=11, segments=7, strips=('dense', 'loose', 'wavy'), width=0.011, layers=(1.0, 4.0))
         a = merge([a, c])
         a.mat[-0:] = a.mat[-0:]
         return a, b
@@ -424,7 +428,7 @@ def tied(tail=True):
                 pos = d * R0 + ax * q * 0.0095
                 pos = _u(pos) * R0 * [1.08, 1.0, 0.80]
                 pts.append(c + pos), nrm.append(_u(pos))
-                uv.append(((g.integers(0, 3) * 0 + i % 3 + (0.06 if q < 0 else 0.94)) / 8, 1 - 0.85 * s / S))
+                uv.append(((i % 5 + (0.06 if q < 0 else 0.94)) / 16, 1 - 0.85 * s / S))
         for s in range(S):
             j = k + s * 2
             tri += [(j, j + 1, j + 3), (j, j + 3, j + 2)]
@@ -455,10 +459,10 @@ def long(length=0.30, name='long', part=0.012):
         return d, np.where(near, high, np.inf)
 
     keep = _inside(0.001)
-    r, n = _roots(keep, 230, 3)
-    o = dict(segments=9, width=0.022)
+    r, n = _roots(keep, 480, 3)
+    o = dict(segments=8, width=0.011)
     c = Comb(way, lambda r: length * (0.72 + 0.34 * _up(r, -0.02, 0.07)[:, 0]) * (1 - 0.18 * smooth(0.06, 0.11, r[:, 2])))
-    a = [grow(name, r, n, c, seed=5, strips=('dense', 'loose', 'wavy'), layers=(0.6, 2.2), **o), grow(name, *_roots(keep, 170, 8), c, seed=6, strips=('dense',), layers=(0.0, 0.6), **o)]
+    a = [grow(name, r, n, c, seed=5, strips=('dense', 'loose', 'wavy'), layers=(0.6, 2.2), **o), grow(name, *_roots(keep, 340, 8), c, seed=6, strips=('dense',), layers=(0.0, 0.6), **o)]
     return merge(a), None
 
 
@@ -505,21 +509,20 @@ def paint():
 
     W, H = SHEET
     g = np.random.default_rng(4)
-    w = W // 8
     img = np.zeros((H, W, 4))
     img[..., :3] = 0.5
 
-    def strand(strip, x, y0, y1, thick, tone, num, deep):
+    def strand(left, w, x, y0, y1, thick, tone, num, deep):
         """x: pixel column per row, drawn over what is there."""
         rows = np.arange(max(0, int(y0)), min(H, int(y1)))
         xs = x[rows]
         t = (rows - y0) / max(1, y1 - y0)
-        th = thick * np.interp(t, [0, 0.05, 0.75, 1], [0.8, 1, 0.9, 0.25])
+        th = thick * np.interp(t, [0, 0.05, 0.6, 1], [0.8, 1, 0.85, 0.15])
         for d in range(-3, 4):
             c = np.round(xs).astype(int) + d
             ok = (c >= 1) & (c < w - 1)
             a = np.clip(th / 2 + 0.5 - np.abs(c - xs), 0, 1)
-            r, cc = rows[ok], c[ok] + strip * w
+            r, cc = rows[ok], c[ok] + left
             a = a[ok][:, None]
             shine = tone * (1 - 0.18 * np.abs(c - xs)[ok] / np.maximum(th[ok], 0.5))
             col = np.stack([shine, np.full(len(r), num), np.full(len(r), deep)], 1)
@@ -527,13 +530,14 @@ def paint():
             img[r, cc, 3] = np.maximum(img[r, cc, 3], a[:, 0])
 
     y = np.arange(H)
-    for strip in range(8):
-        kind = [k for k, v in STRIPS.items() if strip in v][0]
-        n = {'dense': 150, 'loose': 58, 'wavy': 84, 'curl': 46, 'short': 0}[kind]
+    for kind, (s0, s1) in [(k, s) for k, v in STRIPS.items() for s in v]:
+        left, w = s0 * W // 16, (s1 - s0) * W // 16
+        n = {'dense': 74, 'loose': 30, 'wavy': 44, 'curl': 46, 'short': 0}[kind]
         for i in range(n):
             deep = i / n
-            x0 = g.uniform(5, w - 5)
-            tone = np.clip(0.30 + 0.40 * deep + g.normal(0, 0.10), 0.08, 0.95)
+            # Fewer strands towards the sides, so that a card has no edge.
+            x0 = 4 + (w - 8) * g.beta(1.7, 1.7)
+            tone = np.clip(0.30 + 0.40 * deep + g.normal(0, 0.12), 0.06, 0.97)
             if kind == 'curl':
                 r = g.uniform(5, 15)
                 f = g.uniform(2.6, 4.6)
@@ -549,37 +553,38 @@ def paint():
                         ok = (c > 0) & (c < w - 1) & (q >= 0) & (q < H)
                         a = np.clip(1.35 - np.hypot(c - px, q - py), 0, 1)[ok][:, None]
                         col = np.array([[tone, i / n, deep]])
-                        z = img[q[ok], c[ok] + strip * w]
+                        z = img[q[ok], c[ok] + left]
                         z[:, :3] = z[:, :3] * (1 - a) + col * a
                         z[:, 3] = np.maximum(z[:, 3], a[:, 0])
-                        img[q[ok], c[ok] + strip * w] = z
+                        img[q[ok], c[ok] + left] = z
                 continue
-            wave = {'dense': 1.6, 'loose': 3.5, 'wavy': 8.0}[kind]
+            wave = {'dense': 1.2, 'loose': 2.6, 'wavy': 5.0}[kind]
             f = g.uniform(0.5, 1.3) if kind != 'wavy' else g.uniform(1.5, 2.3)
-            pull = (w / 2 - x0) * g.uniform(0.0, 0.35 if kind != 'loose' else 0.15)
+            # The strands of a lock close up towards its tip.
+            pull = (w / 2 - x0) * g.uniform(0.15, 0.6 if kind != 'loose' else 0.25)
             x = x0 + pull * (y / H) ** 1.5 + wave * np.sin(2 * np.pi * f * y / H + (0.6 * x0 / w * 6 + g.uniform(0, 1.0))) * (0.2 + 0.8 * y / H)
-            end = H * (1 - (g.beta(1.1, 2.6) * 0.62 if kind != 'loose' else g.beta(1.2, 2.0) * 0.80))
-            strand(strip, x, H * g.uniform(0, 0.07), end, g.uniform(1.4, 2.6) if kind != 'loose' else g.uniform(1.1, 1.9), tone, i / n, deep)
+            end = H * (1 - (g.beta(1.0, 1.9) * 0.70 if kind != 'loose' else g.beta(1.2, 1.7) * 0.85))
+            strand(left, w, x, H * g.uniform(0, 0.10), end, g.uniform(1.2, 2.2) if kind != 'loose' else g.uniform(1.0, 1.7), tone, i / n, deep)
         if kind == 'short':
             # Bristles for beards on the upper part, lashes at the very bottom (left half).
             for i in range(130):
                 x0, y0 = g.uniform(4, w - 4), g.uniform(0, 210)
                 x = x0 + (y - y0) / H * g.normal(0, 40) + 3 * np.sin(y / 60 + i)
-                strand(strip, x, y0, y0 + g.uniform(90, 190), g.uniform(1.6, 2.6), np.clip(0.35 + g.normal(0.1, 0.14), 0.1, 0.95), i / 130, i / 130)
+                strand(left, w, x, y0, y0 + g.uniform(90, 190), g.uniform(1.6, 2.6), np.clip(0.35 + g.normal(0.1, 0.14), 0.1, 0.95), i / 130, i / 130)
             # Lashes along the bottom.
-            for left, count, long_, thick in ((3, 34, 58, 1.7),):
+            for start, count, long_, thick in ((3, 34, 58, 1.7),):
                 wide = w - 6
                 for i in range(count):
-                    x0 = left + (i + g.uniform(0.2, 0.8)) * wide / count
+                    x0 = start + (i + g.uniform(0.2, 0.8)) * wide / count
                     L = long_ * g.uniform(0.62, 1.0)
-                    lean = 10 * ((x0 - left) / wide - 0.42) + g.normal(0, 1.6)
+                    lean = 10 * ((x0 - start) / wide - 0.42) + g.normal(0, 1.6)
                     for s in np.linspace(0, 1, 90):
                         px, py = x0 + lean * s * s, H - 1 - L * s
                         th = thick * (1 - 0.75 * s)
                         for c in range(int(px) - 1, int(px) + 3):
-                            if left <= c < left + wide:
+                            if start <= c < start + wide:
                                 al = np.clip(th / 2 + 0.5 - abs(c - px), 0, 1)
-                                z = img[round(py), c + strip * w]
+                                z = img[round(py), c + left]
                                 z[3] = max(z[3], al)
                                 z[:3] = (0.30, i / count, 0.5)
     # Spread colour under the see-through parts.

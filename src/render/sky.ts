@@ -1,6 +1,7 @@
 /**
- * What's outside the windows: a planet close below on the starboard side, the sun off the port
- * bow, stars and a band of distant dust. Drawn behind everything, only where glass lets it show.
+ * What's outside the windows: a planet close by on the starboard bow, the sun off the port bow,
+ * stars, a band of distant dust, and ahead the first rocks of the Belt. Drawn behind everything,
+ * only where glass lets it show.
  */
 import {
   BufferAttribute,
@@ -14,9 +15,10 @@ import {
   type Texture,
 } from 'three';
 
-/** Towards the sun and the planet's middle, in game space (x aft, y up, z to port). */
+/** Towards the sun and the planet's middle, in game space (x aft, y up, z to port). The light baked
+ * into the rooms comes from the same sides (art/rooms/base.py, `outside`). */
 export const SUN = new Vector3(-0.45, 0.4, 0.8).normalize();
-const PLANET = new Vector3(0.16, -1.02, -1).normalize();
+const PLANET = new Vector3(-0.4, -0.8, -1).normalize();
 
 const fragment = /* glsl */ `
 precision highp float;
@@ -59,6 +61,30 @@ vec3 stars(vec3 d, float size, float density) {
   }
   return sum;
 }
+/** A tumbling rock far away: which way it is, how big it looks (radians), its shape. */
+void rock(vec3 d, vec3 at, float size, float seed, inout vec3 c) {
+  vec3 q = d - at * dot(d, at);
+  float far = length(q) / size;
+  if (dot(d, at) < 0.0 || far > 1.6) return;
+  vec3 side = normalize(cross(at, vec3(0.0, 1.0, 0.0))), up = cross(side, at);
+  vec2 p = vec2(dot(q, side), dot(q, up)) / size;
+  float turn = uTime * 0.012 * (0.6 + 0.8 * fract(seed * 7.3)) + seed * 6.0;
+  p = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * p;
+  float wide = 0.62 + 0.38 * fract(seed * 3.7);
+  vec2 e = p / vec2(1.0, wide);
+  float r = length(e);
+  vec3 bump = vec3(e * 0.23, seed);
+  float edge = 0.78 + 0.42 * (cloudy(vec3(e / max(r, 1e-3) * 0.16, seed)) - 0.5) * 2.0;
+  float cover = smoothstep(edge, edge - max(fwidth(r) * 1.5, 0.02), r);
+  if (cover <= 0.0) return;
+  float z = sqrt(max(edge * edge - r * r, 0.0));
+  float rough = cloudy(bump) - 0.5, rough2 = cloudy(bump + 0.03) - 0.5;
+  vec3 n = normalize(vec3(e + (rough - rough2) * 4.0, z + 0.15));
+  n.xy = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * n.xy;
+  vec3 world = side * n.x + up * n.y - at * n.z;
+  float sun = max(dot(world, uSun), 0.0);
+  c = mix(c, vec3(0.34, 0.29, 0.25) * (0.65 + rough * 1.6) * (sun * 0.75 + max(dot(world, uPlanet), 0.0) * vec3(0.05, 0.085, 0.11) + 0.012), cover);
+}
 void main() {
   vec3 d = normalize(vRay);
   vec3 c = vec3(0.0);
@@ -67,8 +93,23 @@ void main() {
   float band = exp(-pow(dot(d, pole) * 3.0, 2.0));
   float dust = cloudy(d * 0.9);
   float veil = smoothstep(0.42, 0.75, cloudy(d * 1.7 + 3.0));
-  c += band * mix(vec3(0.003, 0.005, 0.011), vec3(0.030, 0.020, 0.024), smoothstep(0.46, 0.70, dust)) * (0.25 + 1.5 * dust) * (1.0 - 0.75 * veil * band);
+  vec3 haze = mix(vec3(0.006, 0.014, 0.026), vec3(0.075, 0.046, 0.050), smoothstep(0.42, 0.68, dust));
+  haze = mix(haze, vec3(0.020, 0.060, 0.066), smoothstep(0.52, 0.72, cloudy(d * 1.2 + 9.0)) * 0.7);
+  c += band * haze * (0.25 + 1.5 * dust) * (1.0 - 0.85 * veil * band);
   c += stars(d, 60.0, 0.045) + stars(d.yzx, 110.0, 0.05) * 0.6 + stars(d.zxy, 170.0, 0.03 + 0.12 * band) * 0.4;
+
+  // The edge of the Belt, ahead: a few rocks near enough to have a shape, and a drift of small ones.
+  if (d.x < -0.3) {
+    float drift = exp(-pow((d.y - 0.10 - 0.16 * d.z) * 6.5, 2.0));
+    c += stars(vec3(-d.z, d.x, d.y), 90.0, 0.30 * drift) * drift * vec3(0.55, 0.46, 0.38);
+    rock(d, normalize(vec3(-1.0, 0.085, 0.16)), 0.034, 0.31, c);
+    rock(d, normalize(vec3(-1.0, 0.150, 0.33)), 0.013, 0.62, c);
+    rock(d, normalize(vec3(-1.0, 0.045, 0.27)), 0.009, 0.17, c);
+    rock(d, normalize(vec3(-1.0, 0.205, 0.02)), 0.011, 0.83, c);
+    rock(d, normalize(vec3(-1.0, 0.120, -0.21)), 0.016, 0.46, c);
+    rock(d, normalize(vec3(-1.0, 0.185, -0.12)), 0.006, 0.71, c);
+    rock(d, normalize(vec3(-1.0, 0.090, 0.55)), 0.019, 0.94, c);
+  }
 
   // The planet: a sphere of radius 1, seen from close by.
   const float FAR = 1.34;

@@ -24,7 +24,7 @@ rooms:
 
   # Starboard side
   - id: cic
-    name: Combat Information Centre
+    name: Combat information centre
     short: Combat centre
     code: 1-22-1-C
     type: command
@@ -33,7 +33,7 @@ rooms:
     has: [Holotable]
 
   - id: captains-quarters
-    name: Captain's Quarters
+    name: Captain's quarters
     code: 1-32-1-L
     type: command
     rect: [32, 1.5, 11, 5.5]
@@ -43,7 +43,7 @@ rooms:
     has: [Your desk, Your bunk]
 
   - id: xo-cabin
-    name: XO's Cabin
+    name: XO's cabin
     code: 1-43-1-L
     type: command
     rect: [43, 1.5, 4.5, 5.5]
@@ -60,7 +60,8 @@ rooms:
     has: [Officers' table]
 
   - id: observation
-    name: Observation Lounge
+    name: Observation lounge
+    spoken: the observation lounge
     short: Observation
     code: 1-60-1-L
     type: habitation
@@ -71,7 +72,7 @@ rooms:
 
   # Port side
   - id: ready-room
-    name: Ready Room
+    name: Ready room
     code: 1-24-2-Q
     type: command
     rect: [24.2, 10, 8, 5.5]
@@ -79,7 +80,7 @@ rooms:
     has: [Briefing screen]
 
   - id: comms-room
-    name: Comms Equipment Room
+    name: Comms equipment room
     short: Comms room
     code: 1-32-2-C
     type: command
@@ -89,6 +90,7 @@ rooms:
 
   - id: stateroom-1
     name: Stateroom 1
+    spoken: stateroom 1
     code: 1-38-2-L
     type: berthing
     rect: [38, 10, 4, 5.5]
@@ -97,6 +99,7 @@ rooms:
 
   - id: stateroom-2
     name: Stateroom 2
+    spoken: stateroom 2
     code: 1-42-2-L
     type: berthing
     rect: [42, 10, 4, 5.5]
@@ -105,6 +108,7 @@ rooms:
 
   - id: stateroom-3
     name: Stateroom 3
+    spoken: stateroom 3
     code: 1-48-2-L
     type: berthing
     rect: [48.2, 10, 4, 5.5]
@@ -113,6 +117,7 @@ rooms:
 
   - id: stateroom-4
     name: Stateroom 4
+    spoken: stateroom 4
     code: 1-52-2-L
     type: berthing
     rect: [52.2, 10, 4, 5.5]
@@ -120,7 +125,7 @@ rooms:
     racks: 2
 
   - id: officers-head
-    name: Officers' Head & Showers
+    name: Officers' head & showers
     short: Officers' washroom
     code: 1-56-2-L
     type: habitation
@@ -128,7 +133,7 @@ rooms:
     doors: [[58.2, 10]]
 
   - id: officers-stores
-    name: Officers' Stores
+    name: Officers' stores
     code: 1-60-2-A
     type: stores
     rect: [60.2, 10, 3.8, 5.5]

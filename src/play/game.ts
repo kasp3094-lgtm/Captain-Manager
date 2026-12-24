@@ -13,6 +13,7 @@ import { Vector3 } from 'three';
 import type { Balance } from '../content/balance';
 import { minutes, type CrewContent } from '../content/crew';
 import type { Ship } from '../content/ship';
+import type { Sounds } from '../content/sounds';
 import { Chatter, type CaptainView } from '../crew/chatter';
 import { CrewLife } from '../crew/life';
 import { Crowd, loadCrew, type CrewFiles } from '../render/crowd';
@@ -27,7 +28,8 @@ import type { GameEvent } from '../sim/events';
 import { Rng } from '../sim/rng';
 import { applySave, takeSave, type SaveFile, type SaveParts } from '../sim/save';
 import { DAY, clock } from '../sim/schedule';
-import { findRoom } from '../sim/ship';
+import { findRoom, spokenName } from '../sim/ship';
+import { Sound } from '../sound/sound';
 import {
   eventUi,
   gameUi,
@@ -58,6 +60,7 @@ import { loadWorld, makeRenderer, World, type WorldFiles } from './world';
 export interface GameContent {
   readonly balance: Balance;
   readonly ship: Ship;
+  readonly sounds: Sounds;
   readonly crew: CrewContent;
   readonly dialog: readonly DialogEntry[];
   readonly events: readonly GameEvent[];
@@ -82,6 +85,7 @@ export class Game implements GameControls {
   readonly life: CrewLife;
   readonly crowd: Crowd;
   private readonly routes: Routes;
+  private readonly sound: Sound;
   private readonly marks: Map<string, Mark>;
   private readonly clock: ShipClock;
   private readonly chatter: Chatter;
@@ -98,6 +102,8 @@ export class Game implements GameControls {
   private last = 0;
   private time = 0;
   private frames = 0;
+  /** For screenshots: every pixel of the page drawn. */
+  private sharp = false;
   /** The picture: 0 clear, 1 black, and which way it is going. */
   private dark = 1;
   private darken = true;
@@ -191,6 +197,7 @@ export class Game implements GameControls {
       (gate) => this.world.doors.ask(gate),
     );
     this.crowd = new Crowd(
+      renderer,
       this.world.view,
       map,
       this.life.people,
@@ -216,6 +223,9 @@ export class Game implements GameControls {
       rng.nextUint32() | 0,
       params.dialog,
     );
+
+    this.sound = new Sound(this.life, map, content.sounds);
+    this.world.noises = this.sound.noises;
 
     // The captain's standing, and the events that put it to the test.
     this.command = new Command(
@@ -313,6 +323,12 @@ export class Game implements GameControls {
     world.update(still ? 0 : dt, walking ? this.input : null);
     if (mode === 'event') this.scene.update(dt);
     if (walking) this.play(dt);
+    const { x, y } = captain.at;
+    this.sound.update(
+      alive,
+      { place: captain.at.place, x, y, z: captain.eye.z, yaw: captain.yaw },
+      this.chatter.current,
+    );
     this.light(dt);
     this.aim(dt, mode);
     world.see(dt, this.hurry);
@@ -361,9 +377,12 @@ export class Game implements GameControls {
     }
     captain.aim(camera);
     camera.fov = settings.get().view;
-    const { blur, focus } = this.scene.shots.aim(camera, dt);
+    const { blur, focus } = this.scene.shots.aim(camera, dt, eventUi.get().choices !== null);
     post.blur = blur;
     post.focus = focus;
+    const { lamp } = this.scene.shots;
+    this.crowd.materials.keyAt.set(lamp.at.x, lamp.at.y, lamp.at.z, lamp.power);
+    this.crowd.materials.keyFrom.copy(lamp.from);
   }
 
   private aimTitle(): void {
@@ -771,7 +790,7 @@ export class Game implements GameControls {
     const found = room ? findRoom(this.content.ship, room) : null;
     gameUi.set({
       objective: found && {
-        text: `Go to the ${found.room.short ?? found.room.name}`,
+        text: `Go to ${spokenName(found.room)}`,
         room: room!,
         where: `Deck ${found.deck.deck}`,
         hint: null,
@@ -865,7 +884,9 @@ export class Game implements GameControls {
     }
     if (repeat || fading) return;
     if (mode === 'pad') {
-      if (code === 'KeyM' || code === 'Tab' || code === 'Escape') {
+      // An m typed into the crew list's search is a letter, not a key.
+      const typing = event.target instanceof HTMLInputElement;
+      if ((code === 'KeyM' && !typing) || code === 'Tab' || code === 'Escape') {
         event.preventDefault();
         this.closePad();
       }
@@ -919,11 +940,13 @@ export class Game implements GameControls {
 
   /** Fits the picture to the window. */
   private readonly fit = (): void => {
-    this.world.resize(innerWidth, innerHeight, this.params.scale ?? this.governor.scale);
+    const scale = this.sharp ? devicePixelRatio : (this.params.scale ?? this.governor.scale);
+    this.world.resize(innerWidth, innerHeight, scale);
   };
 
-  portrait(_id: string): Promise<string | null> {
-    return Promise.resolve(null);
+  portrait(id: string): Promise<string | null> {
+    const view = this.life.people.find((one) => one.member.id === id);
+    return view ? this.crowd.picture(view) : Promise.resolve(null);
   }
 
   private testHook(): TestHook {
@@ -951,8 +974,25 @@ export class Game implements GameControls {
         if (place) jump({ place, x, y, z, yaw, pitch: 0 });
       },
       marks: () => [...this.marks.keys()],
+      way: (name) => {
+        const to = this.marks.get(name);
+        if (!to) return null;
+        const { place, x, y, z } = captain.at;
+        const start = this.routes.grid(place).nearest(x, y, z, 1.5) ?? ([x, y, z] as const);
+        const route = this.routes.find(
+          { place, at: start },
+          { place: to.place, at: [to.x, to.y, to.z] },
+        );
+        return route && [...route.points];
+      },
       prompt: () => gameUi.get().target?.label ?? null,
       ready: () => !this.hurry,
+      sharp: (on) => {
+        this.sharp = on;
+        this.fit();
+        const { frames } = this;
+        return this.until(() => this.frames > frames + 1);
+      },
       frames: () => this.frames,
       mode: () => gameUi.get().mode,
       time: () => this.clock.time,
