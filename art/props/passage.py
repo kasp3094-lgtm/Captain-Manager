@@ -7,7 +7,7 @@ import numpy as np
 from kit.graphics import decal, display
 from kit.mesh import Mesh, bar, box, cushion, cyl, extrude, lathe, pipe, plane, rrect, sheet, slab, sphere, torus
 from kit.parts import CLOTHES, boots, bottle, cable, grid, led, loft, oval, rng, switches, wobble
-from kit.scene import prop
+from kit.scene import lamp, prop
 
 
 @prop('place_sign', solid=None)
@@ -131,14 +131,7 @@ def open_hatch(w=0.86, h=0.78, seed=1):
     m += lathe([(0, 0), (0.05, 0), (0.055, 0.012), (0.052, 0.012), (0.048, 0.003), (0, 0.003)], 18).mat('steel').at(-0.36, -0.20, -0.95)
     for i in range(6):
         m += cyl(0.005, 0.007, 6, 0).at(-0.36 + g.uniform(-0.03, 0.03), -0.20 + g.uniform(-0.03, 0.03), -0.947).mat('brass')
-    return m, {'lamps': [_lamp((-w / 2 + 0.18, -0.045, h - 0.04), (0.14, 0, 0), (0, 0.012, 0), '#fff0d0', 6.0)]}
-
-
-def _lamp(c, u, v, colour, strength, group=2):
-    from kit.mesh import srgb
-    from kit.scene import Lamp
-
-    return Lamp(np.array(c, float), np.array(u, float), np.array(v, float), srgb(colour) * strength, group)
+    return m, {'lamps': [lamp((-w / 2 + 0.18, -0.045, h - 0.04), (0.14, 0, 0), (0, 0.012, 0), '#fff0d0', 6.0, way='down')]}
 
 
 @prop('wet_floor', solid='box')

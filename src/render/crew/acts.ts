@@ -68,6 +68,11 @@ const HANDS = new Proxy({} as Record<Hand, (pick: Pick) => Partial<Act>>, {
   },
 });
 
+/** Sitting on the edge of a bunk, just awake or about to turn in; `seat` is how high it is. */
+export function perched(seat: number): Act {
+  return { body: 'sit', seat, hands: 'lap', lean: 0.14 };
+}
+
 /** `pick` gives a number from 0 to 1 for a topic: the same one for as long as this act lasts. */
 export function actAt(use: Use, doing: Doing, pick: Pick): Act {
   const prop = use.prop.split('~')[0]!;

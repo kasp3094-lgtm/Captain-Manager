@@ -106,7 +106,9 @@ def stool(seat='#8a4a35'):
   `#e8e8e8` or darker than `#1a1a1a`.
 - **Glow**: `.glow('#ffd9a0', strength, 'day'|'night'|'always')`: 1.0 is as bright as a lit white
   wall, 2–4 an indicator light, 6–9 a lamp. Glow alone doesn't light the room: return lamps too
-  (`return m, {'lamps': [Lamp(c, u, v, srgb('#ffd9a0') * 6, group)]}`; group 0 day, 1 night, 2 both).
+  (`return m, {'lamps': [lamp(c, u, v, '#ffd9a0', 6, group, way='down')]}`: a rectangle that shines
+  one way; group 0 day, 1 night, 2 both). `python art/tools/lamps.py` finds the ones that shine into
+  their own shade.
 - **Pictures**: `decal('poster:3', w=0.42)` and `display('nav', w, h, strength)` from
   `kit/graphics.py`. Names are in `graphics/regions.json`; ones that don't exist yet draw nothing.
   Keep decals 1–2 mm off the surface behind them.
@@ -168,11 +170,13 @@ Every room is lit twice, for the day's lamps and the night's (a lamp's `group`: 
 
 - **By day** the ceiling lights do the work. **At night** they are off but for a cool glimmer
   (`Style.night`), so what people leave on shows: desk lamps, string lights, screens, the strips
-  along the passages (`Style.strip`, a colour per deck).
+  along the passages (`Style.strip`, a colour per deck). Where nobody leaves anything on,
+  `d.night_lamps()` puts a small caged lamp over the doors, and `d.strip_by(…)` a low light along
+  the bunks.
 - `outside(r)` lets the planet's glow in through a room's windows, and `sun=0.5` adds patches of
   sunlight; windows to other rooms are `panes` in the deck plan.
 - The export works out how far the eye opens in each room, by day and by night (`exposure`): dim
-  rooms are lifted most of the way, not all of it.
+  rooms are lifted most of the way, not all of it, and at night no room as far as by day.
 - `r.reflect_at` says from where the room's reflections are caught: one point per three to five
   metres, at eye height, clear of furniture.
 - Quality: `draft` for previews, `good` for the game, `final` when a room shows noise at `good`.
@@ -233,3 +237,4 @@ Mellon's recordings. Neither is needed to build the ship. See `CREDITS.md`.
 | `tools/build.py`, `plan.py`, `moving.py` | Build for the game |
 | `tools/preview.py` | Pictures of props and rooms while you work |
 | `tools/holes.py` | Finds gaps in walls and floors |
+| `tools/lamps.py` | Finds lamps that shine into their own shade |

@@ -34,9 +34,10 @@ export interface Grip {
 
 /**
  * What a hold's places are measured from. 'desk': y is above the surface and z beyond its edge.
- * 'chest' and 'head': written for someone standing at rest, and moving along with that bone.
+ * 'hips', 'chest' and 'head': written for someone standing at rest, and moving along with that
+ * part of them.
  */
-export type Frame = 'floor' | 'chest' | 'head' | 'desk';
+export type Frame = 'floor' | 'hips' | 'chest' | 'head' | 'desk';
 
 export interface Hold {
   readonly on: Frame;
@@ -78,9 +79,9 @@ const both = (
 const DOWN: Vec3 = [0.55, -0.8, -0.25];
 
 export const HOLDS = {
-  /** Hands behind the back, one in the other. */
+  /** Hands behind the back, one in the other: they stay there when the chest leans or turns. */
   behind: {
-    on: 'chest',
+    on: 'hips',
     left: grip(
       [0.035, 0.93, -0.165],
       [-0.75, -0.5, -0.1],

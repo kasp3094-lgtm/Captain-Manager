@@ -235,11 +235,13 @@ def write_room(room, out, folder=None, meta=None, shared=None):
 
 
 def exposure(out, group):
-    """How far the eye opens in this room: dim rooms are lifted most of the way, not all of it."""
+    """How far the eye opens in this room: dim rooms are lifted most of the way, not all of it.
+    At night they stay dim, except that the darkest open the eye a little further."""
     ok = out['probe_ok'] > 0
     light = np.maximum(out['sh'][ok, group, 0], 0) @ [0.2126, 0.7152, 0.0722]
     key = float(np.median(light)) if len(light) else 0.3
-    return float(np.clip((0.40 / max(key, 0.004)) ** 0.8, 0.35, 7.0))
+    most = 7.0 if group == 0 else float(np.clip(7.0 * (0.0055 / max(key, 1e-4)) ** 0.5, 7.0, 10.0))
+    return float(np.clip((0.40 / max(key, 0.004)) ** 0.8, 0.35, most))
 
 
 def fill_probes(sh, ok, shape):
@@ -266,7 +268,8 @@ def fill_probes(sh, ok, shape):
 
 
 def write_reflection(refl, path):
-    """Reflections as one picture: a column per level, a row per probe and light group."""
+    """Reflections as one picture: a column per level, a row per probe and light group. Kept as
+    fourth roots: a lamp is a thousand times as bright as a dark floor, and both need their colour."""
     res, levels = len(refl[0][0][0]), len(refl[0][0])
     top = float(np.clip(np.percentile(np.concatenate([g[0].max(-1).ravel() for p in refl for g in p]), 99.7), 0.5, 30))
     rows = []
@@ -280,7 +283,7 @@ def write_reflection(refl, path):
                 x += r + 2
             rows.append(row)
     img = np.concatenate(rows)
-    picture(np.round(np.clip(np.sqrt(np.clip(img, 0, None) / top), 0, 1) * 255).astype(np.uint8), path)
+    picture(np.round(np.clip((np.clip(img, 0, None) / top) ** 0.25, 0, 1) * 255).astype(np.uint8), path)
     return top
 
 

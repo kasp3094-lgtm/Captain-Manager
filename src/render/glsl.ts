@@ -19,12 +19,16 @@ vec2 octUv(vec3 d) {
   vec2 p = d.z < 0.0 ? (1.0 - abs(d.yx)) * vec2(d.x >= 0.0 ? 1.0 : -1.0, d.y >= 0.0 ? 1.0 : -1.0) : d.xy;
   return p * 0.5 + 0.5;
 }
+/** Reflections are stored as fourth roots (art/kit/export.py). */
+vec3 reflLight(vec3 c) {
+  c *= c;
+  return c * c * uReflTop;
+}
 vec3 reflTap(vec3 d, float level, float row) {
   float size = uReflInfo.x * exp2(-level);
   float x0 = 2.0 * uReflInfo.x * (1.0 - exp2(-level)) + 2.0 * level;
   vec2 px = vec2(x0, row * (uReflInfo.x + 2.0)) + 1.0 + octUv(d) * size;
-  vec3 c = texture(uRefl, px * uReflInfo.zw).rgb;
-  return c * c * uReflTop;
+  return reflLight(texture(uRefl, px * uReflInfo.zw).rgb);
 }
 /** The sharpest map through a smooth filter, so that a mirror looks steamy rather than blocky. */
 vec3 reflSoft(vec3 d, float row) {
@@ -38,7 +42,7 @@ vec3 reflSoft(vec3 d, float row) {
                 + b.x * texture(uRefl, (corner + vec2(hi.x, lo.y)) * uReflInfo.zw).rgb)
          + b.y * (a.x * texture(uRefl, (corner + vec2(lo.x, hi.y)) * uReflInfo.zw).rgb
                 + b.x * texture(uRefl, (corner + hi) * uReflInfo.zw).rgb);
-  return c * c * uReflTop;
+  return reflLight(c);
 }
 vec3 reflProbe(vec3 d, float level, int probe) {
   float l0 = floor(level), f = level - l0;
@@ -102,6 +106,10 @@ vec3 shade(vec3 p, vec3 v, vec3 n, vec3 albedo, float rough, float metal, vec3 l
   float here = lum(e), there = lum(reflection(p, n, 1.0));
   float fit = clamp(here / max(there, 1e-3), 0.0, 1.7);
   float shut = clamp(pow(nv + open, exp2(-16.0 * rough - 1.0)) - 1.0 + open, 0.0, 1.0);
+  // Except in a looking glass: that shows the room as bright as it is, however dark its own place.
+  float glass = metal * (1.0 - smoothstep(0.1, 0.22, rough));
+  fit = mix(fit, 1.0, glass);
+  shut = mix(shut, 1.0, glass);
   vec3 spec = mirror * (f0 * ab.x + ab.y) * fit * mix(1.0, shut, 0.8);
   // The main light itself, as a highlight the bumps can catch.
   float strength = clamp(length(dir) * 1.4, 0.0, 1.0);

@@ -49,6 +49,7 @@ def aux_machinery():
     d.services(5.95, 14.9, seed=61, tints=('#6fa0b8', '#c4c8c4'))
     d.services(1.15, seed=62, tints=('#6fa0b8', '#8fb39a'))
     r.reflect_at = [(13.0, 4.0, 1.5), (16.2, 4.2, 1.5), (20.4, 4.8, 1.5)]
+    d.night_lamps('#ffb566')
     d.check()
     return r
 
@@ -93,6 +94,7 @@ def workshop():
     d.switch('port', 25.55)
     d.services(3.3, seed=63, tints=('#b3482f', '#c4c8c4'))
     r.reflect_at = [(24.4, 5.4, 1.5), (28.6, 2.8, 1.5)]
+    d.night_lamps('#ffb566')
     d.check()
     return r
 
@@ -118,6 +120,7 @@ def engineering_stores():
     d.switch('port', 33.05)
     d.services(4.5, seed=65)
     r.reflect_at = [(34.0, 4.9, 1.5), (33.0, 2.2, 1.5)]
+    d.night_lamps('#ffb566')
     d.check()
     return r
 
@@ -282,6 +285,7 @@ def electrical():
     d.switch('stbd', 51.05)
     d.services(11.0, seed=71, tints=('#c99a2e', '#c4c8c4'))
     r.reflect_at = [(52.0, 11.8, 1.5)]
+    d.night_lamps('#ffb566')
     d.check()
     return r
 
@@ -312,6 +316,7 @@ def coolant_pumps():
     d.switch('stbd', 60.05)
     d.services(10.8, 56.2, 65.6, seed=73, tints=('#6fa0b8', '#6fa0b8', '#8fb39a'))
     r.reflect_at = [(58.6, 11.4, 1.5), (62.8, 11.4, 1.5)]
+    d.night_lamps('#ffb566')
     d.check()
     return r
 
@@ -340,6 +345,8 @@ def shaft_alley():
     d.label('stbd', 60.0, 1.35, 'label:rotating', w=0.30)
     d.label('stbd', 65.7, 1.35, 'label:hearing', w=0.26)
     d.hang('stbd', 66.6, 0.0, 'oxygen_mask', seed=11)
+    for x in (53.6, 57.6, 61.6, 65.6):
+        d.hang('stbd', x, 2.28, 'wall_light', tint='#ffb566', strength=1.6, power=26.0, w=0.30, group='night')
     d.services(14.98, 50.6, 67.6, seed=79, drop=0.10, tints=('#c99a2e', '#6fa0b8'))
     r.reflect_at = [(52.0, 15.2, 1.4), (58.0, 15.2, 1.4), (64.0, 15.2, 1.4)]
     d.check()

@@ -4,14 +4,10 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, srgb, sweep, torus
+from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
 from kit.parts import (bar_handle, bottle, cable, coat, crate, flange, folded, front, gauge, grid, heap, hung, jar, knob, led, loft, monitor, oval, over_rail, rng, stack, switches, tin, upright_handle, valve, wobble)
-from kit.scene import Lamp, prop
+from kit.scene import lamp, prop
 from props.clutter import bowl, dishes, food, fork, glaze, plate
-
-
-def lamp(c, u, v, colour, strength, group=2, two=False):
-    return Lamp(np.array(c, float), np.array(u, float), np.array(v, float), srgb(colour) * strength, group, two)
 
 
 STEEL = '#eef0f0'
@@ -92,7 +88,7 @@ def hood(w=1.7, h=0.55):
     m += slab(-w * 0.35, -d + 0.03, -0.010, w * 0.35, -d + 0.07, 0.0, 0).glow('#fff2dc', 5, 'always')
     m += slab(-0.16, -0.32, h, 0.16, 0, h + 0.5, 0.006).mat('galv')
     m += slab(-w / 2, -d - 0.004, 0.035, w / 2, -d + 0.001, 0.075, 0).mat('steel_dark')
-    return m, {'lamps': [lamp((0, -d + 0.05, -0.012), (w * 0.35, 0, 0), (0, 0.02, 0), '#fff2dc', 26, 2)]}
+    return m, {'lamps': [lamp((0, -d + 0.05, -0.012), (w * 0.35, 0, 0), (0, 0.02, 0), '#fff2dc', 26, way='down')]}
 
 
 @prop('prep_table', lit='atlas', density=22, spots=[{'x': 0.0, 'y': -0.58, 'turn': 180, 'pose': 'work', 'item': 'tool'}])
@@ -348,7 +344,7 @@ def serving_counter(w=3.0, d=0.8, seed=1):
     for i, x in enumerate(wells):
         m += lathe([(0.02, 0.09), (0.03, 0.06), (0.075, 0.0), (0.072, 0.0), (0.02, 0.055)], 16, 40).at(x, -d / 2 + 0.24, 1.255).mat('brass')
         m += sphere(0.03, 10).at(x, -d / 2 + 0.24, 1.268).glow('#ffb46a', 8, 'always')
-    ls.append(lamp((0, -d / 2 + 0.24, 1.25), (w / 2 - 0.15, 0, 0), (0, 0.06, 0), '#ffb46a', 7, 2))
+    ls.append(lamp((0, -d / 2 + 0.24, 1.25), (w / 2 - 0.15, 0, 0), (0, 0.06, 0), '#ffb46a', 7, way='down'))
     return m, {'lamps': ls, 'solid': [[-w / 2, -d / 2 - 0.28, 0, w / 2, d / 2, 1.0]]}
 
 
@@ -406,7 +402,7 @@ def vending(seed=1, tint='#3d5a6b', d=0.72):
     m += switches(3, 4, 0.12, 0.16, 3, 0.0).at(w / 2 - 0.13, -d / 2 - 0.001, 1.18)
     m += slab(-w / 2 + 0.14, -d / 2 - 0.004, 0.18, -w / 2 + 0.52, -d / 2 + 0.002, 0.34, 0.004).mat('plastic', '#0f1011')
     m += slab(-w / 2 + 0.05, -d / 2 - 0.001, h - 0.05, -w / 2 + 0.05 + gw, -d / 2 + 0.02, h - 0.03, 0).glow('#eaf4ff', 4, 'always')
-    return m, {'lamps': [lamp((-w / 2 + 0.05 + gw / 2, -d / 2 - 0.02, 1.1), (gw / 2, 0, 0), (0, 0, -0.6), '#e6f0ff', 0.9, 2)]}
+    return m, {'lamps': [lamp((-w / 2 + 0.05 + gw / 2, -d / 2 - 0.02, 1.1), (gw / 2, 0, 0), (0, 0, 0.6), '#e6f0ff', 0.9, way='front')]}
 
 
 # ---- Laundry -------------------------------------------------------------------------------------
@@ -541,7 +537,7 @@ def washbasins(n=3, tint='#dfe4e1', seed=1, pitch=0.72):
     m += slab(-w / 2 + 0.10, d / 2 - 0.10, 1.86, w / 2 - 0.10, d / 2, 1.93, 0.012).mat('steel')
     m += slab(-w / 2 + 0.12, d / 2 - 0.103, 1.868, w / 2 - 0.12, d / 2 - 0.03, 1.875, 0).at(0, 0, -0.009).glow('#fff4e4', 6, 'always')
     spots = [{'x': c, 'y': -0.50, 'turn': 180, 'pose': 'wash'} for c in cx]
-    return m, {'spots': spots, 'lamps': [lamp((0, d / 2 - 0.07, 1.855), (w / 2 - 0.12, 0, 0), (0, 0.035, 0), '#fff4e4', 16, 2)], 'solid': [[-w / 2, -d / 2, 0, w / 2, d / 2, 1.0]]}
+    return m, {'spots': spots, 'lamps': [lamp((0, d / 2 - 0.07, 1.855), (w / 2 - 0.12, 0, 0), (0, 0.035, 0), '#fff4e4', 16, way='down')], 'solid': [[-w / 2, -d / 2, 0, w / 2, d / 2, 1.0]]}
 
 
 @prop('stalls', lit='atlas', density=18)
@@ -654,7 +650,7 @@ def surgical_light(reach=0.9):
     q += pipe([(0, 0, 0.0), (0, 0, -0.13)], 0.012, 0, 8).mat('steel')
     m += q.at(reach, 0, -0.84)
     m += pipe([(reach, 0, -0.66), (reach, 0, -0.75)], 0.02, 0, 8).mat('paint', '#dfe4e1')
-    return m, {'lamps': [lamp((reach, 0, -0.85), (0.22, 0, 0), (0, 0.22, 0), '#eef6ff', 26, 0), lamp((reach, 0, -0.85), (0.22, 0, 0), (0, 0.22, 0), '#eef6ff', 3, 1)]}
+    return m, {'lamps': [lamp((reach, 0, -0.85), (0.22, 0, 0), (0, 0.22, 0), '#eef6ff', 26, 0, way='down'), lamp((reach, 0, -0.85), (0.22, 0, 0), (0, 0.22, 0), '#eef6ff', 3, 1, way='down')]}
 
 
 @prop('vitals', solid='box')
@@ -703,7 +699,7 @@ def med_cabinet(w=1.0, h=1.95, d=0.42, seed=1):
             m += a.mat('steel')
         m += sheet(ww - 0.05, h - 0.80).at(x + ww / 2, -d / 2 + 0.01, 0.745).mat('glass')
     m += slab(-w / 2 + 0.05, -d / 2 + 0.03, h - 0.036, w / 2 - 0.05, -d / 2 + 0.05, h - 0.031, 0).glow('#eef6ff', 5, 'always')
-    return m, {'lamps': [lamp((0, -d / 2 + 0.05, h - 0.045), (w / 2 - 0.05, 0, 0), (0, 0.012, 0), '#eef6ff', 14, 2)]}
+    return m, {'lamps': [lamp((0, -d / 2 + 0.05, h - 0.045), (w / 2 - 0.05, 0, 0), (0, 0.012, 0), '#eef6ff', 14, way='down')]}
 
 
 @prop('scanner', lit='atlas', density=20, solid=[[-0.75, -0.55, 0, 0.75, 1.15, 2.0]], spots=[{'x': 1.0, 'y': -0.2, 'turn': 90, 'pose': 'stand'}])
@@ -725,7 +721,7 @@ def scanner():
     m += slab(-0.24, -1.50, 0.62, 0.24, 0.95, 0.66, 0.012).mat('steel')
     m += cushion(0.46, 2.3, 0.07, 0.2, 8, 0.0).at(0, -0.32, 0.655).mat('leather', '#2f5f5a')
     m += cushion(0.34, 0.26, 0.08, 0.4, 7, 0.2).at(0, 0.62, 0.72).mat('cloth', '#eef0ee')
-    return m, {'lamps': [lamp((0, 0.05, 1.05), (0.42, 0, 0), (0, 0, -0.42), '#8fe0ff', 0.9, 2)], 'solid': [[-0.92, 0.05, 0, 0.92, 0.65, 2.0], [-0.3, -1.45, 0, 0.3, 0.1, 0.8]]}
+    return m, {'lamps': [lamp((0, 0.05, 1.05), (0.42, 0, 0), (0, 0, 0.42), '#8fe0ff', 0.9, way='front')], 'solid': [[-0.92, 0.05, 0, 0.92, 0.65, 2.0], [-0.3, -1.45, 0, 0.3, 0.1, 0.8]]}
 
 
 @prop('screen_curtain', solid=None)

@@ -333,6 +333,9 @@ def po_berthing_b():
     d.switch('port', 69.0)
     d.hang('port', 68.0, 2.42, 'clock')
     r.reflect_at = [(67.4, 5.4, 1.5)]
+    for x in (64.82, 66.90, 68.98):  # low lights along the bunks, so nobody wakes the others
+        d.strip_by('stbd', x, 0.90, 1.9, 0.272, '#ff9d52', 6.0)
+    d.strip_by('aft', 3.35, 0.90, 1.9, 0.272, '#ff9d52', 6.0)
     d.check()
     return r
 
@@ -373,6 +376,9 @@ def chiefs_quarters():
     d.switch('port', 75.05)
     d.put('plant', 72.55, 1.15 + 3.0, 'aft', size=0.8, seed=49, kind='broad')
     r.reflect_at = [(76.2, 4.8, 1.5)]
+    for x in (73.30, 75.38, 77.46):
+        d.strip_by('stbd', x, 0.90, 1.9, 0.272, '#ffb27a', 6.0)
+    d.strip_by('fwd', 2.75, 0.17, 1.2, 1.435, '#ffc88a', 5.0, 2)
     d.check()
     return r
 
@@ -540,6 +546,7 @@ def food_stores():
     d.switch('stbd', 52.75)
     d.services(15.9, seed=26)
     r.reflect_at = [(51.6, 11.7, 1.5)]
+    d.night_lamps()
     d.check()
     return r
 
@@ -579,6 +586,7 @@ def gym():
     d.hang('stbd', 61.0, 2.42, 'clock')
     d.services(10.9, seed=28)
     r.reflect_at = [(57.4, 13.2, 1.5), (62.6, 13.2, 1.5)]
+    d.night_lamps()
     d.check()
     return r
 

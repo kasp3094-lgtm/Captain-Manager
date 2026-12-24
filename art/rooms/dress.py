@@ -331,6 +331,21 @@ class Dress:
         dy = (y1 - y0) / 2
         r.lamp(((x0 + x1) / 2, (y0 + y1) / 2, z + (0.004 if up else -0.004)), ((x1 - x0) / 2, 0, 0), (0, -dy if up else dy, 0), color, strength, group)
 
+    def strip_by(self, side, along, out, w, z, color='#ffb46a', strength=4.0, group=1, up=False):
+        """A light strip `w` metres long, parallel to a wall and `out` metres from it: under a bunk, a shelf, a worktop."""
+        x, y = self._xy(side, along, out)
+        a, b = (w / 2, 0.012) if side in ('stbd', 'port') else (0.012, w / 2)
+        self.strip(x - a, y - b, x + a, y + b, z, color, strength, group, up)
+
+    def night_lamps(self, tint='#ffc27a', strength=1.6, power=30.0):
+        """A small caged lamp over every door, lit at night, so nobody falls over their own boots."""
+        r = self.r
+        for side in ('stbd', 'port', 'fwd', 'aft'):
+            for o in openings(r, side):
+                if o[4] == 'door':
+                    along = {'stbd': r.x0 + o[5], 'port': r.x1 - o[5], 'fwd': r.y1 - o[5], 'aft': r.y0 + o[5]}[side]
+                    self.hang(side, along, 2.44, 'wall_light', tint=tint, strength=strength, power=power, w=0.30, group='night')
+
     def slats(self, x0, y0, x1, y1, h=None, wood='#8a5a3a', step=0.11, w=0.035, d=0.06):
         """An open screen of upright wooden slats between two plan points, floor to ceiling."""
         r = self.r

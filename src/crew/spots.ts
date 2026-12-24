@@ -217,6 +217,30 @@ export class Spots {
   }
 }
 
+/** Where someone sits on the edge of their bunk, on the way in or out of it. */
+export interface Edge {
+  /** Where their feet are: on the deck, or dangling from an upper bunk. */
+  readonly at: Spot3;
+  readonly yaw: number;
+  /** How high above their feet they sit. */
+  readonly seat: number;
+}
+
+export function edgeOf(spot: Spot): Edge {
+  // Across the bunk, towards the side they get in from.
+  const a = (spot.yaw * Math.PI) / 180;
+  const [x, y] = spot.approach;
+  const side = Math.cos(a) * (x - spot.x) + Math.sin(a) * (y - spot.y) < 0 ? -1 : 1;
+  const [nx, ny] = [Math.cos(a) * side, Math.sin(a) * side];
+  const height = spot.z - spot.approach[2];
+  const seat = height < 0.65 ? height : 0.45;
+  return {
+    at: [spot.x + nx * 0.28, spot.y + ny * 0.28, spot.z - seat],
+    yaw: heading(0, 0, nx, ny),
+    seat,
+  };
+}
+
 /** A patch of floor with someone on it. */
 export function standingAt(place: Place, who: string, at: Spot3, yaw: number): Spot {
   const [x, y, z] = at;

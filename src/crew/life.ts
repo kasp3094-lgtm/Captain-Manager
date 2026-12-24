@@ -16,7 +16,7 @@ import { DAY, blockAt, dayPlan, type Activity, type Block } from '../sim/schedul
 import type { Spot3 } from '../ship/grid';
 import type { Gate, ShipMap } from '../ship/map';
 import { Routes, type End } from '../ship/routes';
-import { Spots, heading, standingAt, type Spot } from './spots';
+import { Spots, edgeOf, heading, standingAt, type Spot } from './spots';
 
 /** How the crew walk (balance.yaml `crew`) and how fast ship's time runs at normal speed. */
 export interface LifeTuning {
@@ -49,6 +49,8 @@ export interface CrewView {
   readonly settled: boolean;
   /** Where they are or are about to be, if they aren't walking. */
   readonly spot: Spot | null;
+  /** Sitting on the edge of a bunk, on the way in or out of it: how high that is above their feet. */
+  readonly perch: number | null;
   /** A new number whenever they start something else: walk, sit down, get up. */
   readonly stint: number;
   /** Who or what they are turned to, and whether it is they who speak. */
@@ -85,12 +87,14 @@ const CALLED = 3;
 const PATIENCE = 1.2;
 /** How fast people step aside, metres per second. */
 const SIDEWAYS = 1.2;
-/** At most this many people plan a walk per update; the rest wait for the next. */
-const PLANS = 2;
+/** This many people at most plan a walk per update; the rest wait for the next. */
+const PLANS = 1;
 /** People keep this far behind whoever walks in front of them, in metres. */
 const FOLLOW = 0.95;
 /** People open doors this far ahead of them, in metres. */
 const AHEAD = 1.25;
+/** Whoever waits for their turn at a stack of bunks stands this far from it, in metres. */
+const QUEUE = 1.1;
 
 class Walker implements CrewView {
   space = '';
@@ -104,6 +108,7 @@ class Walker implements CrewView {
   activity: Activity = 'duty';
   settled = false;
   spot: Spot | null = null;
+  perch: number | null = null;
   stint = 0;
   attention: Attention | null = null;
 
@@ -116,8 +121,7 @@ class Walker implements CrewView {
   /** Where they are on the line of their walk; they may step a little aside of it. */
   onLine: readonly [number, number] = [0, 0];
   /** Sitting down (1) or getting up (-1), and how far along that is. */
-  shift: { way: 1 | -1; from: Spot3; to: Spot3; yaw: number; time: number; long: number } | null =
-    null;
+  shift: { way: 1 | -1; steps: Step[]; from: Spot3; yaw: number; time: number } | null = null;
   /** Ship minutes before the next block at which they set off. */
   lead = 0;
   /** Ship time (total minutes) at which they next look for a better spot, or move about. */
@@ -180,6 +184,16 @@ class Walker implements CrewView {
     }
     return plan;
   }
+}
+
+/** Part of sitting down, lying down or getting up: into which pose, where to, facing where, in how many seconds. */
+interface Step {
+  readonly pose: Posture;
+  readonly to: Spot3;
+  /** Null to keep facing the way they do. */
+  readonly yaw: number | null;
+  readonly long: number;
+  readonly perch?: number;
 }
 
 /** Waiting in a room for an event, whatever the plan of the day says. */
@@ -305,6 +319,8 @@ export class CrewLife {
     const walker = this.byId.get(id);
     if (!walker || !this.map.places.has(room)) return;
     walker.override = waiting(room);
+    // Whoever has to wait for their turn to get out of their bunk sets off after that (stay).
+    if (walker.settled && walker.spot && this.crowded(walker, walker.spot)) return;
     if (walker.block?.room !== room || walker.block.activity !== 'duty')
       this.setOff(walker, walker.override);
   }
@@ -355,14 +371,17 @@ export class CrewLife {
     // Nobody walks off in the middle of a word with someone.
     if (walker.until > this.seconds) return;
     const wanted = walker.override ?? walker.blockAt(now + walker.lead);
-    if (!sameStint(wanted, walker.block)) {
-      // Planning a walk takes a moment: when this update's share is spent, they go next time.
-      if (this.budget-- > 0) this.setOff(walker, wanted);
+    const { block } = walker;
+    const leaves = !sameStint(wanted, block);
+    if (!leaves && now < walker.nextLook) return;
+    // Planning a walk takes a moment: when this update's share is spent, they go next time. And
+    // bunkmates take turns: whoever lies there waits until the others are out of the way.
+    if (this.budget <= 0 || (walker.spot && this.crowded(walker, walker.spot))) return;
+    if (leaves || !block) {
+      this.setOff(walker, wanted);
       return;
     }
-    if (now < walker.nextLook || !walker.block || this.budget <= 0) return;
     walker.nextLook = now + 2 + walker.rng.next() * 3;
-    const { block } = walker;
     // A better spot now free (their own bunk, their post), or time to move about the room.
     if (block.activity === 'sleep' || block.activity === 'duty') {
       const best = this.best(walker, block);
@@ -410,13 +429,16 @@ export class CrewLife {
     this.release(walker);
     this.part(walker);
     const from = walker.spot;
-    const sat = (walker.settled || walker.shift !== null) && from !== null && seated(from);
+    // Already getting up: then it is only where they go next that changes.
+    const rising = walker.shift?.way === -1 ? walker.shift.steps.at(-1)!.to : null;
+    const sat =
+      !rising && (walker.settled || walker.shift !== null) && from !== null && seated(from);
     walker.spot = spot;
     walker.waited = 0;
     if (!spot) return;
     this.claims.set(spot.id, walker);
     // From a seat, first up and clear of it.
-    const start = sat ? from.approach : this.clear(walker);
+    const start = rising ?? (sat ? from.approach : this.clear(walker));
     const here = this.map.places.get(walker.space) ?? spot.place;
     const route = this.routes.find(
       { place: here, at: start },
@@ -436,8 +458,8 @@ export class CrewLife {
     walker.next = 1;
     walker.aside = 0;
     walker.onLine = [start[0], start[1]];
-    if (sat) this.begin(walker, -1, [walker.x, walker.y, walker.z], start, from);
-    else walker.shift = null;
+    if (sat) this.begin(walker, -1, up(from, start));
+    else if (!rising) walker.shift = null;
   }
 
   /** Somewhere to start a walk from: where they are, or the nearest clear floor. */
@@ -564,27 +586,42 @@ export class CrewLife {
 
   // ---- Arriving ---------------------------------------------------------------------------
 
-  /** Starts to sit down (1) or get up (-1). */
-  private begin(walker: Walker, way: 1 | -1, from: Spot3, to: Spot3, spot: Spot): void {
-    const bunk = spot.use?.pose === 'lie';
-    walker.shift = { way, from, to, yaw: walker.yaw, time: 0, long: bunk ? BUNK : SEAT };
-    walker.stint++;
+  /** Starts to sit or lie down (1) or to get up (-1). */
+  private begin(walker: Walker, way: 1 | -1, steps: Step[]): void {
     walker.speed = 0;
-    walker.pose = way > 0 ? postureAt(spot) : 'stand';
+    this.step(walker, way, steps);
+  }
+
+  private step(walker: Walker, way: 1 | -1, steps: Step[]): void {
+    const [{ pose, perch }] = steps as [Step];
+    walker.shift = {
+      way,
+      steps,
+      from: [walker.x, walker.y, walker.z],
+      yaw: walker.yaw,
+      time: 0,
+    };
+    walker.stint++;
+    walker.pose = pose;
+    walker.perch = perch ?? null;
   }
 
   private shift(walker: Walker, seconds: number): void {
     const shift = walker.shift!;
+    const { way, from } = shift;
+    const [{ to, yaw, long }, ...rest] = shift.steps as [Step, ...Step[]];
     shift.time += seconds;
-    const t = Math.min(1, shift.time / shift.long);
+    const t = Math.min(1, shift.time / long);
     const e = t * t * (3 - 2 * t);
-    walker.x = shift.from[0] + (shift.to[0] - shift.from[0]) * e;
-    walker.y = shift.from[1] + (shift.to[1] - shift.from[1]) * e;
-    walker.z = shift.from[2] + (shift.to[2] - shift.from[2]) * e;
-    if (shift.way > 0) walker.yaw = shift.yaw + between(shift.yaw, walker.spot!.yaw) * e;
+    walker.x = from[0] + (to[0] - from[0]) * e;
+    walker.y = from[1] + (to[1] - from[1]) * e;
+    walker.z = from[2] + (to[2] - from[2]) * e;
+    if (yaw !== null) walker.yaw = shift.yaw + between(shift.yaw, yaw) * e;
     if (t < 1) return;
+    if (rest.length > 0) return this.step(walker, way, rest);
     walker.shift = null;
-    if (shift.way > 0) this.settle(walker);
+    walker.perch = null;
+    if (way > 0) this.settle(walker);
     else walker.stint++;
   }
 
@@ -594,6 +631,7 @@ export class CrewLife {
     const spot = walker.spot;
     walker.points = [];
     walker.shift = null;
+    walker.perch = null;
     walker.settled = true;
     walker.speed = 0;
     walker.aside = 0;
@@ -639,11 +677,12 @@ export class CrewLife {
   // ---- Walking ------------------------------------------------------------------------------
 
   private walk(walker: Walker, seconds: number, captain: CaptainAt | null): void {
-    // Stop for whoever talks to them, and for the captain in their way, for a while.
+    // Stop for whoever talks to them, for the captain in their way, for a while, and for whoever
+    // is before them at their bunk.
     const talking = walker.until > this.seconds;
     const blocked = captain !== null && this.meets(walker, captain);
     if (blocked) walker.waited += seconds;
-    if (talking || (blocked && walker.waited < PATIENCE)) {
+    if (talking || (blocked && walker.waited < PATIENCE) || this.queues(walker)) {
       if (walker.pose !== 'stand') walker.stint++;
       walker.pose = 'stand';
       walker.speed = 0;
@@ -699,6 +738,29 @@ export class CrewLife {
     walker.deck = this.map.deckAt(z);
     this.openDoors(walker);
     if (walker.next >= points.length) this.arrive(walker);
+  }
+
+  /** Whether someone on their way to their bunk is there but has to wait for their turn. */
+  private queues(walker: Walker): boolean {
+    const { spot } = walker;
+    if (!spot || walker.space !== spot.place.id || postureAt(spot) !== 'lie') return false;
+    const [x, y] = spot.approach;
+    return Math.hypot(x - walker.x, y - walker.y) < QUEUE && this.crowded(walker, spot);
+  }
+
+  /**
+   * Bunks are stacked, and there is room for one at a time beside them: whether someone else is
+   * just climbing in or out where `spot` is, or walks off from there.
+   */
+  private crowded(walker: Walker, spot: Spot): boolean {
+    if (postureAt(spot) !== 'lie') return false;
+    const [x, y] = edgeOf(spot).at;
+    const [ax, ay] = spot.approach;
+    return this.walkers.some((other) => {
+      if (other === walker || other.space !== spot.place.id) return false;
+      if (other.shift) return Math.hypot(other.x - x, other.y - y) < 0.8;
+      return other.pose === 'walk' && Math.hypot(other.x - ax, other.y - ay) < 0.7;
+    });
   }
 
   /** How fast someone can go without walking into whoever goes the same way in front of them. */
@@ -796,20 +858,10 @@ export class CrewLife {
     const { spot } = walker;
     walker.points = [];
     if (spot && (seated(spot) || spot.use)) {
-      const here: Spot3 = [walker.x, walker.y, walker.z];
-      this.begin(walker, 1, here, [spot.x, spot.y, spot.z], spot);
+      this.begin(walker, 1, down(spot));
     } else if (spot) {
-      walker.shift = {
-        way: 1,
-        from: [walker.x, walker.y, walker.z],
-        to: [spot.x, spot.y, spot.z],
-        yaw: walker.yaw,
-        time: 0,
-        long: 0.45,
-      };
-      walker.speed = 0;
-      walker.stint++;
-      walker.pose = 'stand';
+      const { x, y, z, yaw } = spot;
+      this.begin(walker, 1, [{ pose: 'stand', to: [x, y, z], yaw, long: 0.45 }]);
     } else this.settle(walker);
   }
 
@@ -909,6 +961,34 @@ function talks(walker: Walker): boolean {
 function seated(spot: Spot): boolean {
   const pose = spot.use?.pose;
   return pose !== undefined && pose !== 'stand';
+}
+
+/** From standing next to a spot to being settled there. Into a bunk by way of its edge. */
+function down(spot: Spot): Step[] {
+  const { x, y, z, yaw, approach } = spot;
+  const pose = postureAt(spot);
+  if (pose !== 'lie') return [{ pose, to: [x, y, z], yaw, long: SEAT }];
+  const edge = edgeOf(spot);
+  const [ex, ey, ez] = edge.at;
+  const steps: Step[] = [
+    { pose: 'sit', to: edge.at, yaw: edge.yaw, long: SEAT, perch: edge.seat },
+    { pose, to: [x, y, z], yaw, long: BUNK },
+  ];
+  // Up to an upper bunk first, beside it.
+  if (ez > approach[2] + 0.1) {
+    const [ax, ay] = approach;
+    const beside: Spot3 = [(ax + ex) / 2, (ay + ey) / 2, ez];
+    steps.unshift({ pose: 'stand', to: beside, yaw: edge.yaw + 180, long: SEAT });
+  }
+  return steps;
+}
+
+/** From a spot to standing at `to`, ready to walk. */
+function up(spot: Spot, to: Spot3): Step[] {
+  const stand: Step = { pose: 'stand', to, yaw: null, long: SEAT };
+  if (postureAt(spot) !== 'lie') return [stand];
+  const edge = edgeOf(spot);
+  return [{ pose: 'sit', to: edge.at, yaw: edge.yaw, long: BUNK, perch: edge.seat }, stand];
 }
 
 /** What a spot makes of whoever is there. */

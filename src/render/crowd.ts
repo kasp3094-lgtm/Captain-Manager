@@ -11,7 +11,7 @@ import { onFlight, type ShipMap } from '../ship/map';
 import { hash } from '../sim/crew';
 import { outfitFor } from '../sim/outfit';
 import { loadCrewTextures } from './assets';
-import { actAt, standing } from './crew/acts';
+import { actAt, perched, standing } from './crew/acts';
 import { Actor, type Climb } from './crew/actor';
 import type { BodyReply, BodyRequest } from './crew/bodyWorker';
 import type { Made, Recipe } from './crew/compose';
@@ -382,6 +382,8 @@ export class Crowd {
     const doing = doingOf(view);
     if (view.pose === 'run') {
       actor.walk(2.5);
+    } else if (view.perch !== null) {
+      actor.do(perched(view.perch), seconds ?? 1.2);
     } else if (spot?.use && (view.pose !== 'stand' || view.settled)) {
       actor.do(actAt(spot.use, doing, pick), seconds ?? (view.pose === 'lie' ? 1.5 : 0.9));
     } else if (view.settled) {

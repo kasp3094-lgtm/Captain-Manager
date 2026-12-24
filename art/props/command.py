@@ -4,13 +4,9 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, soft, sphere, srgb, sweep, torus
+from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, soft, sphere, sweep, torus
 from kit.parts import (bar_handle, cable, coat, front, gauge, grid, keyboard, knob, led, loft, monitor, oval, rng, screwhead, stack, switches, upright_handle, valve, wobble)
-from kit.scene import Lamp, prop
-
-
-def lamp(c, u, v, colour, strength, group=2, two=False):
-    return Lamp(np.array(c, float), np.array(u, float), np.array(v, float), srgb(colour) * strength, group, two)
+from kit.scene import lamp, prop
 
 
 def cheek(outline, t, bevel=0.008):
@@ -194,7 +190,7 @@ def holotable(R=0.95, body='#59646c', colour='#6fd0ff', model=1):
         for dx, dy, dz in ((0.30, 0.34, 0.12), (-0.05, -0.47, -0.10)):
             m += lathe([(0, -0.02), (0.014, 0), (0, 0.02)], 4, 10).at(c[0] + dx, c[1] + dy, c[2] + dz).glow('#ff6a4a', 3.5, 'always')
             m += pipe([(c[0] + dx, c[1] + dy, c[2] + dz - 0.02), (c[0] + dx, c[1] + dy, 0.892)], 0.0012, 0, 3, False).glow('#ff6a4a', 1.2, 'always')
-    return m, {'lamps': [lamp((0, 0, 0.93), (R * 0.6, 0, 0), (0, -R * 0.6, 0), colour, 3.6, 2), lamp((0.1, 0.1, 1.30), (0.18, 0, 0), (0, 0.18, 0), colour, 3.0, 2)]}
+    return m, {'lamps': [lamp((0, 0, 0.93), (R * 0.6, 0, 0), (0, R * 0.6, 0), colour, 3.6, way='up'), lamp((0.1, 0.1, 1.30), (0.18, 0, 0), (0, 0.18, 0), colour, 3.0, two=True)]}
 
 
 @prop('wall_screen', solid=None, lit='atlas', density=18)
@@ -205,7 +201,7 @@ def wall_screen(pic='tactical', w=1.6, strength=1.3, tint='#1a1d1f', ratio=0.625
     m += slab(-w * 0.3, -0.02, h * 0.2, w * 0.3, 0, h * 0.8, 0.004).mat('steel_dark')
     m += display(pic, w, h, strength).at(0, -0.0765, 0.035)
     m += led(w / 2 - 0.02, -0.0755, 0.016)
-    return m, {'lamps': [lamp((0, -0.10, h / 2), (w * 0.42, 0, 0), (0, 0, -h * 0.4), '#9fd0e8', 0.55 * strength, 2)]}
+    return m, {'lamps': [lamp((0, -0.10, h / 2), (w * 0.42, 0, 0), (0, 0, h * 0.4), '#9fd0e8', 0.55 * strength, way='front')]}
 
 
 @prop('rack', lit='atlas', density=20)
@@ -315,7 +311,7 @@ def bench_console(w=2.0, seed=1, pics='comms|trace|status', body='#66727a', top=
     m += sphere(0.018, 8).at(w / 2 - 0.235, -0.195, 0.968).glow('#ffd9a0', 7, 'always')
     q = slab(-0.035, -0.10, 0, 0.035, 0.10, 0.03, 0.008).mat('plastic', '#25282a') + box(0.045, 0.06, 0.028, 0.012).at(0, -0.075, 0.03).mat('plastic', '#17181a') + box(0.045, 0.06, 0.028, 0.012).at(0, 0.075, 0.03).mat('plastic', '#17181a') + box(0.032, 0.17, 0.022, 0.010).at(0, 0, 0.046).mat('plastic', '#17181a')
     m += q.at(-w / 2 + 0.12, -0.15, 0.75)
-    return m, {'lamps': [lamp((w / 2 - 0.235, -0.195, 0.955), (0.03, 0, 0), (0, 0.03, 0), '#ffd9a0', 26, 2)]}
+    return m, {'lamps': [lamp((w / 2 - 0.235, -0.195, 0.955), (0.03, 0, 0), (0, 0.03, 0), '#ffd9a0', 26, way='down')]}
 
 
 @prop('status_board', solid=None, lit='atlas', density=18)
@@ -353,7 +349,7 @@ def status_board(w=2.6, h=1.35, seed=2):
     for i in range(6):
         x = -w / 2 + 0.35 + i * 0.09
         m += cyl(0.004, 0.02, 6, 0).rx(90).at(x, -0.10, 0.085).mat('steel') + slab(x - 0.016, -0.114, 0.035, x + 0.016, -0.111, 0.08, 0.001).mat('plastic', ['#d2a83a', '#b3352a', '#e6e6e0'][i % 3])
-    return m, {'lamps': [lamp((0, -0.13, h * 0.45), (w * 0.4, 0, 0), (0, 0, -h * 0.3), '#8fe6c4', 0.7, 2)]}
+    return m, {'lamps': [lamp((0, -0.13, h * 0.45), (w * 0.4, 0, 0), (0, 0, h * 0.3), '#8fe6c4', 0.7, way='front')]}
 
 
 @prop('overhead', solid=None, lit='vertex')
@@ -395,7 +391,7 @@ def chart_table(w=1.7, d=1.0, pic='nav', body='#59646c'):
     m += bar([(-0.2, -0.1, 0.905), (0.25, 0.05, 0.905)], 0.035, 0.003).mat('brass')
     for a in (-8, 8):
         m += pipe([(0.42, 0.18, 0.915), (0.42 + 0.13 * math.sin(math.radians(a)), 0.05, 0.905)], 0.003, 0, 5).mat('steel')
-    return m, {'lamps': [lamp((0, 0, 0.92), (w * 0.4, 0, 0), (0, -d * 0.4, 0), '#a9d6ea', 0.6, 2)]}
+    return m, {'lamps': [lamp((0, 0, 0.92), (w * 0.4, 0, 0), (0, d * 0.4, 0), '#a9d6ea', 0.6, way='up')]}
 
 
 @prop('podium', lit='atlas', density=20, spots=[{'x': 0.0, 'y': 0.45, 'turn': 0, 'pose': 'stand'}])

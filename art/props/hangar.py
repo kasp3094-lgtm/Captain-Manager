@@ -4,14 +4,10 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, srgb, sweep, torus
+from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
 from kit.parts import bar_handle, boots, cable, coil, crate, flange, front, gauge, grid, knob, led, loft, oval, rng, screwhead, stack, switches, valve
-from kit.scene import Lamp, prop
+from kit.scene import lamp, prop
 from props.command import cheek, screen
-
-
-def lamp(c, u, v, colour, strength, group=2, two=False):
-    return Lamp(np.array(c, float), np.array(u, float), np.array(v, float), srgb(colour) * strength, group, two)
 
 
 @prop('cutter', lit='atlas', density=15, solid=[[-4.6, -1.25, 0, 4.0, 1.25, 3.0]])
@@ -122,7 +118,7 @@ def airlock(w=2.4, h=2.55, tint='#8d9599'):
         m += cyl(0.026, 0.02, 14, 0.004).rx(90).at(0.90 + 0.10 * i, -d / 2 - 0.10, 1.25).glow(c, 2.2 if i == 0 else 0.4, 'always')
     m += slab(0.86, -d / 2 - 0.14, 1.09, 1.04, -d / 2 - 0.10, 1.17, 0.008).mat('plastic', '#b3261e')
     m += slab(-0.36, -d / 2 - 0.002, h - 0.055, 0.36, -d / 2 + 0.01, h - 0.04, 0).glow('#59e38a', 3.5, 'always')
-    return m, {'lamps': [lamp((0, -d / 2 - 0.03, h - 0.05), (0.36, 0, 0), (0, 0.0, -0.012), '#59e38a', 12, 2)]}
+    return m, {'lamps': [lamp((0, -d / 2 - 0.03, h - 0.05), (0.36, 0, 0), (0, 0, 0.012), '#59e38a', 12, way='front')]}
 
 
 @prop('spacesuit', solid='box')
@@ -210,7 +206,7 @@ def work_lamp(h=1.7):
     for s in (-1, 1):
         q = box(0.24, 0.10, 0.18, 0.012).at(0, 0.05, -0.09).mat('paint_worn', '#c99a2e').worn(1) + slab(-0.10, -0.002, -0.075, 0.10, 0.002, 0.075, 0).glow('#fff3dc', 9, 'always')
         m += q.rx(18).at(s * 0.17, -0.02, h + 0.09)
-        ls.append(lamp((s * 0.17, -0.04, h + 0.09), (0.10, 0, 0), (0, -0.023, -0.07), '#fff3dc', 24, 2))
+        ls.append(lamp((s * 0.17, -0.04, h + 0.09), (0.10, 0, 0), (0, -0.023, 0.07), '#fff3dc', 24, way='front'))
     m += cable([(0, 0.03, h), (0.05, 0.06, 0.6), (0.2, 0.3, 0.01), (0.7, 0.45, 0.008)], 0.007, '#c9772a')
     return m, {'lamps': ls}
 

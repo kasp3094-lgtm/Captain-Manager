@@ -4,17 +4,13 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, srgb, sweep, torus
+from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
 from kit.parts import (bar_handle, bottle, cable, coil, crate, flange, front, gauge, grid, heap, jar, knob, led, loft, oval, rng, screwhead, stack, switches, tin, upright_handle, valve, wobble)
-from kit.scene import Lamp, prop
+from kit.scene import lamp, prop
 from props.clutter import tool
 from props.command import cheek, screen
 
 GREEN, OCHRE, GREY = '#5f7365', '#c99a2e', '#7d8488'
-
-
-def lamp(c, u, v, colour, strength, group=2, two=False):
-    return Lamp(np.array(c, float), np.array(u, float), np.array(v, float), srgb(colour) * strength, group, two)
 
 
 def bolts(n, r, x, y, z, axis='z', s=0.012, h=0.012):
@@ -192,7 +188,7 @@ def scrubber(n=3, tint='#dfe4dc'):
             m += cyl(0.012, 0.92, 8, 0).at(x + 0.255 * math.cos(math.radians(a)), 0.255 * math.sin(math.radians(a)), 0.69).mat('steel')
         m += pipe([(x, 0, 1.88), (x, 0, 2.05), (x, 0.0, 2.7)], 0.055, 0.05, 12).mat('galv')
         m += display('air', 0.16, 0.10, 1.4).at(x, -0.285, 0.40) + slab(x - 0.095, -0.284, 0.385, x + 0.095, -0.24, 0.515, 0.006).mat('plastic', '#1d1f21')
-        ls.append(lamp((x, -0.27, 1.15), (0.12, 0, 0), (0, 0, -0.4), '#9fe6b0', 0.7, 2))
+        ls.append(lamp((x, -0.27, 1.15), (0.12, 0, 0), (0, 0, 0.4), '#9fe6b0', 0.7, way='front'))
     return m, {'lamps': ls}
 
 
@@ -319,7 +315,7 @@ def lathe_prop(tint=GREEN, L=2.0):
     g = rng(3)
     for i in range(30):
         m += torus(g.uniform(0.008, 0.02), 0.0012, 7, 3).rx(g.uniform(0, 90)).rz(g.uniform(0, 180)).at(g.uniform(-0.25, 0.6), g.uniform(-0.25, 0.05), 0.735).mat('steel')
-    return m, {'lamps': [lamp((0.0, -0.05, 1.595), (0.05, 0, 0), (0, 0.05, 0), '#ffe2b0', 60, 2)]}
+    return m, {'lamps': [lamp((0.0, -0.05, 1.595), (0.05, 0, 0), (0, 0.05, 0), '#ffe2b0', 60, way='down')]}
 
 
 @prop('drill_press', solid='box', spots=[{'x': 0.0, 'y': -0.62, 'turn': 180, 'pose': 'work', 'item': 'tool'}])
@@ -418,7 +414,7 @@ def fabricator(tint='#dfe3e0'):
     m += sheet(w - 0.2, 0.72).at(0, -d / 2 + 0.01, 0.70).mat('glass', '#cfe0e6')
     m += display('print', 0.30, 0.1875, 1.5).at(0.32, -d / 2 - 0.002, 1.49) + switches(5, 2, 0.24, 0.09, 4, 0.3).at(-0.30, -d / 2, 1.54)
     m += front(w - 0.04, 0.55, tint, 'paint', 0.018, 'bar').at(-w / 2 + 0.02, -d / 2, 0.10)
-    return m, {'lamps': [lamp((0, -d / 2 + 0.08, 1.40), (w / 2 - 0.15, 0, 0), (0, 0.015, 0), '#eaf6ff', 22, 2)]}
+    return m, {'lamps': [lamp((0, -d / 2 + 0.08, 1.40), (w / 2 - 0.15, 0, 0), (0, 0.015, 0), '#eaf6ff', 22, way='down')]}
 
 
 @prop('welding_cart', solid='box')
@@ -590,7 +586,7 @@ def jump_core(h=2.72, colour='#b79aff'):
     for i in range(6):
         q = pipe([(1.0, 0, 0.14), (1.36, 0, 0.12), (1.5, 0, 0.05)], 0.05, 0.1, 9).mat('rubber_flat')
         m += q.rz(60 * i + 30)
-    ls = [lamp((0, 0, zc + 0.34), (0.2, 0, 0), (0, -0.2, 0), colour, 22, 2), lamp((0, 0, zc - 0.34), (0.2, 0, 0), (0, 0.2, 0), colour, 22, 2)]
+    ls = [lamp((0, 0, zc + 0.34), (0.2, 0, 0), (0, 0.2, 0), colour, 22, way='up'), lamp((0, 0, zc - 0.34), (0.2, 0, 0), (0, 0.2, 0), colour, 22, way='down')]
     for i in range(4):
         a = math.radians(90 * i + 45)
         d = np.array([math.cos(a), math.sin(a), 0])

@@ -7,7 +7,7 @@ from kit.graphics import decal, display, flat_decal
 from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
 from kit.parts import (CLOTHES, bar_handle, boots, bottle, cable, carton, coat, coil, crate, folded, grid, heap, hung, jar, keyboard, knob, leaves, led, loft, monitor, oval, over_rail, pile, rng, stack, tin, valve,
                        wobble)
-from kit.scene import prop
+from kit.scene import lamp, prop
 
 
 def glaze(m, tint):
@@ -482,16 +482,13 @@ def guitar(tint='#b8772a'):
 def candles(n=3, seed=1):
     g = rng(seed)
     m = Mesh()
-    from kit.mesh import srgb
-    from kit.scene import Lamp
-
     ls = []
     for i in range(int(n)):
         x, y, h = (i - (n - 1) / 2) * 0.085, g.uniform(-0.03, 0.03), g.uniform(0.05, 0.13)
         m += lathe([(0, 0), (0.045, 0), (0.05, 0.008), (0.047, 0.010), (0, 0.006)], 14).at(x, y, 0).mat('brass')
         m += cyl(0.026, h, 14, 0.005).at(x, y, 0.006).mat('tile', '#efe6cf')
         m += lathe([(0, 0), (0.005, 0.006), (0.0055, 0.014), (0.003, 0.026), (0, 0.036)], 8, 100).at(x, y, h + 0.012).glow('#ffb45a', 7, 'always')
-        ls.append(Lamp(np.array([x, y - 0.01, h + 0.045]), np.array([0.012, 0, 0]), np.array([0, 0, -0.02]), srgb('#ffa64d') * 34, 2, True))
+        ls.append(lamp((x, y - 0.01, h + 0.045), (0.012, 0, 0), (0, 0, 0.02), '#ffa64d', 34, two=True))
     return m, {'lamps': ls}
 
 
@@ -580,11 +577,8 @@ def string_lights(w=3.0, n=12, drop=0.18, seed=1, colours='#ffcf8a'):
         u = (i + 0.5) / n
         m += cyl(0.007, 0.018, 7, 0).at(w * (u - 0.5), 0, f(u) - 0.02).mat('plastic', '#1b1d1f')
         m += sphere(0.017, 9).at(w * (u - 0.5), 0, f(u) - 0.035).glow(cs[i % len(cs)], 3.2, 'always')
-    from kit.mesh import srgb
-    from kit.scene import Lamp
-
     k = max(1, round(w / 1.2))
-    ls = [Lamp(np.array([w * ((i + 0.5) / k - 0.5), 0, f((i + 0.5) / k) - 0.06]), np.array([w / k / 2, 0, 0]), np.array([0, 0.03, 0]), srgb(cs[i % len(cs)]) * 4.5, 2) for i in range(k)]
+    ls = [lamp((w * ((i + 0.5) / k - 0.5), 0, f((i + 0.5) / k) - 0.06), (w / k / 2, 0, 0), (0, 0.03, 0), cs[i % len(cs)], 3.0, two=True) for i in range(k)]
     return m, {'lamps': ls}
 
 

@@ -4,14 +4,10 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, srgb, sweep, torus
+from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
 from kit.parts import bar_handle, cable, front, grid, hung, knob, led, loft, oval, pot, rng, stack, switches, valve, wobble
-from kit.scene import Lamp, prop
+from kit.scene import lamp, prop
 from props.command import cheek, screen
-
-
-def lamp(c, u, v, colour, strength, group=2, two=False):
-    return Lamp(np.array(c, float), np.array(u, float), np.array(v, float), srgb(colour) * strength, group, two)
 
 
 @prop('treadmill', solid=[[-0.42, -0.95, 0, 0.42, 1.0, 1.3]], spots=[{'x': 0.0, 'y': 0.25, 'z': 0.20, 'turn': 0, 'pose': 'run'}])
@@ -198,7 +194,7 @@ def arcade(tint='#2f3a5a', accent='#d2702a'):
     m += slab(-0.10, -0.275, 0.35, 0.10, -0.268, 0.62, 0.003).mat('steel_dark')
     for s in (-1, 1):
         m += slab(s * 0.045 - 0.02, -0.279, 0.50, s * 0.045 + 0.02, -0.274, 0.55, 0.001).glow(accent, 1.8, 'always')
-    return m, {'lamps': [lamp((0, -0.13, 1.28), (0.22, 0, 0), (0, 0, -0.17), '#8fb0ff', 1.6, 2), lamp((0, -0.155, 1.68), (0.27, 0, 0), (0, 0, -0.06), '#ffb27a', 2.6, 2)]}
+    return m, {'lamps': [lamp((0, -0.13, 1.28), (0.22, 0, 0), (0, 0, 0.17), '#8fb0ff', 1.6, way='front'), lamp((0, -0.155, 1.68), (0.27, 0, 0), (0, 0, 0.06), '#ffb27a', 2.6, way='front')]}
 
 
 @prop('dartboard', solid=None, spots=[{'x': 0.0, 'y': -2.2, 'z': -1.45, 'turn': 180, 'pose': 'stand'}])
@@ -274,7 +270,7 @@ def aquarium(w=1.0):
     m += fish.rz(20).at(0.08 * w, -0.05, z0 + 0.26)
     m += sheet(w, z1 - z0).at(0, -0.20, z0).mat('glass', '#bfe6ea')
     m += slab(-w / 2 + 0.05, -0.05, z1 - 0.004, w / 2 - 0.05, 0.02, z1 - 0.001, 0).glow('#d9f2ff', 5, 'always')
-    return m, {'lamps': [lamp((0, -0.02, z1 - 0.01), (w / 2 - 0.05, 0, 0), (0, 0.035, 0), '#cfeeff', 11, 2)]}
+    return m, {'lamps': [lamp((0, -0.02, z1 - 0.01), (w / 2 - 0.05, 0, 0), (0, 0.035, 0), '#cfeeff', 11, way='down')]}
 
 
 @prop('jukebox', solid='box', lit='vertex')

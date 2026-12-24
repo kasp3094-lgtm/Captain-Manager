@@ -4,14 +4,10 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, srgb, sweep, torus
+from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
 from kit.parts import (bar_handle, boots, cable, coat, crate, flange, front, gauge, grid, hung, knob, led, loft, oval, rng, screwhead, stack, switches, upright_handle, valve, wobble)
-from kit.scene import Lamp, prop
+from kit.scene import lamp, prop
 from props.command import cheek, screen
-
-
-def lamp(c, u, v, colour, strength, group=2, two=False):
-    return Lamp(np.array(c, float), np.array(u, float), np.array(v, float), srgb(colour) * strength, group, two)
 
 
 def rifle(tint='#2c2f31', furniture='#4b5240'):
@@ -194,7 +190,7 @@ def launch_cell(n=4, seed=1, h=2.55, tint='#aab0ae'):
             m += slab(x - 0.27, -0.18, 1.77, x + 0.27, -0.10, 1.79, 0.004).mat('steel') + slab(x - 0.27, -0.18, 0.60, x + 0.27, -0.10, 0.62, 0.004).mat('steel')
             m += slab(0, -0.05, 0.62, 0.50, 0, 1.77, 0.010).rz(-112).at(x + 0.27, -0.17, 0).mat('paint_worn', '#c9ccc8').worn(1)
             m += slab(x - 0.22, -0.166, 1.72, x + 0.22, -0.160, 1.75, 0).glow('#ff5a3c', 4, 'always')
-            lamps.append(lamp((x, -0.20, 1.70), (0.2, 0, 0), (0, 0.03, 0), '#ff6a48', 9, 2))
+            lamps.append(lamp((x, -0.20, 1.72), (0.2, 0, 0), (0, -0.02, 0.022), '#ff6a48', 9, way='front'))
         else:
             m += slab(x - 0.25, -0.20, 0.62, x + 0.25, -0.13, 1.77, 0.018, 2).mat('paint_worn', '#c9ccc8').worn(1)
             for z in (0.80, 1.55):

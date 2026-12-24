@@ -34,6 +34,20 @@ class Lamp:
     two_sided: bool = False
 
 
+# Which way a prop's lamp shines, in the prop's own space (its front looks along -Y).
+WAYS = {'front': (0, -1, 0), 'back': (0, 1, 0), 'up': (0, 0, 1), 'down': (0, 0, -1), 'left': (-1, 0, 0), 'right': (1, 0, 0)}
+
+
+def lamp(c, u, v, colour, strength, group=2, way=None, two=False) -> Lamp:
+    """The light a prop gives: a rectangle with its middle at `c` and half-sides `u` and `v`. It shines
+    straight out of the rectangle, on the side nearest to `way`; without `way`, along u × v. With
+    `two`, on both sides. `python art/tools/lamps.py` finds the ones that shine into their own shade."""
+    c, u, v = (np.array(q, float) for q in (c, u, v))
+    if way and np.cross(u, v) @ np.array(WAYS[way]) < 0:
+        v = -v
+    return Lamp(c, u, v, srgb(colour) * strength, group, two)
+
+
 @dataclass
 class Prop:
     name: str

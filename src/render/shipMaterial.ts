@@ -139,8 +139,9 @@ ${SURFACE}
 void main() {
   if (vGlow.x > 0.5) {
     float on = vGlow.x < 1.5 ? uLamps.x : vGlow.x < 2.5 ? uLamps.y : 1.0;
-    // At night the day's lamps are turned down to a glimmer, in the colour of the night's light.
-    vec3 rest = vGlow.x < 1.5 ? uDusk * uLamps.y * 0.004 : vec3(0.0);
+    // At night the day's lamps are turned down to a glimmer, in the colour of the night's light; by
+    // day the glass of the night's lamps is only pale.
+    vec3 rest = vGlow.x < 1.5 ? uDusk * uLamps.y * 0.004 : vGlow.x < 2.5 ? vTint * uLamps.x * 0.04 : vec3(0.0);
     outColor = vec4(vTint * vGlow.y * on + rest * vGlow.y + vTint * 0.012, 1.0);
     return;
   }

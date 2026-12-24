@@ -7,13 +7,9 @@ from kit.graphics import decal, display
 from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, soft, sphere, srgb, sweep, torus
 from kit.parts import (BOOKS, CLOTHES, bar_handle, books, bottle, cable, carton, coat, crate, draped, folded, front, grid, heap, hung, jar, knob, leaves, led, loft, monitor, oval, over_rail, pile, pot, rng, stack, tin,
                        upright_handle, wobble)
-from kit.scene import Lamp, prop
+from kit.scene import lamp, prop
 
 SIT = 0.46
-
-
-def lamp(c, u, v, colour, strength, group=2, two=False):
-    return Lamp(np.array(c, float), np.array(u, float), np.array(v, float), srgb(colour) * strength, group, two)
 
 
 # ---- Tables --------------------------------------------------------------------------------------
@@ -628,16 +624,17 @@ def tv(w=1.3, pic='tv:1', strength=0.75, group='always'):
     m = extrude(rrect(w + 0.03, h + 0.03, 0.012, 2), 0.035, 0.004).rx(90).at(0, -0.03, h / 2 + 0.015).mat('plastic', '#121314')
     m += slab(-w * 0.2, -0.035, h * 0.25, w * 0.2, 0, h * 0.75, 0.006).mat('steel_dark')
     m += display(pic, w, h, strength, group).at(0, -0.0662, 0.015)
-    return m, {'lamps': [lamp((0, -0.075, 0.015 + h / 2), (w / 2, 0, 0), (0, 0, -h / 2), '#a9c4e8', 0.8 * strength, 2)]}
+    return m, {'lamps': [lamp((0, -0.075, 0.015 + h / 2), (w / 2, 0, 0), (0, 0, h / 2), '#a9c4e8', 0.8 * strength, way='front')]}
 
 
 @prop('wall_light', solid=None)
-def wall_light(tint='#ffd2a0', strength=5.0, w=0.26, group='always'):
+def wall_light(tint='#ffd2a0', strength=5.0, w=0.26, group='always', power=1.6):
+    """A caged lamp on a wall. `strength` is how bright its glass looks, `power` how much more light it gives than that."""
     m = slab(-w / 2, -0.03, -0.05, w / 2, 0, 0.05, 0.008).mat('steel')
     m += box(w - 0.03, 0.07, 0.085, 0.02, 2).at(0, -0.055, -0.0425).glow(tint, strength, group)
     for x in (-w / 2 + 0.01, 0, w / 2 - 0.01):
         m += pipe([(x, -0.02, 0.048), (x, -0.097, 0.044), (x, -0.097, -0.044), (x, -0.02, -0.048)], 0.004, 0.02, 5).mat('steel')
-    return m, {'lamps': [lamp((0, -0.10, 0), (w / 2 - 0.02, 0, 0), (0, 0, -0.04), tint, strength * 1.6, {'day': 0, 'night': 1, 'always': 2}[group])]}
+    return m, {'lamps': [lamp((0, -0.10, 0), (w / 2 - 0.02, 0, 0), (0, 0, 0.04), tint, strength * power, {'day': 0, 'night': 1, 'always': 2}[group], way='front')]}
 
 
 # ---- Lamps, plants, odds and ends ----------------------------------------------------------------
@@ -653,7 +650,7 @@ def desk_lamp(tint='#3f6f5a', on=1, light='#ffd9a0'):
     s += lathe([(0, 0.075), (0.022, 0.075)], 12).mat('paint', tint)
     s += sphere(0.026, 10).at(0, 0, 0.022).glow(light, 9 if on else 0.05, 'always')
     m += s.rx(24).at(0, -0.12, 0.345)
-    lamps = [lamp((0, -0.125, 0.34), (0.05, 0, 0), (0, 0.046, 0.02), light, 26, 2)] if on else []
+    lamps = [lamp((0, -0.125, 0.34), (0.05, 0, 0), (0, 0.046, 0.02), light, 26, way='down')] if on else []
     return m, {'lamps': lamps}
 
 
@@ -669,8 +666,8 @@ def pendant(drop=0.85, tint='#b9532f', light='#ffcf94', strength=30, r=0.17):
     m += cyl(0.045, 0.022, 14, 0.004).at(0, 0, -0.022).mat('paint', '#d9d5c8')
     m += pipe([(0, 0, -0.02), (0.004, 0, -drop * 0.5), (0, 0, 0.17 - drop)], 0.0035, 0, 5).mat('plastic', '#1d1f21')
     return m, {'lamps': [
-        lamp((0, 0, 0.03 - drop), (r * 0.6, 0, 0), (0, r * 0.6, 0), light, strength, 2),
-        lamp((0, 0, 0.16 - drop), (0.05, 0, 0), (0, -0.05, 0), light, strength * 0.35, 2),
+        lamp((0, 0, 0.03 - drop), (r * 0.6, 0, 0), (0, r * 0.6, 0), light, strength, way='down'),
+        lamp((0, 0, 0.16 - drop), (0.05, 0, 0), (0, 0.05, 0), light, strength * 0.35, way='up'),
     ]}
 
 
@@ -680,7 +677,7 @@ def floor_lamp(shade='#e8d3a8', light='#ffcf94', on=1):
     m += lathe([(0.19, 1.22), (0.13, 1.56)], 24, 60).glow(shade, 1.5, 'always')
     m += lathe([(0.128, 1.56), (0.188, 1.22)], 24, 60).glow(shade, 2.2, 'always')
     m += sphere(0.035, 10).at(0, 0, 1.36).glow(light, 8, 'always')
-    l = [lamp((0, 0, 1.24), (0.13, 0, 0), (0, 0.13, 0), light, 5, 2), lamp((0, 0, 1.55), (0.09, 0, 0), (0, -0.09, 0), light, 6, 2)]
+    l = [lamp((0, 0, 1.24), (0.13, 0, 0), (0, 0.13, 0), light, 5, way='down'), lamp((0, 0, 1.55), (0.09, 0, 0), (0, 0.09, 0), light, 6, way='up')]
     l += [lamp((0.155 * math.cos(a), 0.155 * math.sin(a), 1.39), (-0.09 * math.sin(a), 0.09 * math.cos(a), 0), (0, 0, 0.16), light, 1.3, 2) for a in (0.0, 1.57, 3.14, 4.71)]
     return m, {'lamps': l if on else []}
 

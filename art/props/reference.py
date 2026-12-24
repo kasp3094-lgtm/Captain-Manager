@@ -14,7 +14,7 @@ import numpy as np
 
 from kit.graphics import decal, display
 from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
-from kit.scene import prop
+from kit.scene import lamp, prop
 
 SIT = 0.46  # seat height
 
@@ -137,7 +137,7 @@ def bunk_stack(levels=3, seed=1, tidy=0.5, blanket='#4c5b6b', curtain='#59677a')
     for k in (-1, 0, 1):
         m += slab(k * 0.655 - 0.32, -D / 2 - 0.002, 0.045, k * 0.655 + 0.32, -D / 2 + 0.03, 0.275, 0.006).mat('paint_worn', '#7d8780')
         m += pipe([(k * 0.655 - 0.06, -D / 2, 0.17), (k * 0.655 - 0.06, -D / 2 - 0.025, 0.17), (k * 0.655 + 0.06, -D / 2 - 0.025, 0.17), (k * 0.655 + 0.06, -D / 2, 0.17)], 0.006, 0.012, 6).mat('steel')
-    spots = []
+    spots, lamps = [], []
     for lv in range(int(levels)):
         z = 0.30 + pitch * lv
         m += slab(-L / 2, -D / 2, z, L / 2, D / 2, z + 0.035, 0.005).mat('paint', '#a9aea7')
@@ -171,7 +171,10 @@ def bunk_stack(levels=3, seed=1, tidy=0.5, blanket='#4c5b6b', curtain='#59677a')
         # Reading light, shelf with a few things, photo.
         lx = side * (L / 2 - 0.16)
         m += slab(lx - 0.09, D / 2 - 0.085, z + 0.50, lx + 0.09, D / 2 - 0.04, z + 0.53, 0.008).mat('plastic', '#d8d8d0')
-        m += slab(lx - 0.075, D / 2 - 0.080, z + 0.497, lx + 0.075, D / 2 - 0.045, z + 0.501, 0).glow('#ffd9a0', 2.0 if g.random() < 0.4 else 0.15, 'always')
+        lit = g.random() < 0.4
+        m += slab(lx - 0.075, D / 2 - 0.080, z + 0.497, lx + 0.075, D / 2 - 0.045, z + 0.501, 0).glow('#ffd9a0', 2.0 if lit else 0.15, 'always')
+        if lit:
+            lamps.append(lamp((lx, D / 2 - 0.0625, z + 0.494), (0.075, 0, 0), (0, 0.0175, 0), '#ffcf94', 14, way='down'))
         m += slab(-side * 0.1 - 0.35, D / 2 - 0.13, z + 0.40, -side * 0.1 + 0.35, D / 2 - 0.02, z + 0.412, 0.003).mat('paint', '#a9aea7')
         for k in range(int(g.integers(2, 6))):
             w = g.uniform(0.018, 0.04)
@@ -200,4 +203,4 @@ def bunk_stack(levels=3, seed=1, tidy=0.5, blanket='#4c5b6b', curtain='#59677a')
         m += pipe([(x - 0.12, -D / 2 - 0.03, 0.02), (x - 0.12, -D / 2 - 0.03, 0.30 + pitch * (int(levels) - 1) + 0.42)], 0.011, 0, 8).mat('steel')
     for k in range(6):
         m += pipe([(0.68, -D / 2 - 0.03, 0.30 + 0.27 * k), (0.88, -D / 2 - 0.03, 0.30 + 0.27 * k)], 0.009, 0, 6).mat('steel')
-    return m, {'spots': spots}
+    return m, {'spots': spots, 'lamps': lamps}

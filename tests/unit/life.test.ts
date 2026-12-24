@@ -123,6 +123,72 @@ describe('crew life', () => {
     expect(life.person(id)!.space).toBe(blockOf(life.person(id)!, later).room);
   });
 
+  /** What everyone does between two times, one line for every pose they take. */
+  function poses(from: string, span: number) {
+    const { life, now } = startAt(from);
+    const seen = new Map<
+      string,
+      { pose: string; x: number; y: number; z: number; perch: number }[]
+    >();
+    run(life, now, span, () => {
+      for (const { member, pose, x, y, z, perch } of life.people) {
+        const past = seen.get(member.id) ?? [];
+        const next = { pose: perch === null ? pose : 'edge', x, y, z, perch: perch ?? 0 };
+        if (past.at(-1)?.pose === next.pose) past[past.length - 1] = next;
+        else seen.set(member.id, [...past, next]);
+      }
+    });
+    return [...seen.values()];
+  }
+
+  it('gets people out of their bunks by way of the edge, not standing on the mattress', () => {
+    const risers = poses('05:30', 60).filter(([first]) => first!.pose === 'lie');
+    const up = risers.filter((past) => past.length > 1);
+    expect(up.length).toBeGreaterThan(8);
+    for (const [, edge, stand] of up) {
+      expect(edge!.pose).toBe('edge');
+      expect(['stand', 'walk']).toContain(stand?.pose ?? 'stand');
+    }
+  });
+
+  it('gets them into their bunks the same way, sitting at the height of the mattress', () => {
+    const down = poses('21:30', 100).filter(
+      (past) => past.at(-1)!.pose === 'lie' && past.length > 1,
+    );
+    expect(down.length).toBeGreaterThan(8);
+    for (const past of down) {
+      const [edge, bed] = past.slice(-2);
+      expect(edge!.pose).toBe('edge');
+      expect(Math.hypot(edge!.x - bed!.x, edge!.y - bed!.y)).toBeCloseTo(0.28, 1);
+      expect(edge!.z + edge!.perch).toBeCloseTo(bed!.z, 1);
+    }
+  });
+
+  it('lets bunkmates take turns: nobody climbs in or out through somebody else', () => {
+    // The end of the night, bedtime, and a watch that gets up for midnight.
+    for (const [from, span] of [
+      ['05:30', 60],
+      ['21:30', 100],
+      ['23:15', 30],
+    ] as const) {
+      const { life, now } = startAt(from);
+      let climbs = 0;
+      const through: string[] = [];
+      run(life, now, span, () => {
+        const edge = life.people.filter((person) => person.perch !== null);
+        climbs += edge.length;
+        for (const one of edge)
+          for (const other of life.people) {
+            if (other === one || other.space !== one.space || other.pose === 'lie') continue;
+            if (Math.hypot(other.x - one.x, other.y - one.y) < 0.35)
+              through.push(`${one.member.id} ${other.member.id} ${other.pose} in ${one.space}`);
+          }
+      });
+      expect(climbs, from).toBeGreaterThan(10);
+      expect([...new Set(through)], from).toEqual([]);
+    }
+  });
+
   it('changes the watch at 0800: the new watch takes over the bridge', () => {
     const { life, now } = startAt('07:50');
     const onBridge = () =>

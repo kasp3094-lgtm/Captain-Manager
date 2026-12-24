@@ -45,6 +45,7 @@ def railgun_room():
     d.services(6.3, seed=33, tints=('#4d6f86', '#b3482f'))
     d.services(0.98, seed=34, tints=('#c99a2e', '#c4c8c4'))
     r.reflect_at = [(13.5, 5.2, 1.5), (19.8, 4.2, 1.5)]
+    d.night_lamps('#ffb27c')
     d.check()
     return r
 
@@ -109,6 +110,7 @@ def pd_control():
     d.strip(34.9, 0.84, 40.6, 0.875, 2.46, '#ff6a4d', 2.6, 2)
     d.services(6.1, seed=35)
     r.reflect_at = [(37.7, 4.2, 1.5)]
+    d.night_lamps('#ffb27c')
     d.check()
     return r
 
@@ -136,6 +138,7 @@ def missile_magazine():
     d.switch('port', 46.15)
     d.services(6.3, seed=37, tints=('#8fb3c9', '#c4c8c4'))
     r.reflect_at = [(45.4, 4.2, 1.5)]
+    d.night_lamps('#ffb27c')
     d.check()
     return r
 
@@ -169,6 +172,9 @@ def marine_berthing():
     d.switch('port', 68.7)
     d.hang('port', 67.6, 2.42, 'clock')
     r.reflect_at = [(64.6, 4.2, 1.5), (69.0, 4.4, 1.5)]
+    for x in (63.32, 65.40, 68.70, 70.78):
+        d.strip_by('stbd', x, 0.90, 1.9, 0.272, '#ff8a52', 6.0)
+    d.night_lamps('#ffb27c')
     d.check()
     return r
 
@@ -192,7 +198,7 @@ def brig():
         r.add(slab(x - 1.29, -y, r.z0 + 2.5, x + 1.29, -y + 0.05, r.z0 + r.h, 0.004).mat('paint', style.rib))
     for x in (74.71, 77.29):
         d.partition(x, r.y0, x, y, tint='#b9bdba')
-    d.desk('aft', 5.35, [('monitor', 0.0, 0.12, 0, dict(pic='locked')), ('keyboard', 0.0, -0.14, 0, {}), ('mug', 0.45, 0.0, 0, dict(color='#4f7a55')), ('book_open', -0.48, -0.02, -10, dict(tint='#2f4a5f'))], w=1.4, seed=31)
+    d.desk('aft', 5.35, [('monitor', 0.0, 0.12, 0, dict(pic='locked')), ('keyboard', 0.0, -0.14, 0, {}), ('mug', 0.45, 0.0, 0, dict(color='#4f7a55')), ('book_open', -0.48, -0.02, -10, dict(tint='#2f4a5f')), ('desk_lamp', 0.60, 0.16, -30, dict(tint='#4f7a55'))], w=1.4, seed=31)
     d.hang('aft', 5.35, 1.45, 'noticeboard', w=0.9, h=0.7, seed=39)
     d.against('fwd', 5.2, 'lockers', n=5, seed=29, tint='#6a7478')
     d.against('port', 73.6, 'bench', w=1.6, pad='#6a7478')
@@ -202,6 +208,9 @@ def brig():
     d.switch('port', 77.0)
     d.label('fwd', 6.4, 1.6, 'sign:restricted', w=0.30)
     r.reflect_at = [(76.0, 5.0, 1.5), (73.4, 1.9, 1.5), (76.0, 1.9, 1.5), (78.6, 1.9, 1.5)]
+    for x in (73.62, 76.2, 78.78):  # one in every cell, out of reach
+        d.hang('stbd', x, 2.30, 'wall_light', tint='#ffb98a', strength=1.4, power=20.0, w=0.30, group='night')
+    d.night_lamps('#ffb27c')
     d.check()
     return r
 
@@ -239,6 +248,7 @@ def forward_stores():
     d.switch('stbd', 16.95)
     d.services(10.95, seed=39)
     r.reflect_at = [(15.8, 12.2, 1.5), (18.4, 12.0, 1.5), (11.3, 12.6, 1.4)]
+    d.night_lamps('#ffb27c')
     d.check()
     return r
 
@@ -268,6 +278,7 @@ def armory():
     d.strip(49.0, 16.16, 54.2, 16.195, 2.46, '#ff7a5a', 1.8, 2)
     d.switch('stbd', 52.75)
     r.reflect_at = [(51.6, 11.8, 1.5)]
+    d.night_lamps('#ffb27c')
     d.check()
     return r
 
@@ -299,6 +310,7 @@ def stores():
     d.switch('stbd', 62.45)
     d.services(10.9, seed=41, tints=('#c4c8c4', '#4d6f86'))
     r.reflect_at = [(58.0, 11.8, 1.5), (63.2, 11.6, 1.5)]
+    d.night_lamps('#ffb27c')
     d.check()
     return r
 
@@ -335,6 +347,7 @@ def dc_central():
     d.switch('stbd', 72.55)
     d.services(10.9, seed=43, tints=('#b3482f', '#b3482f'))
     r.reflect_at = [(71.6, 13.4, 1.5)]
+    d.night_lamps('#ffb27c')
     d.check()
     return r
 

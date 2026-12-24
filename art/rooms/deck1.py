@@ -368,6 +368,7 @@ def comms_room():
     d.services(13.9, seed=18, tints=('#c9a23a', '#3f6f8f'))
     r.put('string_lights', 34.3, 12.6, 'aft', z=2.36, w=2.3, n=11, drop=0.12, seed=41)
     r.reflect_at = [(35.0, 12.6, 1.5)]
+    d.strip_by('aft', 12.7, 0.15, 1.25, 1.405, '#ffc88a', 5.0, 2)
     d.check()
     return r
 
@@ -466,6 +467,7 @@ def officers_stores():
     d.label('port', 63.45, 1.5, 'label:handsoff', w=0.24)
     d.switch('stbd', 62.95)
     r.reflect_at = [(62.1, 12.6, 1.5)]
+    d.night_lamps()
     d.check()
     return r
 

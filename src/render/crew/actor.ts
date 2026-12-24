@@ -649,8 +649,8 @@ export class Actor {
     const { bones, stance } = this.person;
     const [x, y, z] = grip.at;
     const own = bones.rest[4]! / this.average[4]!;
-    if (on === 'chest' || on === 'head') {
-      const bone = on === 'chest' ? BONE.chest : BONE.head;
+    if (on === 'hips' || on === 'chest' || on === 'head') {
+      const bone = on === 'hips' ? BONE.pelvis : BONE[on];
       const c = bone * 3;
       const { at, turn } = bones;
       rotate(

@@ -192,12 +192,12 @@ def ends(r: Room, deck, st) -> None:
         door = any(abs(d[0] - x) < 0.4 for d in through)
         m = Mesh()
         # The passage's own outline, as a wall.
-        # A little larger, so that the corners are shut.
-        e = 0.045
-        out = [(P_HALF + e, 0), (P_HALF + e, P_WALL + e / 2), (P_HALF - P_IN + e / 2, P_TOP + e), (-P_HALF + P_IN - e / 2, P_TOP + e), (-P_HALF - e, P_WALL + e / 2), (-P_HALF - e, 0)]
+        # A little larger, and down below the floor, so that the corners are shut.
+        e, z = 0.045, -0.03
+        out = [(P_HALF + e, z), (P_HALF + e, P_WALL + e / 2), (P_HALF - P_IN + e / 2, P_TOP + e), (-P_HALF + P_IN - e / 2, P_TOP + e), (-P_HALF - e, P_WALL + e / 2), (-P_HALF - e, z)]
         if door:  # with the cut corners of the door's frame
             a, t = DOOR_W / 2 + 0.17, DOOR_H + 0.14
-            out += [(-a, 0), (-a, t - 0.14), (-a + 0.14, t), (a - 0.14, t), (a, t - 0.14), (a, 0)]
+            out += [(-a, z), (-a, t - 0.14), (-a + 0.14, t), (a - 0.14, t), (a, t - 0.14), (a, z)]
         m += extrude(out, 0.03, 0.002).rx(90).at(0, 0.03, 0).mat('paint', st.high)
         if door:
             from rooms.kit import door_frame, door_light
