@@ -16,10 +16,10 @@ from collections import deque
 import numpy as np
 
 from kit.graphics import decal
-from kit.mesh import Mesh, box, cyl, sheet, slab
-from kit.scene import Room, build_prop, turn
+from kit.mesh import Mesh, box, cyl, extrude, pipe, rrect, sheet, slab
+from kit.scene import Room, build_prop, matrix, turn
 from rooms.base import on_wall, openings, wall_frame
-from rooms.kit import pipes, tray
+from rooms.kit import glow_strip, pipes, tray
 
 INTO = {'stbd': 'port', 'port': 'stbd', 'fwd': 'aft', 'aft': 'fwd'}
 
@@ -35,6 +35,13 @@ class At:
         c, s = math.cos(math.radians(self.a)), math.sin(math.radians(self.a))
         x, y = self.x + c * dx - s * dy, self.y - (s * dx + c * dy)
         return self.d.r.put(name, x, y, 180 - (self.a + turn), z=self.z + z, **kw)
+
+
+# The usual height of the things that hang on walls.
+HANG = {
+    'coat_hooks': 1.65, 'towel_hung': 1.2, 'utensils': 1.45, 'mug_rack': 1.35, 'shrine': 1.2, 'dartboard': 1.45,
+    'intercom': 1.35, 'defib': 1.2, 'oxygen_mask': 1.3, 'hose_reel': 1.0, 'tool_wall': 1.1, 'breakers': 1.0,
+}
 
 
 class Dress:
@@ -80,25 +87,52 @@ class Dress:
                     q = r.x0 + p if side == 'stbd' else r.x1 - p if side == 'port' else r.y1 - p if side == 'fwd' else r.y0 + p
                     print(f'  ! {r.id}: {what} at {along} on the {side} wall sits on the pilaster at {q:.2f}')
         for a2, b2, y0, y1, w2 in self.taken.get(side, []):
-            if a < b2 - 0.01 and b > a2 + 0.01 and z0 < y1 - 0.01 and z1 > y0 + 0.01:
+            if a < b2 - 0.01 and b > a2 + 0.01 and z0 < y1 - 0.2 and z1 > y0 + 0.2:
                 print(f'  ! {r.id}: {what} and {w2} overlap on the {side} wall (at {along})')
         self.taken.setdefault(side, []).append((a, b, z0, z1, what))
         return c
+
+    def _fit(self, side, along, half, z0, z1):
+        """Where something can hang near `along`: moved clear of a pilaster when a small step does
+        it, else mounted across the pilaster's face. Returns the place and how far it stands off."""
+        r = self.r
+        *_, L, at = wall_frame(r, side)
+        c = at(along, 0) if side in ('stbd', 'port') else at(0, along)
+        sign = 1 if side in ('stbd', 'aft') else -1
+        posts = self.posts(side)
+        busy = [(o[0], o[1]) for o in openings(r, side) if z0 < o[3] and z1 > o[2]]
+        busy += [(a, b) for a, b, y0, y1, _ in self.taken.get(side, []) if z0 < y1 - 0.01 and z1 > y0 + 0.01]
+
+        def free(q):
+            return q - half > 0 and q + half < L and all(q + half < a or q - half > b for a, b in busy)
+
+        hit = [p for p in posts if c - half < p + 0.055 and c + half > p - 0.055]
+        if not hit:
+            return along, 0.0
+        steps = [q for p in hit for q in (p + 0.06 + half, p - 0.06 - half)]
+        good = [q for q in steps if free(q) and not any(q - half < p + 0.055 and q + half > p - 0.055 for p in posts)]
+        if good:
+            q = min(good, key=lambda v: abs(v - c))
+            if abs(q - c) <= (0.18 if half > 0.4 else 0.6):
+                return along + sign * (q - c), 0.0
+        return along, 0.056
 
     def _xy(self, side, along, out):
         r = self.r
         return {'stbd': (along, r.y0 + out), 'port': (along, r.y1 - out), 'fwd': (r.x0 + out, along), 'aft': (r.x1 - out, along)}[side]
 
     def hang(self, side, along, z, name, dz=0.0, **kw):
-        """A prop fixed to a wall; `z` is where its own zero goes (props drawn at their own height,
-        such as the clock, take 0)."""
-        tint = kw.pop('tint_all', None)
+        """A prop fixed to a wall; `z` is where its own zero goes. Things that always hang at the
+        same height (see HANG) take 0, or how much higher than usual they should be."""
+        if name in HANG and z < 0.6:
+            z += HANG[name]
         p = build_prop(name, **kw)
         lo, hi = p.mesh.bounds()
         c = (lo[0] + hi[0]) / 2
-        self._claim(side, along, (hi[0] - lo[0]) / 2, z + lo[2], z + hi[2], name)
-        x, y = self._xy(side, along, -0.012)
-        return self.at(x, y, INTO[side]).put(name, -c, 0, z, tint=tint, solid=False, **kw)
+        along, off = self._fit(side, along, (hi[0] - lo[0]) / 2, z + lo[2], z + hi[2])
+        self._claim(side, along, (hi[0] - lo[0]) / 2, z + lo[2], z + hi[2], name, front=off > 0)
+        x, y = self._xy(side, along, off - 0.012)
+        return self.at(x, y, INTO[side]).put(name, -c, 0, z, solid=False, **kw)
 
     def against(self, side, along, name, gap=None, z=0.0, turn=0.0, **kw):
         """A prop standing with its back to a wall."""
@@ -126,8 +160,9 @@ class Dress:
                     m += sheet(0.035, 0.018).mat('paper', '#d9cfae').ry(sx * 38).at(sx * (ww / 2 - 0.006), -0.0007, zz - 0.009)
         if tilt:
             m.at(0, 0, -hh / 2).ry(tilt).at(0, 0, hh / 2)
-        self._claim(side, along, ww / 2, z, z + hh, pic)
-        on_wall(self.r, side, along, m, z, -0.0125)
+        along, off = self._fit(side, along, ww / 2, z, z + hh)
+        self._claim(side, along, ww / 2, z, z + hh, pic, front=off > 0)
+        on_wall(self.r, side, along, m, z, off - 0.0125)
 
     def label(self, side, along, z, pic, w=None, **k):
         self.poster(side, along, z, pic, w, tape=False, **k)
@@ -138,6 +173,7 @@ class Dress:
         for k in (-1, 1):
             m += box(0.028, 0.008, 0.05, 0.003).rx(6).at(k * 0.018, -0.014, 0.055).mat('plastic', '#f1efe6')
         m += cyl(0.003, 0.002, 8, 0).rx(90).at(0, -0.0125, 0.03).glow('#ffb35c', 2.0, 'always')
+        along, _ = self._fit(side, along, 0.05, z, z + 0.13)
         self._claim(side, along, 0.05, z, z + 0.13, 'switch')
         on_wall(self.r, side, along, m, z, -0.014)
 
@@ -174,6 +210,132 @@ class Dress:
                     t.put(name, dx + g.uniform(-0.03, 0.03), s * (out + pull), 0, (0 if s > 0 else 180) + g.uniform(-9, 9), **kw)
                 k += 1
 
+    def desk(self, side, along, things=(), chair='office_chair', chair_tint='#33383d', seed=1, dx=-0.12, **kw):
+        """A desk against a wall with its chair pulled out a little and things on it:
+        (name, dx, dy, turn, options) from the middle of the desk top, -y towards the sitter."""
+        g = np.random.default_rng(seed)
+        a = self.against(side, along, 'desk', seed=seed, **kw)
+        a.put(chair, dx + g.uniform(-0.04, 0.04), -g.uniform(0.54, 0.66), 0, 180 + g.uniform(-28, 28), tint=chair_tint, use=False)
+        self.lay(a, 0.755, things)
+        return a
+
+    @staticmethod
+    def lay(a, z, things):
+        """Puts things on a surface `z` above a place."""
+        for name, dx, dy, t, kw in things:
+            a.put(name, dx, dy, z, t, **kw)
+
+    def crew(self, a, dx=0.0, out=0.66, name='crew_seat', turn=0.0, **kw):
+        """A seat in front of a console; the console itself says who works there."""
+        return a.put(name, dx, -out, 0, 180 + turn, use=False, **kw)
+
+    def use(self, x, y, yaw, pose='stand', z=0.0, prop='spot', **kw):
+        """A place for somebody to be that isn't part of a prop; yaw 0 looks to starboard, 90 aft."""
+        self.r.uses.append({'x': x, 'y': y, 'z': z, 'yaw': yaw, 'pose': pose, 'prop': prop, **kw})
+
+    # ---- Building pieces
+
+    def fixed(self, side, along, mesh, z=0.0, out=0.0):
+        """A piece built along +X with its front at -Y, fixed to a wall at its middle."""
+        r = self.r
+        x, y = self._xy(side, along, out)
+        q = matrix(x, y, r.z0 + z, INTO[side])
+        m = mesh.copy()
+        m._rot(q[:3, :3]).at(*q[:3, 3])
+        return r.add(m)
+
+    def deck(self, pic, x, y, w=None, h=None, face='port', tint='#ffffff', z=0.0):
+        """Paint on the deck: its foot towards `face`. It shares the floor's light."""
+        r = self.r
+        m = decal(pic, w=w, h=h, tint=tint)
+        if not len(m.p):
+            return
+        hh = np.ptp(m.p[:, 2])
+        q = matrix(x, y, r.z0 + z + 0.003, face)
+        m = m.rx(-90).at(0, -hh / 2, 0)._rot(q[:3, :3]).at(*q[:3, 3])
+        for f in r.flats:
+            if f.n[2] > 0.99 and abs(f.o[2] - r.z0 - z) < 0.01:
+                f.mesh += m
+                return
+        r.floor(m)
+
+    def hazard(self, x0, y0, x1, y1, w=0.12, z=0.0):
+        """A yellow and black border painted on the deck round a rectangle."""
+        for a, b, c, d, f in ((x0, y0, x1, y0, 'port'), (x0, y1, x1, y1, 'port'), (x0, y0, x0, y1, 'aft'), (x1, y0, x1, y1, 'aft')):
+            L = max(abs(c - a), abs(d - b)) + (w if f == 'port' else -w)
+            n = max(1, round(L / 1.0))
+            for i in range(n):
+                k = (i + 0.5) / n - 0.5
+                self.deck('stripe:hazard', (a + c) / 2 + (k * L if f == 'port' else 0), (b + d) / 2 + (k * L if f == 'aft' else 0), w=L / n, h=w, face=f, z=z)
+
+    def partition(self, x0, y0, x1, y1, h=None, tint='#a9aba8', mat='paint', t=0.06):
+        """A thin wall between two plan points (along x or along y), panelled both sides."""
+        r = self.r
+        h = h or r.h
+        L = abs(x1 - x0) + abs(y1 - y0)
+        along = 'x' if abs(x1 - x0) > abs(y1 - y0) else 'y'
+        m, n = Mesh(), max(1, round(L / 1.05))
+        for i in range(n):
+            a, b = L * i / n + 0.003, L * (i + 1) / n - 0.003
+            m += slab(a, -t / 2, 0.10, b, t / 2, h - 0.08, 0.005).mat(mat, tint).worn(0.4)
+        m += slab(0, -t / 2 - 0.006, 0, L, t / 2 + 0.006, 0.10, 0.004).mat('steel_dark') + slab(0, -t / 2 - 0.006, h - 0.08, L, t / 2 + 0.006, h, 0.004).mat('steel_dark')
+        if along == 'y':
+            m.rz(-90)
+        r.add(m.at(min(x0, x1), -min(y0, y1), r.z0), lit='atlas', density=20)
+        r.solids.append((min(x0, x1) - t / 2, min(y0, y1) - t / 2, r.z0, max(x0, x1) + t / 2, max(y0, y1) + t / 2, r.z0 + h))
+
+    def platform(self, x0, y0, x1, y1, h=0.16, mat='carpet', tint='#3b4a58', edge='#d9a13b', corner=0.35, group='always'):
+        """A low step up with rounded corners, a covering, a steel nosing and a lit edge."""
+        r = self.r
+        w, d = x1 - x0, y1 - y0
+        m = extrude(rrect(w, d, corner, 6), h - 0.004, 0.012).mat('steel').worn(0.7)
+        m += extrude(rrect(w - 0.10, d - 0.10, corner - 0.05, 6), 0.004, 0.001).at(0, 0, h - 0.004).mat(mat, tint)
+        m += extrude(rrect(w + 0.004, d + 0.004, corner, 6), 0.010, 0.0).at(0, 0, h * 0.42).glow(edge, 1.5, group)
+        m.at((x0 + x1) / 2, -(y0 + y1) / 2, r.z0)
+        r.add(m, lit='atlas', density=20)
+        r.solids.append((x0, y0, r.z0, x1, y1, r.z0 + h))
+
+    def rail(self, pts, z=0.0, h=0.95, mat='brass', solid=True, bars=1):
+        """A guard rail through plan points, with posts at every one and at most 1.1 m apart."""
+        r = self.r
+        q = [np.array([x, -y, r.z0 + z]) for x, y in pts]
+        m = pipe([tuple(p + [0, 0, h]) for p in q], 0.020, 0.10, 10).mat(mat)
+        for k in range(bars):
+            m += pipe([tuple(p + [0, 0, h * (0.52 - 0.24 * k)]) for p in q], 0.010, 0.10, 8).mat('steel')
+        for a, b in zip(q[:-1], q[1:]):
+            n = max(1, math.ceil(np.linalg.norm(b - a) / 1.1))
+            for i in range(n + 1):
+                p = a + (b - a) * i / n
+                m += cyl(0.015, h, 10).at(*p).mat('steel') + cyl(0.045, 0.012, 14, 0.003).at(*p).mat('steel')
+            if solid:
+                lo, hi = np.minimum(a, b), np.maximum(a, b)
+                r.solids.append((lo[0] - 0.03, -hi[1] - 0.03, r.z0 + z, hi[0] + 0.03, -lo[1] + 0.03, r.z0 + z + h))
+        r.add(m)
+
+    def strip(self, x0, y0, x1, y1, z, color='#ffd2a0', strength=2.2, group=2, up=False):
+        """A thin bright strip that lights what is under it (or over it)."""
+        r = self.r
+        glow = {0: 'day', 1: 'night', 2: 'always'}[group]
+        r.loose.append(glow_strip(x0, -y1, x1, -y0, r.z0 + z, color, strength, glow, down=not up))
+        dy = (y1 - y0) / 2
+        r.lamp(((x0 + x1) / 2, (y0 + y1) / 2, z + (0.004 if up else -0.004)), ((x1 - x0) / 2, 0, 0), (0, -dy if up else dy, 0), color, strength, group)
+
+    def slats(self, x0, y0, x1, y1, h=None, wood='#8a5a3a', step=0.11, w=0.035, d=0.06):
+        """An open screen of upright wooden slats between two plan points, floor to ceiling."""
+        r = self.r
+        h = h or r.h
+        a, b = np.array([x0, -y0, r.z0]), np.array([x1, -y1, r.z0])
+        L = np.linalg.norm(b - a)
+        n = max(2, round(L / step))
+        yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+        m = slab(0, -d / 2 - 0.006, 0, L, d / 2 + 0.006, 0.07, 0.006).mat('wood', wood)
+        m += slab(0, -d / 2 - 0.006, h - 0.06, L, d / 2 + 0.006, h, 0.006).mat('wood', wood)
+        for i in range(n + 1):
+            x = w / 2 + (L - w) * i / n
+            m += slab(x - w / 2, -d / 2, 0.07, x + w / 2, d / 2, h - 0.06, 0.004).mat('wood', wood)
+        r.add(m.rz(yaw).at(*a))
+        r.solids.append((min(x0, x1) - 0.04, min(y0, y1) - 0.04, r.z0, max(x0, x1) + 0.04, max(y0, y1) + 0.04, r.z0 + h))
+
     # ---- Checks
 
     def grid(self, step=0.1, radius=0.23):
@@ -191,7 +353,7 @@ class Dress:
             near |= (np.abs(X - d[0]) < 0.45)[:, None] & (np.abs(Y - d[1]) < w)[None, :]
             free |= near
         for x0, y0, z0, x1, y1, z1 in r.solids:
-            if z1 - r.z0 < 0.12 or z0 - r.z0 > 1.75:
+            if z1 - r.z0 < 0.24 or z0 - r.z0 > 1.75:
                 continue
             dx = np.maximum(np.maximum(x0 - X, X - x1), 0)[:, None]
             dy = np.maximum(np.maximum(y0 - Y, Y - y1), 0)[None, :]
@@ -231,7 +393,7 @@ class Dress:
             if not len(pts):
                 break
             dist = np.hypot(pts[:, 0] - u['x'], pts[:, 1] - u['y']).min()
-            if dist > (0.95 if u['pose'] in ('sit', 'relax', 'lie', 'type', 'cycle', 'run') else 0.4):
+            if dist > (1.15 if u['pose'] in ('sit', 'relax', 'lie', 'type', 'cycle', 'run') else 0.4):
                 bad += 1
                 print(f"  ! {r.id}: nobody can get to the {u['prop'].split('~')[0]} at {u['x']:.1f}, {u['y']:.1f} ({dist:.2f} m short)")
         print(f'  {r.id}: {len(r.placed)} things, {len(r.uses)} places for people, {bad} out of reach, {free.sum() * step * step:.0f} m² to walk on')

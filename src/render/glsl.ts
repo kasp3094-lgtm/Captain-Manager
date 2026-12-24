@@ -74,7 +74,8 @@ vec2 envBrdf(float rough, float nv) {
  * from, times two; open: 0 in tight corners to 1 in the clear.
  */
 vec3 shade(vec3 p, vec3 v, vec3 n, vec3 albedo, float rough, float metal, vec3 light, vec3 dir, float open) {
-  float side = max(0.06, 1.0 + 2.0 * dot(dir, n));
+  // Never quite dark: faces turned from the lamp still get what the room throws back.
+  float side = max(0.26, 1.0 + 2.0 * dot(dir, n));
   vec3 e = light * side;
   float nv = clamp(dot(n, v), 0.02, 1.0);
   vec3 f0 = mix(vec3(0.04), albedo, metal);

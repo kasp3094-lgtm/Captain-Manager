@@ -205,16 +205,25 @@ def write_room(room, out, folder=None, meta=None):
     k.head.update(
         id=room.id, name=room.name, centre=[round(float(x), 4) for x in c], scale=scale, parts=parts, props=inst,
         light={'size': [W, H], 'top': tops}, box=[room.x0, room.y0, room.z0, room.x1, room.y1, room.z0 + room.h],
-        solids=[[round(float(x), 3) for x in b] for b in room.solids], uses=room.uses, screens=room.screens, doors=room.doors,
+        solids=[[round(float(x), 3) for x in b] for b in room.solids], uses=room.uses, screens=room.screens, doors=room.doors, floors=room.floors, ramps=room.ramps,
         **(meta or {}),
     )
     if getattr(room, 'grid', None):
         nx, ny, nz, zs = room.grid
         sh, ok = fill_probes(out['sh'], out['probe_ok'], (nz, ny, nx))
         k.head['probes'] = {'n': [nx, ny, nz], 'z': zs, 'inset': 0.35, 'sh': k.array(sh.astype(np.float16))}
+    k.head['exposure'] = [round(exposure(out, g), 3) for g in range(GROUPS)]
     k.head['reflect'] = {'at': [[float(x) for x in p] for p in out['reflect']], 'file': f'{room.id}_r.webp', 'res': len(out['refl'][0][0][0]), 'levels': len(out['refl'][0][0])}
     k.head['reflect']['top'] = write_reflection(out['refl'], f'{folder}/{room.id}_r.webp')
     return k.write(f'{folder}/{room.id}.bin')
+
+
+def exposure(out, group):
+    """How far the eye opens in this room: dim rooms are lifted most of the way, not all of it."""
+    ok = out['probe_ok'] > 0
+    light = np.maximum(out['sh'][ok, group, 0], 0) @ [0.2126, 0.7152, 0.0722]
+    key = float(np.median(light)) if len(light) else 0.3
+    return float(np.clip((0.40 / max(key, 0.004)) ** 0.8, 0.35, 7.0))
 
 
 def fill_probes(sh, ok, shape):

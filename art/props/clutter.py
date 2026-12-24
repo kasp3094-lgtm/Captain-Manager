@@ -52,10 +52,12 @@ def food(kind='stew', r=0.075, seed=1):
 
 @prop('meal', solid=None)
 def meal(kind='stew', seed=1, eaten=0.3, tray='#7d8a86'):
-    """A tray with somebody's dinner; the eater sits at -Y."""
+    """Somebody's dinner on a tray (`tray=''`: straight on the table); the eater sits at -Y."""
     g = rng(seed)
-    m = extrude(rrect(0.42, 0.30, 0.03, 4), 0.006, 0.002).mat('plastic', tray)
-    m += sweep([(x, y, 0.010) for x, y in rrect(0.41, 0.29, 0.03, 4)] + [(0.205, 0.115, 0.010)], circle(0.005, 5), caps=False, angle=100).mat('plastic', tray)
+    m = Mesh()
+    if tray:
+        m += extrude(rrect(0.42, 0.30, 0.03, 4), 0.006, 0.002).mat('plastic', tray)
+        m += sweep([(x, y, 0.010) for x, y in rrect(0.41, 0.29, 0.03, 4)] + [(0.205, 0.115, 0.010)], circle(0.005, 5), caps=False, angle=100).mat('plastic', tray)
     m += plate().at(-0.05, 0.0, 0.006)
     if g.random() > eaten * 0.3:
         m += food(kind, 0.075 * (1 - 0.5 * eaten), seed).at(-0.05, 0.0, 0.014)

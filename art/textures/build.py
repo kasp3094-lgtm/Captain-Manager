@@ -186,6 +186,12 @@ def steel(seed=40):
     return col, np.zeros((N, N)), h, r, np.ones((N, N))
 
 
+def mirror(seed=360):
+    # Silvered glass, wiped now and then.
+    sm = smudge(seed)
+    return flat('#d3d8d8') * np.ones((N, N))[..., None], np.zeros((N, N)), np.zeros((N, N)), 0.035 + 0.05 * sm ** 2, np.ones((N, N))
+
+
 def steel_dark(seed=60):
     cast = noise(seed, 30, 300, 0.7)
     sm = smudge(seed + 2)
@@ -275,11 +281,12 @@ def grain(seed, rings=26, wob=0.016):
 
 def wood(seed=160):
     ring, fib, pores = grain(seed)
-    k = np.clip(0.12 + 0.62 * ring + 0.09 * fib, 0, 1)
-    col = mix(flat('#7a5133'), flat('#472c1b'), k)
-    col = mix(col, flat('#2c1a10'), pores * 0.45)
-    col *= (1 + 0.08 * noise(seed + 8, 1, 6, 1.4))[..., None]
-    return col, np.zeros((N, N)), -pores * 0.02 + fib * 0.002, 0.34 + 0.05 * pores + 0.10 * smudge(seed + 5), np.zeros((N, N))
+    # Drawn pale: the tint says which wood it is.
+    k = np.clip(0.10 + 0.62 * ring + 0.09 * fib, 0, 1)
+    col = mix(flat(WHITE) * 0.97, np.array([0.56, 0.47, 0.40]), k)
+    col = mix(col, np.array([0.34, 0.25, 0.19]), pores * 0.40)
+    col = np.clip(col * (1 + 0.06 * noise(seed + 8, 1, 6, 1.4))[..., None], 0, 1)
+    return col, np.ones((N, N)), -pores * 0.02 + fib * 0.002, 0.34 + 0.05 * pores + 0.10 * smudge(seed + 5), np.zeros((N, N))
 
 
 def planks(seed=170):
@@ -294,9 +301,9 @@ def planks(seed=170):
     ring, fib, pores = ring[ys, xs], fib[ys, xs], pores[ys, xs]
     f = Y * n - row
     gap = np.maximum(1 - ss(0.01, 0.03, np.minimum(f, 1 - f)), 1 - ss(0.0008, 0.002, np.abs(X - cut[row])))
-    col = mix(flat('#8a6544'), flat('#5a3c25'), np.clip(0.2 + 0.5 * ring + 0.12 * fib, 0, 1)) * tone[row][..., None]
-    col = mix(col, flat('#1c120b'), np.clip(gap + pores * 0.35, 0, 1))
-    return col, np.zeros((N, N)), -gap * 0.7 - pores * 0.02, 0.42 + 0.10 * smudge(seed + 4) + 0.3 * gap, np.zeros((N, N))
+    col = mix(flat(WHITE) * 0.92, np.array([0.55, 0.46, 0.39]), np.clip(0.2 + 0.5 * ring + 0.12 * fib, 0, 1)) * tone[row][..., None]
+    col = np.clip(mix(col, np.array([0.12, 0.08, 0.05]), np.clip(gap + pores * 0.35, 0, 1)), 0, 1)
+    return col, np.ones((N, N)), -gap * 0.7 - pores * 0.02, 0.42 + 0.10 * smudge(seed + 4) + 0.3 * gap, np.zeros((N, N))
 
 
 def laminate(seed=180):

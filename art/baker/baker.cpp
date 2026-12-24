@@ -633,7 +633,8 @@ int main(int argc, char **argv) {
             if (fl & LAMP) got[(fl >> 8) & 255] += triEmi[h.tri] * h.tint;
           } else {
             for (uint32_t g = 0; g < G; g++) got[g] += environment(g) * h.tint;
-            for (const Disc &l : discs) if (dot(l.dir, d) > l.cosRad) got[l.group] += l.rgb * h.tint;
+            // A small bright sun would turn into fireflies in the blurred levels: keep it modest.
+            for (const Disc &l : discs) if (dot(l.dir, d) > l.cosRad) got[l.group] += l.rgb * h.tint * std::min(1.f, 12.f / std::max(1e-3f, std::max(l.rgb.x, std::max(l.rgb.y, l.rgb.z))));
           }
           for (uint32_t g = 0; g < G; g++) base[g][y * reflRes + x] = got[g];
         }

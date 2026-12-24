@@ -73,6 +73,22 @@ def studio(names):
     return r, f'{W * 0.5:.3f},{0.12 + deep / 2 + dist:.3f},{tall * 0.5 + dist * 0.25:.3f},0,{14}'
 
 
+def overview(r):
+    """Two views when none is asked for: from the door, and back from the far corner."""
+    import math
+
+    cx, cy = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2
+    x, y = r.plan['doors'][0][:2] if r.plan.get('doors') else (r.x0 + 0.6, cy)
+    x, y = min(max(x, r.x0 + 0.45), r.x1 - 0.45), min(max(y, r.y0 + 0.45), r.y1 - 0.45)
+    corner = (r.x0 + 0.5 if x > cx else r.x1 - 0.5, r.y0 + 0.5 if y > cy else r.y1 - 0.5)
+    corner2 = (r.x1 - 0.5 if x > cx else r.x0 + 0.5, r.y1 - 0.5 if y > cy else r.y0 + 0.5)
+
+    def look(a, b):
+        return f'{a[0]:.2f},{a[1]:.2f},1.65,{math.degrees(math.atan2(b[0] - a[0], -(b[1] - a[1]))) % 360:.0f},9'
+
+    return [look((x, y), (corner[0], cy)), look(corner, (x, y)), look((x, y), (corner2[0], cy)), look((corner2[0], corner[1]), (cx, cy + (y - cy) * 0.6))]
+
+
 def server():
     port = int(os.environ.get('PORT', 5199))
     with socket.socket() as s:
@@ -118,7 +134,7 @@ if __name__ == '__main__':
         room.id = f'_{room.id}{os.getpid()}'
         for q in room.placed:
             q.prop.name = q.prop.name.replace(o.names[0] + '.', room.id + '.')
-        views = o.at or [f'{(room.x0 + room.x1) / 2},{room.y1 - 0.5},1.65,0,8']
+        views = o.at or overview(room)
     tris = sum(len(f.mesh.t) for f in room.flats) + sum(len(q.prop.mesh.t) for q in room.placed)
     out = bake(room, o.q)
     write_room(room, out)

@@ -17,7 +17,7 @@ _LIST = [
     ('plate', 1.0, '#ffffff', 'light'),
     ('rubber', 1.0, '#8d9698', 'none'),
     ('vinyl', 2.0, '#b9b4a6', 'none'),
-    ('wood', 1.2, '#ffffff', 'light'),
+    ('wood', 1.2, '#a07650', 'light'),
     ('laminate', 1.0, '#cfc6b2', 'light'),
     ('plastic', 1.0, '#3a3d40', 'light'),
     ('rubber_flat', 1.0, '#ffffff', 'none'),
@@ -33,7 +33,8 @@ _LIST = [
     ('paper', 0.5, '#ffffff', 'none'),
     ('carpet', 0.6, '#4b5562', 'none'),
     ('brass', 0.8, '#ffffff', 'light'),
-    ('planks', 2.0, '#ffffff', 'none'),
+    ('planks', 2.0, '#a87a52', 'none'),
+    ('mirror', 1.0, '#ffffff', 'none'),
     # Drawn in their own pass, not from the texture arrays:
     ('glass', 1.0, '#e8f2f2', 'none'),
     ('screen', 1.0, '#ffffff', 'none'),

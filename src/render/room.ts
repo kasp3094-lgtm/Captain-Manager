@@ -35,6 +35,8 @@ export interface RoomHead {
   readonly props: readonly PlacedProp[];
   readonly light: { readonly size: readonly [number, number]; readonly top: readonly [number, number] };
   readonly box: readonly [number, number, number, number, number, number];
+  /** How far the eye opens in this room, by day and by night (1 = an evenly lit room). */
+  readonly exposure: readonly [number, number];
   readonly reflect: {
     readonly at: readonly (readonly [number, number, number])[];
     readonly file: string;

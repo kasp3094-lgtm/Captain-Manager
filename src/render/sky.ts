@@ -52,8 +52,9 @@ vec3 stars(vec3 d, float size, float density) {
     vec3 at = cell + 0.5 + (vec3(hash(cell + 1.1), hash(cell + 2.2), hash(cell + 3.3)) - 0.5) * 0.7;
     float r = distance(normalize(q), normalize(at)) * size;
     float bright = pow(hash(cell + 5.5), 9.0);
-    float w = max(0.045, px * 0.95);
-    sum = exp(-r * r / (w * w)) * mix(vec3(1.0, 0.78, 0.55), vec3(0.72, 0.84, 1.0), hash(cell + 9.9)) * (0.035 + 5.0 * bright) * min(1.0, 0.045 / w + 0.15);
+    // Never smaller than a pixel or so, or it would twinkle and turn into crosses.
+    float w = max(0.040, px * 1.25);
+    sum = exp(-r * r / (w * w)) * mix(vec3(1.0, 0.78, 0.55), vec3(0.72, 0.84, 1.0), hash(cell + 9.9)) * (0.04 + 4.0 * bright) * min(1.0, 0.045 / w + 0.10);
   }
   return sum;
 }
@@ -65,7 +66,7 @@ void main() {
   float band = exp(-pow(dot(d, pole) * 3.0, 2.0));
   float dust = cloudy(d * 0.9);
   float veil = smoothstep(0.42, 0.75, cloudy(d * 1.7 + 3.0));
-  c += band * mix(vec3(0.010, 0.013, 0.024), vec3(0.060, 0.038, 0.034), smoothstep(0.4, 0.65, dust)) * (0.35 + 1.6 * dust) * (1.0 - 0.75 * veil * band);
+  c += band * mix(vec3(0.003, 0.005, 0.011), vec3(0.030, 0.020, 0.024), smoothstep(0.46, 0.70, dust)) * (0.25 + 1.5 * dust) * (1.0 - 0.75 * veil * band);
   c += stars(d, 60.0, 0.045) + stars(d.yzx, 110.0, 0.05) * 0.6 + stars(d.zxy, 170.0, 0.03 + 0.12 * band) * 0.4;
 
   // The planet: a sphere of radius 1, seen from close by.
@@ -112,7 +113,7 @@ void main() {
   }
   // The sun, off the port bow.
   float s = dot(d, uSun);
-  c += vec3(1.0, 0.86, 0.66) * (smoothstep(0.99985, 0.99992, s) * 60.0 + pow(max(s, 0.0), 900.0) * 1.6 + pow(max(s, 0.0), 60.0) * 0.045);
+  c += vec3(1.0, 0.86, 0.66) * (smoothstep(0.99985, 0.99992, s) * 60.0 + pow(max(s, 0.0), 900.0) * 1.6 + pow(max(s, 0.0), 60.0) * 0.02);
   outColor = vec4(c * uShown, 1.0);
 }
 `;
@@ -162,6 +163,11 @@ export class Sky {
   private aim(camera: Camera): void {
     const turn = new Matrix4().extractRotation(camera.matrixWorld);
     this.back.multiplyMatrices(turn, camera.projectionMatrixInverse);
+  }
+
+  /** How bright the sky is drawn: the inverse of the exposure keeps it the same from every room. */
+  set shown(k: number) {
+    this.mesh.material.uniforms['uShown']!.value = k;
   }
 
   update(time: number): void {

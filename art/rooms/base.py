@@ -78,11 +78,12 @@ def openings(r: Room, side):
     """Doors and windows on a wall: [(from, to, bottom, top, kind, middle)], metres from its left."""
     x0, y0, _, L, at = wall_frame(r, side)
     out = []
+    up = getattr(r, 'door_z', 0.0)  # rooms that reach below the deck they are entered from
     for d in r.plan.get('doors', []):
         if side_of(r, d[0], d[1]) == side:
             w = d[2] if len(d) > 2 else DOOR_W
             c = at(d[0], d[1])
-            out.append((c - w / 2 - 0.17, c + w / 2 + 0.17, 0, DOOR_H + 0.14, 'open' if len(d) > 2 else 'door', c, w))
+            out.append((c - w / 2 - 0.17, c + w / 2 + 0.17, up, up + DOOR_H + 0.14, 'open' if len(d) > 2 else 'door', c, w))
     if side == r.hull_side:
         for a, b in r.plan.get('windows', []):
             p, q = sorted((at(a, 0), at(b, 0)))
@@ -157,19 +158,27 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
                 m += panel(wide, hi - 0.11, style.low, low_mat).at(p + gap / 2, 0.014, 0.11)
         for p, q in spans(b - a, [(w[0] - a, w[1] - a) for w in wins]):
             m += slab(a + p, -0.002, 0.985, a + q, 0.03, 1.03, 0.005).mat('steel_dark')
-    # Upper band.
-    for a, b in spans(L, full + cuts):
-        for p, q in split_span(a, b, 1.05):
-            wide = q - p - gap
-            k = g.random()
-            if k < 0.12 and wide > 0.65:
-                m += panel(wide, top - 1.036, style.high, high_mat).at(p + gap / 2, 0.014, 1.036)
-                m += vent(0.44, 0.22, style.high).at((p + q) / 2 - 0.22, 0.004, top - 0.34)
-            else:
-                m += panel(wide, top - 1.036, style.high, high_mat, screws=high_mat.startswith('paint')).at(p + gap / 2, 0.014, 1.036)
-    for o in ops:  # above doors and windows
-        if top - o[3] > 0.05:
-            m += panel(o[1] - o[0], top - o[3] - gap, style.high, high_mat, screws=False).at(o[0], 0.014, o[3] + gap)
+    # Upper band: one row of panels, or several in a room of two decks.
+    rows = split_span(1.036, top, 1.9)
+    for z0, z1 in rows:
+        here = [(o[0], o[1]) for o in ops if o[2] < z1 and o[3] > z0]
+        tall = z1 - z0 - (0.0 if z1 == top else 0.05)
+        for a, b in spans(L, here + cuts):
+            for p, q in split_span(a, b, 1.05):
+                wide = q - p - gap
+                k = g.random()
+                m += panel(wide, tall, style.high, high_mat, screws=high_mat.startswith('paint')).at(p + gap / 2, 0.014, z0)
+                if k < 0.12 and wide > 0.65:
+                    m += vent(0.44, 0.22, style.high).at((p + q) / 2 - 0.22, 0.004, z1 - 0.34)
+        if z1 != top:
+            for a, b in spans(L, cuts + [(o[0], o[1]) for o in ops if o[2] < z1 and o[3] > z1 - 0.05]):
+                m += slab(a, -0.004, z1 - 0.046, b, 0.03, z1 - 0.004, 0.005).mat('steel_dark')
+        for o in ops:  # beside the row, above and below doors and windows
+            if o[2] < z1 and o[3] > z0:
+                if z1 - o[3] > 0.05:
+                    m += panel(o[1] - o[0], z1 - o[3] - gap, style.high, high_mat, screws=False).at(o[0], 0.014, o[3] + gap)
+                if o[2] - z0 > 0.25:
+                    m += panel(o[1] - o[0], o[2] - z0 - gap, style.high, high_mat, screws=False).at(o[0], 0.014, z0)
     # A service duct along the top, with a soft strip of light over the wall.
     for a, b in spans(L, []):
         prof = [(-0.036, 0), (0.05, 0), (0.095, 0.05), (0.095, 0.235), (-0.036, 0.235)]
@@ -192,7 +201,7 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
             f = door_frame(style, w)
             if o[4] == 'door':
                 f += door_light(style, w)
-            r.wall(f.at(c, 0, 0), x, y, face)
+            r.wall(f.at(c, 0, o[2]), x, y, face)
         elif o[4] == 'window':
             window(r, side, style, o)
 
@@ -336,6 +345,7 @@ def floor(r: Room, style: Style, mat=None, tint=None, border='steel', holes=(), 
         q = plane(x1 - x0, y1 - y0, n if x1 - x0 > y1 - y0 else 1, n if y1 - y0 >= x1 - x0 else 1).at((x0 + x1) / 2, -(y0 + y1) / 2, z + 0.0015)
         m += q.mat(border)
     # The deck runs on through the doorways.
+    z += getattr(r, 'door_z', 0.0)
     for d in r.plan.get('doors', []):
         w = d[2] if len(d) > 2 else DOOR_W
         s = side_of(r, d[0], d[1])
@@ -345,7 +355,7 @@ def floor(r: Room, style: Style, mat=None, tint=None, border='steel', holes=(), 
         else:
             x0, x1 = (d[0] - 0.02, r.x0 + 0.02) if s == 'fwd' else (r.x1 - 0.02, d[0] + 0.02)
             m += plane(abs(x1 - x0), w + 0.1).at((x0 + x1) / 2, -d[1], z + 0.0005).mat('steel_dark')
-    r.flats.append(Flat(m, np.array([0, 0, z]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), 34))
+    r.flats.append(Flat(m, np.array([0, 0, r.z0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), 34))
 
 
 def shell(r: Room, style: Style, seed=1, floor_mat=None, floor_tint=None, checks=None, tile=0.6, lights=None, strength=9.0, beams=True, walls=('stbd', 'port', 'fwd', 'aft'), low_mat='paint', high_mat=None, ceil=True, deck=True, **kw) -> Room:
@@ -360,19 +370,21 @@ def shell(r: Room, style: Style, seed=1, floor_mat=None, floor_tint=None, checks
     # Closed doors, so light doesn't leak: the game draws its own moving ones.
     for d in r.plan.get('doors', []):
         w = d[2] if len(d) > 2 else DOOR_W
-        s = side_of(r, d[0], d[1])
-        r.ghost(slab(d[0] - w / 2 - 0.1, -d[1] - 0.02, r.z0, d[0] + w / 2 + 0.1, -d[1] + 0.02, r.z0 + DOOR_H + 0.05, 0) if s in ('stbd', 'port') else slab(d[0] - 0.02, -d[1] - w / 2 - 0.1, r.z0, d[0] + 0.02, -d[1] + w / 2 + 0.1, r.z0 + DOOR_H + 0.05, 0))
+        s, z = side_of(r, d[0], d[1]), r.z0 + getattr(r, 'door_z', 0.0)
+        r.ghost(slab(d[0] - w / 2 - 0.1, -d[1] - 0.02, z, d[0] + w / 2 + 0.1, -d[1] + 0.02, z + DOOR_H + 0.05, 0) if s in ('stbd', 'port') else slab(d[0] - 0.02, -d[1] - w / 2 - 0.1, z, d[0] + 0.02, -d[1] + w / 2 + 0.1, z + DOOR_H + 0.05, 0))
     if r.plan.get('windows'):
         outside(r)
     return r
 
 
-def outside(r: Room, planet='#9fb6d8', sun=False) -> None:
-    """Light from space through the windows: the planet's glow, and a breath of starlight."""
-    out = -1 if r.hull_side == 'stbd' else 1
+def outside(r: Room, planet='#9fb6d8', sun=0.0) -> None:
+    """Light from space through the windows: the planet's glow to starboard, low down; the sun off
+    the port bow (`sun` is how bright its patches are); and a breath of starlight."""
     from kit.mesh import srgb
 
-    r.discs.append(((0.25, out * 1.0, 0.06), 24, srgb(planet) * 2.6, 2))
+    r.discs.append(((0.2, -1.0, 0.02), 24, srgb(planet) * 2.6, 2))
+    if sun:
+        r.discs.append(((-0.45, 0.8, 0.4), 0.75, srgb('#ffe3bd') * 23000 * sun, 2))
     r.env = [np.array([0.004, 0.005, 0.008])] * 2
 
 

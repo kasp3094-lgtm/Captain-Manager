@@ -24,11 +24,14 @@ async function main() {
   const [textures, props] = await Promise.all([loadTextures(renderer, base), loadProps(base, q.get("lib") ?? "props")]);
   const materials = shipMaterials(textures);
   const scene = new Scene();
-  scene.add(new Sky(textures.noise).mesh);
+  const sky = new Sky(textures.noise);
+  scene.add(sky.mesh);
   let triangles = 0;
+  const rooms: RoomView[] = [];
   for (const id of (q.get('rooms') ?? 'slice').split(',')) {
     const room = await RoomView.load(base, id, props, materials);
     scene.add(room.group);
+    rooms.push(room);
     triangles += room.triangles;
   }
   const camera = new PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 200);
@@ -48,7 +51,11 @@ async function main() {
     camera.rotation.y = (-get('yaw', 90) * Math.PI) / 180;
     camera.rotation.x = (-get('pitch', 0) * Math.PI) / 180;
     camera.updateMatrixWorld();
-    post.exposure = get('ev', 1.6);
+    const here = rooms.find(({ head: { box } }) => x > box[0] && y > box[1] && z > box[2] - 0.2 && x < box[3] && y < box[4] && z < box[5] + 0.2);
+    const [day, dark] = here?.head.exposure ?? [1, 1];
+    const open = day + (dark - day) * night;
+    post.exposure = get('ev', 1.6) * open;
+    sky.shown = 1 / open;
     post.render(scene, camera, 0);
     post.render(scene, camera, 0);
   };

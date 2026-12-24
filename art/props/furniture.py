@@ -143,7 +143,7 @@ def office_chair(tint='#33383d', trim='#17181a'):
 
 
 @prop('crew_seat', spots=[{'x': 0, 'y': 0.0, 'pose': 'type', 'seat': 0.48}], solid=[[-0.30, -0.30, 0, 0.30, 0.34, 1.2]])
-def crew_seat(pad='#3c4a55', shell='#6a757c', accent='#d9a13b'):
+def crew_seat(pad='#5f7d92', shell='#8b979e', accent='#d9a13b'):
     """A watch-stander's seat: high back, bolsters, harness, on a floor rail."""
     m = Mesh()
     for s in (-1, 1):
@@ -595,7 +595,7 @@ def clock(r=0.15, rim='#3a3d40'):
 @prop('mirror', solid=None)
 def mirror(w=0.5, h=0.7):
     m = extrude(rrect(w, h, 0.03, 3), 0.014, 0.003).rx(90).at(0, 0, h / 2).mat('steel')
-    m += extrude(rrect(w - 0.03, h - 0.03, 0.02, 3), 0.002, 0).rx(90).at(0, -0.0135, h / 2).mat('steel', '#f4f8f8')
+    m += extrude(rrect(w - 0.03, h - 0.03, 0.02, 3), 0.002, 0).rx(90).at(0, -0.0135, h / 2).mat('mirror')
     return m
 
 

@@ -41,8 +41,9 @@ in vec2 aLight;
 in vec4 aTint;
 out vec3 vPos;
 out vec3 vNormal;
-out vec2 vUv;
-out vec2 vLight;
+// Centroid: at a thin edge the light must come from inside the triangle, or it sparkles.
+centroid out vec2 vUv;
+centroid out vec2 vLight;
 out vec3 vTint;
 out float vEdge;
 flat out int vLayer;
@@ -103,8 +104,8 @@ uniform float uGrime, uTime;
 uniform sampler2DArray uPictures;
 in vec3 vPos;
 in vec3 vNormal;
-in vec2 vUv;
-in vec2 vLight;
+centroid in vec2 vUv;
+centroid in vec2 vLight;
 in vec3 vTint;
 in float vEdge;
 flat in int vLayer;
@@ -207,11 +208,11 @@ void main() {
 
   vec3 light = day * uLamps.x + night * uLamps.y;
 #ifdef GLASS
-  // Clear glass: what it mirrors, plus a faint tint of its own.
+  // Clear glass: what it mirrors, and a little less of what is behind it.
   float nv = clamp(abs(dot(n, v)), 0.0, 1.0);
   float fresnel = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
   vec3 mirror = reflection(vPos, reflect(-v, n), 0.06);
-  outColor = vec4(mirror * fresnel + vTint * light * 0.03, clamp(fresnel + 0.06, 0.0, 1.0));
+  outColor = vec4(min(mirror, vec3(4.0)) * fresnel, clamp(fresnel + 0.03, 0.0, 1.0));
 #else
   outColor = vec4(shade(vPos, v, n, albedo, rough, metal, light, dir.xyz, open), alpha);
 #endif
@@ -228,7 +229,7 @@ uniform vec3 cameraPosition;
 uniform float uTime;
 in vec3 vPos;
 in vec3 vNormal;
-in vec2 vUv;
+centroid in vec2 vUv;
 in vec3 vTint;
 in float vEdge;
 flat in vec2 vGlow;

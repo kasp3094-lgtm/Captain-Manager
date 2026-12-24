@@ -537,7 +537,7 @@ def washbasins(n=3, tint='#dfe4e1', seed=1, pitch=0.72):
         m += pipe([(c, -0.03, 0.75), (c, -0.03, 0.55), (c, d / 2 - 0.08, 0.50)], 0.018, 0.06, 8).mat('steel')
     # Mirror and the light over it.
     m += slab(-w / 2 + 0.04, d / 2 - 0.02, 1.08, w / 2 - 0.04, d / 2, 1.82, 0.004).mat('steel_dark')
-    m += slab(-w / 2 + 0.055, d / 2 - 0.0225, 1.095, w / 2 - 0.055, d / 2 - 0.018, 1.805, 0).mat('steel', '#ffffff')
+    m += slab(-w / 2 + 0.055, d / 2 - 0.0225, 1.095, w / 2 - 0.055, d / 2 - 0.018, 1.805, 0).mat('mirror')
     m += slab(-w / 2 + 0.10, d / 2 - 0.10, 1.86, w / 2 - 0.10, d / 2, 1.93, 0.012).mat('steel')
     m += slab(-w / 2 + 0.12, d / 2 - 0.103, 1.868, w / 2 - 0.12, d / 2 - 0.03, 1.875, 0).at(0, 0, -0.009).glow('#fff4e4', 6, 'always')
     spots = [{'x': c, 'y': -0.50, 'turn': 180, 'pose': 'wash'} for c in cx]
