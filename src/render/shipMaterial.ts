@@ -309,7 +309,9 @@ function material(name: PassName, shared: Record<string, { value: unknown }>): R
     },
     transparent: layered,
     depthWrite: !layered,
-    ...(name === 'decal' ? { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } : {}),
+    ...(name === 'decal'
+      ? { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }
+      : {}),
     ...(name === 'grating' || name === 'glass' ? { side: DoubleSide } : {}),
     ...(name === 'glass'
       ? { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }

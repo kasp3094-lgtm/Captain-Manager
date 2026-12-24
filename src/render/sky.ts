@@ -137,7 +137,10 @@ export class Sky {
 
   constructor(noise: Texture) {
     const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    geometry.setAttribute(
+      'position',
+      new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3),
+    );
     const material = new RawShaderMaterial({
       name: 'sky',
       glslVersion: GLSL3,

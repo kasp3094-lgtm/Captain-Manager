@@ -15,6 +15,7 @@ import {
 import { Air, type ProbeHead } from './air';
 import { loadData, type PassName, type PropInfo, type PropLibrary } from './assets';
 import { Pack, STRIDE, type MeshRef } from './pack';
+import type { Use } from './crew/acts';
 import type { ShipMaterials } from './shipMaterial';
 
 interface PlacedProp {
@@ -42,6 +43,14 @@ export interface RoomHead {
     readonly top: readonly [number, number];
   };
   readonly box: readonly [number, number, number, number, number, number];
+  /** Where people can be: seats, desks, sinks, bunks (acts.ts says what they do there). */
+  readonly uses: readonly Use[];
+  /** Boxes nobody walks through, in plan space: x0 y0 z0 x1 y1 z1. */
+  readonly solids: readonly (readonly [number, number, number, number, number, number])[];
+  /** Where the floor is, if it isn't simply all of the room: x0 y0 x1 y1 height above the deck. */
+  readonly floors: readonly (readonly [number, number, number, number, number])[];
+  /** Slopes and stairs: x0 y0 x1 y1 from, to, and the axis they run along. */
+  readonly ramps: readonly (readonly [number, number, number, number, number, number, 'x' | 'y'])[];
   /** How far the eye opens in this room, by day and by night (1 = an evenly lit room). */
   readonly exposure: readonly [number, number];
   readonly reflect: {

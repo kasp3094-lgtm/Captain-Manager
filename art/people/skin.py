@@ -99,6 +99,7 @@ def hairline(p):
     side = side_z - z
     a = np.where(x > 0.040, np.minimum(side + 0.012 * step(0.05, 0.04, x), 9), front)
     a = np.where((x > 0.036) & (x < 0.052), np.maximum(np.minimum(front, 0.02), side), a)
+    a = np.where(z < 0.03, 9, a)  # all of that is about the front of the head
     # Around the ears, and the nape.
     ear = np.hypot((z - 0.022) / 1.0, (y - (ey - 0.014)) / 1.5) - 0.024
     low = y - np.interp(z, [-0.06, -0.01, 0.022, 0.045, 0.06], [ey - 0.095, ey - 0.082, ey - 0.030, ey - 0.030, ey - 0.030])

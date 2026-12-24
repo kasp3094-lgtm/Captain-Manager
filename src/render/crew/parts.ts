@@ -19,6 +19,7 @@ export const MATERIAL = {
   felt: 8,
   rubber: 9,
   lens: 10,
+  screen: 11,
 } as const;
 
 export type Slot =
@@ -56,6 +57,10 @@ export interface CrewHead {
   /** The outfits' sheets, in the order of the picture stack. */
   readonly wear: readonly string[];
   readonly parts: Readonly<Record<string, PartRef>>;
+  /** Things people hold: the bone they hang on, and their colours; who holds it picks the first. */
+  readonly items: Readonly<
+    Record<string, { readonly bone: number; readonly colours: readonly Vec3[] }>
+  >;
 }
 
 /** What one shape does to a part. */

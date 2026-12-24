@@ -65,12 +65,7 @@ export class Pack<Head> {
     const corners = new Uint8Array(ref.nv * STRIDE);
     MeshoptDecoder.decodeVertexBuffer(corners, ref.nv, STRIDE, this.block(ref.v));
     const index = new Uint32Array(ref.ni);
-    MeshoptDecoder.decodeIndexBuffer(
-      new Uint8Array(index.buffer),
-      ref.ni,
-      4,
-      this.block(ref.i),
-    );
+    MeshoptDecoder.decodeIndexBuffer(new Uint8Array(index.buffer), ref.ni, 4, this.block(ref.i));
     return { corners, index };
   }
 }

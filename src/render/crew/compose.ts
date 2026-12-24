@@ -13,7 +13,7 @@ export interface Piece {
   readonly part: string;
   /** Which outfit's sheet its cloth shows. */
   readonly sheet?: string;
-  /** Shirt and trousers in one: takes the colour of the legs below the belt. */
+  /** Shirt and trousers in one: the shader colours it like the legs below the belt. */
   readonly split?: boolean;
 }
 
@@ -24,12 +24,19 @@ export interface Recipe {
   readonly tint: Readonly<Record<Slot, Colour>>;
 }
 
+/** The lowest bone of the back: it moves up and down with the waist. */
+const SPINE = 2;
+
 /** Parts that move when the face does; they come first in the buffers. */
 const FACE_PARTS = new Set(['head', 'face', 'lashes']);
 
 export const LEVELS = 3;
-/** Height of the belt on the average body. */
-const BELT = 0.972 * UNIT;
+/** Height of the belt on the average body, metres. */
+const BELT = 0.972;
+/** Added to the number of a corner's sheet: this piece changes colour at the belt. */
+const SPLIT = 128;
+/** In place of a sheet's number: something held, not part of the body. */
+const THING = 64;
 
 export interface Body {
   readonly solid: BufferGeometry;
@@ -39,6 +46,8 @@ export interface Body {
   readonly hairRanges: readonly (readonly [number, number])[];
   /** Joint places at rest. */
   readonly joints: Float32Array;
+  /** How high this body wears its belt, metres. */
+  readonly belt: number;
   readonly face: Face;
   dispose(): void;
 }
@@ -80,15 +89,12 @@ export function compose(parts: CrewParts, recipe: Recipe): Body {
     for (let k = 0; k < part.count; k++) {
       const slot = slots[part.slot[k]!]!;
       const material = part.material[k]!;
-      const colour =
-        material === MATERIAL.mouth
-          ? (MOUTH[slot] ?? MOUTH.skin)
-          : recipe.tint[piece.split && part.p[k * 3 + 1]! < BELT ? 'legs' : slot];
+      const colour = material === MATERIAL.mouth ? (MOUTH[slot] ?? MOUTH.skin) : recipe.tint[slot];
       const o = (at + k) * 4;
       tint[o] = colour[0];
       tint[o + 1] = colour[1];
       tint[o + 2] = colour[2];
-      tint[o + 3] = sheet;
+      tint[o + 3] = piece.split ? sheet + SPLIT : sheet;
       place[o + 3] = part.open[k]! * 128;
       normal[o + 3] = material;
     }
@@ -97,6 +103,15 @@ export function compose(parts: CrewParts, recipe: Recipe): Body {
   });
 
   write(p, n, place, normal, 0, count);
+  const own = jointsFor(parts, recipe.shapes);
+  const buckle = pieces.findIndex((piece) => piece.part === 'belt');
+  let belt = BELT + own[SPINE * 3 + 1]! - parts.head.joints[SPINE]![1];
+  if (buckle >= 0) {
+    const [start, corners] = [starts[buckle]!, data[buckle]!.count];
+    let sum = 0;
+    for (let k = 0; k < corners; k++) sum += p[(start + k) * 3 + 1]!;
+    belt = sum / corners / UNIT;
+  }
   const solid = new BufferGeometry();
   const hair = new BufferGeometry();
   const streams = {
@@ -124,13 +139,58 @@ export function compose(parts: CrewParts, recipe: Recipe): Body {
     hair,
     solidRanges,
     hairRanges,
-    joints: jointsFor(parts, recipe.shapes),
+    joints: own,
+    belt,
     face: new Face(looks, faceEnd, p, n, streams.position, streams.aNormal),
     dispose() {
       solid.dispose();
       hair.dispose();
     },
   };
+}
+
+/**
+ * Something held, shaped like a body's mesh so the same material can draw it: made for the average
+ * body and moved to this body's hand. The first of its colours can be chosen.
+ */
+export function carry(
+  parts: CrewParts,
+  item: string,
+  joints: Float32Array,
+  colour?: Colour,
+): BufferGeometry {
+  const part = parts.get(`item-${item}`);
+  const { bone, colours } = parts.head.items[item]!;
+  const n = part.count;
+  const place = new Int16Array(n * 4);
+  const normal = new Int8Array(n * 4);
+  const tint = new Uint8Array(n * 4);
+  const shift = [0, 1, 2].map((k) =>
+    Math.round((joints[bone * 3 + k]! - parts.head.joints[bone]![k]!) * UNIT),
+  );
+  for (let i = 0; i < n; i++) {
+    const slot = part.slot[i]!;
+    const [r, g, b] = slot === 0 && colour ? colour : colours[slot]!;
+    for (let k = 0; k < 3; k++) {
+      place[i * 4 + k] = part.p[i * 3 + k]! + shift[k]!;
+      normal[i * 4 + k] = part.n[i * 3 + k]!;
+    }
+    place[i * 4 + 3] = part.open[i]! * 128;
+    normal[i * 4 + 3] = part.material[i]!;
+    tint[i * 4] = r;
+    tint[i * 4 + 1] = g;
+    tint[i * 4 + 2] = b;
+    tint[i * 4 + 3] = THING;
+  }
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(place, 4));
+  out.setAttribute('aNormal', new BufferAttribute(normal, 4));
+  out.setAttribute('aUv', new BufferAttribute(part.uv, 2));
+  out.setAttribute('aJoints', new BufferAttribute(part.joints, 4));
+  out.setAttribute('aWeights', new BufferAttribute(part.weights, 4, true));
+  out.setAttribute('aTint', new BufferAttribute(tint, 4));
+  out.setIndex(new BufferAttribute(Uint16Array.from(part.levels[0]!), 1));
+  return out;
 }
 
 /** The inside of the mouth isn't the colour of the skin. */

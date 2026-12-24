@@ -427,7 +427,8 @@ def tee(size=SIZE):
     legs = s.on(LEG_F, LEG_B)
     s.sewn(LEG_F, LEG_B)
     s.ribs(x + s.z, legs & (y > 0.955), 0.007, 0.0008)
-    s.trim = np.maximum(s.trim, legs * step(0.0135, 0.0125, s.side))
+    # The stripe of the gym shorts starts below the hem of the shirt that hangs over them.
+    s.trim = np.maximum(s.trim, legs * (y < 0.865) * step(0.0135, 0.0125, s.side))
     s.fold_lines(s.mask, 47, 0.5)
     return s
 

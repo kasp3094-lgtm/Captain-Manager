@@ -1,18 +1,63 @@
 /**
- * Poses: how the bones of a person are turned, and the numbers the shader needs to move their
- * skin and clothes along. Plain maths, so tests can run it in Node.
+ * Poses, and the bones that follow them: where every joint is, limbs that reach for a place, and
+ * the numbers the shader needs to move skin and clothes along. Plain maths, so tests can run it in
+ * Node.
  *
- * At rest no bone is turned: a pose holds one rotation per bone, in upright axes relative to its
+ * At rest no bone is turned: a pose holds one turn per bone, in upright axes relative to its
  * parent (x: the person's left, y: up, z: forward), and where the hips are.
  */
+import { between, facing, from, mix, mul, normalise, rotate, unit, type Floats } from './turns';
 
 /** Where every joint of one person is at rest: x, y, z per bone. */
 export type Joints = Float32Array;
 
+/** The bones by number; the order of art/people/skeleton.json. */
+export const BONE = {
+  root: 0,
+  pelvis: 1,
+  spine1: 2,
+  spine2: 3,
+  chest: 4,
+  neck: 43,
+  head: 44,
+} as const;
+
+/** One side of the body. */
+export interface Side {
+  readonly clavicle: number;
+  readonly upper: number;
+  readonly lower: number;
+  readonly hand: number;
+  /** Three bones each: index, middle, little, ring finger, thumb. */
+  readonly fingers: readonly number[];
+  readonly thigh: number;
+  readonly calf: number;
+  readonly foot: number;
+  readonly ball: number;
+  /** 1: left, -1: right. */
+  readonly sign: number;
+}
+
+const side = (arm: number, leg: number, sign: number): Side => ({
+  clavicle: arm,
+  upper: arm + 1,
+  lower: arm + 2,
+  hand: arm + 3,
+  fingers: Array.from({ length: 15 }, (_, i) => arm + 4 + i),
+  thigh: leg,
+  calf: leg + 1,
+  foot: leg + 2,
+  ball: leg + 3,
+  sign,
+});
+export const LEFT = side(5, 45, 1);
+export const RIGHT = side(24, 49, -1);
+export const SIDES = [LEFT, RIGHT] as const;
+
 export class Pose {
   /** x, y, z, w per bone. */
   readonly turn: Float32Array;
-  /** Where the hips are, from the person's place on the floor. */
+  /** Where the hips are, from the person's place on the floor (metres, before their own size). */
   readonly hips = new Float32Array(3);
 
   constructor(readonly bones: number) {
@@ -26,69 +71,35 @@ export class Pose {
     return this;
   }
 
-  copy(from: Pose): this {
-    this.turn.set(from.turn);
-    this.hips.set(from.hips);
+  copy(other: Pose): this {
+    this.turn.set(other.turn);
+    this.hips.set(other.hips);
     return this;
   }
 
   /** Moves part of the way towards another pose; `mask` says how much each bone takes part. */
   blend(to: Pose, amount: number, mask?: Float32Array): this {
-    const a = this.turn;
-    const b = to.turn;
     for (let i = 0; i < this.bones; i++) {
       const t = mask ? amount * mask[i]! : amount;
-      if (t <= 0) continue;
-      const o = i * 4;
-      const same =
-        a[o]! * b[o]! + a[o + 1]! * b[o + 1]! + a[o + 2]! * b[o + 2]! + a[o + 3]! * b[o + 3]!;
-      const s = same < 0 ? -t : t;
-      let length = 0;
-      for (let k = 0; k < 4; k++) {
-        const v = a[o + k]! * (1 - t) + b[o + k]! * s;
-        a[o + k] = v;
-        length += v * v;
-      }
-      length = 1 / Math.sqrt(length || 1);
-      for (let k = 0; k < 4; k++) a[o + k]! *= length;
+      if (t > 0) mix(this.turn, i * 4, this.turn, i * 4, to.turn, i * 4, t);
     }
-    const h = mask ? amount * mask[1]! : amount;
+    const h = mask ? amount * mask[BONE.pelvis]! : amount;
     for (let k = 0; k < 3; k++) this.hips[k]! += (to.hips[k]! - this.hips[k]!) * h;
     return this;
   }
 
-  /** Turns a bone further, in the axes of its parent (angles in radians). */
-  add(bone: number, x: number, y: number, z: number): this {
-    const [qx, qy, qz, qw] = fromAngles(x, y, z);
-    const o = bone * 4;
-    const t = this.turn;
-    const [bx, by, bz, bw] = [t[o]!, t[o + 1]!, t[o + 2]!, t[o + 3]!];
-    t[o] = qw * bx + qx * bw + qy * bz - qz * by;
-    t[o + 1] = qw * by - qx * bz + qy * bw + qz * bx;
-    t[o + 2] = qw * bz + qx * by - qy * bx + qz * bw;
-    t[o + 3] = qw * bw - qx * bx - qy * by - qz * bz;
-    return this;
-  }
-
-  /** Sets a bone's turn outright (angles in radians: x first, then y, then z). */
-  set(bone: number, x: number, y: number, z: number): this {
-    this.turn.set(fromAngles(x, y, z), bone * 4);
+  /** Turns a bone further, about an axis of its parent (length one, radians). */
+  add(bone: number, x: number, y: number, z: number, angle: number): this {
+    const s = Math.sin(angle / 2);
+    EXTRA[0] = x * s;
+    EXTRA[1] = y * s;
+    EXTRA[2] = z * s;
+    EXTRA[3] = Math.cos(angle / 2);
+    mul(this.turn, bone * 4, EXTRA, 0, this.turn, bone * 4);
     return this;
   }
 }
-
-/** A turn round x, then y, then z, as a quaternion. */
-export function fromAngles(x: number, y: number, z: number): [number, number, number, number] {
-  const [cx, sx] = [Math.cos(x / 2), Math.sin(x / 2)];
-  const [cy, sy] = [Math.cos(y / 2), Math.sin(y / 2)];
-  const [cz, sz] = [Math.cos(z / 2), Math.sin(z / 2)];
-  return [
-    sx * cy * cz - cx * sy * sz,
-    cx * sy * cz + sx * cy * sz,
-    cx * cy * sz - sx * sy * cz,
-    cx * cy * cz + sx * sy * sz,
-  ];
-}
+const EXTRA = new Float32Array(4);
 
 /** Where a person stands: place in the game's space, which way they face, and their size. */
 export interface Stance {
@@ -100,38 +111,215 @@ export interface Stance {
   scale: number;
 }
 
-/** Bones of one person, turned and placed: what `follow` works out. */
+const V = new Float32Array(24);
+const Q = new Float32Array(16);
+
+/** Bones of one person, turned and placed. All in the person's own space until `place`. */
 export class Bones {
-  /** Rotation of every bone in the game's space, nine numbers each, rows first. */
-  readonly axes: Float32Array;
-  /** Where every joint is. */
+  /** Turn of every bone, no longer relative to its parent. */
+  readonly turn: Float32Array;
+  /** Where every joint is: metres before the person's own size. */
   readonly at: Float32Array;
   /** For the shader: three rows of four per bone, from the rest shape to the game's space. */
   readonly rows: Float32Array<ArrayBuffer>;
+  /** At rest: the way each arm bone runs and its elbow bends, and each hand points (as turns). */
+  private readonly arms: Float32Array;
 
   constructor(
     private readonly parents: readonly number[],
     readonly rest: Joints,
   ) {
     const n = parents.length;
-    this.axes = new Float32Array(n * 9);
+    this.turn = new Float32Array(n * 4);
     this.at = new Float32Array(n * 3);
     this.rows = new Float32Array(n * 12);
+    this.arms = new Float32Array(2 * 12);
+    SIDES.forEach((s, i) => {
+      const shoulder = this.way(s.upper, s.lower);
+      const forearm = this.way(s.lower, s.hand);
+      const hinge = cross(shoulder, forearm);
+      facing(this.arms, i * 12, shoulder, hinge);
+      facing(this.arms, i * 12 + 4, forearm, hinge);
+      facing(this.arms, i * 12 + 8, this.way(s.hand, s.fingers[3]!), this.palm(s));
+    });
   }
 
-  follow(pose: Pose, stance: Stance): void {
-    const { axes, at, rows, rest } = this;
-    const c = Math.cos(stance.facing);
-    const s = Math.sin(stance.facing);
-    const scale = stance.scale;
-    const q = pose.turn;
+  parent(bone: number): number {
+    return this.parents[bone]!;
+  }
+
+  /** At rest, the direction from one joint to another. */
+  private way(a: number, b: number): [number, number, number] {
+    const { rest } = this;
+    const x = rest[b * 3]! - rest[a * 3]!;
+    const y = rest[b * 3 + 1]! - rest[a * 3 + 1]!;
+    const z = rest[b * 3 + 2]! - rest[a * 3 + 2]!;
+    const n = 1 / Math.hypot(x, y, z);
+    return [x * n, y * n, z * n];
+  }
+
+  /** At rest, the direction out of a palm. */
+  palm(s: Side): [number, number, number] {
+    const out = cross(this.way(s.hand, s.fingers[3]!), this.way(s.fingers[6]!, s.fingers[0]!));
+    return [out[0] * s.sign, out[1] * s.sign, out[2] * s.sign];
+  }
+
+  /** Works out every bone from the first on. */
+  solve(pose: Pose, first = 0): void {
+    const { turn, at, rest, parents } = this;
+    for (let i = first; i < parents.length; i++) {
+      const p = parents[i]!;
+      if (p < 0) {
+        for (let k = 0; k < 4; k++) turn[i * 4 + k] = pose.turn[i * 4 + k]!;
+        at.fill(0, i * 3, i * 3 + 3);
+        continue;
+      }
+      mul(turn, i * 4, turn, p * 4, pose.turn, i * 4);
+      // The hips move; every other joint sits where its parent's bone ends.
+      if (i === BONE.pelvis)
+        rotate(at, i * 3, turn, p * 4, pose.hips[0]!, pose.hips[1]!, pose.hips[2]!);
+      else
+        rotate(
+          at,
+          i * 3,
+          turn,
+          p * 4,
+          rest[i * 3]! - rest[p * 3]!,
+          rest[i * 3 + 1]! - rest[p * 3 + 1]!,
+          rest[i * 3 + 2]! - rest[p * 3 + 2]!,
+        );
+      for (let k = 0; k < 3; k++) at[i * 3 + k]! += at[p * 3 + k]!;
+    }
+  }
+
+  private bone(a: number, b: number): number {
+    const { rest } = this;
+    return Math.hypot(
+      rest[b * 3]! - rest[a * 3]!,
+      rest[b * 3 + 1]! - rest[a * 3 + 1]!,
+      rest[b * 3 + 2]! - rest[a * 3 + 2]!,
+    );
+  }
+
+  /** Writes a bone's new turn back into the pose. */
+  private store(pose: Pose, bone: number): void {
+    from(pose.turn, bone * 4, this.turn, this.parents[bone]! * 4, this.turn, bone * 4);
+    normalise(pose.turn, bone * 4);
+  }
+
+  /**
+   * Where the middle joint of a limb goes so that its end reaches a place: writes the directions of
+   * both bones to V[0..2] and V[3..5]. `V[6..8]` is where the middle joint should point.
+   */
+  private bend(a: number, l1: number, l2: number, x: number, y: number, z: number): void {
+    const { at } = this;
+    const dx = x - at[a * 3]!;
+    const dy = y - at[a * 3 + 1]!;
+    const dz = z - at[a * 3 + 2]!;
+    const far = Math.hypot(dx, dy, dz) || 1e-6;
+    const [wx, wy, wz] = [dx / far, dy / far, dz / far];
+    const d = Math.min((l1 + l2) * 0.9985, Math.max(Math.abs(l1 - l2) * 1.02 + 0.02, far));
+    const along = V[6]! * wx + V[7]! * wy + V[8]! * wz;
+    V[6]! -= along * wx;
+    V[7]! -= along * wy;
+    V[8]! -= along * wz;
+    unit(V, 6);
+    const c = Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)));
+    const s = Math.sqrt(1 - c * c);
+    V[0] = wx * c + V[6]! * s;
+    V[1] = wy * c + V[7]! * s;
+    V[2] = wz * c + V[8]! * s;
+    V[3] = (wx * d - V[0]! * l1) / l2;
+    V[4] = (wy * d - V[1]! * l1) / l2;
+    V[5] = (wz * d - V[2]! * l1) / l2;
+  }
+
+  /** Puts an ankle at a place. The knee keeps to its side, and the foot its direction. */
+  stand(pose: Pose, s: Side, x: number, y: number, z: number): void {
+    const { at, turn } = this;
+    const [a, b, c] = [s.thigh, s.calf, s.foot];
+    for (let k = 0; k < 3; k++) {
+      V[9 + k] = at[b * 3 + k]! - at[a * 3 + k]!;
+      V[12 + k] = at[c * 3 + k]! - at[b * 3 + k]!;
+    }
+    // The knee points where it did; a straight leg bends forward.
+    rotate(V, 6, turn, a * 4, 0, 0, 1);
+    const lean = unit(V, 9);
+    unit(V, 12);
+    for (let k = 0; k < 3; k++) V[6 + k] = V[6 + k]! * 0.04 + V[9 + k]! * lean;
+    this.bend(a, this.bone(a, b), this.bone(b, c), x, y, z);
+    between(Q, 0, V, 9, V, 0);
+    between(Q, 4, V, 12, V, 3);
+    mul(turn, a * 4, Q, 0, turn, a * 4);
+    mul(turn, b * 4, Q, 4, turn, b * 4);
+    this.store(pose, a);
+    this.store(pose, b);
+    this.store(pose, c);
+  }
+
+  /** Which way a hand points now, as a turn: x along the fingers, y out of the palm. */
+  aim(s: Side, out: Floats, o = 0): void {
+    mul(out, o, this.turn, s.hand * 4, this.arms, (s.sign > 0 ? 0 : 12) + 8);
+  }
+
+  /**
+   * Brings a wrist part of the way to a place, elbow towards `pole`, the hand turned to `aim`. The
+   * forearm takes on half of the hand's twist.
+   */
+  grab(pose: Pose, s: Side, to: Floats, aim: Floats, pole: ArrayLike<number>, amount = 1): void {
+    const { turn, arms } = this;
+    const [a, b, c] = [s.upper, s.lower, s.hand];
+    const o = s.sign > 0 ? 0 : 12;
+    V.set(pole, 6);
+    this.bend(a, this.bone(a, b), this.bone(b, c), to[0]!, to[1]!, to[2]!);
+    // The elbow bends in the plane of both bones, as it does at rest.
+    const hx = V[1]! * V[5]! - V[2]! * V[4]!;
+    const hy = V[2]! * V[3]! - V[0]! * V[5]!;
+    const hz = V[0]! * V[4]! - V[1]! * V[3]!;
+    HINGE[0] = hx;
+    HINGE[1] = hy;
+    HINGE[2] = hz;
+    const upper = V.subarray(0, 3);
+    const lower = V.subarray(3, 6);
+    facing(Q, 0, upper, HINGE);
+    undo(Q, 0, arms, o);
+    facing(Q, 4, lower, HINGE);
+    undo(Q, 4, arms, o + 4);
+    for (let k = 0; k < 4; k++) Q[8 + k] = aim[k]!;
+    undo(Q, 8, arms, o + 8);
+    // Half of the hand's turn about the forearm happens in the forearm.
+    from(Q, 12, Q, 4, Q, 8);
+    const fore = this.way(b, c);
+    const along = Q[12]! * fore[0] + Q[13]! * fore[1] + Q[14]! * fore[2];
+    const twist = Math.atan2(along, Q[15]!);
+    const part = wrap(twist * 2) * 0.27;
+    const sin = Math.sin(part);
+    Q[12] = fore[0] * sin;
+    Q[13] = fore[1] * sin;
+    Q[14] = fore[2] * sin;
+    Q[15] = Math.cos(part);
+    mul(Q, 4, Q, 4, Q, 12);
+    if (amount < 1) {
+      mix(Q, 0, turn, a * 4, Q, 0, amount);
+      mix(Q, 4, turn, b * 4, Q, 4, amount);
+      mix(Q, 8, turn, c * 4, Q, 8, amount);
+    }
+    turn.set(Q.subarray(0, 4), a * 4);
+    turn.set(Q.subarray(4, 8), b * 4);
+    turn.set(Q.subarray(8, 12), c * 4);
+    this.store(pose, a);
+    this.store(pose, b);
+    this.store(pose, c);
+  }
+
+  /** Puts the bones in the game's space, for the shader. */
+  place(stance: Stance): void {
+    const { turn, at, rows, rest } = this;
+    const c = Math.cos(stance.facing) * stance.scale;
+    const s = Math.sin(stance.facing) * stance.scale;
+    const k = stance.scale;
     for (let i = 0; i < this.parents.length; i++) {
-      const o = i * 9;
-      const parent = this.parents[i]!;
-      const x = q[i * 4]!;
-      const y = q[i * 4 + 1]!;
-      const z = q[i * 4 + 2]!;
-      const w = q[i * 4 + 3]!;
+      const [x, y, z, w] = [turn[i * 4]!, turn[i * 4 + 1]!, turn[i * 4 + 2]!, turn[i * 4 + 3]!];
       const m0 = 1 - 2 * (y * y + z * z);
       const m1 = 2 * (x * y - z * w);
       const m2 = 2 * (x * z + y * w);
@@ -141,61 +329,45 @@ export class Bones {
       const m6 = 2 * (x * z - y * w);
       const m7 = 2 * (y * z + x * w);
       const m8 = 1 - 2 * (x * x + y * y);
-      if (parent < 0) {
-        axes[o] = c * m0 + s * m6;
-        axes[o + 1] = c * m1 + s * m7;
-        axes[o + 2] = c * m2 + s * m8;
-        axes[o + 3] = m3;
-        axes[o + 4] = m4;
-        axes[o + 5] = m5;
-        axes[o + 6] = c * m6 - s * m0;
-        axes[o + 7] = c * m7 - s * m1;
-        axes[o + 8] = c * m8 - s * m2;
-        at[i * 3] = stance.x;
-        at[i * 3 + 1] = stance.y;
-        at[i * 3 + 2] = stance.z;
-      } else {
-        const p = parent * 9;
-        const a0 = axes[p]!,
-          a1 = axes[p + 1]!,
-          a2 = axes[p + 2]!;
-        const a3 = axes[p + 3]!,
-          a4 = axes[p + 4]!,
-          a5 = axes[p + 5]!;
-        const a6 = axes[p + 6]!,
-          a7 = axes[p + 7]!,
-          a8 = axes[p + 8]!;
-        axes[o] = a0 * m0 + a1 * m3 + a2 * m6;
-        axes[o + 1] = a0 * m1 + a1 * m4 + a2 * m7;
-        axes[o + 2] = a0 * m2 + a1 * m5 + a2 * m8;
-        axes[o + 3] = a3 * m0 + a4 * m3 + a5 * m6;
-        axes[o + 4] = a3 * m1 + a4 * m4 + a5 * m7;
-        axes[o + 5] = a3 * m2 + a4 * m5 + a5 * m8;
-        axes[o + 6] = a6 * m0 + a7 * m3 + a8 * m6;
-        axes[o + 7] = a6 * m1 + a7 * m4 + a8 * m7;
-        axes[o + 8] = a6 * m2 + a7 * m5 + a8 * m8;
-        // The hips move; every other joint sits where its parent's bone ends.
-        const hip = i === 1;
-        const dx = (hip ? pose.hips[0]! : rest[i * 3]! - rest[parent * 3]!) * scale;
-        const dy = (hip ? pose.hips[1]! : rest[i * 3 + 1]! - rest[parent * 3 + 1]!) * scale;
-        const dz = (hip ? pose.hips[2]! : rest[i * 3 + 2]! - rest[parent * 3 + 2]!) * scale;
-        at[i * 3] = at[parent * 3]! + a0 * dx + a1 * dy + a2 * dz;
-        at[i * 3 + 1] = at[parent * 3 + 1]! + a3 * dx + a4 * dy + a5 * dz;
-        at[i * 3 + 2] = at[parent * 3 + 2]! + a6 * dx + a7 * dy + a8 * dz;
-      }
-      const rx = rest[i * 3]!;
-      const ry = rest[i * 3 + 1]!;
-      const rz = rest[i * 3 + 2]!;
-      for (let r = 0; r < 3; r++) {
-        const a = axes[o + r * 3]! * scale;
-        const b = axes[o + r * 3 + 1]! * scale;
-        const d = axes[o + r * 3 + 2]! * scale;
-        const k = i * 12 + r * 4;
-        rows[k] = a;
-        rows[k + 1] = b;
-        rows[k + 2] = d;
-        rows[k + 3] = at[i * 3 + r]! - (a * rx + b * ry + d * rz);
-      }
+      const [rx, ry, rz] = [rest[i * 3]!, rest[i * 3 + 1]!, rest[i * 3 + 2]!];
+      const px = at[i * 3]! - (m0 * rx + m1 * ry + m2 * rz);
+      const py = at[i * 3 + 1]! - (m3 * rx + m4 * ry + m5 * rz);
+      const pz = at[i * 3 + 2]! - (m6 * rx + m7 * ry + m8 * rz);
+      const o = i * 12;
+      rows[o] = c * m0 + s * m6;
+      rows[o + 1] = c * m1 + s * m7;
+      rows[o + 2] = c * m2 + s * m8;
+      rows[o + 3] = c * px + s * pz + stance.x;
+      rows[o + 4] = k * m3;
+      rows[o + 5] = k * m4;
+      rows[o + 6] = k * m5;
+      rows[o + 7] = k * py + stance.y;
+      rows[o + 8] = c * m6 - s * m0;
+      rows[o + 9] = c * m7 - s * m1;
+      rows[o + 10] = c * m8 - s * m2;
+      rows[o + 11] = c * pz - s * px + stance.z;
     }
   }
+}
+
+const HINGE = new Float32Array(3);
+const T = new Float32Array(4);
+
+/** q then the opposite of r: from r's resting frame to q's. */
+function undo(q: Floats, o: number, r: Floats, i: number): void {
+  T[0] = -r[i]!;
+  T[1] = -r[i + 1]!;
+  T[2] = -r[i + 2]!;
+  T[3] = r[i + 3]!;
+  mul(q, o, q, o, T, 0);
+}
+
+const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+
+export function cross(a: readonly number[], b: readonly number[]): [number, number, number] {
+  const x = a[1]! * b[2]! - a[2]! * b[1]!;
+  const y = a[2]! * b[0]! - a[0]! * b[2]!;
+  const z = a[0]! * b[1]! - a[1]! * b[0]!;
+  const n = 1 / (Math.hypot(x, y, z) || 1);
+  return [x * n, y * n, z * n];
 }

@@ -239,13 +239,33 @@ export class Post {
   private readonly downs: WebGLRenderTarget[] = [];
   private readonly ups: WebGLRenderTarget[] = [];
   private readonly unproject = new Matrix4();
-  private readonly ao = pass(occlusion, { uDepth: null, uUnproject: this.unproject, uPixel: new Vector2(), uProj: null, uFrame: 0 });
+  private readonly ao = pass(occlusion, {
+    uDepth: null,
+    uUnproject: this.unproject,
+    uPixel: new Vector2(),
+    uProj: null,
+    uFrame: 0,
+  });
   private readonly soft = pass(smoothAo, { uMap: null, uStep: new Vector2() });
   private readonly down = pass(down, { uMap: null, uPixel: new Vector2(), uFirst: 0 });
   private readonly up = pass(up, { uMap: null, uBase: null, uPixel: new Vector2(), uMix: 0.6 });
   private readonly end = pass(finish, {
-    uMap: null, uAo: null, uBloom: null, uDepth: null, uExposure: 1, uBloomAmount: 0, uAoOn: 0, uTime: 0,
-    uVignette: 0, uFade: 1, uFocus: 2, uBlur: 0, uShadowTint: this.shadowTint, uLightTint: this.lightTint, uPixel: new Vector2(), uProj: null,
+    uMap: null,
+    uAo: null,
+    uBloom: null,
+    uDepth: null,
+    uExposure: 1,
+    uBloomAmount: 0,
+    uAoOn: 0,
+    uTime: 0,
+    uVignette: 0,
+    uFade: 1,
+    uFocus: 2,
+    uBlur: 0,
+    uShadowTint: this.shadowTint,
+    uLightTint: this.lightTint,
+    uPixel: new Vector2(),
+    uProj: null,
   });
   private readonly edge = pass(edges, { uMap: null, uPixel: new Vector2() });
   private readonly proj = { x: 1, y: 1, z: 0.1, w: 100, isVector4: true };
@@ -263,7 +283,8 @@ export class Post {
   /** (Re)makes the off-screen pictures at the renderer's current size. */
   resize(): void {
     const { x: w, y: h } = this.renderer.getDrawingBufferSize(this.size);
-    for (const t of [this.main, this.aoA, this.aoB, this.last, ...this.downs, ...this.ups]) t?.dispose();
+    for (const t of [this.main, this.aoA, this.aoB, this.last, ...this.downs, ...this.ups])
+      t?.dispose();
     this.downs.length = this.ups.length = 0;
     const depth = new DepthTexture(w, h, UnsignedInt248Type);
     depth.format = DepthStencilFormat;

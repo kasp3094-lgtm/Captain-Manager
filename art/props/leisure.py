@@ -201,7 +201,7 @@ def arcade(tint='#2f3a5a', accent='#d2702a'):
     return m, {'lamps': [lamp((0, -0.13, 1.28), (0.22, 0, 0), (0, 0, -0.17), '#8fb0ff', 1.6, 2), lamp((0, -0.155, 1.68), (0.27, 0, 0), (0, 0, -0.06), '#ffb27a', 2.6, 2)]}
 
 
-@prop('dartboard', solid=None, spots=[{'x': 0.0, 'y': -2.2, 'turn': 180, 'pose': 'stand'}])
+@prop('dartboard', solid=None, spots=[{'x': 0.0, 'y': -2.2, 'z': -1.45, 'turn': 180, 'pose': 'stand'}])
 def dartboard():
     """In its cabinet with chalk scores. Put it at z = 1.45."""
     m = slab(-0.27, -0.05, 0, 0.27, 0, 0.55, 0.006).mat('wood', '#7a5638') + slab(-0.25, -0.052, 0.02, 0.25, -0.045, 0.53, 0).mat('foam', '#2a2d30')

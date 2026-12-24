@@ -38,6 +38,7 @@ out float vOpen;
 flat out vec3 vTint;
 flat out int vMaterial;
 flat out float vSheet;
+flat out float vSplit;
 out float vLayer; // short hair: how far out this layer is, 0 to 1
 
 void main() {
@@ -57,7 +58,8 @@ void main() {
   vUv = aUv / 16384.0;
   vOpen = position.w / 32640.0;
   vTint = pow(aTint.rgb / 255.0, vec3(2.2));
-  vSheet = aTint.a;
+  vSplit = step(127.5, aTint.a); // changes colour at the belt
+  vSheet = aTint.a - 128.0 * vSplit;
   vMaterial = int(aNormal.w + 0.5);
   vLayer = 0.0;
   if (vMaterial == ${MATERIAL.fur}) {
@@ -106,10 +108,13 @@ ${COMMON}
 uniform sampler2DArray uWearN, uWearM, uSkin, uSurfS;
 uniform sampler2D uSkinN;
 uniform vec3 uHair, uTrim, uSecond, uIris;
+uniform vec4 uLegs; // the colour below the belt, and how high that is
+flat in float vSplit;
 uniform vec4 uFace; // blood, stubble, freckles, age
 uniform vec4 uHead; // scalp hair, below this height only, brows, lips
 uniform vec2 uGaze;
 uniform float uMouth; // how far the mouth is open
+uniform float uCover; // under a blanket up to this height (on the resting body)
 uniform vec4 uDetail; // pages of the ship's surfaces: cloth, leather, rubber, felt
 uniform float uTime;
 
@@ -125,6 +130,7 @@ vec3 tilt(vec3 g, vec2 uv, vec2 bump, float strength) {
 float hash(float x) { return fract(sin(x * 91.17) * 43758.5); }
 
 void main() {
+  if (vRest.y < uCover && vSheet < 63.5) discard;
   vec3 v = normalize(cameraPosition - vPos);
   vec3 g = normalize(vNormal);
   float inside = gl_FrontFacing ? 1.0 : 0.45;
@@ -166,6 +172,8 @@ void main() {
     vec4 weave = texture(uSurfS, vec3(vUv * 5.2, uDetail.x));
     vec2 bump = s.xy * 2.0 - 1.0 + (weave.xy * 2.0 - 1.0) * 0.55;
     n = tilt(g, vUv, bump, 1.0);
+    float below = smoothstep(uLegs.w + 0.001, uLegs.w - 0.001, vRest.y) * step(abs(vRest.x), 0.3);
+    albedo = mix(albedo, uLegs.rgb, vSplit * below);
     albedo = mix(albedo, uSecond, m.g);
     albedo = mix(albedo, uTrim, m.r);
     albedo *= 0.42 + 1.16 * m.b;
@@ -208,11 +216,22 @@ void main() {
     fuzz = vMaterial == ${MATERIAL.felt} ? 0.4 : 0.0;
     diffuse = lit(n);
   }
+  vec3 glow = vec3(0.0);
+  if (vMaterial == ${MATERIAL.screen}) {
+    // A page of text and a picture, too small to read.
+    vec2 q = fract(vUv * vec2(4.0, 6.0)), row = floor(vUv * vec2(4.0, 90.0));
+    float line = step(0.45, fract(vUv.y * 90.0)) * step(fract(vUv.x * 4.0), 0.35 + 0.6 * hash(row.y + row.x * 7.0));
+    glow = vTint * (0.10 + 0.55 * line + 0.25 * step(0.8, q.y));
+    albedo = vec3(0.02);
+    rough = 0.15;
+    n = g;
+    fuzz = 0.0;
+  }
   float nv = clamp(dot(n, v), 0.0, 1.0);
   vec3 shine = shade(vPos, v, n, metal > 0.5 ? albedo : vec3(0.0), rough, metal, lightA, dir, open);
   if (vMaterial == ${MATERIAL.skin}) shine *= 0.62 * smoothstep(0.10, 0.75, open);
   vec3 c = albedo * (1.0 - metal) * diffuse * mix(0.32, 1.0, open) + shine * mix(0.35, 1.0, open);
-  c += albedo * diffuse * fuzz * pow(1.0 - nv, 3.0) * 1.6;
+  c += albedo * diffuse * fuzz * pow(1.0 - nv, 3.0) * 1.6 + glow;
   outColor = vec4(c, 1.0);
 }
 `;
@@ -316,11 +335,13 @@ function personUniforms() {
     uHair: { value: new Vector3() },
     uTrim: { value: new Vector3() },
     uSecond: { value: new Vector3() },
+    uLegs: { value: new Vector4() },
     uIris: { value: new Vector3() },
     uFace: { value: new Vector4(1, 0, 0, 0) },
     uHead: { value: new Vector4(1, 9, 1, 1) },
     uGaze: { value: new Vector2() },
     uMouth: { value: 0 },
+    uCover: { value: 0 },
     uCoat: { value: new Vector4(0, 1, 0, 0) },
     // The room they are in: filled from the room's own material.
     uRefl: { value: null as Texture | null },

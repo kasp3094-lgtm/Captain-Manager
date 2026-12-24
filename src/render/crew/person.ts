@@ -8,15 +8,17 @@ import {
   type BufferGeometry,
   type Texture,
   type Vector2,
-  type Vector3,
+  Vector3,
   type Vector4,
 } from 'three';
 import type { Air } from '../air';
-import { compose, type Body, type Colour } from './compose';
+import { carry, compose, type Body, type Colour } from './compose';
 import type { CrewMaterial, CrewMaterials } from './material';
 import type { CrewParts } from './parts';
 import type { Portrait } from './recipe';
-import { Bones, Pose, type Stance } from './skeleton';
+import { BONE, Bones, Pose, type Stance } from './skeleton';
+
+const NECK = BONE.neck;
 
 /** What a person needs to know about the room they are in. */
 export interface Surroundings {
@@ -37,8 +39,15 @@ export class Person {
   private readonly solid: Mesh;
   private readonly hair: Mesh;
   private level = -1;
+  private item: { readonly name: string; readonly mesh: Mesh } | null = null;
 
-  constructor(parts: CrewParts, materials: CrewMaterials, look: Portrait) {
+  constructor(
+    /** Anything that is only theirs: habits are made from it. */
+    readonly id: string,
+    private readonly parts: CrewParts,
+    materials: CrewMaterials,
+    look: Portrait,
+  ) {
     this.body = compose(parts, look.recipe);
     this.material = materials.make();
     this.stance.scale = look.scale;
@@ -55,6 +64,9 @@ export class Person {
     colour(u.uTrim.value, look.trim);
     colour(u.uSecond.value, look.second);
     colour(u.uIris.value, look.iris);
+    const legs = new Vector3();
+    colour(legs, look.recipe.tint.legs);
+    u.uLegs.value.set(legs.x, legs.y, legs.z, this.body.belt);
     u.uFace.value.set(...look.face);
     u.uHead.value.set(...look.head);
     u.uCoat.value.set(look.coat[0], look.coat[1], 0, 0);
@@ -73,13 +85,37 @@ export class Person {
     this.hair.visible = this.body.hairRanges[level]![1] > 0;
   }
 
+  /** Takes something in hand (or a blanket over them); null puts it away. */
+  hold(name: string | null, tint?: Colour): void {
+    if (name === (this.item?.name ?? null)) return;
+    if (this.item) {
+      this.group.remove(this.item.mesh);
+      this.item.mesh.geometry.dispose();
+      this.item = null;
+    }
+    // Whatever is under a blanket needn't be drawn, and can't stick out.
+    this.material.uniforms.uCover.value = name?.startsWith('blanket')
+      ? this.body.joints[NECK * 3 + 1]! - 0.11
+      : 0;
+    if (!name) return;
+    const geometry = carry(this.parts, name, this.body.joints, tint);
+    this.item = { name, mesh: mesh(geometry, this.material.solid) };
+    this.group.add(this.item.mesh);
+  }
+
   get triangles(): number {
     return (this.body.solidRanges[this.level]![1] + this.body.hairRanges[this.level]![1]) / 3;
   }
 
-  /** Works out the bones from the pose. */
-  follow(): void {
-    this.bones.follow(this.pose, this.stance);
+  /** Moves the bones to where they stand. */
+  place(): void {
+    this.bones.place(this.stance);
+  }
+
+  /** Shows an expression (how much of each look), and how far the mouth is open. */
+  show(look: Readonly<Record<string, number>>, mouth: number): void {
+    this.body.face.show(look);
+    this.material.uniforms.uMouth.value = Math.min(1, mouth * 1.6);
   }
 
   /** Lights them as the air of the room is lit where they stand. */
@@ -108,6 +144,7 @@ export class Person {
   }
 
   dispose(): void {
+    this.hold(null);
     this.body.dispose();
     this.material.solid.dispose();
     this.material.hair.dispose();

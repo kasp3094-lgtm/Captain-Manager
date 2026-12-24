@@ -12,7 +12,11 @@ import {
 import { crew, ship } from './content/gameContent';
 import type { Doing } from './content/crew';
 import { loadCrewTextures, loadProps, loadTextures } from './render/assets';
+import { actAt } from './render/crew/acts';
+import { Actor, type Act } from './render/crew/actor';
+import type { HoldName } from './render/crew/holds';
 import { CrewMaterials } from './render/crew/material';
+import { Moves } from './render/crew/moves';
 import { CrewParts } from './render/crew/parts';
 import { Person } from './render/crew/person';
 import { portrait } from './render/crew/recipe';
@@ -55,12 +59,17 @@ async function main() {
     rooms.push(room);
     triangles += room.triangles;
   }
-  // People to judge: people=okafor:duty@21,8.5,90;crew-07:leisure@22,8,270 (who, doing what, x, y, yaw). A third word after the second colon picks another hairstyle.
+  // People to judge: people=okafor:duty@21,8.5,90|body=sit|seat=0.45;crew-07:leisure@22,8,270
+  // (who, doing what, x, y, yaw). A third word after the second colon picks another hairstyle.
+  // uses=eat (or duty, sleep …) puts someone at every seat, desk and bunk of the rooms instead;
+  // every=2 fills every second one.
   const people: Person[] = [];
-  if (q.get('people')) {
-    const [parts, maps] = await Promise.all([
+  const actors: Actor[] = [];
+  if (q.get('people') || q.get('uses')) {
+    const [parts, maps, moves] = await Promise.all([
       CrewParts.load(base),
       loadCrewTextures(renderer, base),
+      Moves.load(base),
     ]);
     const make = new CrewMaterials(
       maps,
@@ -71,42 +80,75 @@ async function main() {
       num('msaa', 4) > 0,
     );
     const { members } = buildRoster(crew, ship);
-    for (const wanted of q.get('people')!.split(';')) {
-      const [, id = '', doing = 'duty', style, at = ''] =
-        /^([^:@]+):?([a-z]*):?([a-z-]*)@(.*)$/.exec(wanted) ?? [];
-      const member = members.find((one) => one.id === id) ?? members[Number(id) || 0]!;
+    const average = Float32Array.from(parts.head.joints.flat());
+    const enter = (
+      who: string,
+      doing: Doing,
+      style: string | undefined,
+      place: { x: number; y: number; z: number; yaw: number },
+      level: number,
+    ) => {
+      const member = members.find((one) => one.id === who) ?? members[Number(who) || 0]!;
       const start = performance.now();
       const look = portrait(
         { seed: hash(member.id), ...member.look, ...(style ? { style } : {}) },
-        outfitFor(member, (doing || 'duty') as Doing, crew.uniforms),
+        outfitFor(member, doing, crew.uniforms),
         { has: (n) => parts.has(n), face: parts.head.face },
       );
-      const person = new Person(parts, make, look);
+      const person = new Person(member.id, parts, make, look);
+      Object.assign(person.stance, {
+        x: place.x,
+        y: place.z,
+        z: place.y,
+        facing: Math.PI - (place.yaw * Math.PI) / 180,
+      });
+      person.detail(level);
+      const actor = new Actor(person, moves, hash(member.id), average);
+      scene.add(person.group);
+      people.push(person);
+      actors.push(actor);
+      if (people.length < 9)
+        console.log(
+          member.id,
+          member.title,
+          look.recipe.pieces.map((p) => p.part).join(' '),
+          person.triangles,
+          `${Math.round(performance.now() - start)} ms`,
+        );
+      return actor;
+    };
+    for (const wanted of q.get('people')?.split(';') ?? []) {
+      const [who = '', ...wants] = wanted.split('|');
+      const [, id = '', doing = 'duty', style, at = ''] =
+        /^([^:@]+):?([a-z]*):?([a-z-]*)@(.*)$/.exec(who) ?? [];
       const [x = 0, y = 0, yaw = 0, level = 0] = at.split(',').map(Number);
       const here = rooms.find(
         ({ head: { box } }) => x > box[0] && y > box[1] && x < box[3] && y < box[4],
       )!;
-      Object.assign(person.stance, {
-        x,
-        y: here.head.box[2],
-        z: y,
-        facing: Math.PI - (yaw * Math.PI) / 180,
-      });
-      person.detail(level);
-      stand(
-        person,
-        parts.head.bones.map((bone) => bone.name),
-      );
-      person.follow();
-      scene.add(person.group);
-      people.push(person);
-      console.log(
-        member.id,
-        member.title,
-        look.recipe.pieces.map((p) => p.part).join(' '),
-        person.triangles,
-        `${Math.round(performance.now() - start)} ms`,
-      );
+      const want = new Map(wants.map((w) => w.split('=') as [string, string]));
+      const z = here.head.box[2] + Number(want.get('z') ?? 0);
+      act(enter(id, (doing || 'duty') as Doing, style, { x, y, z, yaw }, level), want);
+    }
+    if (q.get('uses')) {
+      const doing = q.get('uses') as Doing;
+      let n = num('first', 0);
+      let k = 0;
+      for (const { head } of rooms) {
+        for (const use of head.uses) {
+          if (k++ % num('every', 1) || (q.get('pose') && !q.get('pose')!.includes(use.pose)))
+            continue;
+          const id = String((n += 7) % members.length);
+          const actor = enter(id, doing, undefined, { ...use, z: head.box[2] + use.z }, 0);
+          const part = actAt(
+            use,
+            doing,
+            (topic) => (hash(`${id}:${topic}:${k}`) >>> 0) / 4294967296,
+          );
+          if (part.body === 'run') actor.walk(2.5);
+          else actor.do(part, 0.01);
+          for (let t = 0; t < 4 + (k % 5); t += 1 / 30) actor.update(1 / 30);
+        }
+      }
     }
   }
   const camera = new PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 200);
@@ -141,6 +183,9 @@ async function main() {
         z < box[5] + 0.2,
     );
     const [day, dark] = here?.head.exposure ?? [1, 1];
+    // Time goes on: t=2 shows everyone two seconds later.
+    for (let t = get('t', 0); t > 0; t -= 1 / 30) for (const actor of actors) actor.update(1 / 30);
+    for (const person of people) person.place();
     for (const person of people) {
       const { x: px, z: pz } = person.stance;
       const room = rooms.find(
@@ -165,18 +210,33 @@ async function main() {
   );
   document.body.dataset['ready'] = 'true';
 }
-/** Arms down, weight on both feet. */
-function stand(person: Person, names: readonly string[]) {
-  const bone = (name: string) => names.indexOf(name);
-  const { pose } = person;
-  for (const [side, s] of [
-    ['l', 1],
-    ['r', -1],
-  ] as const) {
-    pose.set(bone(`upperarm_${side}`), 0.1, -0.1 * s, -0.62 * s);
-    pose.set(bone(`lowerarm_${side}`), 0.3, 0.0, -0.02 * s);
-    pose.set(bone(`thigh_${side}`), 0, 0.05 * s, -0.085 * s);
-    pose.set(bone(`calf_${side}`), 0, 0, 0);
+/** Gives someone their part, described in the address: body=sit|seat=0.45|hands=keys|desk=0.3,0.76|t=3 */
+function act(actor: Actor, want: ReadonlyMap<string, string>) {
+  const number = (key: string) => (want.has(key) ? { [key]: Number(want.get(key)) } : {});
+  const list = (key: string) => want.get(key)?.split(',').map(Number);
+  const speed = Number(want.get('walk') ?? 0);
+  const part: Act = {
+    body: want.get('body') ?? want.get('move')?.replace(/-\d+$/, '') ?? 'stand',
+    ...(want.has('move') ? { move: want.get('move')! } : {}),
+    ...(want.has('hands') ? { hands: want.get('hands') as HoldName } : {}),
+    ...(want.has('desk') ? { desk: list('desk') as [number, number] } : {}),
+    ...(want.has('item') ? { item: want.get('item')! } : {}),
+    ...(want.has('eyes') ? { eyes: list('eyes') as [number, number, number] } : {}),
+    ...(want.has('asleep') ? { asleep: true } : {}),
+    ...number('wall'),
+    ...number('pedal'),
+    ...number('seat'),
+    ...number('recline'),
+    ...number('lean'),
+  };
+  if (speed) actor.walk(speed);
+  else actor.do(part, 0.01);
+  if (want.has('look')) actor.look(list('look') as [number, number, number]);
+  if (want.has('say')) actor.speak(99);
+  if (want.has('mood')) actor.mood = { [want.get('mood')!]: 0.8 };
+  for (let t = Number(want.get('t') ?? 2); t > 0; t -= 1 / 30) {
+    actor.update(1 / 30);
+    if (want.has('talk')) actor.gesticulate(want.get('talk'), 0.9);
   }
 }
 

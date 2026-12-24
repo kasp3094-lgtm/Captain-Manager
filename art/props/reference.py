@@ -156,11 +156,11 @@ def bunk_stack(levels=3, seed=1, tidy=0.5, blanket='#4c5b6b', curtain='#59677a')
         rng = g.normal(0, 1, (6, 4))
         bump = sum(a * np.sin(b * 3 + u * (3 + 2 * i) * 2 + c) * np.sin(d + v * (2 + i) * 1.7) for i, (a, b, c, d) in enumerate(rng))
         amp = 0.004 if neat else 0.022
-        bz = z + 0.160 + amp * (np.abs(bump) * 0.9 + 0.35) * (0.4 + u) + 0.016 * (1 - v**2)
+        bz = z + 0.160 + np.minimum(amp * (np.abs(bump) * 0.9 + 0.35) * (0.4 + u), 0.030) + 0.012 * (1 - v**2)  # flat enough to lie under a sleeper's own
         fall = np.clip((np.abs(v) - 0.86) / 0.14, 0, 1)
         bz -= fall**1.5 * 0.085
         if not neat:
-            bz += 0.05 * np.exp(-(((u - 1) / 0.12) ** 2))
+            bz += 0.018 * np.exp(-(((u - 1) / 0.12) ** 2))
         p = np.stack([bx.ravel(), by.ravel(), bz.ravel()], 1)
         t = np.array([q for j in range(n2) for i in range(n1) for k in [j * (n1 + 1) + i] for q in ((k, k + 1, k + n1 + 2), (k, k + n1 + 2, k + n1 + 1))])
         b = Mesh(p, None, p[:, :2], t if side < 0 else t[:, ::-1]).smooth(80)

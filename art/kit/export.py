@@ -214,6 +214,9 @@ def write_room(room, out, folder=None, meta=None, shared=None):
         solids=[[round(float(x), 3) for x in b] for b in room.solids], uses=room.uses, screens=room.screens, doors=room.doors, floors=room.floors, ramps=room.ramps,
         **(meta or {}),
     )
+    from .spots import measure, triangles
+
+    k.head['uses'] = measure(room.uses, triangles(room), room.z0)
     if getattr(room, 'grid', None):
         nx, ny, nz, zs = room.grid
         sh, ok = fill_probes(out['sh'], out['probe_ok'], (nz, ny, nx))

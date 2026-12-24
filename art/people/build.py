@@ -7,6 +7,8 @@ public/assets/crew/crew.bin is a pack (kit/export.py) with
     bones, joints       the skeleton; `jointMoves`: how each body shape moves the joints
     body, face, look    names of the shapes: build and age, features of the face, expressions
     parts               per part: 24 bytes a corner, triangles per level, and what each shape moves
+    items               things people hold (items.py): the bone they hang on, and their colours; the first
+                        is chosen by who holds it
 
 A corner:  0 int16 x3 place (1/16384 m)   6 int8 x3 normal   9 uint8 material (parts.SKIN…)
           10 int16 x2 texture (1/16384)  14 uint8 x4 joints  18 uint8 x4 weights
@@ -25,7 +27,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from kit.export import Pack  # noqa: E402
 from kit.paths import PUBLIC  # noqa: E402
-from people import gear, hair  # noqa: E402
+from people import gear, hair, items  # noqa: E402
 from people.human import joints, order, rig  # noqa: E402
 from people.lod import simplify  # noqa: E402
 from people.parts import SLOTS, all_deltas, cloth, face_extras, head, skin  # noqa: E402
@@ -135,6 +137,8 @@ def finish(part, targets):
     q = np.floor(ww * 255).astype(int)
     q[:, 0] += 255 - q.sum(1)
     v['j'], v['w'] = np.where(q > 0, top, 0), q
+    if hasattr(part, 'bone'):  # things people hold: they only go along with one bone
+        return v, out, {}, part.colours, part.bone
     # What every shape does to it: left out where it does nothing.
     moves = {}
     on = part.on[keep]
@@ -174,11 +178,15 @@ def write_parts():
     average_body()
     done = {}
     with Pool(4) as pool:
-        for got in pool.imap_unordered(_work, list(PARTS) + [f'hair:{s}' for s in hair.STYLES]):
+        for got in pool.imap_unordered(_work, list(PARTS) + [f'hair:{s}' for s in hair.STYLES] + [f'item:{s}' for s in [*items.ITEMS, 'blanket-1', 'blanket-2', 'blanket-3']]):
             done.update(got)
     total = 0
+    k.head['items'] = {}
     for name in sorted(done):
-        v, idx, moves = done[name]
+        v, idx, moves, *thing = done[name]
+        if thing:
+            colours, bone = thing
+            k.head['items'][name.removeprefix('item-')] = {'bone': skel.index(bone), 'colours': [list(c) for c in colours]}
         a0 = k.at
         ref = {'nv': len(v), 'v': k.raw(mo.encode_vertex_buffer(v, len(v), CORNER.itemsize)), 'levels': []}
         for i in idx:
@@ -201,6 +209,9 @@ def _planes(a):
 
 
 def _work(name):
+    if name.startswith('item:'):
+        n = name[5:]
+        return {f'item-{n}': finish(items.blanket(int(n[-1])) if n.startswith('blanket') else items.item(n), None)}
     if not name.startswith('hair:'):
         n, d = prepare(name)
         return {n: d}
