@@ -68,6 +68,23 @@ describe('paths', () => {
     expect(lost).toEqual([]);
   });
 
+  it('lead back out of a room from wherever its door leads', () => {
+    const stuck: string[] = [];
+    for (const place of map.places.values()) {
+      const gate = place.gates.find((one) => one.kind === 'door' || one.kind === 'arch');
+      if (!gate || place.kind !== 'room') continue;
+      const grid = routes.grid(place);
+      const door = routes.inside(gate, place);
+      const reachable = grid.reachable(door);
+      const inside = [...grid.squares()].filter((at) => reachable(...at));
+      for (let i = 0; i < 12; i++) {
+        const at = inside[Math.floor((inside.length * (i + 0.5)) / 12)]!;
+        if (!grid.path(at, door)) stuck.push(`${place.id} ${at.join()}`);
+      }
+    }
+    expect(stuck).toEqual([]);
+  });
+
   it('go all the way up and down the stairs', () => {
     for (const id of ['ladder-fwd', 'ladder-aft']) {
       const place = map.place(id);

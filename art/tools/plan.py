@@ -1,6 +1,6 @@
 """Gathers what the game must know about every room before it is loaded: its walls, floors, stairs,
-furniture nobody can walk through, and the places people sit, stand and work. One small file for the
-whole ship, public/assets/ship/plan.json, made from the headers of the built rooms.
+furniture nobody can walk through, and the places people sit, stand and work; and the colours of each
+deck's doors. One small file for the whole ship, public/assets/ship/plan.json, made from the headers of the built rooms.
 
     python art/tools/plan.py
 """
@@ -13,6 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from kit.paths import PUBLIC  # noqa: E402
+from props.doors import PAINT  # noqa: E402
 
 
 def head(path):
@@ -47,7 +48,8 @@ def main():
             }
         )
     out = f'{PUBLIC}/ship/plan.json'
-    text = json.dumps({'rooms': rooms}, separators=(',', ':'))
+    doors = {deck: {'paint': paint, 'accent': accent} for deck, (paint, accent) in PAINT.items()}
+    text = json.dumps({'rooms': rooms, 'doors': doors}, separators=(',', ':'))
     open(out, 'w').write(text + '\n')
     print(f'plan.json: {len(rooms)} rooms, {len(text) // 1024} KB ({len(gzip.compress(text.encode())) // 1024} KB packed)')
 

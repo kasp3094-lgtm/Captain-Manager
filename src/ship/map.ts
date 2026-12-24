@@ -67,6 +67,8 @@ export interface RoomPlan {
 
 export interface ShipPlan {
   readonly rooms: Readonly<Record<string, RoomPlan>>;
+  /** By deck: what its doors are painted, and the stripe across them. */
+  readonly doors: Readonly<Record<string, { readonly paint: string; readonly accent: string }>>;
 }
 
 /** A piece of floor: level, or sloping along one axis. */
@@ -194,6 +196,18 @@ export class ShipMap {
     return Math.min(this.bottom, Math.max(this.ship.decks[0]!.deck, deck));
   }
 
+  /** Moves a place to stand at another height: the lift's car. */
+  raise(place: Place, z: number): void {
+    const [x0, y0, z0, x1, y1, z1] = place.box;
+    const up = z - z0;
+    if (up === 0) return;
+    Object.assign(place, {
+      box: [x0, y0, z, x1, y1, z1 + up],
+      sheets: place.sheets.map((sheet) => ({ ...sheet, from: sheet.from + up, to: sheet.to + up })),
+      solids: place.solids.map(([a, b, c, d, e, f]) => [a, b, c + up, d, e, f + up]),
+    } satisfies Partial<Place>);
+  }
+
   place(id: string): Place {
     const place = this.places.get(id);
     if (!place) throw new Error(`There is no ${id} aboard`);
@@ -206,9 +220,7 @@ export class ShipMap {
     let least = 0.35;
     for (const place of this.places.values()) {
       const [x0, y0, z0, x1, y1, z1] = place.box;
-      // The lift's own box is where the car waits on the top deck; it can be on any.
-      const under = place.kind === 'lift' ? 0 : z0;
-      if (z < under - 0.4 || z > z1 - 0.8) continue;
+      if (z < z0 - 0.4 || z > z1 - 0.8) continue;
       const out = Math.max(x0 - x, x - x1, y0 - y, y - y1, 0);
       if (out < least) {
         best = place;

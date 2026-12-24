@@ -5,7 +5,8 @@
 #   watch: rotating = one holder per watch section A, B, C (count is a multiple of 3);
 #          day = works days, sleeps at night; A, B or C = always that section.
 #   station: the room they work in (an id from content/ship/deck*.yaml).
-#   post: the furniture they use there (helm, console, console-seat, range, desk...).
+#   post: the furniture they use there (helm, console, bench_console, range, desk...): a prop's name
+#         in art/props/, one that stands in that room.
 #   patrol: rooms they make rounds of on duty instead of staying put.
 #
 # 9 officers + 6 chiefs + 24 petty officers + 48 junior enlisted + 12 marines = 99,
@@ -22,6 +23,7 @@ billets:
     count: 1
     watch: day
     station: bridge
+    post: rail
     ranks: [Lt. Cmdr.]
 
   - id: master-chief
@@ -52,6 +54,7 @@ billets:
     count: 1
     watch: A
     station: bridge
+    post: chart_table
     ranks: [Lt. (jg)]
 
   - id: operations-officer
@@ -61,6 +64,7 @@ billets:
     count: 1
     watch: B
     station: bridge
+    post: chart_table
     ranks: [Lt. (jg)]
 
   - id: ensign
@@ -70,6 +74,7 @@ billets:
     count: 1
     watch: C
     station: bridge
+    post: chart_table
     ranks: [Ensign]
 
   - id: operations-chief
@@ -79,6 +84,7 @@ billets:
     count: 1
     watch: day
     station: cic
+    post: holotable
     ranks: [Chief, Senior Chief]
 
   - id: quartermaster
@@ -108,7 +114,7 @@ billets:
     count: 3
     watch: rotating
     station: bridge
-    post: console-pair
+    post: bench_console
     ranks: [Spacer, Spacer Apprentice]
 
   - id: sensor-supervisor
@@ -118,7 +124,7 @@ billets:
     count: 3
     watch: rotating
     station: cic
-    post: console-seat
+    post: bench_console
     ranks: [PO3, PO2]
 
   - id: sensor-operator
@@ -128,7 +134,7 @@ billets:
     count: 3
     watch: rotating
     station: cic
-    post: console-seat
+    post: bench_console
     ranks: [Spacer, Spacer Apprentice]
 
   - id: comms-rating
@@ -138,7 +144,7 @@ billets:
     count: 3
     watch: rotating
     station: comms-room
-    post: console-seat
+    post: bench_console
     wear: headset
     ranks: [Spacer, Spacer Apprentice]
 
@@ -179,7 +185,7 @@ billets:
     count: 3
     watch: rotating
     station: pd-control
-    post: console-pair
+    post: console
     ranks: [PO3, PO2]
 
   - id: railgun-rating
@@ -198,6 +204,7 @@ billets:
     count: 3
     watch: rotating
     station: missile-magazine
+    post: bench_console
     ranks: [Spacer, Spacer Apprentice]
 
   - id: point-defence-operator
@@ -207,6 +214,7 @@ billets:
     count: 3
     watch: rotating
     station: pd-control
+    post: console
     ranks: [Spacer, Spacer Apprentice]
 
   # ---- Engineering -----------------------------------------------------------------------
@@ -217,7 +225,7 @@ billets:
     count: 1
     watch: day
     station: main-engineering
-    post: console-bank
+    post: console
     ranks: [Lt.]
 
   - id: engineering-chief
@@ -227,6 +235,7 @@ billets:
     count: 1
     watch: day
     station: main-engineering
+    post: desk
     ranks: [Chief]
 
   - id: damage-control-chief
@@ -236,6 +245,7 @@ billets:
     count: 1
     watch: day
     station: dc-central
+    post: chart_table
     ranks: [Chief, Senior Chief]
 
   - id: engineering-supervisor
@@ -245,7 +255,7 @@ billets:
     count: 3
     watch: rotating
     station: main-engineering
-    post: console-bank
+    post: console
     ranks: [PO2, PO1]
 
   - id: reactor-operator
@@ -255,6 +265,7 @@ billets:
     count: 3
     watch: rotating
     station: reactor
+    post: bench_console
     ranks: [PO3, PO2]
 
   - id: damage-control-supervisor
@@ -264,6 +275,7 @@ billets:
     count: 3
     watch: rotating
     station: dc-central
+    post: console
     ranks: [PO3, PO2]
 
   - id: engineering-technician
@@ -292,6 +304,7 @@ billets:
     count: 3
     watch: rotating
     station: aux-machinery
+    post: workbench
     ranks: [Spacer, Spacer Apprentice]
 
   - id: electrician
@@ -301,6 +314,7 @@ billets:
     count: 3
     watch: rotating
     station: electrical
+    post: switchboard
     ranks: [Spacer, Spacer Apprentice]
 
   - id: drive-rating
@@ -310,6 +324,7 @@ billets:
     count: 3
     watch: rotating
     station: drive-room
+    post: main_drive
     ranks: [Spacer, Spacer Apprentice]
 
   - id: damage-control-rating
@@ -330,6 +345,7 @@ billets:
     count: 1
     watch: day
     station: stores
+    post: desk
     ranks: [Lt. (jg)]
 
   - id: supply-chief
@@ -369,6 +385,7 @@ billets:
     count: 3
     watch: rotating
     station: galley
+    post: prep_table
     wear: apron
     ranks: [Spacer, Spacer Apprentice]
 
@@ -379,6 +396,7 @@ billets:
     count: 3
     watch: rotating
     station: laundry
+    post: washer
     ranks: [Spacer, Spacer Apprentice]
 
   - id: stores-rating

@@ -241,6 +241,16 @@ export function mergeRoom(pack: Pack<RoomHead>, props: PropLibrary): RoomData {
   return { head: info, parts, air: pack.array(info.probes.sh) };
 }
 
+/** A prop on its own, at the scale in its header: things that move by themselves. */
+export function loosePart(from: PropLibrary, name: string): { part: RoomPart; scale: number } {
+  const { parts, scale } = from.head.props[name]!;
+  const ref = parts.solid!;
+  const batch = new Batch(ref.nv, ref.ni);
+  const { corners, index } = from.mesh(ref);
+  batch.add(corners, index);
+  return { part: batch.streams('solid'), scale };
+}
+
 /** The arrays of a room, which can be handed from the worker to the game without copying. */
 export function arraysOf({ parts, air }: RoomData): ArrayBuffer[] {
   return [

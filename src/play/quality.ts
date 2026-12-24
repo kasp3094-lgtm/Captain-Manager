@@ -1,0 +1,49 @@
+/** How good the picture is: from the best a strong graphics card manages to what any can do. */
+import type { ShipQuality } from '../render/ship';
+
+export interface Quality extends ShipQuality {
+  /** Anti-aliasing samples per pixel. */
+  readonly samples: number;
+  /** Contact shadows where things meet. */
+  readonly shadows: boolean;
+  /** Pixels drawn for each of the page's, at most. */
+  readonly scale: number;
+  /** How many people are drawn at once, and up to how far away (metres). */
+  readonly people: number;
+  readonly crowd: number;
+}
+
+export type QualityName = 'high' | 'medium' | 'low';
+
+export const QUALITY: Readonly<Record<QualityName, Quality>> = {
+  high: {
+    keep: 14,
+    refine: true,
+    soft: true,
+    samples: 4,
+    shadows: true,
+    scale: 1.5,
+    people: 36,
+    crowd: 60,
+  },
+  medium: {
+    keep: 11,
+    refine: true,
+    soft: true,
+    samples: 2,
+    shadows: true,
+    scale: 1,
+    people: 26,
+    crowd: 45,
+  },
+  low: {
+    keep: 8,
+    refine: false,
+    soft: false,
+    samples: 0,
+    shadows: false,
+    scale: 0.75,
+    people: 16,
+    crowd: 32,
+  },
+};

@@ -34,6 +34,10 @@ precision highp int;
 uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
 uniform sampler2D uLightA, uLightB, uLightD;
 uniform vec2 uLightTop;
+#ifdef MOVING
+uniform vec3 uAirLight[2], uAirWay[2], uPaint, uAccent;
+uniform vec4 uSpan; // heights the light is for; the leaf's width and height
+#endif
 in vec4 position; // place, and surface * 256 + edge wear
 in vec4 aNormal; // octahedral normal, lamp group, glow strength
 in vec2 aUv;
@@ -79,6 +83,18 @@ void main() {
   vGlow = vec2(mod(group, 128.0), strength / 255.0 * 12.0);
   vDay = vNight = vec3(0.0);
   vDir = vec4(0.0);
+#ifdef MOVING
+  // Things that move are lit by the air of the room, not by the baked sheets.
+  vNormal = normalize(mat3(modelMatrix) * vNormal);
+  vCorner = 1.0;
+  if (min(aTint.r, min(aTint.g, aTint.b)) > 0.998) vTint = uPaint;
+  else if (min(aTint.r, min(aTint.g, aTint.b)) > 0.994) vTint = uAccent;
+  float high = clamp((world.y - uSpan.x) / (uSpan.y - uSpan.x), 0.0, 1.0);
+  vDay = mix(uAirLight[0], uAirLight[1], high);
+  vec3 local = position.xyz * length(modelMatrix[0].xyz);
+  float edge = min(uSpan.w - local.y, uSpan.z - abs(local.x));
+  vDir = vec4(mix(uAirWay[0], uAirWay[1], high), 0.42 + 0.53 * smoothstep(0.0, 0.16, edge));
+#else
   if (vCorner > 0.5) {
     ivec2 at = ivec2(vLight);
     vec3 a = texelFetch(uLightA, at, 0).rgb, b = texelFetch(uLightB, at, 0).rgb;
@@ -87,6 +103,7 @@ void main() {
     vec4 d = texelFetch(uLightD, at, 0);
     vDir = vec4(d.xyz * 2.0 - 1.0, d.w);
   }
+#endif
   gl_Position = projectionMatrix * viewMatrix * world;
 }
 `;
@@ -234,7 +251,11 @@ void main() {
   metal *= 1.0 - dirt * 0.4;
   rough = clamp(rough + (spots.b - 0.5) * 0.05, 0.05, 1.0);
 
+#ifdef MOVING
+  vec3 light = day;
+#else
   vec3 light = day * uLamps.x + night * uLamps.y;
+#endif
 #ifdef GLASS
   // Clear glass: what it mirrors, and a little less of what is behind it.
   float nv = clamp(abs(dot(n, v)), 0.0, 1.0);
@@ -305,6 +326,8 @@ export interface ShipMaterials {
     readonly uGrime: { value: number };
   };
   make(pass: PassName): RawShaderMaterial;
+  /** For things that move by themselves, lit by the air round them: doors. */
+  makeMoving(): RawShaderMaterial;
 }
 
 export function shipMaterials(from: ShipTextures, options: ShipOptions = {}): ShipMaterials {
@@ -321,7 +344,23 @@ export function shipMaterials(from: ShipTextures, options: ShipOptions = {}): Sh
     uLamps: { value: new Vector2(1, 0) },
     uTime: { value: 0 },
   };
-  return { shared, make: (pass) => material(pass, shared, options) };
+  return {
+    shared,
+    make: (pass) => material(pass, shared, options),
+    makeMoving: () => {
+      const made = material('solid', shared, options);
+      made.defines = { MOVING: '' };
+      const colours = () => [new Vector3(), new Vector3()];
+      Object.assign(made.uniforms, {
+        uAirLight: { value: colours() },
+        uAirWay: { value: colours() },
+        uPaint: { value: new Vector3(1, 1, 1) },
+        uAccent: { value: new Vector3(1, 1, 1) },
+        uSpan: { value: new Vector4(0, 1, 1, 1) },
+      });
+      return made;
+    },
+  };
 }
 
 export interface ShipOptions {

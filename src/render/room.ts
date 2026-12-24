@@ -21,6 +21,17 @@ import type { LightRefiner } from './refine';
 import type { RoomReply, RoomRequest } from './roomWorker';
 import type { ShipMaterials } from './shipMaterial';
 
+/** What a material needs to mirror a room (glsl.ts). */
+const MIRROR = [
+  'uRefl',
+  'uReflInfo',
+  'uReflTop',
+  'uReflCount',
+  'uReflAt',
+  'uBoxMin',
+  'uBoxMax',
+] as const;
+
 /** A room's files, fetched and unpacked. */
 export interface RoomFiles {
   readonly data: RoomData;
@@ -80,9 +91,12 @@ export class RoomView {
   /** The light in the air, for people. */
   readonly air: Air;
   private readonly held: { dispose(): void }[] = [];
+  private readonly mirrorSize: readonly [number, number];
 
   constructor(private readonly files: RoomFiles) {
     this.head = files.data.head;
+    const { width, height } = files.mirror.image as ImageBitmap;
+    this.mirrorSize = [width, height];
     this.air = new Air(this.head.probes, files.data.air, this.head.box);
     this.group.name = this.head.id;
   }
@@ -110,6 +124,8 @@ export class RoomView {
       this.held.push(map);
       renderer.initTexture(map);
     }
+    // The graphics card has its own copies now.
+    for (const map of [day, night, direction, mirror]) (map.image as ImageBitmap).close();
     yield;
     for (const part of data.parts) {
       const material = materials.make(part.pass);
@@ -128,7 +144,7 @@ export class RoomView {
     u['uLightD']!.value = files.direction;
     u['uLightTop']!.value.set(...head.light.top);
     u['uLightSize']!.value.set(1 / head.light.size[0], 1 / head.light.size[1]);
-    const { width, height } = files.mirror.image as ImageBitmap;
+    const [width, height] = this.mirrorSize;
     u['uRefl']!.value = files.mirror;
     u['uReflInfo']!.value.set(head.reflect.res, head.reflect.levels, 1 / width, 1 / height);
     u['uReflTop']!.value = head.reflect.top;
@@ -146,15 +162,7 @@ export class RoomView {
   }
 
   private show(part: RoomPart, material: RawShaderMaterial): void {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(part.place, 4));
-    geometry.setAttribute('aNormal', new BufferAttribute(part.normal, 4));
-    geometry.setAttribute('aUv', new BufferAttribute(part.uv, 2));
-    geometry.setAttribute('aLight', new BufferAttribute(part.light, 2));
-    geometry.setAttribute('aTint', new BufferAttribute(part.tint, 4, true));
-    geometry.setIndex(new BufferAttribute(part.index, 1));
-    geometry.boundingSphere = new Sphere(new Vector3(), 32000);
-    const mesh = new Mesh(geometry, material);
+    const mesh = new Mesh(geometryOf(part), material);
     mesh.position.set(...this.head.centre);
     mesh.scale.setScalar(this.head.scale);
     mesh.renderOrder = PASSES.indexOf(part.pass);
@@ -165,6 +173,12 @@ export class RoomView {
     this.triangles += part.index.length / 3;
   }
 
+  /** Lets something else in the room (a door) mirror it as the room itself does. */
+  mirrorInto(material: RawShaderMaterial): void {
+    const from = this.materials[0]!.uniforms;
+    for (const name of MIRROR) material.uniforms[name]!.value = from[name]!.value;
+  }
+
   /** Moves the whole room up or down from where it was built: the lift's car. */
   raise(up: number): void {
     if (this.group.position.y === up) return;
@@ -173,9 +187,33 @@ export class RoomView {
     for (const material of this.materials) this.place(material, up);
   }
 
+  /** Lets go of files that aren't wanted any more. */
+  static discard({ day, night, direction, mirror }: RoomFiles): void {
+    for (const map of [day, night, direction, mirror]) release(map);
+  }
+
   dispose(): void {
     for (const child of this.group.children) if (child instanceof Mesh) child.geometry.dispose();
     for (const material of this.materials) material.dispose();
     for (const map of this.held) map.dispose();
   }
+}
+
+/** Frees a picture, on the graphics card and off it. */
+function release(map: Texture): void {
+  map.dispose();
+  (map.image as ImageBitmap).close();
+}
+
+/** A drawing pass as three.js takes it. */
+export function geometryOf(part: RoomPart): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(part.place, 4));
+  geometry.setAttribute('aNormal', new BufferAttribute(part.normal, 4));
+  geometry.setAttribute('aUv', new BufferAttribute(part.uv, 2));
+  geometry.setAttribute('aLight', new BufferAttribute(part.light, 2));
+  geometry.setAttribute('aTint', new BufferAttribute(part.tint, 4, true));
+  geometry.setIndex(new BufferAttribute(part.index, 1));
+  geometry.boundingSphere = new Sphere(new Vector3(), 32000);
+  return geometry;
 }

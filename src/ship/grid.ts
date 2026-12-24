@@ -74,23 +74,25 @@ export class Grid {
     }
   }
 
-  /** Under a platform there is no floor to stand on. */
+  /** Under a platform or the low end of a ramp there is no floor to stand on. */
   private stack(): void {
     const { sheets } = this.place;
-    sheets.forEach((upper) => {
-      if (upper.from !== upper.to) return;
+    for (const upper of sheets) {
+      const slope = upper.from !== upper.to;
       sheets.forEach((lower, layer) => {
-        if (lower.from !== lower.to || lower.from >= upper.from) return;
-        if (upper.from > lower.from + STEP) return;
+        if (lower === upper || lower.from !== lower.to) return;
+        if (lower.from >= Math.max(upper.from, upper.to)) return;
+        if (!slope && upper.from > lower.from + STEP) return;
         for (let i = 0; i < this.size; i++) {
           const c = i % this.columns;
           const x = this.x0 + (c + 0.5) * this.cell;
           const y = this.y0 + ((i - c) / this.columns + 0.5) * this.cell;
-          if (x > upper.x0 && x < upper.x1 && y > upper.y0 && y < upper.y1)
-            this.height[layer * this.size + i] = NaN;
+          if (x <= upper.x0 || x >= upper.x1 || y <= upper.y0 || y >= upper.y1) continue;
+          const room = heightOn(upper, x, y) - lower.from;
+          if (room > -0.01 && room < HEAD) this.height[layer * this.size + i] = NaN;
         }
       });
-    });
+    }
   }
 
   private square(x: number, y: number): number {
