@@ -51,8 +51,19 @@ def plan(room_id: str) -> Room:
                 hull = k['hull']
                 ys = [p[1] for p in hull]
                 r.hull_side = 'stbd' if y < 3 else 'port' if y + h > max(ys) - 3 else None
+                # A door listed on the room next door goes through this room's wall too.
+                others = [d for o in k['rooms'] if o['id'] != room_id and o['type'] != 'passage' for d in o.get('doors', [])]
+                through = [d for d in others if on_edge(q['rect'], d[0], d[1])]
+                if through and q['type'] != 'passage':
+                    r.plan = dict(q, doors=[*q.get('doors', []), *through])
                 return r
     raise KeyError(room_id)
+
+
+def on_edge(rect, px, py) -> bool:
+    x, y, w, h = rect
+    inside = x - 0.05 < px < x + w + 0.05 and y - 0.05 < py < y + h + 0.05
+    return inside and min(abs(px - x), abs(px - x - w), abs(py - y), abs(py - y - h)) < 0.05
 
 
 def side_of(r: Room, x, y):
@@ -210,7 +221,8 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
     for o in ops:
         c, w = o[5], o[6]
         if o[4] in ('door', 'open'):
-            f = door_frame(style, w)
+            # Half of the wall is ours. Passages have no thickness of their own.
+            f = door_frame(style, w, deep=WALL / 2 if by_passage(r, side) else WALL)
             if o[4] == 'door':
                 f += door_light(style, w)
             r.wall(f.at(c, 0, o[2]), x, y, face)
@@ -218,6 +230,18 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
             window(r, side, style, o)
         elif o[4] == 'pane':
             window(r, side, style, o, deep=0.142, glass=o[7])
+
+
+def by_passage(r: Room, side) -> bool:
+    """Whether a wall runs along a passage (a stairwell's always does)."""
+    if side not in ('stbd', 'port'):
+        return False
+    y = r.y0 - WALL if side == 'stbd' else r.y1 + WALL
+    for q in ship()[1][r.deck]['rooms']:
+        x0, y0, w, h = q['rect']
+        if q['type'] == 'passage' and x0 < (r.x0 + r.x1) / 2 < x0 + w and min(abs(y - y0), abs(y - y0 - h)) < 0.05:
+            return True
+    return False
 
 
 def window(r: Room, side, style: Style, o, deep=0.42, glass=True) -> None:

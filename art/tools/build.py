@@ -3,12 +3,15 @@
     python art/tools/build.py                        # every room, at 'good' quality
     python art/tools/build.py bridge crew-mess       # these rooms, and the shared props
     options: --q draft|good|final   --jobs 2
+             --keep-props                            # the shared props haven't changed: leave them
 
 Rooms whose shapes, colours and lamps haven't changed keep the light they have (artifacts/art/baked),
 so building again after a small change is quick. Props used in two rooms or more go into one shared
 file (props.bin); the rest travel with their room.
 """
 import argparse
+import gzip
+import json
 import multiprocessing as mp
 import os
 import sys
@@ -63,7 +66,7 @@ def make(job):
         out = bake(r, quality, threads=threads, keep=True)
         size = write_room(r, out, shared=shared)
         folder = f'{PUBLIC}/ship/rooms'
-        maps = sum(os.path.getsize(f'{folder}/{room_id}_{s}.webp') for s in 'abdr')
+        maps = sum(os.path.getsize(f'{folder}/{room_id}_{s}.avif') for s in 'abdr')
         return f'{room_id}: {size / 1024:.0f} KB shapes, {maps / 1024:.0f} KB light, {time.time() - t:.0f} s'
     except Exception:
         return f'{room_id}: FAILED\n{traceback.format_exc()}'
@@ -78,11 +81,20 @@ def library(names):
     return write_props([p for p in _built.values() if p.name in names], f'{PUBLIC}/ship/props.bin')
 
 
+def names_in(path):
+    """The props a packed file holds."""
+    with open(path, 'rb') as f:
+        raw = gzip.decompress(f.read()[4:])
+    n = int.from_bytes(raw[:4], 'little')
+    return frozenset(json.loads(raw[4:4 + n])['props'])
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument('rooms', nargs='*')
     a.add_argument('--q', default='good')
     a.add_argument('--jobs', type=int, default=2)
+    a.add_argument('--keep-props', action='store_true')
     o = a.parse_args()
     t = time.time()
     ids = list(load())
@@ -95,13 +107,16 @@ def main():
     count = Counter(n for v in used.values() for n in v)
     shared = frozenset(n for n, k in count.items() if k > 1)
     print(f'{len(ids)} rooms, {len(count)} different props, {len(shared)} of them shared ({time.time() - t:.0f} s)', flush=True)
-    size = library(shared)
-    print(f'props.bin: {size / 1024 / 1024:.1f} MB ({time.time() - t:.0f} s)', flush=True)
     failed = 0
-    with mp.Pool(o.jobs, maxtasksperchild=1) as pool:
+    if o.keep_props and names_in(f'{PUBLIC}/ship/props.bin') != shared:
+        sys.exit('other props are shared now: build without --keep-props')
+    with mp.Pool(1) as aside, mp.Pool(o.jobs, maxtasksperchild=1) as pool:
+        props = None if o.keep_props else aside.apply_async(library, (shared,))
         for note in pool.imap_unordered(make, [(r, o.q, shared, max(1, 4 // o.jobs + 1)) for r in todo], 1):
             failed += 'FAILED' in note
             print(note, flush=True)
+        if props:
+            print(f'props.bin: {props.get() / 1024 / 1024:.1f} MB ({time.time() - t:.0f} s)', flush=True)
     folder = f'{PUBLIC}/ship/rooms'
     for f in os.listdir(folder):  # rooms that no longer exist
         if not f.startswith('_') and f.rsplit('.', 1)[0].removesuffix('_a').removesuffix('_b').removesuffix('_d').removesuffix('_r') not in ids:

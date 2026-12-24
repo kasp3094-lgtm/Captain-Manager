@@ -152,6 +152,12 @@ def encode_light(a: np.ndarray):
     return np.round(np.clip(np.sqrt(np.clip(a, 0, None) / top), 0, 1) * 255).astype(np.uint8), top
 
 
+def picture(img: np.ndarray, path: str, quality=85):
+    """Saves numbers as a picture. AVIF with full colour resolution: the usual formats blur the
+    channels into each other, and the light comes out in blocks."""
+    Image.fromarray(img).save(path, quality=quality, subsampling='4:4:4', speed=4)
+
+
 def write_room(room, out, folder=None, meta=None, shared=None):
     """Everything about one room: surfaces, where its props stand, light sheets, probes. Props that
     aren't in the `shared` library (a set of names; None: all are) travel in the room's own file."""
@@ -205,9 +211,9 @@ def write_room(room, out, folder=None, meta=None, shared=None):
     for g, s in zip(range(GROUPS), 'ab'):
         img, top = encode_light(out['light'][g])
         tops.append(top)
-        Image.fromarray(img).save(f'{folder}/{room.id}_{s}.webp', quality=88, method=5)
+        picture(img, f'{folder}/{room.id}_{s}.avif')
     d = np.concatenate([np.clip(out['dir'] * 0.5 + 0.5, 0, 1), np.clip(out['ao'], 0, 1)[..., None]], -1)
-    Image.fromarray(np.round(d * 255).astype(np.uint8)).save(f'{folder}/{room.id}_d.webp', quality=80, alpha_quality=70, method=5)
+    picture(np.round(d * 255).astype(np.uint8), f'{folder}/{room.id}_d.avif')
     k.head.update(
         id=room.id, name=room.name, centre=[round(float(x), 4) for x in c], scale=scale, parts=parts, props=inst, lib=lib,
         light={'size': [W, H], 'top': tops}, box=[room.x0, room.y0, room.z0, room.x1, room.y1, room.z0 + room.h],
@@ -222,8 +228,8 @@ def write_room(room, out, folder=None, meta=None, shared=None):
         sh, ok = fill_probes(out['sh'], out['probe_ok'], (nz, ny, nx))
         k.head['probes'] = {'n': [nx, ny, nz], 'z': zs, 'inset': 0.35, 'sh': k.array(sh.astype(np.float16))}
     k.head['exposure'] = [round(exposure(out, g), 3) for g in range(GROUPS)]
-    k.head['reflect'] = {'at': [[float(x) for x in p] for p in out['reflect']], 'file': f'{room.id}_r.webp', 'res': len(out['refl'][0][0][0]), 'levels': len(out['refl'][0][0])}
-    k.head['reflect']['top'] = write_reflection(out['refl'], f'{folder}/{room.id}_r.webp')
+    k.head['reflect'] = {'at': [[float(x) for x in p] for p in out['reflect']], 'file': f'{room.id}_r.avif', 'res': len(out['refl'][0][0][0]), 'levels': len(out['refl'][0][0])}
+    k.head['reflect']['top'] = write_reflection(out['refl'], f'{folder}/{room.id}_r.avif')
     return k.write(f'{folder}/{room.id}.bin')
 
 
@@ -273,7 +279,7 @@ def write_reflection(refl, path):
                 x += r + 2
             rows.append(row)
     img = np.concatenate(rows)
-    Image.fromarray(np.round(np.clip(np.sqrt(np.clip(img, 0, None) / top), 0, 1) * 255).astype(np.uint8)).save(path, quality=90, method=5)
+    picture(np.round(np.clip(np.sqrt(np.clip(img, 0, None) / top), 0, 1) * 255).astype(np.uint8), path)
     return top
 
 

@@ -48,17 +48,21 @@ uniform mat4 uUnproject;
 uniform vec2 uPixel;
 uniform vec4 uProj; // projection scale x, y, near, far
 uniform float uFrame;
-vec3 at(vec2 uv) {
-  float d = texture(uDepth, uv).r;
-  vec4 p = uUnproject * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0);
+/** Where a pixel's surface is. Always at the middle of a pixel, where its depth was measured:
+ * anywhere else, sloping surfaces would seem to shadow themselves. */
+vec3 at(ivec2 q) {
+  q = clamp(q, ivec2(0), textureSize(uDepth, 0) - 1);
+  float d = texelFetch(uDepth, q, 0).r;
+  vec4 p = uUnproject * vec4(vec3((vec2(q) + 0.5) * uPixel, d) * 2.0 - 1.0, 1.0);
   return p.xyz / p.w;
 }
 void main() {
-  float d = texture(uDepth, vUv).r;
+  ivec2 here = ivec2(gl_FragCoord.xy) * 2;
+  float d = texelFetch(uDepth, here, 0).r;
   if (d >= 1.0) { outColor = vec4(1.0); return; }
-  vec3 p = at(vUv);
-  vec3 dx1 = at(vUv + vec2(uPixel.x, 0.0)) - p, dx2 = p - at(vUv - vec2(uPixel.x, 0.0));
-  vec3 dy1 = at(vUv + vec2(0.0, uPixel.y)) - p, dy2 = p - at(vUv - vec2(0.0, uPixel.y));
+  vec3 p = at(here);
+  vec3 dx1 = at(here + ivec2(1, 0)) - p, dx2 = p - at(here - ivec2(1, 0));
+  vec3 dy1 = at(here + ivec2(0, 1)) - p, dy2 = p - at(here - ivec2(0, 1));
   vec3 n = normalize(cross(abs(dx1.z) < abs(dx2.z) ? dx1 : dx2, abs(dy1.z) < abs(dy2.z) ? dy1 : dy2));
   float reach = 0.38;
   vec2 radius = reach * uProj.xy * 0.5 / max(0.2, -p.z);
@@ -68,7 +72,7 @@ void main() {
   const int N = 10;
   for (int i = 0; i < N; i++) {
     float r = sqrt((float(i) + 0.5) / float(N)), a = spin + float(i) * 2.39996;
-    vec3 q = at(vUv + vec2(cos(a), sin(a)) * r * radius) - p;
+    vec3 q = at(here + ivec2(round(vec2(cos(a), sin(a)) * r * radius / uPixel))) - p;
     float l2 = dot(q, q), l = sqrt(l2);
     float up = dot(q, n) / max(l, 1e-4);
     sum += max(0.0, up - 0.08) * max(0.0, 1.0 - l2 / (reach * reach));

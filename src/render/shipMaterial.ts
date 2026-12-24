@@ -159,16 +159,44 @@ void main() {
   vec4 s = texture(uSurfS, vec3(uv, float(vLayer)));
 #endif
 
+#ifdef PLAIN
+  c = vec4(vec3(0.5), 1.0);
+  s = vec4(0.5, 0.5, PLAIN > 1 ? 0.5 : s.z, 0.0);
+#endif
+
   vec3 day, night;
   vec4 dir;
   if (vCorner > 0.5) {
     day = vDay; night = vNight; dir = vDir;
   } else {
+    vec3 a, b;
+#ifdef SOFT
+    // Light between texels on a smooth curve: four looks instead of one, and no texel shows.
+    vec2 t0 = vLight - 0.5, f = fract(t0), f2 = f * f, f3 = f2 * f;
+    t0 -= f;
+    vec2 w0 = 1.0 - f;
+    w0 = w0 * w0 * w0 / 6.0;
+    vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
+    vec2 k0 = w0 + w1, k1 = w2 + w3;
+    vec2 h0 = (t0 - 0.5 + w1 / k0) * uLightSize, h1 = (t0 + 1.5 + w3 / k1) * uLightSize;
+    a = b = vec3(0.0);
+    dir = vec4(0.0);
+    for (int i = 0; i < 4; i++) {
+      bool right = (i & 1) == 1, up = i > 1;
+      vec2 at = vec2(right ? h1.x : h0.x, up ? h1.y : h0.y);
+      float w = (right ? k1.x : k0.x) * (up ? k1.y : k0.y);
+      if (uLamps.x > 0.001) a += texture(uLightA, at).rgb * w;
+      if (uLamps.y > 0.001) b += texture(uLightB, at).rgb * w;
+      dir += texture(uLightD, at) * w;
+    }
+#else
     vec2 at = vLight * uLightSize;
-    vec3 a = texture(uLightA, at).rgb, b = texture(uLightB, at).rgb;
+    a = texture(uLightA, at).rgb;
+    b = texture(uLightB, at).rgb;
+    dir = texture(uLightD, at);
+#endif
     day = a * a * uLightTop.x;
     night = b * b * uLightTop.y;
-    dir = texture(uLightD, at);
     dir.xyz = dir.xyz * 2.0 - 1.0;
   }
   float open = clamp(dir.w, 0.0, 1.0);
@@ -279,7 +307,7 @@ export interface ShipMaterials {
   make(pass: PassName): RawShaderMaterial;
 }
 
-export function shipMaterials(from: ShipTextures): ShipMaterials {
+export function shipMaterials(from: ShipTextures, options: ShipOptions = {}): ShipMaterials {
   const table = Array.from({ length: 32 }, () => new Vector2(1, 0));
   for (const row of from.list) table[row.layer]?.set(1 / row.tile, EDGE[row.edge]);
   const shared = {
@@ -293,10 +321,19 @@ export function shipMaterials(from: ShipTextures): ShipMaterials {
     uLamps: { value: new Vector2(1, 0) },
     uTime: { value: 0 },
   };
-  return { shared, make: (pass) => material(pass, shared) };
+  return { shared, make: (pass) => material(pass, shared, options) };
 }
 
-function material(name: PassName, shared: Record<string, { value: unknown }>): RawShaderMaterial {
+export interface ShipOptions {
+  /** Smooths the light sheets between their texels; costs some speed. */
+  readonly soft?: boolean;
+}
+
+function material(
+  name: PassName,
+  shared: Record<string, { value: unknown }>,
+  { soft }: ShipOptions,
+): RawShaderMaterial {
   const layered = name === 'decal' || name === 'glass';
   return new RawShaderMaterial({
     name,
@@ -306,6 +343,7 @@ function material(name: PassName, shared: Record<string, { value: unknown }>): R
     defines: {
       ...(name === 'solid' ? {} : { [name.toUpperCase()]: '' }),
       ...(name === 'decal' || name === 'screen' ? { PICTURE: '' } : {}),
+      ...(soft ? { SOFT: '' } : {}),
     },
     transparent: layered,
     depthWrite: !layered,

@@ -299,7 +299,7 @@ def coolant_pumps():
     d.hazard(56.4, 12.25, 65.4, 13.3)
     d.against('port', 58.2, 'heat_exchanger')
     d.against('port', 60.6, 'heat_exchanger')
-    d.against('port', 63.4, 'manifold', seed=33)
+    d.against('aft', 12.0, 'manifold', seed=33)
     d.against('fwd', 11.7, 'manifold', seed=34)
     a = d.against('stbd', 58.3, 'bench_console', w=1.9, seed=77, pics='pumps|temp', body='#6f7f86')
     d.crew(a, pad='#4f7280')

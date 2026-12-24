@@ -11,7 +11,7 @@ import {
 } from 'three';
 import { crew, ship } from './content/gameContent';
 import type { Doing } from './content/crew';
-import { loadCrewTextures, loadProps, loadTextures } from './render/assets';
+import { loadCrewTextures, loadTextures } from './render/assets';
 import { actAt } from './render/crew/acts';
 import { Actor, type Act } from './render/crew/actor';
 import type { HoldName } from './render/crew/holds';
@@ -21,7 +21,8 @@ import { CrewParts } from './render/crew/parts';
 import { Person } from './render/crew/person';
 import { portrait } from './render/crew/recipe';
 import { Post } from './render/post';
-import { RoomView } from './render/room';
+import { LightRefiner } from './render/refine';
+import { RoomLoader, RoomView } from './render/room';
 import { shipMaterials } from './render/shipMaterial';
 import { Sky } from './render/sky';
 import { buildRoster, hash } from './sim/crew';
@@ -43,18 +44,18 @@ async function main() {
   renderer.setSize(innerWidth, innerHeight, false);
   const base = import.meta.env.BASE_URL;
   const t0 = performance.now();
-  const [textures, props] = await Promise.all([
-    loadTextures(renderer, base),
-    loadProps(base, q.get('lib') ?? 'props'),
-  ]);
-  const materials = shipMaterials(textures);
+  const textures = await loadTextures(renderer, base);
+  const materials = shipMaterials(textures, { soft: q.get('soft') !== '0' });
   const scene = new Scene();
   const sky = new Sky(textures.noise);
   scene.add(sky.mesh);
   let triangles = 0;
   const rooms: RoomView[] = [];
+  const loader = new RoomLoader(base);
+  const refiner = q.get('refine') === '0' ? undefined : new LightRefiner(renderer);
   for (const id of (q.get('rooms') ?? 'slice').split(',')) {
-    const room = await RoomView.load(base, id, props, materials);
+    const room = new RoomView(await loader.load(id));
+    for (const _ of room.prepare(renderer, materials, refiner));
     scene.add(room.group);
     rooms.push(room);
     triangles += room.triangles;
@@ -151,6 +152,12 @@ async function main() {
       }
     }
   }
+  // For finding faults: refl=0 leaves out reflections, plain=1 textures.
+  for (const room of rooms)
+    for (const material of room.materials) {
+      if (q.get('refl') === '0') material.uniforms['uReflTop']!.value = 0;
+      if (q.has('plain')) material.defines['PLAIN'] = q.get('plain')!;
+    }
   const camera = new PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 200);
   camera.rotation.order = 'YXZ';
   const post = new Post(renderer, {

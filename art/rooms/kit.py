@@ -234,7 +234,7 @@ def passage_bay(x0, x1, style: Style, seed, kind='plain') -> Mesh:
 
 def door_frame(style: Style, w=DOOR_W, h=DOOR_H, deep=WALL, outer=0.17) -> Mesh:
     """The portal round a door, seen from one side; X = 0 is its middle. Reaches `deep` back
-    into the wall, where the leaves slide."""
+    into the wall, as far as the leaves: the other side builds its own half."""
     f = 0.055  # how far it stands into the room
     a, b = w / 2, w / 2 + outer
     c = 0.10  # cut corners
@@ -296,7 +296,7 @@ def passage(room: Room, style: Style, doors, y0, y1, seed=1, ribs=None, lights=T
                         run += handrail(s + 0.1, e - 0.12)
             over = passage_over_door(c - o, c + o, style)
             run += over
-            run += door_frame(style, w).at(c, 0, 0)
+            run += door_frame(style, w, deep=WALL / 2).at(c, 0, 0)
             if kind == 'door':
                 run += door_light(style, w).at(c, 0, 0)
         for r in ribs:

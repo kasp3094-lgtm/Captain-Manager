@@ -537,6 +537,39 @@ static void clean(std::vector<std::vector<V3>> &map) {
   }
 }
 
+/**
+ * Smooths where the light comes from. It changes slowly across a surface, so its sampling noise
+ * can go without losing anything, and the sheets then survive compression much better.
+ */
+static void smoothDir(std::vector<V3> &l1, std::vector<float> &l0) {
+  static const float K[3] = {0.375f, 0.25f, 0.0625f};
+  for (int round = 0; round < 4; round++) {
+    int step = 1 << round;
+    std::vector<V3> a = l1;
+    std::vector<float> b = l0;
+    parallel(H, 8, [&](size_t y0, size_t y1) {
+      for (size_t y = y0; y < y1; y++)
+        for (size_t x = 0; x < W; x++) {
+          size_t i = y * W + x;
+          const Texel &t = texels[i];
+          if (t.used != 1 || t.valid == 0) continue;
+          V3 s{};
+          float s0 = 0, w = 0;
+          for (int dy = -2; dy <= 2; dy++)
+            for (int dx = -2; dx <= 2; dx++) {
+              int nx = (int)x + dx * step, ny = (int)y + dy * step;
+              if (nx < 0 || ny < 0 || nx >= (int)W || ny >= (int)H) continue;
+              size_t j = (size_t)ny * W + nx;
+              if (!together(t, texels[j], 0.7f)) continue;
+              float k = K[std::abs(dx)] * K[std::abs(dy)];
+              s += a[j] * k; s0 += b[j] * k; w += k;
+            }
+          if (w > 0) { l1[i] = s * (1 / w); l0[i] = s0 / w; }
+        }
+    });
+  }
+}
+
 /** Spreads light into empty and buried texels from their neighbours, so edges don't go dark. */
 static void dilate(std::vector<std::vector<V3>> &maps, std::vector<V3> &dir, std::vector<float> &ao, std::vector<uint8_t> &ok, int steps) {
   for (int k = 0; k < steps; k++) {
@@ -653,6 +686,7 @@ int main(int argc, char **argv) {
       for (size_t i = 0; i < N; i++) light[g][i] = lamps[g][i] + bounced[g][i];
   }
   if (N) smooth(light, 1, 60.f);
+  if (N) smoothDir(dirL1, dirL0);
   double tBounce = secs();
 
   std::vector<V3> dir(N);

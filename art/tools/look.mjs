@@ -21,9 +21,13 @@ const shoot = async (out, query) => {
     page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
     pages.set(key, page);
     page.on('console', (m) => ((m.type() === 'error' && !m.text().includes('404')) || process.env.VERBOSE) && console.log(m.type(), m.text().slice(0, 1500)));
-    page.on('pageerror', (e) => console.log('pageerror', e.message));
+    const failed = new Promise((_, reject) => page.on('pageerror', (e) => reject(e)));
     await page.goto(`http://localhost:${process.env.PORT ?? 5199}/next.html?${query}`);
-    await page.waitForSelector('body[data-ready]', { timeout: 120000 });
+    // A page that fails to start says so at once, rather than after two minutes.
+    await Promise.race([page.waitForSelector('body[data-ready]', { timeout: 60000 }), failed]).catch((error) => {
+      console.log('error', error.message);
+      process.exit(1);
+    });
   } else await page.evaluate((s) => globalThis.show(s), query);
   await page.screenshot({ path: out });
 };

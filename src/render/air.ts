@@ -3,14 +3,13 @@
  * on a grid (art/kit/bake.py), each saying how much light of each colour comes from every side,
  * by day and by night.
  */
-import type { Pack } from './pack';
-
 export interface ProbeHead {
   /** How many probes along the ship, across it, and in height. */
   readonly n: readonly [number, number, number];
   /** Heights above the deck. */
   readonly z: readonly number[];
   readonly inset: number;
+  /** Which block of the file holds their numbers. */
   readonly sh: number;
 }
 
@@ -20,16 +19,15 @@ export const AIR = 12;
 export class Air {
   private readonly data: Float32Array;
 
+  /** `raw`: the probes' numbers as half floats, as they are in the room's file. */
   constructor(
-    pack: Pack<{ readonly probes: ProbeHead }>,
+    private readonly probes: ProbeHead,
+    raw: Uint8Array,
     private readonly box: readonly [number, number, number, number, number, number],
   ) {
-    this.probes = pack.head.probes;
-    const half = new Uint16Array(pack.array(this.probes.sh).buffer);
+    const half = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2);
     this.data = Float32Array.from(half, fromHalf);
   }
-
-  private readonly probes: ProbeHead;
 
   /**
    * Light at a place on the plan (x from the bow, y across), one height layer of the grid:

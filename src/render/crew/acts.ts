@@ -4,28 +4,10 @@
  * they look at. Spots come with the rooms; art/kit/spots.py measures the desks in front of them.
  */
 import type { Doing } from '../../content/crew';
+import type { Use } from '../../ship/map';
 import type { Act } from './actor';
 import type { Colour } from './compose';
 import type { HoldName } from './holds';
-
-/** A place in a room where someone can be, as the room's file describes it. */
-export interface Use {
-  readonly pose: string;
-  /** The thing it belongs to: chair, console, sink_unit … */
-  readonly prop: string;
-  /** Plan position (metres), height above the deck, and where they face (degrees). */
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  readonly yaw: number;
-  readonly seat?: number;
-  readonly item?: string;
-  /** The surface in front: how far its edge is, and how high. */
-  readonly desk?: readonly [number, number];
-  readonly wall?: number;
-  /** Bunks: 0 is the lowest. */
-  readonly level?: number;
-}
 
 const MUGS: readonly Colour[] = [
   [232, 228, 216],

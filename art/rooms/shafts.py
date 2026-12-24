@@ -215,7 +215,7 @@ def lift():
         if b - a > 0.02:
             m += slab(a, 0.0, 0.0, b, 0.035, r.h, 0.005).mat('steel').worn(0.4)
     m += slab(c - DOOR_W / 2 - 0.17, 0.0, DOOR_H + 0.14, c + DOOR_W / 2 + 0.17, 0.035, r.h, 0.005).mat('steel')
-    m += door_frame(st).at(c, 0, 0)
+    m += door_frame(st, deep=WALL / 2).at(c, 0, 0)
     r.wall(m, X0, Y0, 'port')
     p = extrude(rrect(0.17, 0.62, 0.02, 3), 0.014, 0.003).rx(90).mat('steel').worn(0.5)
     decks = sorted(q['decks'])
