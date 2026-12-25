@@ -4,9 +4,8 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display, flat_decal
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
-from kit.parts import (CLOTHES, bar_handle, boots, bottle, cable, carton, coat, coil, crate, folded, grid, heap, hung, jar, keyboard, knob, leaves, led, loft, monitor, oval, over_rail, pile, rng, stack, tin, valve,
-                       wobble)
+from kit.mesh import Mesh, bar, box, circle, cyl, extrude, lathe, pipe, plane, rrect, slab, sphere, sweep, torus
+from kit.parts import CLOTHES, CRATES, bar_handle, boots, bottle, carton, coil, crate, crt, folded, grid, keyboard, loft, monitor, oval, over_rail, pile, rng, stack, wobble
 from kit.scene import lamp, prop
 
 
@@ -16,11 +15,11 @@ def glaze(m, tint):
     return m
 
 
-def plate(r=0.115, tint='#e8e4d8'):
+def plate(r=0.115, tint='#c9cac0'):
     return glaze(lathe([(0, 0), (r * 0.6, 0), (r * 0.72, 0.004), (r, 0.018), (r, 0.021), (r * 0.70, 0.008), (0, 0.006)], 22, 60), tint)
 
 
-def bowl(r=0.07, h=0.05, tint='#e8e4d8'):
+def bowl(r=0.07, h=0.05, tint='#c9cac0'):
     return glaze(lathe([(0, 0), (r * 0.5, 0), (r * 0.55, 0.005), (r * 0.9, h * 0.6), (r, h), (r * 0.96, h), (r * 0.84, h * 0.6), (r * 0.5, 0.009), (0, 0.009)], 20, 60), tint)
 
 
@@ -37,7 +36,7 @@ def fork(kind='fork'):
     return m.mat('steel')
 
 
-FOOD = {'stew': ('#6b3d1e', '#c2703a', '#54703a'), 'rice': ('#d9d0b8', '#b98a3e', '#5d7a3c'), 'curry': ('#b8772a', '#d9d0b8', '#4c6b30'), 'pasta': ('#d6b05a', '#a8371f', '#4f6b35')}
+FOOD = {'stew': ('#6b3d1e', '#c2703a', '#697042'), 'rice': ('#d9d0b8', '#b98a3e', '#737a45'), 'curry': ('#b8772a', '#d9d0b8', '#646b38'), 'pasta': ('#d6b05a', '#a8371f', '#646b3d')}
 
 
 def food(kind='stew', r=0.075, seed=1):
@@ -51,18 +50,18 @@ def food(kind='stew', r=0.075, seed=1):
 
 
 @prop('meal', solid=None)
-def meal(kind='stew', seed=1, eaten=0.3, tray='#7d8a86'):
+def meal(kind='stew', seed=1, eaten=0.3, tray='#8f9696'):
     """Somebody's dinner on a tray (`tray=''`: straight on the table); the eater sits at -Y."""
     g = rng(seed)
     m = Mesh()
     if tray:
-        m += extrude(rrect(0.42, 0.30, 0.03, 4), 0.006, 0.002).mat('plastic', tray)
-        m += sweep([(x, y, 0.010) for x, y in rrect(0.41, 0.29, 0.03, 4)] + [(0.205, 0.115, 0.010)], circle(0.005, 5), caps=False, angle=100).mat('plastic', tray)
+        m += extrude(rrect(0.42, 0.30, 0.03, 4), 0.006, 0.002).mat('steel', tray)
+        m += sweep([(x, y, 0.010) for x, y in rrect(0.41, 0.29, 0.03, 4)] + [(0.205, 0.115, 0.010)], circle(0.005, 5), caps=False, angle=100).mat('steel', tray)
     m += plate().at(-0.05, 0.0, 0.006)
     if g.random() > eaten * 0.3:
         m += food(kind, 0.075 * (1 - 0.5 * eaten), seed).at(-0.05, 0.0, 0.014)
-    m += bowl(0.055, 0.04, '#c9d4cf').at(0.135, 0.075, 0.006)
-    m += lathe([(0, 0), (0.044, 0)], 14).at(0.135, 0.075, 0.034).mat('leather', '#5d7a3c')
+    m += bowl(0.055, 0.04, '#b9bdb4').at(0.135, 0.075, 0.006)
+    m += lathe([(0, 0), (0.044, 0)], 14).at(0.135, 0.075, 0.034).mat('leather', '#737a45')
     m += fork('fork').rz(g.uniform(-12, 12)).at(0.10 if eaten > 0.2 else -0.18, -0.04, 0.006)
     m += fork('knife').rz(g.uniform(-9, 9)).at(0.13, -0.05, 0.006)
     m += box(0.09, 0.09, 0.006, 0.002).rz(g.uniform(-20, 20)).at(0.155, -0.02, 0.006).mat('paper', '#ece7d8') if g.random() < 0.6 else Mesh()
@@ -78,7 +77,7 @@ def dishes(seed=1, n=3):
     m = Mesh()
     z = 0
     for _ in range(int(n)):
-        m += plate(0.115, '#e8e4d8').at(g.uniform(-0.005, 0.005), g.uniform(-0.005, 0.005), z)
+        m += plate(0.115).at(g.uniform(-0.005, 0.005), g.uniform(-0.005, 0.005), z)
         z += 0.012
     m += bowl(0.065, 0.045).at(0.0, 0.0, z)
     m += fork('spoon').rx(14).rz(g.uniform(0, 360)).at(0.02, 0, z + 0.03)
@@ -101,9 +100,9 @@ def condiments(seed=1):
     for x in (-0.11, 0.11):
         for y in (-0.045, 0.045):
             m += cyl(0.003, 0.05, 6, 0).at(x, y, 0.005).mat('steel')
-    m += bottle(0.17, 0.026, '#a8261c', '#e6e6e6', neck=0.3).at(-0.08, 0.018, 0.008)
-    m += bottle(0.16, 0.024, '#d2a12a', '#a8261c', neck=0.3).at(-0.03, 0.022, 0.008)
-    m += bottle(0.13, 0.020, '#3a2415', '#3f7a4a', neck=0.4).at(-0.055, -0.028, 0.008)
+    m += bottle(0.17, 0.026, '#4a2a20', '#c9c9c0', neck=0.3).at(-0.08, 0.018, 0.008)
+    m += bottle(0.16, 0.024, '#8a7432', '#2b2b2b', neck=0.3).at(-0.03, 0.022, 0.008)
+    m += bottle(0.13, 0.020, '#2c1d14', '#3f4a40', neck=0.4).at(-0.055, -0.028, 0.008)
     for x, c in ((0.015, '#e8e4d8'), (0.05, '#3a3d40')):
         m += lathe([(0, 0), (0.017, 0), (0.015, 0.05), (0.012, 0.066), (0, 0.07)], 12, 50).at(x, -0.025, 0.008).mat('steel', c)
     m += slab(0.03, 0.0, 0.008, 0.105, 0.045, 0.085, 0.004).mat('paper', '#ece7d8')
@@ -121,13 +120,13 @@ def papers(n=5, seed=1):
         m += plane(0.21, 0.297, 2, 2).rz(a).at(x, y, 0.0008 + 0.0011 * i).mat('paper', '#efece0')
         if len(d.p):
             m += d.rz(a).at(x, y, 0.0015 + 0.0011 * i)
-    m += cyl(0.004, 0.14, 7, 0.001).rx(90).rz(g.uniform(0, 180)).at(0.05, 0.03, 0.006 + 0.0011 * n).mat('plastic', ['#1d1f21', '#2f5f86', '#a8261c'][int(g.integers(3))])
+    m += cyl(0.004, 0.14, 7, 0.001).rx(90).rz(g.uniform(0, 180)).at(0.05, 0.03, 0.006 + 0.0011 * n).mat('plastic', ['#1d1f21', '#2f3a46', '#3a3d34'][int(g.integers(3))])
     return m
 
 
 @prop('clipboard', solid=None)
 def clipboard(seed=1):
-    m = extrude(rrect(0.23, 0.32, 0.01, 2), 0.004, 0.001).mat('leather', '#6b4a30')
+    m = extrude(rrect(0.23, 0.32, 0.01, 2), 0.004, 0.001).mat('leather', '#4a3a2a')
     m += plane(0.21, 0.29).at(0, -0.008, 0.0048).mat('paper', '#efece0') + flat_decal(f'paper:{int(seed)}', w=0.20).at(0, -0.008, 0.0056)
     m += slab(-0.05, 0.13, 0.004, 0.05, 0.158, 0.014, 0.003).mat('steel')
     return m
@@ -135,18 +134,22 @@ def clipboard(seed=1):
 
 @prop('tablet', solid=None)
 def tablet(pic='status', strength=0.9):
-    m = extrude(rrect(0.25, 0.17, 0.012, 3), 0.008, 0.002).mat('plastic', '#1b1d1f')
-    q = display(pic, 0.225, 0.141, strength)
-    return m + q.rx(-90).at(0, -0.0705, 0.0085)
+    """A field slate: a small tube in a cast case with a handle."""
+    m = extrude(rrect(0.28, 0.19, 0.020, 3), 0.030, 0.006, holes=[rrect(0.205, 0.130, 0.014, 3)]).mat('paint_worn', '#3d4446').worn(1.0)
+    m += slab(-0.12, -0.08, 0.002, 0.12, 0.08, 0.012, 0).mat('steel_dark')
+    m += display(pic, 0.209, 0.134, strength, bulge=0.004).rx(-90).at(0, -0.067, 0.018)
+    m += pipe([(-0.06, 0.092, 0.015), (-0.06, 0.122, 0.015), (0.06, 0.122, 0.015), (0.06, 0.092, 0.015)], 0.006, 0.015, 6).mat('steel')
+    return m
 
 
 @prop('laptop', solid=None)
-def laptop(pic='mail', tint='#4a4f52'):
-    """A folding terminal, open; you sit at -Y."""
-    m = slab(-0.18, -0.13, 0, 0.18, 0.12, 0.016, 0.005).mat('plastic', tint)
-    m += keyboard(0.32, 0.12, '#25282a', '#3a3d40').at(0, 0.02, 0.0155)
-    q = slab(-0.18, -0.005, 0, 0.18, 0.005, 0.245, 0.004).mat('plastic', tint) + display(pic, 0.335, 0.209, 1.1).at(0, -0.0062, 0.018)
-    m += q.rx(-16).at(0, 0.125, 0.014)
+def laptop(pic='mail', tint='#454d4a'):
+    """A field terminal in a cast case, open: small tube, deep keys. You sit at -Y."""
+    m = slab(-0.18, -0.13, 0, 0.18, 0.12, 0.050, 0.010).mat('paint_worn', tint).worn(1.0)
+    m += keyboard(0.30, 0.115, '#23282a', '#5a5e5a').at(-0.01, -0.03, 0.050)
+    m += crt(pic, 0.35, 0.24, 1.2, tint, 0.055).rx(-12).at(0, 0.080, 0.050)
+    for s in (-1, 1):
+        m += slab(s * 0.184 - 0.006, -0.05, 0.012, s * 0.184 + 0.006, 0.05, 0.038, 0.003).mat('steel')
     return m
 
 
@@ -168,7 +171,7 @@ def books_prop(n=4, seed=1):
 
 
 @prop('book_open', solid=None)
-def book_open(tint='#6b2f2a'):
+def book_open(tint='#333a36'):
     m = Mesh()
     for s in (-1, 1):
         q = grid(lambda u, v: (s * u * 0.15, (v - 0.5) * 0.21, 0.010 + 0.014 * np.sin(np.pi * np.clip(u * 0.9 + 0.08, 0, 1))), 6, 2, thick=0.006).mat('paper', '#e9e2cf')
@@ -187,10 +190,10 @@ def cards(seed=1, hands=4, r=0.34):
     for h in range(int(hands)):
         a = 2 * math.pi * h / hands
         for k in range(4):
-            q = extrude(rrect(0.058, 0.088, 0.005, 2), 0.0008, 0).mat('paper', '#8f2f2a')
+            q = extrude(rrect(0.058, 0.088, 0.005, 2), 0.0008, 0).mat('paper', '#2f3f52')
             q += extrude(rrect(0.048, 0.078, 0.004, 2), 0.0004, 0).at(0, 0, 0.0008).mat('paper', '#d9c9a8')
             m += q.at(-0.03 + 0.02 * k, 0, 0.0009 * k).rz(math.degrees(a) + 90 + g.uniform(-10, 10)).at(r * math.cos(a), r * math.sin(a), 0)
-    m += box(0.058, 0.088, 0.016, 0.002).rz(12).at(0.04, 0.05, 0).mat('paper', '#8f2f2a')
+    m += box(0.058, 0.088, 0.016, 0.002).rz(12).at(0.04, 0.05, 0).mat('paper', '#2f3f52')
     for i in range(5):
         q = extrude(rrect(0.058, 0.088, 0.005, 2), 0.0008, 0).mat('paper', '#f2eee0')
         q += slab(-0.012, -0.016, 0.0008, 0.012, 0.016, 0.0010, 0).rz(45 if i % 2 else 0).mat('paint', '#b3261e' if i % 2 else '#1d1f21')
@@ -221,7 +224,7 @@ def chess(seed=1):
 
 
 @prop('duffel', solid='box')
-def duffel(tint='#5d6b52', seed=1, w=0.72):
+def duffel(tint='#5a5c47', seed=1, w=0.72):
     m = Mesh()
     rings = []
     for i in range(9):
@@ -242,21 +245,13 @@ def boots_prop(tint='#1f1d1b', seed=1):
     return boots(tint, 0.24, int(seed))
 
 
-@prop('shoes', solid=None)
-def shoes(tint='#8a8f92', seed=1):
-    m = boots(tint, 0.24, int(seed))
-    keep = m.p[m.t][:, :, 2].max(1) < 0.128
-    m.t = m.t[keep]
-    return m
-
-
 @prop('folded', solid=None)
 def folded_prop(n=4, seed=1, tints=''):
     return folded(0.32, 0.26, n, seed, tints.split('|') if tints else CLOTHES)
 
 
 @prop('towel_hung', solid=None)
-def towel_hung(tint='#d8d4c8', w=0.45, seed=1, rail=1):
+def towel_hung(tint='#a9a894', w=0.45, seed=1, rail=1):
     """A towel over its own short rail. Put it at z = 1.2."""
     m = over_rail(w, 0.52, 0.42, 0.014, seed, tint).at(0, -0.07, 0)
     if rail:
@@ -280,7 +275,7 @@ def jacket_on_chair(tint='#39434d', seed=1):
 
 
 @prop('toolbox', solid='box')
-def toolbox(tint='#a8332a', seed=1, open=0):
+def toolbox(tint='#4b5658', seed=1, open=0):
     m = slab(-0.24, -0.11, 0, 0.24, 0.11, 0.17, 0.006).mat('paint_worn', tint).worn(1.0)
     if open:
         m += slab(-0.23, -0.10, 0.169, 0.23, 0.10, 0.171, 0).mat('steel_dark')
@@ -288,7 +283,7 @@ def toolbox(tint='#a8332a', seed=1, open=0):
         m += lid.rx(-28).at(0, 0.11, 0.165)
         g = rng(seed)
         for i in range(7):
-            m += pipe([(-0.2 + 0.06 * i, -0.08, 0.176), (-0.2 + 0.06 * i + g.uniform(-0.03, 0.03), 0.08, 0.180)], 0.007, 0, 6).mat('steel' if i % 2 else 'plastic', None if i % 2 else '#d2a83a')
+            m += pipe([(-0.2 + 0.06 * i, -0.08, 0.176), (-0.2 + 0.06 * i + g.uniform(-0.03, 0.03), 0.08, 0.180)], 0.007, 0, 6).mat('steel' if i % 2 else 'plastic', None if i % 2 else '#8a743a')
     else:
         m += extrude([(-0.11, 0), (0.11, 0), (0.05, 0.05), (-0.05, 0.05)], 0.48, 0.004).rx(90).rz(90).at(-0.24, 0, 0.17).mat('paint_worn', tint).worn(1.0)
         m += bar_handle(0.2, 0.045, 0.008).rx(-90).at(0, 0, 0.215)
@@ -307,12 +302,12 @@ def tool(kind, seed=1):
         m += lathe([(0.009, 0), (0.016, 0), (0.016, 0.007), (0.009, 0.007), (0.009, 0)], 12).at(0, -0.108, 0)
         return m.mat('steel')
     if kind == 'driver':
-        return cyl(0.013, 0.095, 8, 0.004).rx(90).at(0, -0.02, 0.013).mat('plastic', ['#d2a83a', '#a8332a', '#2f5f86'][int(seed) % 3]) + cyl(0.0035, 0.12, 6, 0).rx(90).at(0, 0.09, 0.013).mat('steel')
+        return cyl(0.013, 0.095, 8, 0.004).rx(90).at(0, -0.02, 0.013).mat('plastic', ['#8a743a', '#23282a', '#5a5c47'][int(seed) % 3]) + cyl(0.0035, 0.12, 6, 0).rx(90).at(0, 0.09, 0.013).mat('steel')
     if kind == 'hammer':
         return cyl(0.013, 0.26, 8, 0.004).rx(90).at(0, 0.10, 0.014).mat('wood', '#d7b08a') + slab(-0.05, 0.10, 0.002, 0.045, 0.13, 0.028, 0.006).mat('steel_dark')
     m = Mesh()
     for s in (-1, 1):
-        m += bar([(s * 0.022, -0.10, 0.007), (s * 0.018, -0.03, 0.007), (-s * 0.004, 0.02, 0.007), (-s * 0.006, 0.055, 0.007)], 0.012, 0.010, 0.04).mat('plastic' if s else 'steel', '#a8332a')
+        m += bar([(s * 0.022, -0.10, 0.007), (s * 0.018, -0.03, 0.007), (-s * 0.004, 0.02, 0.007), (-s * 0.006, 0.055, 0.007)], 0.012, 0.010, 0.04).mat('plastic', '#23282a')
     m += slab(-0.010, 0.015, 0.001, 0.010, 0.062, 0.013, 0.003).mat('steel')
     return m
 
@@ -331,8 +326,8 @@ def tools(n=5, seed=1, cloth=1):
 
 
 @prop('crate', lit='atlas', density=20)
-def crate_prop(w=0.6, d=0.4, h=0.32, tint='#4b6455', label='box:1', lid=1):
-    return crate(w, d, h, tint, bool(lid), label=label)
+def crate_prop(w=0.6, d=0.4, h=0.32, tint='#5a5c47', label='box:1', lid=1):
+    return crate(w, d, h, tint, bool(lid), 'paint_worn', label)
 
 
 @prop('carton', lit='atlas', density=20)
@@ -359,18 +354,18 @@ def cargo(seed=1, w=1.1, d=0.9, h=1.2, net=1):
             for r in range(2):
                 if z > 0.5 and g.random() < 0.15:
                     continue
-                q = carton(cw - 0.012, d * 0.47, hh * g.uniform(0.92, 1.0), int(g.integers(99)), f'box:{int(g.integers(1, 13))}') if g.random() < 0.65 else crate(cw - 0.02, d * 0.46, hh * 0.98, ['#4b6455', '#4a5a72', '#8a5b32', '#6d6f6a'][int(g.integers(4))], label=f'box:{int(g.integers(1, 13))}')
+                q = carton(cw - 0.012, d * 0.47, hh * g.uniform(0.92, 1.0), int(g.integers(99)), f'box:{int(g.integers(1, 13))}') if g.random() < 0.65 else crate(cw - 0.02, d * 0.46, hh * 0.98, CRATES[int(g.integers(4))], label=f'box:{int(g.integers(1, 13))}')
                 m += q.rz(180 if r else 0).at(-w * 0.48 + cw * (c + 0.5), (r - 0.5) * d * 0.48, z)
         z += hh
     if net:
         for x in (-w * 0.25, w * 0.25):
-            m += bar([(x, -d / 2 - 0.012, 0.06), (x, -d / 2 - 0.012, z + 0.006), (x, d / 2 + 0.012, z + 0.006), (x, d / 2 + 0.012, 0.06)], 0.045, 0.004, 0.03, 0.001).mat('canvas', '#c9772a')
+            m += bar([(x, -d / 2 - 0.012, 0.06), (x, -d / 2 - 0.012, z + 0.006), (x, d / 2 + 0.012, z + 0.006), (x, d / 2 + 0.012, 0.06)], 0.045, 0.004, 0.03, 0.001).mat('canvas', '#6d6a4e')
             m += slab(x - 0.035, -d / 2 - 0.03, 0.55, x + 0.035, -d / 2 - 0.008, 0.64, 0.004).mat('steel')
     return m
 
 
 @prop('drum', solid='box')
-def drum(tint='#3f6f8f', h=0.88, r=0.29, label='box:5'):
+def drum(tint='#525443', h=0.88, r=0.29, label='box:5'):
     m = lathe([(0, 0.01), (r - 0.012, 0.01), (r, 0.0), (r, 0.02), (r - 0.006, 0.03), (r - 0.006, h * 0.32), (r + 0.006, h * 0.335), (r - 0.006, h * 0.35), (r - 0.006, h * 0.65), (r + 0.006, h * 0.665), (r - 0.006, h * 0.68), (r - 0.006, h - 0.03), (r, h - 0.02), (r, h), (r - 0.012, h - 0.004), (r - 0.014, h - 0.018),
                (0, h - 0.018)], 24, 40).mat('paint_worn', tint).worn(0.8)
     m += cyl(0.03, 0.014, 12).at(0.16, 0.0, h - 0.018).mat('steel')
@@ -379,7 +374,7 @@ def drum(tint='#3f6f8f', h=0.88, r=0.29, label='box:5'):
 
 
 @prop('jerrycan', solid='box')
-def jerrycan(tint='#4c5b3c'):
+def jerrycan(tint='#575b40'):
     m = box(0.34, 0.165, 0.42, 0.035, 2).mat('paint_worn', tint).worn(0.7)
     for s in (-1, 1):
         for k in (-1, 1):
@@ -405,7 +400,7 @@ def bucket(tint='#8f9a9c', mop=1):
 
 
 @prop('broom', solid=None)
-def broom(tint='#a8332a'):
+def broom(tint='#3a3326'):
     """Leaning on a wall behind it."""
     m = slab(-0.16, -0.035, 0.09, 0.16, 0.035, 0.13, 0.008).mat('wood', '#c9a27c')
     for i in range(20):
@@ -420,7 +415,7 @@ def rope(R=0.2, seed=1, tint='#b79a6a'):
 
 
 @prop('hose_reel', solid=None)
-def hose_reel(tint='#3f6f8f', hose='#2a2c2d'):
+def hose_reel(tint='#5b6365', hose='#2a2c2d'):
     """A hose wound on a wall bracket. Put it at z = 1.0."""
     m = slab(-0.08, -0.03, -0.12, 0.08, 0, 0.12, 0.006).mat('paint_worn', tint)
     m += cyl(0.055, 0.17, 14).rx(90).at(0, -0.02, 0).mat('paint_worn', tint)
@@ -435,7 +430,7 @@ def hose_reel(tint='#3f6f8f', hose='#2a2c2d'):
 
 
 @prop('helmet', solid=None)
-def helmet(tint='#5d6b52', visor=0):
+def helmet(tint='#525443', visor=0):
     m = stack([(0.0, 0.118, 0.140, 0, 0, 2.2), (0.05, 0.122, 0.145, 0, 0, 2.2), (0.11, 0.108, 0.130, 0, 0.004, 2.1), (0.15, 0.080, 0.098, 0, 0.006), (0.172, 0.040, 0.05, 0, 0.006), (0.178, 0.002, 0.002, 0, 0.006)], 20, False, 80).mat('paint_worn', tint).worn(0.6)
     m += stack([(0.004, 0.112, 0.134, 0, 0, 2.2), (0.10, 0.098, 0.12, 0, 0.004, 2.1), (0.15, 0.02, 0.03, 0, 0.006)], 16, False, 80).mat('foam', '#3a3d34')
     m += torus(0.13, 0.006, 24, 5).scale(0.93, 1.10, 1).at(0, 0, 0.004).mat('rubber_flat')
@@ -445,37 +440,10 @@ def helmet(tint='#5d6b52', visor=0):
 
 
 @prop('cap', solid=None)
-def cap(tint='#2f3a45'):
+def cap(tint='#353c42'):
     q = stack([(0, 0.085, 0.10), (0.03, 0.09, 0.105), (0.075, 0.078, 0.09), (0.095, 0.04, 0.05), (0.10, 0.002, 0.002)], 18).mat('cloth', tint)
     q += grid(lambda u, v: ((u - 0.5) * 0.16, -0.085 - 0.08 * v * (1 - (2 * u - 1) ** 2 * 0.5), 0.006 - 0.012 * v), 8, 3).mat('cloth', tint)
     return q
-
-
-@prop('guitar', solid=None)
-def guitar(tint='#b8772a'):
-    """Leaning back against something; stands at z = 0."""
-    def outline(k=1.0):
-        # Lower and upper bouts blended into a waist.
-        ys = -0.245 * np.cos(np.linspace(0, np.pi, 26))
-        low = 0.19 * np.sqrt(np.clip(1 - ((ys + 0.10) / 0.146) ** 2, 0, 1))
-        top = 0.14 * np.sqrt(np.clip(1 - ((ys - 0.135) / 0.111) ** 2, 0, 1))
-        waist = 0.112 * np.exp(-(((ys - 0.045) / 0.075) ** 4))
-        w = np.maximum(np.maximum(low, top), waist)
-        w[1:-1] = (w[:-2] + 2 * w[1:-1] + w[2:]) / 4
-        side = list(zip(w[1:-1] * k, ys[1:-1] * k))
-        return [(0, ys[0] * k)] + side + [(0, ys[-1] * k)] + [(-a, b) for a, b in reversed(side)]
-    m = extrude(outline(), 0.095, 0.004).rx(90).at(0, 0.0475, 0.26).mat('wood', tint)
-    m += extrude(outline(0.985), 0.003, 0.001).rx(90).at(0, -0.0475, 0.26).mat('wood', '#e6bd84')
-    m += cyl(0.045, 0.002, 20, 0).rx(90).at(0, -0.0505, 0.30).mat('steel_dark')
-    m += torus(0.049, 0.003, 22, 4).rx(90).at(0, -0.0505, 0.30).mat('wood', '#5a3420')
-    m += slab(-0.026, -0.060, 0.47, 0.026, -0.036, 0.92, 0.005).mat('wood', '#4a2c1c')
-    m += slab(-0.034, -0.054, 0.92, 0.034, -0.036, 1.06, 0.006).rx(0).mat('wood', '#4a2c1c')
-    m += slab(-0.07, -0.056, 0.145, 0.07, -0.048, 0.165, 0.002).mat('wood', '#4a2c1c')
-    for i in range(6):
-        x = -0.02 + 0.008 * i
-        m += pipe([(x * 1.5, -0.060, 0.155), (x, -0.0635, 0.95)], 0.0007, 0, 3, False).mat('steel').thin()
-        m += cyl(0.005, 0.02, 6, 0).ry(90 if i > 2 else -90).at(0.034 if i > 2 else -0.034, -0.045, 0.945 + 0.04 * (i % 3)).mat('steel')
-    return m.rx(-12).at(0, -0.24, 0)
 
 
 @prop('candles', solid=None)
@@ -557,53 +525,14 @@ def football(tint='#ded9cb', dark='#23272b', seed=3):
     return m.rx(g.uniform(0, 360)).ry(g.uniform(0, 360)).at(0, 0, R)
 
 
-@prop('gift', solid=None)
-def gift(tint='#7d2f25'):
-    m = box(0.2, 0.14, 0.1, 0.002).mat('paper', tint)
-    for a in (slab(-0.012, -0.0712, 0, 0.012, 0.0712, 0.1012, 0), slab(-0.1012, -0.012, 0, 0.1012, 0.012, 0.1012, 0)):
-        m += a.mat('cloth', '#d9c27a')
-    return m
-
-
-@prop('string_lights', solid=None)
-def string_lights(w=3.0, n=12, drop=0.18, seed=1, colours='#ffcf8a'):
-    """A line of little lamps between two hooks, hanging in the XZ plane from Z = 0."""
-    g = rng(seed)
-    cs = colours.split('|')
-    n = int(n)
-    f = lambda u: -4 * drop * u * (1 - u)
-    m = pipe([(w * (i / 16 - 0.5), 0, f(i / 16)) for i in range(17)], 0.0028, 0, 4, False).mat('plastic', '#1b1d1f')
-    for i in range(n):
-        u = (i + 0.5) / n
-        m += cyl(0.007, 0.018, 7, 0).at(w * (u - 0.5), 0, f(u) - 0.02).mat('plastic', '#1b1d1f')
-        m += sphere(0.017, 9).at(w * (u - 0.5), 0, f(u) - 0.035).glow(cs[i % len(cs)], 3.2, 'always')
-    k = max(1, round(w / 1.2))
-    ls = [lamp((w * ((i + 0.5) / k - 0.5), 0, f((i + 0.5) / k) - 0.06), (w / k / 2, 0, 0), (0, 0.03, 0), cs[i % len(cs)], 3.0, two=True) for i in range(k)]
-    return m, {'lamps': ls}
-
-
-@prop('bunting', solid=None)
-def bunting(w=3.0, n=11, drop=0.22, colours='#8f3b32|#d2a83a|#2f5f86|#c9c3b4|#4f7a55'):
-    cs = colours.split('|')
-    n = int(n)
-    f = lambda u: -4 * drop * u * (1 - u)
-    m = pipe([(w * (i / 16 - 0.5), 0, f(i / 16)) for i in range(17)], 0.003, 0, 4, False).mat('cloth', '#d8d4c8')
-    for i in range(n):
-        a, b = (i + 0.12) / n, (i + 0.88) / n
-        p = np.array([[w * (a - 0.5), 0, f(a)], [w * (b - 0.5), 0, f(b)], [w * ((a + b) / 2 - 0.5), -0.012, f((a + b) / 2) - 0.19]])
-        for s in (1, -1):
-            q = Mesh(p + [0, -0.0008 * s, 0], np.tile([0, -1.0 * s, 0], (3, 1)), p[:, [0, 2]], np.array([[2, 1, 0]] if s > 0 else [[0, 1, 2]]))
-            m += q.mat('cloth', cs[i % len(cs)])
-    return m
-
-
 @prop('oxygen_mask', solid=None)
 def oxygen_mask(seed=1):
-    """Emergency breathing set in its wall box: two blue cases. Put it at z = 1.3."""
+    """Emergency breathing sets in two drab steel cases with a yellow band. Put it at z = 1.3."""
     m = Mesh()
     for i in (-1, 1):
         x = i * 0.13
-        m += slab(x - 0.115, -0.11, 0, x + 0.115, 0, 0.32, 0.016, 2).mat('plastic', '#3a6f96')
+        m += slab(x - 0.115, -0.11, 0, x + 0.115, 0, 0.32, 0.016, 2).mat('paint_worn', '#565f61').worn(1.0)
+        m += slab(x - 0.1155, -0.1112, 0.255, x + 0.1155, -0.02, 0.285, 0).mat('paint_worn', '#9a8437').thin()
         m += slab(x - 0.05, -0.118, 0.135, x + 0.05, -0.105, 0.175, 0.004).mat('plastic', '#1d1f21')
         m += decal('label:breathing', w=0.16).at(x, -0.1112, 0.20)
     return m

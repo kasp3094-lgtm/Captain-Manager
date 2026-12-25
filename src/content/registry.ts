@@ -6,6 +6,7 @@ import { z, type ZodType } from 'zod';
 import { buildRoster } from '../sim/crew';
 import { neverHappen, readDialog } from '../sim/dialog';
 import { checkEventScript } from '../sim/events';
+import { checkUniforms } from '../sim/outfit';
 import { checkSchedules } from '../sim/schedule';
 import { checkShip } from '../sim/ship';
 import { checkBuilt } from '../ship/check';
@@ -141,9 +142,12 @@ export const CONTENT_CHECKS: readonly ContentCheck[] = [
       const crew = crewFrom(data);
       if (!ship) return ['ship/ship.yaml is missing'];
       if (!crew)
-        return ['crew/billets.yaml, characters.yaml, names.yaml and routine.yaml are all needed'];
+        return [
+          'crew/billets.yaml, characters.yaml, names.yaml, routine.yaml and uniforms.yaml are all needed',
+        ];
+      const clothes = checkUniforms(crew);
       const roster = buildRoster(crew, ship);
-      if (roster.problems.length > 0) return [...roster.problems];
+      if (roster.problems.length + clothes.length > 0) return [...roster.problems, ...clothes];
       return checkSchedules(roster, crew.routine);
     },
   },

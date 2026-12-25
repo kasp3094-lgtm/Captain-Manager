@@ -60,9 +60,12 @@ def corners(m: Mesh, uv2, per_vertex, origin, scale) -> np.ndarray:
     page = np.floor(m.uv[:, 0] + 1e-6)
     v['e'] = np.where(pic, page, v['e'])
     uv = np.where(pic[:, None], (m.uv - np.stack([page, page * 0], 1)) * 32767, m.uv * 512)
-    # Large coordinates wrap: every surface repeats within 64 m of texture space.
-    over = np.floor((uv.min(0) + 32768) / 65536) if len(uv) else 0
-    v['uv'] = np.clip(np.round(np.where(pic[:, None], uv, uv - over * 65536)), -32768, 32767)
+    # Only 64 m either way can be stored, so a mesh far aft is moved by a whole number of tiles: every
+    # surface repeats each 12 m.
+    far = np.zeros(2)
+    if not pic.all():
+        far = np.round((uv[~pic].min(0) + uv[~pic].max(0)) / 2 / 6144) * 6144
+    v['uv'] = np.clip(np.round(np.where(pic[:, None], uv, uv - far)), -32768, 32767)
     v['l'] = np.clip(np.round(uv2 * 16), 0, 65535)
     v['c'][:, :3] = to_srgb8(m.c)
     v['c'][:, 3] = 255
@@ -254,7 +257,7 @@ def exposure(out, group):
     ok = out['probe_ok'] > 0
     light = np.maximum(out['sh'][ok, group, 0], 0) @ [0.2126, 0.7152, 0.0722]
     key = float(np.median(light)) if len(light) else 0.3
-    most = 7.0 if group == 0 else float(np.clip(7.0 * (0.0055 / max(key, 1e-4)) ** 0.5, 7.0, 10.0))
+    most = 11.0 if group == 0 else float(np.clip(7.0 * (0.0055 / max(key, 1e-4)) ** 0.5, 7.0, 10.0))
     return float(np.clip((0.40 / max(key, 0.004)) ** 0.8, 0.35, most))
 
 

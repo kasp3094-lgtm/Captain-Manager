@@ -1,5 +1,5 @@
-"""What stands and hangs in the passages: the lit signs by the doors, boots outside the bunk rooms,
-laundry waiting to be collected, and somebody's repair job."""
+"""What stands and hangs in the passages: boots outside the bunk rooms, laundry waiting to be collected,
+and somebody's repair job."""
 import math
 
 import numpy as np
@@ -8,18 +8,6 @@ from kit.graphics import decal, display
 from kit.mesh import Mesh, bar, box, cushion, cyl, extrude, lathe, pipe, plane, rrect, sheet, slab, sphere, torus
 from kit.parts import CLOTHES, boots, bottle, cable, grid, led, loft, oval, rng, switches, wobble
 from kit.scene import lamp, prop
-
-
-@prop('place_sign', solid=None)
-def place_sign(place='bridge', w=0.50, wall=-1):
-    """A lit sign with a room's symbol, seen from both sides, on an arm from the wall at its left
-    (-1) or right (1) hand. Its bottom is at Z = 0."""
-    h = w * 0.625
-    m = slab(-w / 2 - 0.014, -0.026, -0.014, w / 2 + 0.014, 0.026, h + 0.014, 0.010, 2).mat('steel_dark')
-    for a in (0, 180):
-        m += display(f'place:{place}', w, h, 1.15).at(0, -0.0295, 0).rz(a)  # clear of the case, or the two flicker from afar
-    m += slab(-w / 2 - 0.05, -0.012, h + 0.014, w / 2 - 0.02, 0.012, h + 0.034, 0.003).mat('steel') if wall < 0 else slab(-w / 2 + 0.02, -0.012, h + 0.014, w / 2 + 0.05, 0.012, h + 0.034, 0.003).mat('steel')
-    return m
 
 
 @prop('boot_rack', lit='atlas', density=20)
@@ -39,7 +27,7 @@ def boot_rack(n=5, seed=1, mixed=0.3):
             r = g.random()
             if r < 0.14:
                 continue
-            tint = '#1f1d1b' if g.random() > mixed else ['#8a8f92', '#c9c3b4', '#4c5b6b', '#8f3b32'][int(g.integers(4))]
+            tint = '#1f1d1b' if g.random() > mixed else ['#8a8f92', '#c4beaf', '#535f6b', '#5c4035'][int(g.integers(4))]
             q = boots(tint, 0.24, int(g.integers(99)))
             if tint != '#1f1d1b':  # shoes
                 q.t = q.t[q.p[q.t][:, :, 2].max(1) < 0.128]
@@ -48,7 +36,7 @@ def boot_rack(n=5, seed=1, mixed=0.3):
 
 
 @prop('sack', solid='box')
-def sack(tint='#d8d4c8', seed=1, h=0.62, mark='stencil:cns'):
+def sack(tint='#c8c5ba', seed=1, h=0.62, mark='stencil:cns'):
     """A stuffed laundry bag, tied at the neck and slumped a little."""
     g = rng(seed)
     lean = g.uniform(-0.05, 0.05, 2)
@@ -64,7 +52,7 @@ def sack(tint='#d8d4c8', seed=1, h=0.62, mark='stencil:cns'):
     m += torus(0.047, 0.006, 16, 5).at(x, y, h * 0.84).mat('canvas', '#6d6048')
     m += pipe([(x + 0.047, y - 0.01, h * 0.84), (x + 0.12, y - 0.05, h * 0.70), (x + 0.13, y - 0.08, h * 0.55)], 0.005, 0.05, 5).mat('canvas', '#6d6048')
     if mark:
-        m += decal(mark, w=0.20, tint='#4a5560').at(lean[0] * 0.5, -0.243 + lean[1] * 0.5, h * 0.27)
+        m += decal(mark, w=0.20, tint='#4b5560').at(lean[0] * 0.5, -0.243 + lean[1] * 0.5, h * 0.27)
     m.p[:, 2] = np.maximum(m.p[:, 2], 0.0)
     return m
 
@@ -80,11 +68,11 @@ def barrier(w=1.1, note='label:handsoff'):
     for z in (0.46, 0.72):
         for k in (-1, 1):
             y = -k * (0.185 - z * math.tan(math.radians(11)) + 0.012)
-            b = slab(-w / 2, -0.010, 0, w / 2, 0.010, 0.17, 0.003).mat('paint_worn', '#e9e4d6').worn(0.6)
+            b = slab(-w / 2, -0.010, 0, w / 2, 0.010, 0.17, 0.003).mat('paint_worn', '#cec9bd').worn(0.6)
             n = round(w / 0.2)
             for i in range(n):
                 a = -w / 2 + w * (i + 0.25) / n
-                f = extrude([(a, 0.0), (a + 0.09, 0.0), (a + 0.05, 0.17), (a - 0.04, 0.17)], 0.0012, 0).rx(90).at(0, -0.0102 + 0.0006, 0).mat('paint', '#d9662a')
+                f = extrude([(a, 0.0), (a + 0.09, 0.0), (a + 0.05, 0.17), (a - 0.04, 0.17)], 0.0012, 0).rx(90).at(0, -0.0102 + 0.0006, 0).mat('paint', '#b28168')
                 b += f
             m += b.rz(0 if k > 0 else 180).at(0, y, z)
     m += decal(note, h=0.13).at(0, -0.143, 0.485) if note else Mesh()
@@ -100,25 +88,25 @@ def open_hatch(w=0.86, h=0.78, seed=1):
     d = 0.085
     m = slab(-w / 2, -0.012, 0, w / 2, -0.008, h, 0).mat('steel_dark', '#5a6063')
     for a in (slab(-w / 2 - 0.05, -d, -0.05, w / 2 + 0.05, 0, 0.0, 0.006), slab(-w / 2 - 0.05, -d, h, w / 2 + 0.05, 0, h + 0.05, 0.006), slab(-w / 2 - 0.05, -d, 0, -w / 2, 0, h, 0.006), slab(w / 2, -d, 0, w / 2 + 0.05, 0, h, 0.006)):
-        m += a.mat('paint_worn', '#c08a2c').worn(0.9)
+        m += a.mat('paint_worn', '#b29768').worn(0.9)
     # Pipes across the back, junctions, breakers and a good deal of cable.
-    for z, r, c in ((h * 0.18, 0.026, '#c4c8c4'), (h * 0.30, 0.018, '#3f8794')):
+    for z, r, c in ((h * 0.18, 0.026, '#c0c4c0'), (h * 0.30, 0.018, '#738f94')):
         m += pipe([(-w / 2, -0.040, z), (w / 2, -0.040, z)], r, 0, 10).mat('paint', c)
         for x in (-w * 0.28, w * 0.31):
             m += cyl(r + 0.008, 0.03, 12, 0.002).ry(90).at(x, -0.040, z).mat('steel')
     m += slab(-w * 0.44, -0.062, h * 0.46, -w * 0.12, -0.012, h * 0.90, 0.005).mat('paint', '#3a3f42')
     m += switches(4, 3, w * 0.26, h * 0.26, seed, 0.6).at(-w * 0.28, -0.0635, h * 0.58)
-    m += slab(w * 0.02, -0.050, h * 0.52, w * 0.22, -0.012, h * 0.86, 0.005).mat('plastic', '#d8d4c8')
+    m += slab(w * 0.02, -0.050, h * 0.52, w * 0.22, -0.012, h * 0.86, 0.005).mat('plastic', '#c8c5ba')
     for i in range(4):
         m += led(w * 0.05 + i * 0.045, -0.0508, h * 0.80, ['#59e38a', '#ffb040', '#ff5a3c', '#59e38a'][i])
     for i in range(11):
         a, b = g.uniform(-w * 0.40, w * 0.42), g.uniform(-w * 0.35, w * 0.44)
         z0, z1 = (h - 0.01, 0.01) if g.random() < 0.55 else (g.uniform(0.5, 0.85) * h, g.uniform(0.0, 0.25) * h)
         y = -g.uniform(0.045, 0.072)
-        m += cable([(a, y, z0), (a + g.uniform(-0.05, 0.05), y - 0.008, h * 0.6), (b, y - 0.004, h * 0.35), (b, y, z1)], g.uniform(0.004, 0.0075), ['#1c1e20', '#8f2f26', '#c9a23a', '#2f5f86', '#d8d4c8'][int(g.integers(5))], 0.08)
+        m += cable([(a, y, z0), (a + g.uniform(-0.05, 0.05), y - 0.008, h * 0.6), (b, y - 0.004, h * 0.35), (b, y, z1)], g.uniform(0.004, 0.0075), ['#1c1e20', '#5c4035', '#b29e68', '#697986', '#c8c5ba'][int(g.integers(5))], 0.08)
     # Two that hang out, with bare ends.
     for x, l in ((w * 0.30, 0.30), (w * 0.36, 0.22)):
-        m += cable([(x, -0.05, h * 0.62), (x + 0.02, -0.13, h * 0.55), (x + 0.01, -0.15, h * 0.55 - l)], 0.0055, '#8f2f26' if l > 0.25 else '#1c1e20', 0.08)
+        m += cable([(x, -0.05, h * 0.62), (x + 0.02, -0.13, h * 0.55), (x + 0.01, -0.15, h * 0.55 - l)], 0.0055, '#5c4035' if l > 0.25 else '#1c1e20', 0.08)
         m += cyl(0.002, 0.02, 5, 0).at(x + 0.01, -0.15, h * 0.55 - l - 0.018).mat('brass')
     m += slab(-w / 2 + 0.03, -0.060, h - 0.035, -w / 2 + 0.33, -0.030, h - 0.012, 0.004).glow('#fff0d0', 2.6, 'always')
     # The cover, leaning on the wall, and its screws in a tin lid.
@@ -139,7 +127,7 @@ def wet_floor():
     """A yellow A-board that says to mind the floor."""
     m = Mesh()
     for k in (-1, 1):
-        q = extrude([(-0.145, 0), (0.145, 0), (0.105, 0.60), (-0.105, 0.60)], 0.010, 0.003).rx(90).at(0, 0.005, 0).mat('plastic', '#e0b32a')
+        q = extrude([(-0.145, 0), (0.145, 0), (0.105, 0.60), (-0.105, 0.60)], 0.010, 0.003).rx(90).at(0, 0.005, 0).mat('plastic', '#b2a068')
         q += extrude([(0, 0.24), (0.075, 0.37), (-0.075, 0.37)][::-1], 0.001, 0).rx(90).at(0, -0.0052, 0.0).mat('plastic', '#1d1f21')
         q += slab(-0.075, -0.0060, 0.17, 0.075, -0.0050, 0.19, 0).mat('plastic', '#1d1f21') + slab(-0.055, -0.0060, 0.135, 0.055, -0.0050, 0.15, 0).mat('plastic', '#1d1f21')
         m += q.rx(-13).at(0, -0.145, 0).rz(0 if k < 0 else 180)
@@ -148,7 +136,7 @@ def wet_floor():
 
 
 @prop('banner', solid=None)
-def banner(pic='flag', w=1.3, rod='#8a6a3a'):
+def banner(pic='flag', w=1.3, rod='#8a6d42'):
     """Cloth hung from a rod on the wall: a flag, the ship's pennant. Its bottom is at Z = 0."""
     d = decal(pic, w=w)
     if not len(d.p):
@@ -169,7 +157,7 @@ def banner(pic='flag', w=1.3, rod='#8a6a3a'):
 
 
 @prop('helmets', solid=None)
-def helmets(n=4, tint='#d9d4c2', seed=1, lamp=1):
+def helmets(n=4, tint='#c9c4b3', seed=1, lamp=1):
     """Hard hats on a rail, each on its own peg. Put it at z = 1.55."""
     from kit.scene import build_prop
 

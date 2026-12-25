@@ -1,6 +1,6 @@
 """Packs the parts of the ship that move by themselves: python art/tools/moving.py
 
-    public/assets/ship/moving.bin   the door leaves (art/props/doors.py)
+    public/assets/ship/moving.bin   the hatches, their wheels and the lift's leaves (art/props/doors.py)
 """
 import os
 import sys
@@ -13,6 +13,6 @@ from kit.paths import PUBLIC  # noqa: E402
 from kit.scene import build_prop  # noqa: E402
 
 if __name__ == '__main__':
-    parts = [build_prop('door_leaf')]
+    parts = [build_prop(name) for name in ('hatch', 'hatch_wheel', 'door_leaf')]
     size = write_props(parts, f'{PUBLIC}/ship/moving.bin')
     print(f'moving.bin: {size / 1024:.0f} KB', ', '.join(f'{p.name} {len(p.mesh.t)} triangles' for p in parts))

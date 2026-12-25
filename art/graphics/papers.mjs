@@ -1,9 +1,13 @@
-// Papers, photographs, children's drawings, whiteboards and stickers: other people's lives.
+// Typed forms and notices, photographs, the odd child's drawing, and the boards the crew write on
+// in grease pencil: the paper a warship runs on, and what little of their own people keep.
 import {
+  INK,
+  PAPER,
   area,
   crew,
   family,
   full,
+  letters,
   line,
   profile,
   ridge,
@@ -11,6 +15,7 @@ import {
   shipName,
   svg,
   times,
+  worn,
 } from './lib.mjs';
 
 const items = [];
@@ -23,26 +28,29 @@ const by = (id) =>
     .at(-1) ?? last(id.length);
 
 // ---- Papers: A4, drawn at 210 x 297.
-const page = (i, body, bg = '#f4f1e6') =>
+const page = (i, body, bg = PAPER.white) =>
   add(
     `paper:${i}`,
     210,
     297,
-    full(`background:${bg};color:#23272a;padding:16px 16px;font-size:8px;line-height:12px`, body),
+    full(
+      `background:${bg};color:#23272a;padding:15px 15px;font-size:8px;line-height:12px;font-family:Type`,
+      body,
+    ) + worn(210, 297, i, 0.8),
     700,
   );
 const head = (t, sub = '') =>
-  `<div class="c" style="font-weight:700;font-size:17px;line-height:19px">${t}</div><div class="m" style="font-size:6.500px;color:#6a6f70;border-bottom:1.200px solid #23272a;padding-bottom:4px;margin-bottom:7px">${sub || `CNS ${shipName.toUpperCase()} · INTERNAL`}</div>`;
+  `<div class="st" style="font-size:${t.length > 20 ? 12.5 : 16}px;line-height:19px">${t}</div><div class="m" style="font-size:6.500px;color:#6a6f70;border-bottom:1.200px solid #23272a;padding-bottom:4px;margin-bottom:7px">${sub || `CNS ${shipName.toUpperCase()} · FOR OFFICIAL USE`}</div>`;
 const para = (g, n, w = 100) =>
   times(
     n,
     (k) =>
       `<div style="height:3.200px;margin:4.600px 0;background:#8d8f8c;opacity:.75;width:${k === n - 1 ? g.range(30, 65) : g.range(w - 14, w)}%"></div>`,
   );
-const hand = (t, size = 17, c = '#2f4f8a', r = -2) =>
+const hand = (t, size = 17, c = '#2c4270', r = -2) =>
   `<div class="hand" style="font-size:${size}px;line-height:${size * 1.08}px;color:${c};transform:rotate(${r}deg)">${t}</div>`;
 const table = (rows, cols) =>
-  `<table style="width:100%;border-collapse:collapse;font-size:7.500px;line-height:10px">${rows.map((r, i) => `<tr>${r.map((c) => `<td style="border:.700px solid #8d8f8c;padding:2px 3px;font-weight:${i ? 400 : 700};${i ? '' : 'background:#e0dcca'}">${c}</td>`).join('')}</tr>`).join('')}</table>${cols ?? ''}`;
+  `<table style="width:100%;border-collapse:collapse;font-size:7.500px;line-height:10px">${rows.map((r, i) => `<tr>${r.map((c) => `<td style="border:.700px solid #8d8f8c;padding:2px 3px;font-weight:${i ? 400 : 700};${i ? '' : 'background:#bcb9aa'}">${c}</td>`).join('')}</tr>`).join('')}</table>${cols ?? ''}`;
 const g0 = rng(200);
 page(
   1,
@@ -50,8 +58,8 @@ page(
 );
 page(
   2,
-  `${head('MENU', 'GALLEY · THIS WEEK, SUPPLIES PERMITTING')}<div style="font-size:9px;line-height:15.500px"><b>Mon</b> Stew, real carrots<br><b>Tue</b> Noodles, chilli oil<br><b>Wed</b> Curry and flatbread<br><b>Thu</b> Fish (it is mostly fish)<br><b>Fri</b> Pasta, last of the basil<br><b>Sat</b> Pancakes, all day<br><b>Sun</b> Roast, if the oven behaves</div><div style="margin-top:14px">${hand('Compliments to the cook.<br>Complaints to the bin.', 18, '#a8332a', -3)}</div>`,
-  '#fbf6e2',
+  `${head('MENU', 'GALLEY · THIS WEEK, SUPPLIES PERMITTING')}<div style="font-size:9px;line-height:15.500px"><b>Mon</b> Stew, real carrots<br><b>Tue</b> Noodles, chilli oil<br><b>Wed</b> Curry and flatbread<br><b>Thu</b> Fish (it is mostly fish)<br><b>Fri</b> Pasta, tinned tomato<br><b>Sat</b> Eggs, powdered, all day<br><b>Sun</b> Roast, if the oven behaves</div><div style="margin-top:14px">${hand('Compliments to the cook.<br>Complaints to the bin.', 18, INK.red, -3)}</div>`,
+  PAPER.buff,
 );
 page(
   3,
@@ -62,24 +70,24 @@ page(
     ['19', 'Noise is back', last(5)],
     ['23', 'Greased again. Prayed', last(5)],
     ['30', 'Seal replaced (again)', last(8)],
-  ])}<div style="margin-top:12px">${hand('Order the RIGHT seal!', 19, '#a8332a')}</div>`,
+  ])}<div style="margin-top:12px">${hand('Order the RIGHT seal!', 19, INK.red)}</div>`,
 );
 page(
   4,
-  `${head('ROUND ROBIN', 'MESS DECK FOOTBALL TABLE')}${table([
-    ['', 'P', 'W', 'Pts'],
-    ['Galley', '9', '7', '21'],
-    ['Gunners', '9', '6', '18'],
-    ['Marines', '9', '5', '15'],
-    ['Stokers', '9', '3', '9'],
-    ['Bridge', '9', '1', '3'],
-    ['Chiefs', '2', '0', 'sulking'],
-  ])}<div style="margin-top:10px">${hand('Bridge can’t use their feet', 16)}</div>`,
+  `${head('RANGE SCORES', 'SMALL ARMS · QUARTERLY · 25 ROUNDS')}${table([
+    ['', 'Best', 'Avg.', 'Pass'],
+    ['Marines', '250', '241', '12/12'],
+    ['Gunners', '238', '214', '9/10'],
+    ['Deck', '231', '196', '11/14'],
+    ['Engineers', '219', '188', '13/18'],
+    ['Bridge', '204', '171', '6/9'],
+    ['Galley', '247', '220', '4/4'],
+  ])}<div style="margin-top:12px">${hand('Nobody argue with the cooks', 16)}</div>`,
 );
 page(
   5,
   `<div style="padding:6px 4px">${hand('Dear Tomasz,', 19, '#2b2f38', -1)}<div style="margin-top:8px">${hand('Your sister has painted the kitchen yellow. We are all trying to be brave about it.<br><br>The dog still sleeps by the door at the hour you used to come home.<br><br>Wear the scarf. I know it is warm there. Wear it anyway.<br><br>Mama', 15.5, '#2b2f38', -1)}</div></div>`,
-  '#f3ead6',
+  PAPER.buff,
 );
 page(
   6,
@@ -100,8 +108,8 @@ page(
 );
 page(
   9,
-  `${head('BIRTHDAYS', 'THIS MONTH')}<div style="font-size:10px;line-height:18px">4 · ${last(12)}<br>9 · ${last(14)}<br>17 · ${by('kowalski')} (twenty!)<br>22 · ${last(17)}<br>28 · the ship</div><div style="margin-top:10px">${hand('cake fund: tin on the shelf', 16, '#a8332a')}</div>`,
-  '#eaf0e2',
+  `${head('BIRTHDAYS', 'THIS MONTH')}<div style="font-size:10px;line-height:18px">4 · ${last(12)}<br>9 · ${last(14)}<br>17 · ${by('kowalski')} (twenty!)<br>22 · ${last(17)}<br>28 · the ship</div><div style="margin-top:10px">${hand('cake fund: tin on the shelf', 16, INK.red)}</div>`,
+  PAPER.green,
 );
 page(
   10,
@@ -110,11 +118,18 @@ page(
 page(
   11,
   `${head('LOST', '')}<div style="font-size:12px;line-height:17px">One sock, grey, sentimental value.</div><div style="margin-top:14px" class="c"><div style="font-weight:700;font-size:17px;border-top:1.200px solid #23272a;padding-top:7px">FOUND</div></div><div style="font-size:12px;line-height:17px;margin-top:4px">Eleven socks, grey.<br>See the laundry.</div>`,
-  '#f6e9b4',
+  PAPER.buff,
 );
 page(
   12,
-  `${head('GUITAR LESSONS', '')}<div style="font-size:11px;line-height:17px">Three chords guaranteed.<br>Rec room, after supper.<br>Bring your own patience.</div>${svg(210, 120, `<g transform="translate(60 0)">${times(6, (i) => `<path d="M${i * 16} 0v90" stroke="#23272a" stroke-width="1.300"/>`)}${times(5, (i) => `<path d="M0 ${i * 22}h80" stroke="#23272a" stroke-width="${i ? 1.3 : 4}"/>`)}<circle cx="16" cy="33" r="6" fill="#a8332a"/><circle cx="32" cy="33" r="6" fill="#a8332a"/><circle cx="48" cy="11" r="6" fill="#a8332a"/></g>`).replace('position:absolute;left:0;top:0', 'display:block;margin-top:14px')}`,
+  `${head('DRILLS', 'THIS LEG · ALL SECTIONS')}${table([
+    ['Day', 'Drill', 'Limit'],
+    ['2', 'General quarters', '4 min'],
+    ['3', 'Hull breach, deck 3', '90 s'],
+    ['5', 'Mass casualty', '10 min'],
+    ['6', 'Loss of power', '3 min'],
+    ['8', 'General quarters', '3 min'],
+  ])}<div style="margin-top:10px">Drills are not announced. This list is not an announcement.</div><div style="margin-top:12px">${hand('Last time: 6 min 10. Not good enough.', 16, INK.red)}</div>`,
 );
 page(
   13,
@@ -130,7 +145,7 @@ page(
 page(
   14,
   `<div style="padding:4px">${svg(178, 250, `<g stroke="#2b2f38" fill="none" stroke-width="1.100"><circle cx="89" cy="86" r="62"/><circle cx="89" cy="86" r="40"/><circle cx="89" cy="86" r="9"/>${times(8, (i) => `<path d="M89 86L${89 + 62 * Math.cos(i * 0.785)} ${86 + 62 * Math.sin(i * 0.785)}"/>`)}<path d="M20 175h140M20 175v40h140v-40"/><path d="M151 86h22M173 80v12"/></g><g font-family="Caveat" font-size="14" fill="#2f4f8a"><text x="104" y="22">too thick!</text><text x="28" y="200">cut here, not here</text><text x="20" y="238">ask Holm before Ost sees</text></g>`)}</div>`,
-  '#eef1ee',
+  PAPER.grey,
 );
 page(
   15,
@@ -154,7 +169,7 @@ for (let i = 17; i <= 24; i++) {
   ][i - 17];
   page(
     i,
-    `${head(t, `REF ${g.int(9000) + 1000}/${g.int(90) + 10}`)}${para(g, 4)}<div style="height:6px"></div>${i % 2 ? table([['No.', 'Entry', 'Init.'], ...Array.from({ length: 5 }, (_, k) => [k + 1, `<span style="display:block;height:3px;width:${g.range(30, 90)}%;background:#8d8f8c"></span>`, last(i + k).slice(0, 2)])]) : para(g, 9)}<div style="height:6px"></div>${para(g, 5)}${g() < 0.5 ? `<div style="margin-top:8px">${hand(g.pick(['checked', 'see me', 'done 14/3', 'no!!', 'ok — D.']), 19, g.pick(['#a8332a', '#2f4f8a']))}</div>` : ''}`,
+    `${head(t, `REF ${g.int(9000) + 1000}/${g.int(90) + 10}`)}${para(g, 4)}<div style="height:6px"></div>${i % 2 ? table([['No.', 'Entry', 'Init.'], ...Array.from({ length: 5 }, (_, k) => [k + 1, `<span style="display:block;height:3px;width:${g.range(30, 90)}%;background:#8d8f8c"></span>`, last(i + k).slice(0, 2)])]) : para(g, 9)}<div style="height:6px"></div>${para(g, 5)}${g() < 0.5 ? `<div style="margin-top:8px">${hand(g.pick(['checked', 'see me', 'done 14/3', 'no!!', 'ok — D.']), 19, g.pick([INK.red, '#2f4f8a']))}</div>` : ''}`,
   );
 }
 
@@ -169,10 +184,10 @@ const photo = (i, body, note = '', land = true) => {
     w,
     h,
     full(
-      'background:#f6f2e8;border-radius:1px',
+      'background:#d9d3c2;filter:saturate(.5) contrast(.92) sepia(.16)',
       `<div style="position:absolute;left:6px;top:6px;width:${iw}px;height:${ih}px;overflow:hidden;background:#889">${svg(iw, ih, `<defs><filter id="pb${i}"><feGaussianBlur stdDeviation=".55"/></filter><radialGradient id="pv${i}"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#2a1a10" stop-opacity=".38"/></radialGradient></defs><g filter="url(#pb${i})">${body}</g><rect width="${iw}" height="${ih}" fill="url(#pv${i})"/><rect width="${iw}" height="${ih}" fill="#e0a860" opacity=".09"/>`)}</div>${note ? `<div class="hand" style="position:absolute;left:8px;bottom:${land ? 0 : 1}px;font-size:12.500px;line-height:14px;color:#3a3f4a">${note}</div>` : ''}`,
     ),
-    1100,
+    960,
   );
 };
 const sky = (id, a, b, w = 138, h = 90) =>
@@ -261,6 +276,55 @@ photo(
   'snow!! actual snow',
 );
 
+// Service portraits, for the wall by the quiet room: a face against a grey sheet, and what somebody
+// wrote on it since.
+{
+  const g = rng(733);
+  const NOTES = [
+    'Kes',
+    'Dov, two decks down',
+    'M. Oyelaran',
+    'come home',
+    'Pia',
+    'still your bunk',
+    'Big Tom',
+    '',
+    'Ansa',
+    'Reza',
+    'my brother',
+    '',
+    'Lind',
+    'year 31',
+    'Yuki',
+    'she owed me ten',
+    'Abel',
+    '',
+    'Coil 4',
+    'Marit',
+    'our Sam',
+    'first patrol',
+    'Ines',
+    '',
+  ];
+  NOTES.forEach((note, i) => {
+    const skin = g.pick(['#c99a78', '#b5856a', '#8a5a40', '#6a4634', '#d9b090']);
+    const hair = g.pick(['#17100e', '#2a1a14', '#5a3a20', '#7a5a34', '#8d8a84', '#3a2418']);
+    const coat = g.pick(['#2f3a45', '#4a5040', '#3a3f42', '#565844']);
+    const [a, b] = g.pick([
+      ['#9a9c98', '#6f7472'],
+      ['#7f8c96', '#56626c'],
+      ['#a59a84', '#7a705c'],
+    ]);
+    const long = g() < 0.35;
+    photo(
+      17 + i,
+      `${sky(`kp${i}`, a, b, 98, 128)}${long ? `<path d="M32 58q-3 -34 17 -34t17 34v18h-34z" fill="${hair}"/>` : ''}${person(49 + g.range(-2, 2), 58 + g.range(-3, 3), g.range(1.65, 1.9), coat, skin, hair)}<path d="M36 78l13 12 13 -12" fill="none" stroke="#1d2224" stroke-width="2.500"/><g fill="#2a2320" opacity=".75"><circle cx="43" cy="47" r="1.400"/><circle cx="55" cy="47" r="1.400"/><path d="M44 56q5 ${g.range(0, 3.5).toFixed(1)} 10 0" stroke="#4a2a20" stroke-width="1.200" fill="none"/></g>`,
+      note,
+      false,
+    );
+  });
+}
+
 // ---- Children's drawings.
 const crayon = (d, c, w = 5) =>
   `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#cr)"/>`;
@@ -270,7 +334,7 @@ const kid = (i, body, note) =>
     280,
     200,
     full(
-      'background:#f7f4ea',
+      `background:${PAPER.white};filter:saturate(.62)`,
       `${svg(280, 200, `<defs><filter id="cr"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="${i}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></defs>${body}`)}<div style="position:absolute;left:14px;bottom:8px;font-family:Marker;font-size:19px;color:#4a4f9a">${note}</div>`,
     ),
     620,
@@ -291,146 +355,177 @@ kid(
   'biscuit',
 );
 
-// ---- Whiteboards.
+// ---- Boards: black steel written on in grease pencil, wiped with a sleeve.
+const CHALK = '#cfccbd';
+const WAX = '#c9a84a';
+const WARM = '#c2694c';
 const board = (id, body, w = 1200, h = 800) =>
-  add(id, w, h, full('background:#f4f5f2', svg(w, h, body)), 560);
-const pen = (x, y, t, s = 44, c = '#23406a', r = 0) =>
+  add(id, w, h, full('background:#15191a', `${svg(w, h, body)}${smears(w, h, id.length)}`), 560);
+/** Where a hundred sleeves have wiped it. */
+const smears = (w, h, seed) => {
+  const g = rng(seed * 31 + 7);
+  return svg(
+    w,
+    h,
+    `<defs><filter id="sm${seed}"><feGaussianBlur stdDeviation="26 9"/></filter></defs>${times(
+      16,
+      () =>
+        `<ellipse cx="${g.range(0, w)}" cy="${g.range(0, h)}" rx="${g.range(90, 260)}" ry="${g.range(14, 46)}" fill="#a9aca4" opacity="${g.range(0.03, 0.11).toFixed(3)}" filter="url(#sm${seed})" transform="rotate(${g.range(-14, 14)} ${w / 2} ${h / 2})"/>`,
+    )}`,
+  );
+};
+const pen = (x, y, t, s = 44, c = CHALK, r = 0) =>
   `<text x="${x}" y="${y}" font-family="Caveat" font-weight="600" font-size="${s}" fill="${c}" transform="rotate(${r} ${x} ${y})">${t}</text>`;
+/** A heading and ruled lines that were painted on when the board was made. */
+const ruled = (title, cols, rows, y0 = 130, dy = 78, w = 1200) =>
+  `${letters(w / 2, 76, title, 62, '#8f918a', 'middle', w - 80)}<g stroke="#6a6f6c" stroke-width="3">${times(rows + 1, (i) => `<path d="M40 ${y0 + i * dy}H${w - 40}"/>`)}${cols.map(([x]) => `<path d="M${x - 14} ${y0 - 34}V${y0 + rows * dy}"/>`).join('')}</g>${cols.map(([x, n]) => `<text x="${x}" y="${y0 - 10}" font-family="Barlow Condensed" font-weight="600" font-size="25" letter-spacing="2" fill="#8f918a">${n}</text>`).join('')}`;
 const g2 = rng(520);
-board(
-  'board:1',
-  `${pen(50, 80, 'THIS WEEK', 70, '#23406a')}<path d="M50 96q160 12 330 -4" stroke="#23406a" stroke-width="5" fill="none"/>${['Pump 2 seal: ORDERED (honest)', 'Forward stairs light', 'Freezer door: do not slam', 'Find out who has the 19 mm', 'Teach the kid to solder'].map((t, i) => `<rect x="54" y="${142 + i * 78}" width="32" height="32" fill="none" stroke="#2a2d30" stroke-width="4"/>${i < 2 ? `<path d="M58 ${158 + i * 78}l12 14 22 -34" stroke="#2f8a4a" stroke-width="7" fill="none"/>` : ''}${pen(110, 172 + i * 78, t, 50, '#2a2d30')}`).join('')}${pen(640, 640, 'days since someone said', 44, '#a8332a', -2)}${pen(640, 700, '“it was like that when I found it”', 44, '#a8332a', -2)}${pen(1110, 760, '0', 110, '#a8332a')}<g stroke="#a8332a" stroke-width="5" fill="none"><circle cx="930" cy="300" r="130"/><circle cx="930" cy="300" r="60"/><path d="M930 170v-60M930 430v70M800 300h-70M1060 300h70"/></g>${pen(1020, 180, 'coil 7?', 44, '#a8332a')}`,
-);
+{
+  const rows = [
+    ['PUMP 2', 'Seal weeping. Part ordered', 'Ost', 'DAY 9'],
+    ['FWD STAIRS', 'Lamp, second landing', last(4), 'TODAY'],
+    ['FREEZER', 'Door does not latch cold', last(9), 'DAY 2'],
+    ['COIL 7', 'Runs hot over 60 %', 'Holm', 'WATCH IT'],
+    ['PD DORSAL', 'Traverse motor, noise', last(15), 'DAY 1'],
+    ['RACK 19', 'Curtain rail. Yes, again', last(2), '—'],
+    ['HOT WATER', 'Deck 3 only gets warm', last(20), 'DAY 14'],
+  ];
+  board(
+    'board:1',
+    `${ruled(
+      'DEFECTS',
+      [
+        [66, 'WHAT'],
+        [330, 'FAULT'],
+        [800, 'WHO'],
+        [980, 'WHEN'],
+      ],
+      8,
+    )}${rows.map((r, i) => r.map((s, k) => pen([66, 330, 800, 980][k], 186 + i * 78, s, k === 1 ? 44 : 46, i === 3 ? WARM : k === 3 ? WAX : CHALK)).join('')).join('')}`,
+  );
+}
 board(
   'board:2',
-  `${pen(50, 78, 'BOARDING PLAN', 66, '#a8332a')}<g stroke="#23406a" stroke-width="6" fill="none"><path d="M120 420l90 -110h560l110 110 -110 110H210z"/><path d="M330 310v220M520 310v220M690 310v220"/><path d="M330 400h190M520 450h170"/></g><g stroke="#a8332a" stroke-width="7" fill="none"><path d="M270 660q0 -90 0 -120"/><path d="M252 566l18 -28 18 28"/><path d="M270 520q10 -100 150 -100h180"/><path d="M584 402l26 18 -26 18"/></g>${pen(180, 710, 'cutter docks HERE', 44, '#a8332a')}${pen(350, 370, 'crew', 40)}${pen(560, 390, 'cargo', 40)}${pen(720, 430, 'engine', 38)}${pen(880, 180, '1. Knock', 48, '#2a2d30')}${pen(880, 240, '2. Be polite', 48, '#2a2d30')}${pen(880, 300, '3. Count hands', 48, '#2a2d30')}${pen(880, 360, '4. Nobody runs', 48, '#2a2d30')}`,
+  `${letters(600, 76, 'BOARDING PLAN', 62, '#8f918a', 'middle')}<g stroke="${CHALK}" stroke-width="6" fill="none"><path d="M120 420l90 -110h560l110 110 -110 110H210z"/><path d="M330 310v220M520 310v220M690 310v220"/><path d="M330 400h190M520 450h170"/></g><g stroke="${WAX}" stroke-width="7" fill="none"><path d="M270 660q0 -90 0 -120"/><path d="M252 566l18 -28 18 28"/><path d="M270 520q10 -100 150 -100h180"/><path d="M584 402l26 18 -26 18"/></g>${pen(170, 710, 'cutter docks HERE', 48, WAX)}${pen(350, 370, 'crew', 44)}${pen(560, 390, 'cargo', 44)}${pen(706, 430, 'engine', 42)}${['1. Knock', '2. Two in, two hold', '3. Count hands', '4. Nobody runs'].map((s, i) => pen(850, 170 + i * 58, s, 50, i ? CHALK : WARM)).join('')}${pen(560, 700, 'Mags in. Safe. Gloves on.', 52, WARM, -2)}`,
 );
 board(
   'board:3',
-  `${pen(50, 78, 'HEADINGS', 66, '#23406a')}<g stroke="#8d979b" stroke-width="2">${times(12, (i) => `<path d="M80 ${140 + i * 50}h1040"/>`)}${times(21, (i) => `<path d="M${80 + i * 52} 140v550"/>`)}</g>${line(
+  `${letters(600, 76, 'PATROL PLOT', 62, '#8f918a', 'middle')}<g stroke="#4d5350" stroke-width="2">${times(12, (i) => `<path d="M80 ${140 + i * 50}h1040"/>`)}${times(21, (i) => `<path d="M${80 + i * 52} 140v550"/>`)}</g>${line(
     ridge(g2, 1040, 420, 110, 26).map(([x, y]) => [x + 80, y]),
-    '#a8332a',
+    CHALK,
     7,
   )}${line(
     ridge(g2, 1040, 470, 60, 26).map(([x, y]) => [x + 80, y]),
-    '#2f8a4a',
+    WAX,
     7,
     'stroke-dasharray="20 12"',
-  )}${pen(780, 220, 'drift 0.3°!', 50, '#a8332a', -5)}${pen(140, 660, 'check the gyro, then check who checked it', 42, '#2a2d30')}`,
+  )}${[
+    [300, 360, 'TUG'],
+    [560, 520, 'ORE HAULER'],
+    [860, 300, '??'],
+  ]
+    .map(
+      ([x, y, s], i) =>
+        `<path d="M${x} ${y - 24}l22 24 -22 24 -22 -24z" fill="none" stroke="${i === 2 ? WARM : CHALK}" stroke-width="6"/>${pen(x + 34, y + 14, s, 46, i === 2 ? WARM : CHALK)}`,
+    )
+    .join('')}${pen(120, 670, 'drift 0.3°. Check the gyro, then check who checked it', 46, WAX)}`,
 );
-
+{
+  const names = ['BRIDGE', 'COMBAT', 'HELM', 'ENGINES', 'REACTOR', 'REPAIR 2', 'MEDICAL'];
+  board(
+    'board:watch',
+    `${ruled(
+      'WATCH BILL',
+      [
+        [66, 'STATION'],
+        [330, 'SECTION A'],
+        [620, 'SECTION B'],
+        [910, 'SECTION C'],
+      ],
+      8,
+    )}${names.map((n, i) => `${letters(66, 186 + i * 78, n, 34, '#8f918a', 'start', 230)}${[0, 1, 2].map((k) => pen([330, 620, 910][k], 188 + i * 78, last(i * 3 + k * 11 + 2), 48, (i * 3 + k) % 8 === 5 ? WAX : CHALK)).join('')}`).join('')}`,
+  );
+  board(
+    'board:guns',
+    `${ruled(
+      'MAGAZINE',
+      [
+        [66, 'CELL'],
+        [230, 'ROUND'],
+        [560, 'CHECKED'],
+        [840, 'STATE'],
+      ],
+      8,
+    )}${times(8, (i) => `${pen(80, 188 + i * 78, String(i + 1), 52)}${pen(230, 188 + i * 78, i === 6 ? 'EMPTY' : 'Mk 9, live', 48, i === 6 ? WARM : CHALK)}${pen(560, 188 + i * 78, i === 6 ? '—' : `0${4 + (i % 4)}00 ${last(i + 5).slice(0, 2)}`, 48, WAX)}${pen(840, 188 + i * 78, i === 6 ? 'fired. nobody will say when' : 'SAFE', i === 6 ? 34 : 48, i === 6 ? WARM : CHALK)}`)}`,
+  );
+}
 board(
   'board:menu',
-  `${pen(600, 110, 'TODAY', 96, '#a8332a').replace('<text', '<text text-anchor="middle"')}<path d="M380 132q220 14 440 -4" stroke="#a8332a" stroke-width="6" fill="none"/>${[
-    ['Stew (real carrots)', '★★★★'],
-    ['Curry & flatbread', '★★★'],
-    ['Pasta', '★★'],
-    ['“Fish”', '☠'],
+  `${letters(600, 100, 'TODAY', 84, '#8f918a', 'middle')}${[
+    ['BREAKFAST', 'Porridge, eggs (powder)'],
+    ['DINNER', 'Stew. Real carrots'],
+    ['SUPPER', 'Rice and beans'],
+    ['MIDNIGHT', 'Soup, bread, what is left'],
   ]
     .map(
       ([a, b], i) =>
-        `${pen(90, 240 + i * 100, a, 76, '#23406a')}${pen(860, 240 + i * 100, b, 62, '#d2902a')}`,
+        `${letters(70, 226 + i * 112, a, 42, '#8f918a')}${pen(420, 230 + i * 112, b, 72, i === 1 ? WAX : CHALK)}<path d="M50 ${258 + i * 112}H1150" stroke="#4d5350" stroke-width="3"/>`,
     )
-    .join(
-      '',
-    )}${pen(90, 690, 'Pudding if you ask nicely', 58, '#2f8a4a', -2)}${pen(90, 760, 'Seconds after 1300', 46, '#2a2d30')}`,
+    .join('')}${pen(70, 690, 'Seconds after 1300. Bring your own mug.', 56, WARM, -1)}`,
 );
-
-// ---- Stickers.
-const stick = (i, w, h, html) => add(`sticker:${i}`, w, h, html, 1100);
-const round = (bg, fg, t, s = 24) =>
-  full(
-    `background:${bg};color:${fg};border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-family:Alfa Slab;font-size:${s}px;line-height:${s * 1.05}px;border:4px solid ${fg}`,
-    t,
+// Drawn on the clear plates in the combat centre and on the bridge, to be read from both sides.
+{
+  const g = rng(530);
+  const ringed = [90, 180, 270, 360]
+    .map((r) => `<circle r="${r}" fill="none" stroke="${CHALK}" stroke-width="3" opacity=".5"/>`)
+    .join('');
+  add(
+    'plot:range',
+    1300,
+    800,
+    svg(
+      1300,
+      800,
+      `<g transform="translate(560 400)">${ringed}${times(12, (i) => `<path d="M0 -376V-346" stroke="${CHALK}" stroke-width="4" opacity=".7" transform="rotate(${i * 30})"/><text x="0" y="-384" text-anchor="middle" font-family="Barlow Condensed" font-weight="600" font-size="22" fill="${CHALK}" opacity=".75" transform="rotate(${i * 30})">${String(i * 30).padStart(3, '0')}</text>`)}<path d="M-360 0H360M0-360V360" stroke="${CHALK}" stroke-width="2" opacity=".4"/><path d="M0-18L12 14 0 6-12 14z" fill="${CHALK}"/><path d="M-300 210Q-140 120 40 60T300-190" fill="none" stroke="${WAX}" stroke-width="6" stroke-dasharray="22 12"/></g>${[
+        [330, 250, '01 TUG', CHALK],
+        [760, 610, '02 HAULER', CHALK],
+        [850, 214, '03 ?', WARM],
+      ]
+        .map(
+          ([x, y, s, c]) =>
+            `<path d="M${x} ${y - 20}l18 20 -18 20 -18 -20z" fill="none" stroke="${c}" stroke-width="6"/><path d="M${x + 6} ${y + 6}l${g.range(30, 60)} ${g.range(-40, 40)}" stroke="${c}" stroke-width="4"/>${pen(x + 30, y - 16, s, 46, c)}`,
+        )
+        .join(
+          '',
+        )}${['01  112°  410 km  closing', '02  205°  880 km  steady', '03  041°  ?    no reply'].map((s, i) => pen(930, 640 + i * 52, s, 40, i === 2 ? WARM : CHALK)).join('')}`,
+    ),
+    420,
   );
-stick(1, 90, 90, round('#c9502e', '#f4efe0', 'DOCK<br>9', 23));
-stick(2, 90, 90, round('#23406a', '#f2b84a', 'I ♥<br>FUEL', 21));
-stick(
-  3,
-  110,
-  50,
-  full(
-    'background:#f2b84a;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:Marker;font-size:21px;color:#23272a',
-    'NOT A TOY',
-  ),
-);
-stick(4, 90, 90, round('#2f7d55', '#f4efe0', 'EAT<br>YOUR<br>GREENS', 14));
-stick(
-  5,
-  120,
-  60,
-  full(
-    'background:#23272a;border-radius:6px;color:#f4efe0;display:flex;align-items:center;justify-content:center;font-family:Bebas;font-size:22px;letter-spacing:1px;white-space:nowrap',
-    'DEAD RECKONING',
-  ),
-);
-stick(6, 90, 90, round('#8a3a6a', '#f6e0ea', 'NIGHT<br>WATCH', 16));
-stick(
-  7,
-  100,
-  100,
-  svg(
-    100,
-    100,
-    '<path d="M50 6l13 27 30 4 -22 21 5 30 -26 -14 -26 14 5 -30L7 37l30 -4z" fill="#f2b84a" stroke="#23272a" stroke-width="4"/><circle cx="41" cy="48" r="4" fill="#23272a"/><circle cx="59" cy="48" r="4" fill="#23272a"/><path d="M39 58q11 11 22 0" stroke="#23272a" stroke-width="4" fill="none"/>',
-  ),
-);
-stick(
-  8,
-  120,
-  50,
-  full(
-    'background:#f4efe0;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#a8332a;font-weight:700;font-size:24px;border:3px solid #a8332a',
-    '<span class="c">MARROW LINES</span>',
-  ),
-);
-stick(9, 90, 90, round('#f4efe0', '#23406a', 'OLD<br>&<br>SLOW', 17));
-stick(
-  10,
-  130,
-  52,
-  full(
-    'background:#2f8a94;border-radius:26px;display:flex;align-items:center;justify-content:center;color:#f4efe0;font-family:Playfair;font-size:23px',
-    'Havenmere',
-  ),
-);
-stick(
-  11,
-  90,
-  90,
-  svg(
-    90,
-    90,
-    '<circle cx="45" cy="45" r="43" fill="#e6563c"/><path d="M20 58q0 -30 25 -30t25 30z" fill="#f4efe0"/><circle cx="36" cy="46" r="3.500" fill="#23272a"/><circle cx="54" cy="46" r="3.500" fill="#23272a"/><path d="M45 28v-12" stroke="#f4efe0" stroke-width="4"/><circle cx="45" cy="14" r="4" fill="#f2b84a"/>',
-  ),
-);
-stick(
-  12,
-  110,
-  60,
-  full(
-    'background:#d9cfae;border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:Marker;font-size:16px;line-height:18px;color:#23272a;text-align:center',
-    'ASK ME ABOUT<br>MY KNEES',
-  ),
-);
-stick(13, 90, 90, round('#23272a', '#8fd4c4', 'SHHH', 21));
-stick(
-  14,
-  120,
-  50,
-  full(
-    'background:#a8332a;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#f4efe0;font-family:Bebas;font-size:29px',
-    'THIS SIDE UP',
-  ),
-);
-stick(15, 90, 90, round('#e0a23a', '#5a2f1a', 'TEA<br>FIRST', 20));
-stick(
-  16,
-  120,
-  60,
-  full(
-    'background:#f4efe0;border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:Caveat;font-weight:700;font-size:20px;white-space:nowrap;color:#2f4f8a',
-    'property of nobody',
-  ),
-);
+  add(
+    'plot:tote',
+    1300,
+    800,
+    svg(
+      1300,
+      800,
+      `<g stroke="${CHALK}" stroke-width="3" opacity=".55">${times(9, (i) => `<path d="M30 ${100 + i * 80}H1270"/>`)}${[210, 520, 760, 1010].map((x) => `<path d="M${x} 40V740"/>`).join('')}</g>${['TRACK', 'WHAT', 'BEARING', 'RANGE', 'STATE'].map((s, i) => `<text x="${[50, 230, 540, 780, 1030][i]}" y="82" font-family="Barlow Condensed" font-weight="700" font-size="34" letter-spacing="3" fill="${CHALK}" opacity=".8">${s}</text>`).join('')}${[
+        ['01', 'Tug 7', '112', '410', 'talking'],
+        ['02', 'Ore hauler', '205', '880', 'steady'],
+        ['03', 'Unknown', '041', '?', 'NO REPLY'],
+        ['04', 'Buoy, dead', '330', '95', 'mark it'],
+        ['05', 'Wreck', '318', '140', 'old'],
+      ]
+        .map((r, i) =>
+          r
+            .map((s, k) =>
+              pen([56, 230, 540, 780, 1030][k], 158 + i * 80, s, 58, i === 2 ? WARM : CHALK),
+            )
+            .join(''),
+        )
+        .join('')}`,
+    ),
+    420,
+  );
+}
+
 export default items;

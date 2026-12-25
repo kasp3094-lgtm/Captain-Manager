@@ -18,35 +18,49 @@ The game's sounds aren't here: they are synthesised in the browser (`src/sound/`
 
 ## The look
 
-A working warship, 38 years old, that a hundred people call home. Grounded near-future: real
-furniture, real materials, real wear. Think *The Expanse*, *Alien: Isolation* without the horror,
-a well-used research vessel. Warm practical light against cool screens. **Clean but used**: paint
-is worn where hands and boots touch it, not everywhere. Somebody has mended, labelled, decorated
-or personalised almost everything.
+A working warship, 38 years old and used hard. The owner asked for it to be **military and grounded, rough
+but functional, with everyone in some kind of uniform**, with the new *Battlestar Galactica* as the
+inspiration. That is about the mood; the designs are our own. Think of a destroyer's lower decks, a
+submarine, an aircraft carrier's hangar.
 
-- **Real sizes, always.** A door is 2.08 m, a table 0.74, a seat 0.46, a counter 0.92, a mug 95 mm.
-- **Bevel everything.** Hard edges look fake. 2–4 mm on sheet metal, 5–10 mm on furniture, more on
-  soft and moulded things.
-- **Build it as it is really built**: legs, rails, brackets, feet, seams, hinges, handles, screws,
-  a cable that goes to a socket. Parts with small gaps and overlaps, not one block.
-- **Two to four materials per thing**, muted colours, one accent at most. Saturated colour is
-  precious: use it for signs, personal belongings and warnings.
-- **Break the symmetry**: one drawer ajar, a chair turned, a cup left behind, books leaning.
-- **Tell small stories.** A half-finished chess game. A child's drawing over a bunk. A "DO NOT
-  TOUCH — Holm" note on a machine. Someone's drying socks.
+- **You see how she is built.** Heavy frames, stiffened plate, straps and rivets, pipes, ducts and cable
+  runs in the open. No smooth panelling, no false ceilings, nothing that looks like a hotel or an office.
+- **Painted steel, many coats of it**: haze grey, gunmetal, olive, black. Worn to the metal where hands
+  and boots pass, a little rust under old chips. Words are stencilled.
+- **Light is scarce and practical.** Tubes behind wire and caged bulkhead lamps make pools of light with
+  shadow between them; tungsten at desks and bunks. At night the ship goes to red light.
+- **Old, solid machines**: switches, dials, handsets on cords, paper, grease pencil, small screens in
+  thick cases that show one colour. No holograms, no wall-sized displays, no slim monitors.
+- **Everything is issue**: steel racks, grey blankets, lockers, steel tables, benches that fold away. What
+  is personal fits in a locker or inside a bunk: photographs, a pack of cards, letters.
+- **No** plants, rugs, sofas, string lights, wooden floors, coloured walls or cheerful posters. The one
+  exception is tradition: the captain's cabin and the wardroom have some old dark wood and leather.
 - **No fire extinguishers** anywhere (the owner asked for that), nor red bottles or hose reels that
   could pass for one.
-- **People are always dressed**, in previews too: look at a body only through its clothes.
+- **People wear a uniform**, whatever they are doing: duty dress, coveralls, fatigues; off duty and asleep
+  an issued undershirt. They are always dressed, in previews too: look at a body only through its clothes.
 
-Colours by zone (the walls come from the `Style`s in `rooms/kit.py`; furniture should sit with them):
+And how to make it look real:
+
+- **Real sizes, always.** A door is 2.08 m, a table 0.74, a seat 0.46, a counter 0.92, a mug 95 mm.
+- **Bevel everything.** Hard edges look fake. 2–4 mm on sheet metal, 5–10 mm on furniture.
+- **Build it as it is really built**: legs, rails, brackets, feet, seams, hinges, handles, screws,
+  a cable that goes to a socket. Parts with small gaps and overlaps, not one block.
+- **Two or three materials per thing**, muted colours, one accent at most. Saturated colour is
+  precious: a warning stripe, a lamp, a photograph.
+- **Break the symmetry**: one drawer ajar, a chair turned, a cup left behind.
+- **Tell small stories**: a wall of photographs of those who didn't come back, a half-finished card game,
+  a "DO NOT TOUCH — Holm" note on a machine, boots in line under a rack.
+
+The colours come from the `Style`s in `rooms/kit.py`; furniture should sit with them:
 
 | Zone | Feel | Colours |
 |---|---|---|
-| Command (deck 1) | calm, precise, a little formal | navy and cream, dark walnut, saddle leather, brass |
-| Habitation (deck 2) | warm, homely | cream, sage, terracotta, natural wood, knitted and woven things |
-| Weapons & operations (deck 3) | stark, disciplined | mid greys, white, red accents, olive canvas |
-| Engineering (deck 4) | busy, oily, proud | dark greens and greys, ochre yellow, bare steel, copper |
-| Medical | bright, clean, kind | white, teal, pale wood |
+| Command (deck 1) | dark, tense, orderly | blue-grey steel, black, pale green screens; dark wood and leather in the captain's cabin and the wardroom |
+| Habitation (deck 2) | cramped, worn, shared | haze grey, olive canvas, grey wool |
+| Weapons & operations (deck 3) | stark, disciplined | gunmetal, olive, dull yellow warnings |
+| Engineering (deck 4) | hot, oily, loud | dark steel, rust, ochre, copper |
+| Medical | cold, clean, old | pale grey-green, steel |
 
 ## Setup
 

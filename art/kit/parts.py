@@ -11,8 +11,11 @@ import numpy as np
 from .graphics import decal, display, flat_decal
 from .mesh import Mesh, box, circle, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
 
-BOOKS = ('#6b2f2a', '#2f4a3c', '#33415a', '#8a7443', '#403a36', '#7d3f2b', '#4d5b61', '#a89572', '#5a3a55', '#c9bfa6')
-CLOTHES = ('#39434d', '#5d6b52', '#7a5140', '#8d8674', '#2d2f33', '#6d3a36', '#a9a191', '#46586a')
+# What the Navy issues: manuals in their covers, clothes and kit, paint for furniture, box colours.
+BOOKS = ('#3a3f42', '#333a36', '#2f3846', '#5b5540', '#403a36', '#4a3530', '#4d5559', '#6f6852', '#23272a', '#8a8470')
+CLOTHES = ('#39434d', '#5a5c47', '#4a5054', '#6a6b55', '#2d2f33', '#3e464c', '#76766a', '#454f5a')
+GREY, DARK, OLIVE, VINYL = '#6c7576', '#434a4c', '#5a5c47', '#2e3432'
+CRATES = ('#525443', '#5a5c47', '#5b6365', '#6a6450')
 
 
 def rng(seed) -> np.random.Generator:
@@ -110,9 +113,10 @@ def knob(r=0.016, out=0.022, mat='plastic', tint='#1d1f21') -> Mesh:
     return m
 
 
-def front(w, h, tint, mat='paint', t=0.018, handle='bar', r=0.004, label=None) -> Mesh:
-    """A drawer or door front: bottom-left corner at the origin, face at Y = -t."""
-    m = box(w, t, h, r).at(w / 2, -t / 2, 0).mat(mat, tint).worn(0.5)
+def front(w, h, tint, mat='paint', t=0.018, handle='bar', r=0.004, label=None, n=0) -> Mesh:
+    """A drawer or door front: bottom-left corner at the origin, face at Y = -t. `n`: a different number
+    for each of several alike gives each its own scratches."""
+    m = box(w, t, h, r).uvs(shift=(0.37 * n, 0.61 * n)).at(w / 2, -t / 2, 0).mat(mat, tint).worn(0.5)
     if handle == 'bar':
         m += bar_handle(min(0.16, w * 0.4)).at(w / 2, -t, h * 0.5 if h < 0.35 else h - 0.09)
     elif handle == 'right':
@@ -138,7 +142,7 @@ def gauge(r=0.045, pic='dial:1') -> Mesh:
     return m
 
 
-def valve(R=0.09, spokes=5, tint='#b3352a', stem=0.08) -> Mesh:
+def valve(R=0.09, spokes=5, tint='#8a7a3a', stem=0.08) -> Mesh:
     """A handwheel on a stem, facing -Y, its base at Y = 0."""
     m = torus(R, R * 0.11, 20, 7).rx(90).at(0, -stem, 0).mat('paint_worn', tint)
     for i in range(spokes):
@@ -161,6 +165,49 @@ def flange(r, t=0.014, bolts=6) -> Mesh:
 def collar(r) -> Mesh:
     """Round a pipe where it goes into the ceiling, which is at Z = 0."""
     return lathe([(r, -0.05), (r + 0.010, -0.05), (r + 0.012, -0.018), (1.5 * r + 0.012, -0.013), (1.5 * r + 0.014, 0)], 20, 40).mat('steel')
+
+
+def rivets(points, r=0.0085, h=0.0055, tint='#6b7573', mat='paint_worn') -> Mesh:
+    """Domed heads at the (x, z) points of a plate facing -Y whose front is at Y = 0."""
+    q = np.asarray(points, float).reshape(-1, 2)
+    if not len(q):
+        return Mesh()
+    a = 2 * np.pi * np.arange(6) / 6
+    c, s = np.cos(a), np.sin(a)
+    one = np.concatenate([np.stack([c * r, 0 * c, s * r], 1), [[0, -h, 0]]])
+    nrm = np.concatenate([np.stack([c * 0.8, 0 * c - 0.6, s * 0.8], 1), [[0, -1.0, 0]]])
+    tri = np.array([(6, i, (i + 1) % 6) for i in range(6)])
+    k = len(q)
+    p = (one[None] + np.stack([q[:, 0], 0 * q[:, 0], q[:, 1]], 1)[:, None]).reshape(-1, 3)
+    t = (tri[None] + 7 * np.arange(k)[:, None, None]).reshape(-1, 3)
+    return Mesh(p, np.tile(nrm, (k, 1)), p[:, [0, 2]], t).mat(mat, tint).thin()
+
+
+def wire(points, r=0.0022, n=4) -> Mesh:
+    """A stiff wire through points: a lamp's guard, a basket."""
+    from .mesh import circle, sweep
+
+    return sweep(points, circle(r, n), caps=False, angle=100).mat('steel')
+
+
+def tubes(L=1.2, light='#ecf2f0', night='#ff4526', guard=True, tint='#788081', on=1, strength=10.0) -> Mesh:
+    """A pair of fluorescent tubes in a wire guard, upright from Z = 0, their back at Y = 0: white
+    by day, red at night. `on=0`: this one is dead."""
+    m = slab(-0.046, -0.026, 0, 0.046, 0, L, 0.005).mat('paint_worn', tint).worn(0.7)
+    for z in (0.0, L - 0.05):
+        m += slab(-0.042, -0.062, z, 0.042, -0.02, z + 0.05, 0.006).mat('plastic', '#2b2e2f')
+    white = cyl(0.0125, L - 0.10, 9, 0).at(-0.017, -0.045, 0.05)
+    red = cyl(0.0100, L - 0.10, 8, 0).at(0.021, -0.043, 0.05)
+    m += white.glow(light, strength, 'day') if on else white.mat('plastic', '#b9bdb6')
+    m += red.glow(night, 5.0, 'night')
+    if guard:
+        n = max(2, round(L / 0.19))
+        for i in range(n + 1):
+            z = 0.012 + (L - 0.024) * i / n
+            m += wire([(-0.050, -0.004, z), (-0.047, -0.062, z), (-0.022, -0.082, z), (0.022, -0.082, z), (0.047, -0.062, z), (0.050, -0.004, z)])
+        for x in (-0.022, 0.022):
+            m += wire([(x, -0.082, 0.012), (x, -0.082, L - 0.012)])
+    return m
 
 
 def screwhead(r=0.006) -> Mesh:
@@ -206,16 +253,37 @@ def keyboard(w=0.40, d=0.13, tint='#25282a', keys='#4a4f52') -> Mesh:
     return m
 
 
-def monitor(w=0.5, pic='status', strength=1.3, stand=True, tint='#17191b', ratio=0.625, group='always') -> Mesh:
-    """A desk display on a foot; without the stand its bottom edge is at Z = 0."""
-    h = w * ratio
-    up = 0.13 if stand else 0.0
-    m = extrude(rrect(w + 0.024, h + 0.024, 0.010, 2), 0.026, 0.004).rx(90).at(0, 0.013, up + h / 2 + 0.012).mat('plastic', tint)
-    m += display(pic, w, h, strength, group).at(0, -0.0145, up + 0.012)
-    m += slab(-w * 0.28, 0.012, up + h * 0.25, w * 0.28, 0.035, up + h * 0.75, 0.008).mat('plastic', tint)
+def crt(pic='status', w=0.44, h=None, strength=1.3, tint='#343a3c', depth=0.05, group='always', knobs=True) -> Mesh:
+    """A picture tube in a thick case, `w` by `h` over all, standing on Z = 0 with its face at Y = 0 and its
+    back at Y = `depth`. The glass bulges behind a rounded opening; knobs and a lamp sit under it."""
+    h = h or w * 0.66
+    side = min(0.034, w * 0.075)
+    foot = side + (0.026 if knobs and h > 0.13 else 0.0)
+    gw, gh = w - 2 * side, h - side - foot
+    r = min(0.040, gh * 0.16)
+    up = foot + gh / 2 - h / 2
+    m = extrude(rrect(w, h, 0.016, 3), depth, 0.006, holes=[[(x, y + up) for x, y in rrect(gw, gh, r, 5)]]).rx(90).at(0, depth, h / 2).mat('paint_worn', tint).worn(0.8)
+    m += slab(-w / 2 + 0.006, depth - 0.006, 0.006, w / 2 - 0.006, depth - 0.002, h - 0.006, 0).mat('steel_dark')
+    m += display(pic, gw + 0.004, gh + 0.004, strength, group, bulge=0.010).at(0, 0.019, foot - 0.002)
+    if foot > side:
+        n = max(2, int(gw / 0.09))
+        for i in range(n):
+            m += knob(0.0085, 0.011).at(-gw / 2 + 0.02 + 0.036 * i, 0, foot * 0.50)
+        m += led(gw / 2 - 0.012, -0.001, foot * 0.50, '#ffb040', 0.0035)
+    return m
+
+
+def monitor(w=0.5, pic='status', strength=1.3, stand=True, tint='#343a3c', ratio=0.625, group='always') -> Mesh:
+    """A desk monitor: a picture tube in a deep case that tapers behind. Without the stand its bottom edge
+    is at Z = 0 and it hangs from its back."""
+    h = w * ratio + 0.024
+    W = w + 0.024
+    up = 0.075 if stand else 0.0
+    m = crt(pic, W, h, strength, tint, 0.09, group).at(0, -0.030, up)
+    m += loft([oval(W / 2 - 0.012, h / 2 - 0.012, 16, 6.0), oval(W / 2 - 0.05, h / 2 - 0.045, 16, 4.5, z=0.10), oval(W * 0.22, h * 0.24, 16, 3.5, z=0.17 if stand else 0.12)], True, 40).rx(-90).at(0, 0.058, up + h / 2).mat('paint_worn', tint).worn(0.8)
     if stand:
-        m += slab(-0.025, 0.02, 0.008, 0.025, 0.038, up + h * 0.4, 0.004).mat('steel_dark')
-        m += extrude(rrect(0.22, 0.16, 0.03, 3), 0.009, 0.003).at(0, 0.03, 0).mat('steel_dark')
+        m += slab(-W * 0.30, -0.010, 0.020, W * 0.30, 0.13, up + 0.004, 0.010).mat('steel_dark')
+        m += slab(-W * 0.38, -0.035, 0, W * 0.38, 0.17, 0.022, 0.006).mat('paint_worn', tint).worn(0.9)
     return m
 
 
@@ -274,7 +342,7 @@ def pile(n=3, seed=1, w=0.2, d=0.14) -> Mesh:
     return m
 
 
-def bottle(h=0.24, r=0.035, tint='#4c6b52', cap='#2b2b2b', mat='plastic', neck=0.35) -> Mesh:
+def bottle(h=0.24, r=0.035, tint='#586b5c', cap='#2b2b2b', mat='plastic', neck=0.35) -> Mesh:
     m = lathe([(0, 0), (r * 0.9, 0), (r, 0.006), (r, h * (1 - neck) - 0.01), (r * 0.8, h * (1 - neck * 0.7)), (r * neck, h * (1 - neck * 0.35)), (r * neck, h * 0.93), (0, h * 0.93)], 14, 45).mat(mat, tint)
     m += cyl(r * neck * 1.2, h * 0.09, 10, 0.002).at(0, 0, h * 0.915).mat('plastic', cap)
     return m
@@ -295,14 +363,14 @@ def tin(h=0.11, r=0.04, tint='#b9452f') -> Mesh:
 
 def carton(w=0.4, d=0.3, h=0.28, seed=1, label=None) -> Mesh:
     """A taped cardboard box."""
-    m = box(w, d, h, 0.004).mat('cardboard')
-    m += slab(-0.025, -d / 2 - 0.0008, h * 0.7, 0.025, d / 2 + 0.0008, h + 0.0008, 0).mat('plastic', '#b89a63').thin()
+    m = box(w, d, h, 0.004).mat('cardboard', '#b5b4ac')
+    m += slab(-0.025, -d / 2 - 0.0008, h * 0.7, 0.025, d / 2 + 0.0008, h + 0.0008, 0).mat('plastic', '#8f8262').thin()
     if label:
         m += decal(label, w=min(0.16, w * 0.45)).at(w * 0.18, -d / 2 - 0.0012, h * 0.25)
     return m
 
 
-def crate(w=0.6, d=0.4, h=0.3, tint='#4b6455', lid=True, mat='plastic', label=None) -> Mesh:
+def crate(w=0.6, d=0.4, h=0.3, tint='#54645b', lid=True, mat='plastic', label=None) -> Mesh:
     """A moulded transit crate with ribs, catches and handles."""
     m = box(w * 0.97, d * 0.97, h * 0.82, 0.012).mat(mat, tint)
     n = max(2, int(w / 0.17))
@@ -486,7 +554,7 @@ def boots(tint='#1f1d1b', h=0.24, seed=1) -> Mesh:
     return m
 
 
-def leaves(n=14, length=0.3, width=0.06, droop=0.6, seed=1, tint='#4f7a3f', up=0.6) -> Mesh:
+def leaves(n=14, length=0.3, width=0.06, droop=0.6, seed=1, tint='#707a47', up=0.6) -> Mesh:
     """A tuft of leaves from the origin."""
     g = rng(seed)
     m = Mesh()

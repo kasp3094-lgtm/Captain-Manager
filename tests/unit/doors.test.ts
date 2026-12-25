@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Doors } from '../../src/ship/doors';
 import { Lift } from '../../src/ship/lift';
-import { ShipMap } from '../../src/ship/map';
+import { besides, ShipMap } from '../../src/ship/map';
 import { ship } from '../../src/content/gameContent';
 import { map, plan } from './support/ship';
 
@@ -12,7 +12,7 @@ function wait(thing: { update(dt: number): void }, seconds: number) {
   for (let t = 0; t < seconds; t += 1 / 60) thing.update(1 / 60);
 }
 
-describe('sliding doors', () => {
+describe('hatches', () => {
   const walker = { x: bridge.x, y: bridge.y, z: bridge.z, yaw: 0, speed: 2 };
   /** Someone in front of the bridge door, `far` metres out, walking `toward` it or along the wall. */
   const outside = (far: number, toward: boolean) => {
@@ -26,11 +26,33 @@ describe('sliding doors', () => {
     const doors = new Doors(map);
     expect(doors.passable(bridge)).toBe(false);
     doors.approach([bridge], outside(1.4, true));
-    wait(doors, 0.6);
+    wait(doors, 0.9);
     expect(doors.passable(bridge)).toBe(true);
     expect(doors.share(bridge)).toBe(1);
-    wait(doors, 2.5);
+    wait(doors, 3);
     expect(doors.share(bridge)).toBe(0);
+  });
+
+  it('turn their wheel before they slide, and lock again', () => {
+    const doors = new Doors(map);
+    expect(doors.wheel(bridge)).toBe(0);
+    doors.ask(bridge);
+    wait(doors, 0.15);
+    expect(doors.wheel(bridge)).toBeGreaterThan(0.5);
+    expect(doors.share(bridge)).toBe(0);
+    wait(doors, 0.75);
+    expect(doors.wheel(bridge)).toBe(1);
+    wait(doors, 3);
+    expect(doors.wheel(bridge)).toBe(0);
+  });
+
+  it('have room in the wall to slide into, clear of the next opening', () => {
+    // A leaf is as wide as its opening and moves over by all but 2 cm of that.
+    const tight = map.gates
+      .filter((gate) => gate.kind === 'door')
+      .map((gate) => ({ gate, room: besides(gate, map.gates)[gate.slide < 0 ? 0 : 1] }))
+      .filter(({ gate, room }) => room < gate.width);
+    expect(tight.map(({ gate, room }) => `${gate.a}/${gate.b} ${room.toFixed(2)}`)).toEqual([]);
   });
 
   it('stay shut for someone walking past, or on another deck', () => {
@@ -54,7 +76,7 @@ describe('sliding doors', () => {
     expect(slid).toEqual([]);
     ready = true;
     doors.ask(bridge);
-    wait(doors, 3);
+    wait(doors, 4);
     expect(slid).toEqual(['bridge opens', 'bridge shuts']);
   });
 

@@ -88,7 +88,7 @@ export interface Sheet {
 /** A way (or a window) from one place to another. */
 export interface Gate {
   readonly id: string;
-  /** A door slides; an arch is always open; the lift's doors open when the car is there. */
+  /** A door is a hatch that slides; an arch is always open; the lift's open when the car is there. */
   readonly kind: 'door' | 'arch' | 'lift' | 'pane';
   /** The room or shaft it belongs to, and the passage or room beyond. */
   readonly a: string;
@@ -105,6 +105,11 @@ export interface Gate {
   /** The way through from a to b, on the plan. */
   readonly nx: number;
   readonly ny: number;
+  /**
+   * Which way a door's one leaf slides into the wall: 1 along (-ny, nx), -1 against it; 0 where
+   * there are two leaves, or none.
+   */
+  readonly slide: -1 | 0 | 1;
 }
 
 export interface Place {
@@ -148,6 +153,7 @@ export class ShipMap {
       for (const shaft of ship.shafts)
         if (shaft.decks.includes(deck.deck)) gates.push(this.shaftGate(deck, shaft));
     }
+    for (const gate of gates) if (gate.kind === 'door') Object.assign(gate, sideways(gate, gates));
     this.gates = gates;
     const places = new Map<string, Place>();
     const add = (
@@ -254,6 +260,7 @@ export class ShipMap {
         top: DOOR.height,
         nx,
         ny,
+        slide: 0,
       });
     });
     room.panes.forEach(([x, y, width]) => {
@@ -273,6 +280,7 @@ export class ShipMap {
         ...PANE,
         nx,
         ny,
+        slide: 0,
       });
     });
     return out;
@@ -298,8 +306,30 @@ export class ShipMap {
       top: DOOR.height,
       nx,
       ny,
+      slide: 0,
     };
   }
+}
+
+/** The metres of wall beside an opening, on either side of it, before the next one begins. */
+export function besides(gate: Gate, gates: readonly Gate[]): [number, number] {
+  const free: [number, number] = [Infinity, Infinity];
+  for (const other of gates) {
+    if (other === gate || other.deck !== gate.deck) continue;
+    if (Math.abs(other.nx) !== Math.abs(gate.nx)) continue;
+    const [dx, dy] = [other.x - gate.x, other.y - gate.y];
+    if (Math.abs(dx * gate.nx + dy * gate.ny) > 2 * WALL) continue;
+    const along = dy * gate.nx - dx * gate.ny;
+    const side = along < 0 ? 0 : 1;
+    free[side] = Math.min(free[side], Math.abs(along) - (other.width + gate.width) / 2);
+  }
+  return free;
+}
+
+/** A door slides behind the longer stretch of wall, so that it never shows in the next opening. */
+function sideways(gate: Gate, gates: readonly Gate[]): { slide: -1 | 1 } {
+  const [before, after] = besides(gate, gates);
+  return { slide: before > after ? -1 : 1 };
 }
 
 /** The height of a piece of floor at a point. */

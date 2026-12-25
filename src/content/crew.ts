@@ -109,8 +109,11 @@ const Colour = z.string().regex(/^#[0-9a-f]{6}$/, 'a colour like "#46586b"');
 const UniformColour = z.union([Colour, z.literal('department')]);
 
 const UniformSchema = z.strictObject({
-  /** Parts of public/assets/crew/crew.bin, each with the sheet its cloth shows: suit/coverall. */
-  pieces: z.array(z.string().regex(/^[a-z-]+(\/[a-z]+)?$/)).min(1),
+  /**
+   * Parts of public/assets/crew/crew.bin, each with the sheet its cloth shows: suit/coverall.
+   * `suit-rank` and `jacket-rank` stand for the wearer's badge of rank.
+   */
+  pieces: z.array(z.string().regex(/^[a-z0-9-]+(\/[a-z]+)?$/)).min(1),
   colours: z.strictObject({
     main: UniformColour,
     legs: UniformColour.optional(),
@@ -127,6 +130,8 @@ const UniformSchema = z.strictObject({
 
 export const UniformsSchema = z.strictObject({
   departments: z.record(z.enum(DEPARTMENTS), Colour),
+  /** Rank → its badge: the end of a part's name (suit-chevrons-2), or `none`. */
+  ranks: z.record(z.string().min(1), z.string().regex(/^(none|bars-\d|chevrons-\d(-star)?)$/)),
   uniforms: z.record(z.string().regex(/^[a-z-]+$/), UniformSchema),
   wear: z
     .array(

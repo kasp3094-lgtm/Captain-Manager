@@ -22,7 +22,7 @@ mkdirSync(work, { recursive: true });
 const PAGE = 2048;
 const PAD = 5;
 const CELL = [512, 320];
-const GRID = [8, 12]; // also in src/render/shipMaterial.ts
+const GRID = [8, 6]; // also in src/render/shipMaterial.ts
 
 const fonts = process.env.ART_FONTS ?? '/home/user/art-env/fonts/node_modules/@fontsource';
 const face = (family, pkg, weights, style = 'normal') =>
@@ -40,10 +40,10 @@ const FONTS = [
   face('Plex Mono', 'ibm-plex-mono', [400, 500, 600]),
   face('Caveat', 'caveat', [400, 600, 700]),
   face('Marker', 'permanent-marker', [400]),
-  face('Bebas', 'bebas-neue', [400]),
   face('Playfair', 'playfair-display', [400, 700, 900]),
-  face('Alfa Slab', 'alfa-slab-one', [400]),
-  face('Rubik Mono', 'rubik-mono-one', [400]),
+  face('Stencil', 'saira-stencil-one', [400]),
+  face('Type', 'special-elite', [400]),
+  face('Tube', 'vt323', [400]),
 ].join('\n');
 
 const load = async (name) => {
@@ -53,7 +53,7 @@ const load = async (name) => {
 const pictures = [];
 for (const name of ['signs', 'labels', 'posters', 'papers', 'marks'])
   pictures.push(...(await load(name)));
-const screens = [...(await load('screens')), ...(await load('places'))];
+const screens = await load('screens');
 
 // ---- Packing: tallest first on shelves, across as many pages as needed.
 const boxes = pictures.map((p) => {
@@ -108,7 +108,8 @@ const css = `${FONTS}
 html,body{background:transparent}
 .item{position:absolute;overflow:hidden}
 .in{position:absolute;left:0;top:0;transform-origin:0 0;font-family:'Barlow';color:#111;line-height:1.1}
-.c{font-family:'Barlow Condensed'}.m{font-family:'Plex Mono'}.hand{font-family:'Caveat'}.mark{font-family:'Marker'}`;
+.c{font-family:'Barlow Condensed'}.m{font-family:'Plex Mono'}.hand{font-family:'Caveat'}.mark{font-family:'Marker'}
+.st{font-family:'Stencil';font-weight:400}.type{font-family:'Type';font-weight:400}`;
 const wrap = (body, w, h) =>
   `<!doctype html><meta charset="utf-8"><style>${css}</style><body style="width:${w}px;height:${h}px;position:relative">${body}</body>`;
 
@@ -134,11 +135,15 @@ for (const page of pages) {
 const sheet = screens
   .map(
     (s, i) =>
-      `<div class="item" style="left:${(i % GRID[0]) * CELL[0]}px;top:${Math.floor(i / GRID[0]) * CELL[1]}px;width:${CELL[0]}px;height:${CELL[1]}px;background:#04080a"><div class="in" style="width:${CELL[0]}px;height:${CELL[1]}px;color:#cfe8ea">${s.html}</div></div>`,
+      `<div class="item" style="left:${(i % GRID[0]) * CELL[0]}px;top:${Math.floor(i / GRID[0]) * CELL[1]}px;width:${CELL[0]}px;height:${CELL[1]}px;background:#050505"><div class="in" style="width:${CELL[0]}px;height:${CELL[1]}px;color:#cfe8ea">${s.html}</div></div>`,
   )
   .join('');
 await draw(
-  wrap(sheet, CELL[0] * GRID[0], CELL[1] * GRID[1]),
+  wrap(
+    `<div style="position:absolute;inset:0;background:#050505"></div>${sheet}`,
+    CELL[0] * GRID[0],
+    CELL[1] * GRID[1],
+  ),
   CELL[0] * GRID[0],
   CELL[1] * GRID[1],
   join(work, 'screens.png'),

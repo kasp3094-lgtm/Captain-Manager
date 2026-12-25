@@ -136,6 +136,9 @@ export class World {
     return 1;
   };
 
+  /** How far each hatch's wheel is turned. */
+  readonly wheel = (gate: Gate): number => this.doors.wheel(gate);
+
   /** One frame of the ship; `input` moves the captain, if they have control. */
   update(dt: number, input: Input | null): void {
     const { captain, doors, lift } = this;
@@ -171,7 +174,11 @@ export class World {
       place,
       eye,
       camera,
-      { share: this.share, car: { z: lift?.z ?? 0, open: lift?.doors ?? 0 } },
+      {
+        share: this.share,
+        wheel: this.wheel,
+        car: { z: lift?.z ?? 0, open: lift?.doors ?? 0 },
+      },
       dt,
       hurry,
     );

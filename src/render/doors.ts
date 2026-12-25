@@ -1,8 +1,16 @@
 /**
- * The door leaves as they are drawn: two to a door, sliding apart, lit by the air of the room the
- * captain sees them from. The lift has a pair on every landing and one on its car.
+ * The ship's hatches as they are drawn: one steel leaf with a wheel that turns before it slides into
+ * the wall, lit by the air of the room the captain sees it from. The lift has a pair of plain leaves
+ * on every landing and one on its car.
  */
-import { Group, Mesh, Vector3, type RawShaderMaterial, type Vector4 } from 'three';
+import {
+  Group,
+  Mesh,
+  Vector3,
+  type BufferGeometry,
+  type RawShaderMaterial,
+  type Vector4,
+} from 'three';
 import type { Eye, Frame } from '../ship/sight';
 import type { Gate, ShipMap } from '../ship/map';
 import type { PropLibrary } from './assets';
@@ -10,10 +18,14 @@ import { loosePart } from './merge';
 import { geometryOf, type RoomView } from './room';
 import type { ShipMaterials } from './shipMaterial';
 
-/** The leaf's size, as art/props/doors.py makes it. */
+/** How far leaves reach from X = 0, and how high, as art/props/doors.py makes them. */
 const LEAF = { width: 0.57, height: 2.1 };
-/** How far each leaf slides. */
+/** How far a hatch slides, and each of the lift's leaves. */
+const HATCH = 1.125;
 const SLIDE = 0.552;
+/** The height of a hatch's wheel, and how far it turns: two thirds of the way round. */
+const HUB = 1.06;
+const TURN = (4 / 3) * Math.PI;
 /** Heights above the floor at which the light on a door is taken. */
 const LOW = 0.5;
 const HIGH = 1.7;
@@ -24,17 +36,34 @@ export interface DoorPaint {
   readonly accent: string;
 }
 
-interface Pair {
+interface Door {
   readonly group: Group;
-  readonly leaves: readonly [Mesh, Mesh];
+  /** What slides, and how far along X when the door is open. */
+  readonly leaves: readonly { readonly mesh: Mesh; readonly way: number }[];
+  readonly wheel: Mesh | null;
   readonly material: RawShaderMaterial;
+}
+
+/** How the ways stand at the moment. */
+export interface Ways {
+  /** How far a door, arch or lift door is open: 0 to 1. */
+  share(gate: Gate): number;
+  /** How far a hatch's wheel is turned: 0 locked, 1 free. */
+  wheel(gate: Gate): number;
+  /** Where the lift's car is, and how far its own doors are open. */
+  readonly car: { readonly z: number; readonly open: number };
+}
+
+/** How far a door is open and its wheel turned, each from 0 to 1. */
+interface Stand {
+  readonly open: number;
+  readonly wheel: number;
 }
 
 export class DoorViews {
   readonly group = new Group();
-  private readonly pairs = new Map<string, Pair>();
-  private readonly geometry;
-  private readonly scale: number;
+  private readonly doors = new Map<string, Door>();
+  private readonly parts;
   private readonly air = new Float32Array(24);
 
   constructor(
@@ -44,24 +73,24 @@ export class DoorViews {
     /** By deck; the lift's car has its own, under `lift`. */
     private readonly paints: ReadonlyMap<string, DoorPaint>,
   ) {
-    const { part, scale } = loosePart(parts, 'door_leaf');
-    this.geometry = geometryOf(part);
-    this.scale = scale;
+    const load = (name: string) => {
+      const { part, scale } = loosePart(parts, name);
+      return { geometry: geometryOf(part), scale };
+    };
+    this.parts = { hatch: load('hatch'), wheel: load('hatch_wheel'), leaf: load('door_leaf') };
   }
 
   /**
-   * Shows the doors of the places in sight. `share` says how far each is open; `car` is where
-   * the lift's car is, and how far its own doors are open.
+   * Shows the doors of the places in sight, each as it stands.
    */
   update(
     seen: ReadonlyMap<string, Frame>,
     eye: Eye,
     room: (place: string) => RoomView | null,
-    share: (gate: Gate) => number,
-    car: { readonly z: number; readonly open: number },
+    { share, wheel, car }: Ways,
     lamps: readonly [number, number],
   ): void {
-    for (const pair of this.pairs.values()) pair.group.visible = false;
+    for (const door of this.doors.values()) door.group.visible = false;
     const done = new Set<Gate>();
     for (const id of seen.keys()) {
       for (const gate of this.map.place(id).gates) {
@@ -73,12 +102,15 @@ export class DoorViews {
         const side = seen.has(near) ? near : past ? gate.a : gate.b;
         const from = room(side);
         if (!from) continue;
+        const stand = { open: share(gate), wheel: wheel(gate) };
         if (gate.kind === 'door') {
-          this.show(gate.id, `${gate.deck}`, gate, 0, gate.z, share(gate), from, lamps);
+          this.show(gate.id, `${gate.deck}`, gate, 0, gate.z, stand, from, lamps);
         } else {
-          this.show(gate.id, `${gate.deck}`, gate, 0.036, gate.z, share(gate), from, lamps);
-          if (seen.has(gate.a) && Math.abs(car.z - gate.z) < this.map.storey / 2)
-            this.show(`${gate.a}:car`, 'lift', gate, -0.036, car.z, car.open, from, lamps);
+          this.show(gate.id, `${gate.deck}`, gate, 0.036, gate.z, stand, from, lamps);
+          if (seen.has(gate.a) && Math.abs(car.z - gate.z) < this.map.storey / 2) {
+            const own = { open: car.open, wheel: 0 };
+            this.show(`${gate.a}:car`, 'lift', gate, -0.036, car.z, own, from, lamps);
+          }
         }
       }
     }
@@ -90,20 +122,23 @@ export class DoorViews {
     gate: Gate,
     along: number,
     z: number,
-    open: number,
+    stand: Stand,
     from: RoomView,
     lamps: readonly [number, number],
   ): void {
-    if (open > 0.995) return;
-    let pair = this.pairs.get(id);
-    if (!pair) this.pairs.set(id, (pair = this.make(gate, this.paints.get(paint))));
-    const { group, leaves, material } = pair;
+    if (stand.open > 0.998) return;
+    let door = this.doors.get(id);
+    if (!door) this.doors.set(id, (door = this.make(gate, this.paints.get(paint))));
+    const { group, leaves, wheel, material } = door;
     group.visible = true;
     // In a passage's wall the leaves hang half a wall in; between two rooms, on the line itself.
     const deep = this.inset(gate) + along;
     group.position.set(gate.x + gate.nx * deep, z, gate.y + gate.ny * deep);
-    leaves[0].position.x = open * SLIDE;
-    leaves[1].position.x = -open * SLIDE;
+    for (const { mesh, way } of leaves) mesh.position.x = stand.open * way;
+    if (wheel) {
+      wheel.position.x = leaves[0]!.mesh.position.x;
+      wheel.rotation.z = stand.wheel * TURN;
+    }
     group.updateMatrixWorld(true);
     const u = material.uniforms;
     this.air.fill(0);
@@ -134,25 +169,37 @@ export class DoorViews {
     return passage(gate.b) ? -0.07 : 0.07;
   }
 
-  private make(gate: Gate, paint: DoorPaint | undefined): Pair {
+  private make(gate: Gate, paint: DoorPaint | undefined): Door {
     const material = this.materials.makeMoving();
     if (paint) {
       colour(material.uniforms['uPaint']!.value as Vector3, paint.paint);
       colour(material.uniforms['uAccent']!.value as Vector3, paint.accent);
     }
-    const leaf = () => {
-      const mesh = new Mesh(this.geometry, material);
-      mesh.scale.setScalar(this.scale);
+    const group = new Group();
+    // A leaf is modelled across the way through: X along the wall.
+    group.rotation.y = gate.nx !== 0 ? Math.PI / 2 : 0;
+    const add = ({ geometry, scale }: { geometry: BufferGeometry; scale: number }) => {
+      const mesh = new Mesh(geometry, material);
+      mesh.scale.setScalar(scale);
+      group.add(mesh);
       return mesh;
     };
-    const leaves = [leaf(), leaf()] as const;
-    leaves[1].rotation.y = Math.PI;
-    const group = new Group();
-    group.add(...leaves);
-    // The leaf is modelled across the way through: X along the wall.
-    group.rotation.y = gate.nx !== 0 ? Math.PI / 2 : 0;
     this.group.add(group);
-    return { group, leaves, material };
+    if (gate.slide !== 0) {
+      const leaf = add(this.parts.hatch);
+      const wheel = add(this.parts.wheel);
+      wheel.position.y = HUB;
+      // On the plan the leaf slides along (-ny, nx) or against it; X here points one way or the other.
+      const way = -(gate.nx + gate.ny) * gate.slide * HATCH;
+      return { group, leaves: [{ mesh: leaf, way }], wheel, material };
+    }
+    const [one, two] = [add(this.parts.leaf), add(this.parts.leaf)];
+    two.rotation.y = Math.PI;
+    const leaves = [
+      { mesh: one, way: SLIDE },
+      { mesh: two, way: -SLIDE },
+    ];
+    return { group, leaves, wheel: null, material };
   }
 }
 

@@ -17,7 +17,7 @@ import type { Gate, Place, ShipMap } from '../ship/map';
 import { byNearness, inSight, type Eye, type Frame } from '../ship/sight';
 import type { PropLibrary } from './assets';
 import { handMaterial } from './clocks';
-import { DoorViews, type DoorPaint } from './doors';
+import { DoorViews, type DoorPaint, type Ways } from './doors';
 import { LightRefiner } from './refine';
 import { RoomLoader, RoomView } from './room';
 import { shipMaterials, type ShipMaterials, type ShipTextures } from './shipMaterial';
@@ -29,14 +29,6 @@ export interface ShipQuality {
   /** Smooths the light sheets: no faint steps on plain walls. */
   readonly refine: boolean;
   readonly soft: boolean;
-}
-
-/** How the ways stand at the moment. */
-export interface Ways {
-  /** How far a door, arch or lift door is open: 0 to 1. */
-  share(gate: Gate): number;
-  /** Where the lift's car is, and how far its own doors are open. */
-  readonly car: { readonly z: number; readonly open: number };
 }
 
 interface Slot {
@@ -146,7 +138,8 @@ export class ShipView {
       if (this.map.place(id).kind === 'lift') room.raise(ways.car.z - room.head.box[2]);
     }
     this.materials.shared.uLamps.value.set(...this.lamps);
-    this.doors.update(this.seen, eye, (id) => this.room(id), share, ways.car, this.lamps);
+    const doors = { share, wheel: (gate: Gate) => ways.wheel(gate), car: ways.car };
+    this.doors.update(this.seen, eye, (id) => this.room(id), doors, this.lamps);
     this.adapt(from, dt);
   }
 

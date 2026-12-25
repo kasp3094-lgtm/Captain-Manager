@@ -32,9 +32,9 @@ const SPINE = 2;
 /** Parts that move when the face does; they come first in the buffers. */
 const FACE_PARTS = new Set(['head', 'face', 'lashes', 'hair-beard']);
 /** What is worn on top of the hair: only its lower part shows, and none of it sticks through. */
-export const HATS: ReadonlySet<string> = new Set(['cap', 'beret', 'galley-cap']);
+export const HATS: ReadonlySet<string> = new Set(['cap', 'field-cap', 'beret', 'galley-cap']);
 /** What hair falls on. */
-const TOPS = /^(suit|jacket|tee|.*collar)/;
+const TOPS = /^(suit|jacket|tee|vest|.*collar)/;
 /** About the middle of the average skull, metres. */
 const SKULL = [0, 1.575, 0.04] as const;
 

@@ -1,111 +1,270 @@
-# What the crew wear (design doc §8: a working warship, not a parade). Two lists:
+# What the crew wear (design doc §8: a working warship, not a parade). Everything is issue: on watch,
+# off watch and asleep, nobody aboard has clothes of their own on.
 #
-#   uniforms: what each outfit is made of. A piece is a part, and after the slash whose cloth it
-#             shows (art/people/wear.py paints them): suit/coverall. Colours are '#rrggbb', or
-#             `department` for the colour of the wearer's department.
-#   wear:     who puts on what. The first rule that fits someone decides; leave a condition out
-#             if it doesn't matter. `doing`: duty, patrol, eat, leisure, exercise, wash or sleep.
-#             Several uniforms: everyone has their own favourite of them.
+#   departments: the colour of the strip at the top of the sleeves.
+#   ranks:       the badge each rank wears, or `none`. Bars go on the shoulders (1 to 4), chevrons on
+#                the sleeves (1 to 3, a chief's with a star). The poster in the passageways shows them
+#                too (art/graphics/posters.mjs).
+#   uniforms:    what each outfit is made of. A piece is a part, and after the slash whose cloth it
+#                shows (art/people/wear.py paints them): suit/coverall. `suit-rank` and `jacket-rank`
+#                stand for the wearer's badge of rank, on a one-piece suit or on a jacket. Colours are
+#                '#rrggbb', or `department` for the colour of the wearer's department.
+#   wear:        who puts on what. The first rule that fits someone decides; leave a condition out
+#                if it doesn't matter. `doing`: duty, patrol, eat, leisure, exercise, wash or sleep.
+#                Several uniforms: some wear the one, some the other, always the same.
 #
 # Something extra from billets.yaml or characters.yaml (`wear: glasses`) goes on top.
 
 departments:
-  command: '#b48a3e'
-  operations: '#3f6f9c'
-  weapons: '#98463a'
-  engineering: '#b8702f'
-  supply: '#66804e'
-  medical: '#3f8d88'
-  marines: '#5c6148'
+  command: '#8d7a48'
+  operations: '#3d5872'
+  weapons: '#7d3b31'
+  engineering: '#8f5c2c'
+  supply: '#5b6b45'
+  medical: '#3f7672'
+  marines: '#2f3329'
+
+ranks:
+  Lt. Cmdr.: bars-4
+  Lt.: bars-3
+  Lt. (jg): bars-2
+  Ensign: bars-1
+  Master Chief: chevrons-3-star
+  Senior Chief: chevrons-2-star
+  Chief: chevrons-2-star
+  PO1: chevrons-3
+  PO2: chevrons-2
+  PO3: chevrons-2
+  Yeoman: chevrons-2
+  Spacer: chevrons-1
+  Spacer Apprentice: none
+  Gunnery Sgt.: chevrons-3-star
+  Sgt.: chevrons-3
+  Cpl.: chevrons-2
+  Lance Cpl.: chevrons-1
+  Pvt.: none
 
 uniforms:
-  coverall:
-    pieces: [suit/coverall, stand-collar/coverall, boots]
-    colours: { main: '#46586b', second: department, trim: department, boots: '#231e1b' }
-  engineer:
-    pieces: [suit/coverall, stand-collar/coverall, boots]
-    colours: { main: '#7d6a50', second: department, trim: department, boots: '#2b231d' }
+  # Heavy shirt and trousers: most of the crew.
   working:
-    pieces: [suit-long/shirt, shirt-collar/shirt, belt, shoes]
+    pieces: [suit/utility, shirt-collar/utility, suit-rank, belt, boots]
     split: true
     colours:
       {
-        main: '#93a7b8',
-        legs: '#2b3646',
-        second: '#7f94a6',
+        main: '#4f5854',
+        legs: '#3b4342',
+        second: '#3d4543',
         trim: department,
-        boots: '#1d1a19',
-        white: '#23211f',
+        boots: '#211e1c',
+        dark: '#22272a',
+        metal: '#9a8a52',
       }
   sweater:
-    pieces: [jacket/sweater, trousers-tucked/shirt, jacket-rib/sweater, boots]
-    colours:
-      { main: '#2f3d4f', legs: '#2b3646', second: '#26313f', trim: department, boots: '#231e1b' }
-  tunic:
-    pieces: [jacket/tunic, trousers/tunic, jacket-collar/tunic, boards, shoes]
+    pieces: [jacket/sweater, trousers-tucked/utility, jacket-rib/sweater, jacket-rank, boots]
     colours:
       {
-        main: '#2a3850',
-        legs: '#232d3f',
+        main: '#3a423f',
+        legs: '#3b4342',
+        second: '#2b3230',
         trim: department,
+        boots: '#211e1c',
+        dark: '#22272a',
+        metal: '#9a8a52',
+      }
+  # Guns, missiles and stores.
+  coverall:
+    pieces: [suit/coverall, stand-collar/coverall, suit-rank, belt, boots]
+    colours:
+      {
+        main: '#475052',
+        second: '#363e40',
+        trim: department,
+        boots: '#211e1c',
+        dark: '#1f2426',
+        metal: '#9a8a52',
+      }
+  # Engine rooms.
+  engineer:
+    pieces: [suit/coverall, stand-collar/coverall, suit-rank, boots]
+    colours:
+      {
+        main: '#5f5b49',
+        second: '#484535',
+        trim: department,
+        boots: '#26201b',
+        dark: '#26251f',
+        metal: '#9a8a52',
+      }
+  # Those who go where it burns or leaks: a colour that is found in the dark.
+  deck-gang:
+    pieces: [suit/coverall, stand-collar/coverall, suit-rank, belt, boots]
+    colours:
+      {
+        main: '#74583e',
+        second: '#544031',
+        trim: department,
+        boots: '#26201b',
+        dark: '#231f1b',
+        metal: '#9a8a52',
+      }
+  # The duty jacket of officers, and in brown of chiefs.
+  tunic:
+    pieces: [jacket/tunic, trousers-tucked/utility, jacket-collar/tunic, jacket-rank, boots]
+    colours:
+      {
+        main: '#2c343e',
+        legs: '#262c34',
+        second: department,
+        trim: '#7d7350',
         boots: '#171516',
-        white: '#1b1a1a',
-        dark: '#1a2130',
+        dark: '#15181d',
+        metal: '#a6924f',
       }
   chief:
-    pieces: [jacket/tunic, trousers/tunic, jacket-collar/tunic, boards, shoes]
+    pieces: [jacket/tunic, trousers-tucked/utility, jacket-collar/tunic, jacket-rank, boots]
     colours:
       {
-        main: '#75684f',
-        legs: '#4e4636',
-        trim: department,
-        boots: '#2a211b',
-        white: '#241f1b',
-        dark: '#40392c',
+        main: '#4f4a39',
+        legs: '#3a372c',
+        second: department,
+        trim: '#7a6c42',
+        boots: '#1f1a16',
+        dark: '#26241d',
+        metal: '#a6924f',
       }
+  # Marines, and marines on guard.
   fatigues:
-    pieces: [suit/fatigues, stand-collar/fatigues, belt, boots]
-    colours: { main: '#74735a', second: '#555a45', trim: '#353a2f', boots: '#2a2520' }
+    pieces: [suit/fatigues, stand-collar/fatigues, suit-rank, belt, boots]
+    colours:
+      {
+        main: '#5a5c48',
+        second: '#45483a',
+        trim: department,
+        boots: '#231f1b',
+        dark: '#23251e',
+        metal: '#8f8450',
+      }
+  on-guard:
+    pieces: [suit/fatigues, stand-collar/fatigues, suit-rank, belt, vest, field-cap, boots]
+    colours:
+      {
+        main: '#5a5c48',
+        second: '#3b3e31',
+        trim: department,
+        boots: '#231f1b',
+        dark: '#1f211c',
+        metal: '#8f8450',
+      }
   galley:
-    pieces: [jacket/whites, trousers/whites, jacket-collar/whites, apron, galley-cap, shoes]
+    pieces:
+      [
+        jacket/whites,
+        trousers-tucked/utility,
+        jacket-collar/whites,
+        jacket-rank,
+        apron,
+        galley-cap,
+        boots,
+      ]
     colours:
-      { main: '#e8e3d8', legs: '#d5d0c5', second: '#4a525c', white: '#ece8df', boots: '#26231f' }
+      {
+        main: '#bdb9ac',
+        legs: '#4a504e',
+        second: '#4a5050',
+        trim: department,
+        white: '#c6c2b5',
+        boots: '#211e1c',
+        dark: '#2a2f31',
+        metal: '#9a8a52',
+      }
   scrubs:
-    pieces: [tee/scrubs, trousers/scrubs, arms, shoes]
+    pieces: [tee/scrubs, trousers-tucked/scrubs, arms, tags, boots]
     colours:
-      { main: '#3f8d88', legs: '#3f8d88', trim: '#2c6864', second: '#2c6864', boots: '#dcd8cf' }
+      {
+        main: '#66766e',
+        legs: '#5c6b64',
+        trim: '#4a5951',
+        second: '#4a5951',
+        boots: '#211e1c',
+        metal: '#8f9390',
+      }
   coat:
-    pieces: [jacket/shirt, trousers/scrubs, coat-collar/shirt, shoes]
+    pieces: [jacket/utility, trousers-tucked/utility, coat-collar/utility, boots]
     colours:
-      { main: '#e6e3dc', legs: '#2f5f60', second: '#e6e3dc', trim: '#3f8d88', boots: '#2b2725' }
+      {
+        main: '#c9c6bb',
+        legs: '#2b3331',
+        second: '#bbb7ab',
+        trim: department,
+        boots: '#1d1a19',
+      }
+  # Off watch: the undershirt over the same trousers, and the tags everyone wears.
   off-duty:
-    pieces: [tee/tee, trousers/scrubs, rib-collar/tee, arms, shoes]
+    pieces: [tee/tee, trousers-tucked/utility, rib-collar/tee, arms, tags, boots]
     colours:
-      { main: '#8b9499', legs: '#39424e', second: '#7b8489', trim: department, boots: '#8c867a' }
+      {
+        main: '#6d7268',
+        legs: '#3b4342',
+        second: '#5b6057',
+        boots: '#211e1c',
+        metal: '#8f9390',
+      }
   off-duty-dark:
-    pieces: [tee/tee, trousers/shirt, rib-collar/tee, arms, shoes]
+    pieces: [tee/tee, trousers-tucked/utility, rib-collar/tee, arms, tags, boots]
     colours:
-      { main: '#3d4854', legs: '#6b6455', second: '#36414d', trim: department, boots: '#3a3a3d' }
-  gym:
-    pieces: [tee/tee, shorts/tee, rib-collar/tee, arms, shins, shoes]
+      {
+        main: '#383f3e',
+        legs: '#3b4342',
+        second: '#2d3332',
+        boots: '#211e1c',
+        metal: '#8f9390',
+      }
+  off-duty-marine:
+    pieces: [tee/tee, trousers-tucked/fatigues, rib-collar/tee, arms, tags, boots]
     colours:
-      { main: '#a3a8a6', legs: '#2f3947', second: '#8f9593', trim: department, boots: '#c9c4b8' }
+      {
+        main: '#4b4d3d',
+        legs: '#5a5c48',
+        second: '#3c3e31',
+        boots: '#231f1b',
+        metal: '#8f9390',
+      }
+  # For the gym and the rack.
+  kit:
+    pieces: [tee/kit, shorts/kit, rib-collar/kit, arms, shins, shoes]
+    colours:
+      {
+        main: '#7c8178',
+        legs: '#2d3335',
+        second: '#2b3032',
+        boots: '#3a3d3c',
+        white: '#8a877c',
+      }
 
 wear:
-  - { doing: [exercise], put-on: [gym] }
-  - { doing: [sleep], put-on: [gym] }
+  - { doing: [exercise, sleep], put-on: [kit] }
+  - { doing: [leisure, wash], groups: [marine], put-on: [off-duty-marine] }
   - {
       doing: [leisure, wash],
-      groups: [petty-officer, junior, marine],
+      groups: [petty-officer, junior],
       put-on: [off-duty, off-duty-dark, off-duty],
     }
   - { billets: [cook, mess-cook], put-on: [galley] }
   - { billets: [surgeon], put-on: [coat] }
   - { departments: [medical], put-on: [scrubs] }
+  - {
+      doing: [duty, patrol],
+      billets: [brig-sentry, bridge-sentry, security-patrol],
+      put-on: [on-guard],
+    }
   - { departments: [marines], put-on: [fatigues] }
   - { groups: [officer], put-on: [tunic] }
-  - { groups: [chief], departments: [engineering], put-on: [engineer] }
+  - {
+      billets:
+        [damage-control-chief, damage-control-supervisor, damage-control-rating, machinist],
+      put-on: [deck-gang],
+    }
+  - { departments: [engineering], put-on: [engineer] }
   - { groups: [chief], put-on: [chief] }
-  - { departments: [engineering], put-on: [engineer, engineer, coverall] }
   - { departments: [weapons, supply], put-on: [coverall, coverall, sweater] }
   - { put-on: [working, working, sweater] }

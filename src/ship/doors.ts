@@ -1,20 +1,23 @@
 /**
- * The ship's sliding doors: they open for people who walk up to them and shut behind them.
- * Plain state, with no picture or sound; src/render/doors.ts draws them.
+ * The ship's hatches: for people who walk up to them the wheel spins and the leaf slides into the
+ * wall; behind them it slides back and the wheel locks it. Plain state, with no picture or sound;
+ * src/render/doors.ts draws them.
  */
 import type { Gate, ShipMap } from './map';
 
-/** Seconds to slide open and shut. */
-const OPENING = 0.42;
-const SHUTTING = 0.62;
+/** Seconds to unlock and slide open, and to slide shut and lock. */
+const OPENING = 0.78;
+const SHUTTING = 1.15;
+/** The part of that in which only the wheel turns. */
+const WHEEL = 0.3;
 /** How long a door waits before it shuts again. */
-const PATIENCE = 1.1;
-/** Open enough to walk through. */
-const PASSABLE = 0.62;
+const PATIENCE = 1.2;
+/** Open enough to walk through: the leaf slides away to one side. */
+const PASSABLE = 0.7;
 
 interface Door {
   readonly gate: Gate;
-  /** 0 shut, 1 open. */
+  /** 0 shut and locked, 1 open. */
   open: number;
   /** Seconds it stays open yet. */
   hold: number;
@@ -40,7 +43,7 @@ export class Doors {
     map: ShipMap,
     /** Whether a door may open at all: not while the room behind it is still loading. */
     private readonly may: (gate: Gate) => boolean = () => true,
-    /** Called as a door starts to slide open or shut, for its sound. */
+    /** Called as a door starts to open or shut, for its sound. */
     private readonly onSlide: (gate: Gate, opening: boolean) => void = () => {},
   ) {
     for (const gate of map.gates)
@@ -51,11 +54,18 @@ export class Doors {
   share(gate: Gate): number {
     const door = this.doors.get(gate.id);
     if (!door) return 1;
-    return door.open * door.open * (3 - 2 * door.open);
+    const way = Math.max(0, door.open - WHEEL) / (1 - WHEEL);
+    return way * way * (3 - 2 * way);
+  }
+
+  /** How far its wheel has been turned: 0 locked, 1 free. */
+  wheel(gate: Gate): number {
+    const turn = Math.min(1, (this.doors.get(gate.id)?.open ?? 1) / WHEEL);
+    return turn * (2 - turn);
   }
 
   passable(gate: Gate): boolean {
-    return (this.doors.get(gate.id)?.open ?? 1) > PASSABLE;
+    return this.share(gate) > PASSABLE;
   }
 
   /** Asks a door to open, or to stay open a little longer. */

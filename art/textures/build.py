@@ -159,20 +159,45 @@ def paint(seed=1):
     return col, np.ones((N, N)), h, r, np.zeros((N, N))
 
 
+class Coats:
+    """Paint that takes a part's own colour, with things on it that keep theirs (rust, bare steel):
+    kept apart until the end, so that where one half covers the other both come out right."""
+
+    def __init__(self, paint_):
+        self.t, self.f = paint_, np.zeros_like(paint_)
+
+    def cover(self, colour, k):
+        k = np.clip(k, 0, 1)[..., None]
+        self.t = self.t * (1 - k)
+        self.f = self.f * (1 - k) + colour * k
+
+    def stain(self, by, k):
+        k = 1 + (np.array(by) - 1) * np.clip(k, 0, 1)[..., None]
+        self.t, self.f = self.t * k, self.f * k
+
+    def done(self):
+        col = self.t + self.f
+        w = np.array([0.2126, 0.7152, 0.0722])
+        return col, np.clip((self.t @ w) / np.maximum(col @ w, 1e-6), 0, 1)
+
+
 def paint_worn(seed=20):
-    col, mask, h, r, m = paint(seed)
+    col, _, h, r, _ = paint(seed)
     big = noise(seed + 9, 3, 90, 1.1) + 0.55 * noise(seed + 10, 60, 400, 0.6)
-    chips = ss(2.55, 2.7, big)
-    rim = ss(2.2, 2.55, big) * (1 - chips)
+    chips = ss(2.85, 3.0, big)
+    rim = ss(2.45, 2.85, big) * (1 - chips)
     # A few short scratches: long curved ones read as veins in marble on dark paint.
     scr = lines(seed + 11, 16, (16, 110), 1.2, 0.01)
     bare = np.clip(chips + ss(0.45, 0.8, scr) * 0.7, 0, 1)
-    steel = flat('#77797b') * (1 + 0.08 * noise(seed + 12, 40, 400, 0.4))[..., None]
+    steel = flat('#54575a') * (1 + 0.08 * noise(seed + 12, 40, 400, 0.4))[..., None]
     grime = ss(0.2, 2.4, noise(seed + 13, 2, 30, 1.6))
-    col = mix(col, col * np.array([0.72, 0.70, 0.66]), grime * 0.55)
-    col = mix(col, col * 0.7, rim * 0.6)
-    col = mix(col, steel, bare)
-    return col, 1 - bare, h - bare * 0.05, r * (1 - bare) + 0.36 * bare + grime * 0.10, bare
+    c = Coats(col)
+    c.stain([0.72, 0.70, 0.66], grime * 0.55)
+    c.stain([0.62, 0.52, 0.44], rim * 0.7)
+    c.cover(steel, bare)
+    col, mask = c.done()
+    # Bare spots are dull: bright ones look like spilt milk from across the room.
+    return col, mask, h - bare * 0.05, r * (1 - bare) + 0.50 * bare + grime * 0.10, bare * 0.6
 
 
 def steel(seed=40):
@@ -290,21 +315,42 @@ def wood(seed=160):
     return col, np.ones((N, N)), -pores * 0.02 + fib * 0.002, 0.34 + 0.05 * pores + 0.10 * smudge(seed + 5), np.zeros((N, N))
 
 
-def planks(seed=170):
-    n = 9
-    row = np.floor(Y * n).astype(int)
-    g = rng(seed)
-    shift, tone = g.random(n), g.uniform(0.8, 1.15, n)
-    cut = g.random(n)
-    ring, fib, pores = grain(seed + 1, 60, 0.008)
-    xs = ((X + shift[row]) % 1 * N).astype(int) % N
-    ys = ((Y + shift[row] * 0.7) % 1 * N).astype(int) % N
-    ring, fib, pores = ring[ys, xs], fib[ys, xs], pores[ys, xs]
-    f = Y * n - row
-    gap = np.maximum(1 - ss(0.01, 0.03, np.minimum(f, 1 - f)), 1 - ss(0.0008, 0.002, np.abs(X - cut[row])))
-    col = mix(flat(WHITE) * 0.92, np.array([0.55, 0.46, 0.39]), np.clip(0.2 + 0.5 * ring + 0.12 * fib, 0, 1)) * tone[row][..., None]
-    col = np.clip(mix(col, np.array([0.12, 0.08, 0.05]), np.clip(gap + pores * 0.35, 0, 1)), 0, 1)
-    return col, np.ones((N, N)), -gap * 0.7 - pores * 0.02, 0.42 + 0.10 * smudge(seed + 4) + 0.3 * gap, np.zeros((N, N))
+def runs(a, length):
+    """Lets what is in `a` run down the wall: a streak below every spot, `length` pixels long.
+    Rows of a texture go up a wall, so down is towards row 0."""
+    y = np.arange(N)
+    k = np.exp(-y / length)
+    f = np.fft.fft(np.roll(k[::-1], 1) / k.sum())
+    return np.real(np.fft.ifft(np.fft.fft(a, axis=0) * f[:, None], axis=0))
+
+
+def hull(seed=170):
+    """Ship's plate under many coats of paint: never quite flat, touched up with a roller, chipped
+    down to primer and steel, with a little rust that has run and been wiped off."""
+    col, _, h, r, _ = paint(seed)
+    wave = noise(seed + 1, 1, 5, 1.2)
+    dents = ss(1.5, 2.6, noise(seed + 2, 4, 22, 1.4)) - ss(1.7, 2.9, noise(seed + 3, 6, 30, 1.4))
+    roller = noise(seed + 4, 1, 420, 0.35, (1, 0.05))
+    # Touched up in patches, each coat a shade off the last.
+    coat = ss(0.42, 0.52, noise(seed + 5, 2, 14, 1.5) + 0.05 * roller) - 0.8 * ss(0.62, 0.70, noise(seed + 6, 2, 16, 1.5) + 0.05 * roller)
+    big = noise(seed + 9, 3, 80, 1.15) + 0.5 * noise(seed + 10, 60, 420, 0.6)
+    chips = ss(2.85, 2.98, big)
+    primer = ss(2.58, 2.70, big) * (1 - chips)
+    nick = ss(0.45, 0.8, lines(seed + 11, 26, (20, 150), 1.2, 0.01))
+    old = ss(2.9, 3.4, noise(seed + 14, 3, 70, 1.2) + 0.4 * noise(seed + 15, 60, 420, 0.6))
+    streak = np.clip(runs(old + 0.35 * chips, 90) * 7, 0, 1) * (0.55 + 0.45 * ss(-1, 1, noise(seed + 16, 20, 400, 0.4, (1, 0.04))))
+    grime = ss(0.0, 2.3, noise(seed + 13, 2, 26, 1.6)) * 0.6 + 0.4 * ss(0.3, 2.4, noise(seed + 17, 3, 200, 1.0, (1, 0.07)))
+    rust = flat('#5d3a24') * (1 + 0.16 * noise(seed + 18, 20, 400, 0.6))[..., None]
+    c = Coats(col * (1 + 0.075 * coat + 0.02 * roller + 0.02 * wave)[..., None])
+    c.stain([0.66, 0.64, 0.60], grime * 0.6)
+    c.stain([0.72, 0.52, 0.38], streak * 0.55)
+    c.cover(flat('#4e3a30'), primer * 0.8)
+    steel_ = flat('#4b4e50') * (1 + 0.10 * noise(seed + 12, 40, 400, 0.4))[..., None]
+    bare = np.clip(chips + nick * 0.5, 0, 1)
+    c.cover(mix(steel_, rust, ss(-0.2, 1.4, noise(seed + 19, 6, 120, 1.0)) * 0.6), bare)
+    col, mask = c.done()
+    bump = h + wave * 2.6 + dents * 1.5 + roller * 0.012 - bare * 0.10 - primer * 0.04
+    return col, mask, bump, np.clip(r * 0.96 + 0.05 * grime + 0.10 * primer + 0.14 * streak + 0.06 * bare, 0.25, 0.9), bare * 0.45
 
 
 def laminate(seed=180):
@@ -470,13 +516,24 @@ def paper(seed=420):
     return flat(WHITE) * (0.90 + 0.012 * f)[..., None], np.ones((N, N)), f * 0.006 + noise(seed + 1, 1, 6, 1.7) * 0.15, 0.80 * np.ones((N, N)), np.zeros((N, N))
 
 
-def carpet(seed=440):
-    f = noise(seed, 60, 512, 0.0)
-    loop, _, who = cells(seed + 1, 180, 0.8)
-    b = 1 - ss(0.0, 0.7, loop)
-    tread = noise(seed + 2, 2, 16, 1.5)
-    col = flat(WHITE) * np.clip(0.48 + 0.34 * b + 0.05 * f + 0.10 * (who - 0.5) + 0.03 * tread, 0, 1)[..., None]
-    return col, np.ones((N, N)), b * 0.7 + f * 0.05, 0.97 * np.ones((N, N)), np.zeros((N, N))
+def nonskid(seed=440):
+    """Grit in thick dark paint, so that boots hold on a wet deck; polished where everybody walks."""
+    grit = noise(seed, 130, 512, 0.0)
+    lumps = noise(seed + 1, 40, 200, 0.5)
+    grain = ss(0.15, 1.5, grit + 0.45 * lumps)
+    walked = ss(-0.3, 1.9, noise(seed + 2, 1, 26, 1.3) + 0.25 * noise(seed + 3, 30, 300, 0.7))
+    scuffs = lines(seed + 5, 46, (30, 170), 3.0, 0.03)
+    scr = lines(seed + 6, 90, (15, 160), 1.0, 0.04)
+    dirt = ss(0.0, 2.6, noise(seed + 7, 3, 60, 1.1))
+    c = Coats(flat(WHITE) * ((0.78 + 0.15 * grain + 0.02 * noise(seed + 4, 2, 60, 1.2)) * (1 + 0.11 * walked * grain))[..., None])
+    c.stain([0.6, 0.6, 0.6], blur(scuffs, 1.2) * 0.7)
+    c.stain([0.72, 0.68, 0.62], dirt * 0.6)
+    chips = ss(2.85, 3.0, noise(seed + 8, 4, 100, 1.1) + 0.45 * noise(seed + 9, 80, 420, 0.5))
+    bare = np.clip(chips * 0.8 + ss(0.5, 0.85, scr) * 0.35, 0, 1)
+    c.cover(flat('#5f6163'), bare)
+    col, mask = c.done()
+    h = (grain * 0.55 * (1 - 0.55 * walked) + lumps * 0.02) * (1 - chips)
+    return col, mask, h, np.clip(0.80 - 0.10 * walked + 0.05 * dirt - 0.3 * bare, 0.3, 0.95), bare * 0.85
 
 
 def brass(seed=460):

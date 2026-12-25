@@ -17,10 +17,11 @@ import yaml
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from kit.graphics import decal  # noqa: E402
-from kit.mesh import Mesh, box, cyl, extrude, pipe, plane, rrect, sheet, slab, sweep, torus  # noqa: E402
+from kit.mesh import Mesh, circle, cyl, extrude, pipe, plane, rrect, sheet, slab, sweep  # noqa: E402
 from kit.paths import CONTENT  # noqa: E402
+from kit.parts import rivets  # noqa: E402
 from kit.scene import Flat, Room  # noqa: E402
-from rooms.kit import DOOR_H, DOOR_W, WALL, Style, door_frame, door_light, frame_corners, hatch, panel, screw, vent  # noqa: E402
+from rooms.kit import BAND, DOOR_H, DOOR_W, PLATE, WALL, Style, batten, door_frame, door_light, frame_corners, panel, plating, trunk, tray, two_tone  # noqa: E402
 
 LOWEST = 4
 
@@ -133,15 +134,22 @@ def split_span(a, b, w):
     return [(a + (b - a) * i / n, a + (b - a) * (i + 1) / n) for i in range(n)]
 
 
-def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', high_mat=None, strip=True) -> None:
+def pitches(L, pitch=2.4) -> list:
+    """Where the frames along a wall stand, in metres from its left end."""
+    n = max(1, round(L / pitch))
+    return [min(max(L * i / n, 0.055), L - 0.055) for i in range(n + 1)]
+
+
+def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat=None, high_mat=None, strip=True) -> None:
+    """A bulkhead: plate in the zone's two colours, its frames, a coaming along the foot, cables and
+    a pipe along the top, and the frames of doors and windows. With low_mat='wood' the lower part
+    is old panelling instead."""
     g = np.random.default_rng(seed)
     x, y, face, L, _ = wall_frame(r, side)
     H = r.h
     ops = openings(r, side)
     m = Mesh()
-    gap = 0.006
-    high_mat = high_mat or style.wall_mat
-    top = H - 0.24
+    wood = low_mat == 'wood'
     # Backing, with holes where the openings are.
     for a, b in spans(L, [(o[0] + 0.03, o[1] - 0.03) for o in ops]):  # past the ends, so corners are shut
         m += slab(a - 0.045 * (a < 0.001), 0.036, 0, b + 0.045 * (b > L - 0.001), 0.045, H + 0.02, 0).mat('steel_dark').behind()
@@ -152,72 +160,45 @@ def wall(r: Room, side, style: Style, seed=0, pilasters=True, low_mat='paint', h
             m += slab(o[0] + 0.03, 0.036, 0, o[1] - 0.03, 0.045, o[2] + 0.03, 0).mat('steel_dark').behind()
         if o[4] in ('door', 'open'):
             m += frame_corners(o[0], o[1], o[3], style.high)
-    # Pilasters at a steady pitch, clear of the openings.
-    posts = []
-    if pilasters:
-        n = max(1, round(L / 2.4))
-        for i in range(n + 1):
-            p = min(max(L * i / n, 0.055), L - 0.055)
-            if all(p < o[0] - 0.08 or p > o[1] + 0.08 for o in ops):
-                posts.append(p)
-        for p in posts:
-            m += slab(p - 0.05, -0.055, 0, p + 0.05, 0.036, H, 0.007).mat('paint_worn', style.rib).worn(0.6)
-            m += slab(p - 0.058, -0.063, 0, p + 0.058, 0.03, 0.10, 0.005).mat('steel_dark')
-    cuts = [(p - 0.05, p + 0.05) for p in posts]
+    # Frames at a steady pitch, clear of the openings: a web on edge with a flat bar along it.
+    posts = [p for p in pitches(L) if all(p < o[0] - 0.08 or p > o[1] + 0.08 for o in ops)] if pilasters else []
+    for p in posts:
+        m += slab(p - 0.007, -0.050, 0.10, p + 0.007, PLATE + 0.002, H, 0.002).mat('paint_worn', style.rib).worn(0.6)
+        m += slab(p - 0.050, -0.055, 0.0, p + 0.050, -0.042, H, 0.003).mat('hull', style.rib).worn(0.9)
+        m += slab(p - 0.058, -0.063, 0, p + 0.058, 0.03, 0.10, 0.005).mat('steel_dark')
+    # Plate between them, a new one from frame to frame.
+    joints = sorted({0.0, L, *(p for p in posts if 0.1 < p < L - 0.1)})
+    for a, b in zip(joints[:-1], joints[1:]):
+        k = int(g.integers(1 << 30))
+        cuts = sorted({a, b, *(min(max(e, a), b) for o in ops for e in (o[0], o[1]))})
+        for p, q in zip(cuts[:-1], cuts[1:]):
+            if q - p < 0.004:
+                continue
+            here = sorted((o[2], o[3]) for o in ops if o[0] < (p + q) / 2 < o[1])
+            z = 0.0
+            for u, v in [*here, (H + 0.02, None)]:
+                if u - z > 0.004:
+                    m += two_tone(p, q, z, u, style, k, high_mat=high_mat, stripe=not wood)
+                z = v
     doors = [(o[0], o[1]) for o in ops if o[2] <= 0.01]
-    lowcut = doors + cuts
-    full = [(o[0], o[1]) for o in ops]
-    # Skirting, lower band, strake.
-    wins = [(o[0] - 0.07, o[1] + 0.07) for o in ops if o[2] > 0]
-    for a, b in spans(L, lowcut):
-        m += slab(a, 0.016, 0, b, 0.04, 0.10, 0.004).mat('paint_worn', style.frame).worn(0.5)
-        # Under a window the band is lower: cut it at the window's edges.
-        marks = sorted({a, b, *[min(max(e, a), b) for w in wins for e in w]})
-        for p, q, hi in [(p, q, 0.80 if any(w[0] < (e + f) / 2 < w[1] for w in wins) else 0.98) for e, f in zip(marks[:-1], marks[1:]) if f - e > 0.05 for p, q in split_span(e, f, 1.05)]:
-            wide = q - p - gap
-            k = g.random()
-            if k < 0.10 and wide > 0.7 and hi > 0.9:
-                m += panel(wide, hi - 0.11, style.low, 'paint_worn', screws=False).at(p + gap / 2, 0.014, 0.11)
-                m += hatch(0.46, 0.56, style.low, style.accent).at((p + q) / 2 - 0.23, 0.012, 0.24)
-            else:
-                m += panel(wide, hi - 0.11, style.low, low_mat).at(p + gap / 2, 0.014, 0.11)
-        for p, q in spans(b - a, [(w[0] - a, w[1] - a) for w in wins]):
-            m += slab(a + p, -0.002, 0.985, a + q, 0.03, 1.03, 0.005).mat('steel_dark')
-    # Upper band: one row of panels, or several in a room of two decks.
-    rows = split_span(1.036, top, 1.9)
-    for z0, z1 in rows:
-        here = [(o[0], o[1]) for o in ops if o[2] < z1 and o[3] > z0]
-        tall = z1 - z0 - (0.0 if z1 == top else 0.05)
-        for a, b in spans(L, here + cuts):
-            for p, q in split_span(a, b, 1.05):
-                wide = q - p - gap
-                k = g.random()
-                m += panel(wide, tall, style.high, high_mat, screws=high_mat.startswith('paint')).at(p + gap / 2, 0.014, z0)
-                if k < 0.12 and wide > 0.65:
-                    m += vent(0.44, 0.22, style.high).at((p + q) / 2 - 0.22, 0.004, z1 - 0.34)
-        if z1 != top:
-            for a, b in spans(L, cuts + [(o[0], o[1]) for o in ops if o[2] < z1 and o[3] > z1 - 0.05]):
-                m += slab(a, -0.004, z1 - 0.046, b, 0.03, z1 - 0.004, 0.005).mat('steel_dark')
-        for o in ops:  # beside the row, above and below doors and windows
-            if o[2] < z1 and o[3] > z0:
-                if z1 - o[3] > 0.05:
-                    m += panel(o[1] - o[0], z1 - o[3] - gap, style.high, high_mat, screws=False).at(o[0], 0.014, o[3] + gap)
-                if o[2] - z0 > 0.25:
-                    m += panel(o[1] - o[0], o[2] - z0 - gap, style.high, high_mat, screws=False).at(o[0], 0.014, z0)
-    # A service duct along the top, with a soft strip of light over the wall.
-    for a, b in spans(L, []):
-        prof = [(-0.036, 0), (0.05, 0), (0.095, 0.05), (0.095, 0.235), (-0.036, 0.235)]
-        k = max(1, int(L / 1.2))
-        path = [(a + (b - a) * i / k, 0.0, top) for i in range(k + 1)]
-        d = sweep(path, [(-p, q) for p, q in prof], caps=False, up=(0, 0, 1), angle=30)
-        if d.p[:, 1].min() > -0.05:
-            d.p[:, 1] *= -1
-            d.n[:, 1] *= -1
-            d.t = d.t[:, ::-1]
-        m += d.mat('paint', style.rib)
-        for i in range(1, k):
-            xx = a + (b - a) * i / k
-            m += slab(xx - 0.012, -0.099, top + 0.045, xx + 0.012, -0.05, top + 0.235, 0.002).mat('paint', style.rib)
+    for a, b in spans(L, doors + [(p - 0.05, p + 0.05) for p in posts]):
+        m += slab(a, -0.004, 0, b, 0.034, 0.10, 0.004).mat('paint_worn', style.frame).worn(0.7)
+        if wood:
+            for p, q in split_span(a, b, 0.62):
+                m += panel(q - p - 0.004, BAND - 0.13, '#5a3d2b', 'wood', t=0.016, screws=False).at(p + 0.002, 0.0, 0.105)
+                m += slab(p + 0.07, -0.006, 0.19, q - 0.07, 0.004, BAND - 0.12, 0.004).mat('wood', '#4c3224')
+            m += slab(a, -0.016, BAND - 0.026, b, PLATE, BAND + 0.012, 0.005).mat('wood', '#4c3224')
+    # Along the top: a bundle of cables on brackets, and a pipe.
+    if strip:
+        z = H - 0.115
+        at = [0.0, *(p for p in pitches(L) if 0.3 < p < L - 0.3), L]
+        t = trunk([(p, 0.0, z) for p in at], 6, seed, r=0.030, sag=0.012)
+        m += t.at(0, -0.062, 0)
+        n = max(2, int(L / 0.7))
+        w = sweep([(p, -0.022, H - 0.215) for p in np.linspace(0, L, n)], circle(0.016, 7), caps=False, angle=100)
+        m += w.mat('paint_worn', style.high)
+        for p in np.arange(0.35, L - 0.1, 0.9):
+            m += slab(p - 0.012, -0.045, H - 0.240, p + 0.012, PLATE, H - 0.190, 0.002).mat('steel_dark')
     r.wall(m, x, y, face)
     # Door portals and window frames.
     for o in ops:
@@ -269,12 +250,19 @@ def window(r: Room, side, style: Style, o, deep=0.42, glass=True) -> None:
     if (s.n[:, [0, 2]] * s.p[:, [0, 2]]).sum(1).mean() > 0:
         s.t = s.t[:, ::-1]
         s.n = -s.n
-    m += s.mat('paint', style.rib)
+    m += s.mat('hull', style.rib)
     ring = extrude(rrect(w + 0.14, h + 0.14, 0.17, 5), 0.03, 0.008, [rrect(w - 0.01, h - 0.01, 0.115, 5)]).rx(90).at(0, 0.012, 0)
     m += ring.mat('paint_worn', style.frame).worn(0.7)
+    # Bolts all round it, and heavy bars across: this is armour with glass in it.
+    nw, nh = max(2, round((w - 0.2) / 0.24)), max(2, round((h - 0.2) / 0.24))
+    bolts = [((w - 0.2) * (i / nw - 0.5), s * (h / 2 + 0.034)) for i in range(nw + 1) for s in (-1, 1)]
+    bolts += [(s * (w / 2 + 0.034), (h - 0.2) * (i / nh - 0.5)) for i in range(nh + 1) for s in (-1, 1)]
+    m += rivets(bolts, 0.0125, 0.010, style.rib).at(0, -0.018, 0)
     for i in range(1, n):
         xx = -w / 2 + w * i / n
-        m += slab(xx - 0.035, deep - min(0.12, deep * 0.6), -h / 2 + 0.06, xx + 0.035, deep + 0.02 * glass, h / 2 - 0.06, 0.012).mat('paint_worn', style.frame).worn(0.6)
+        front = deep - min(0.16, deep * 0.6)
+        m += slab(xx - 0.055, front, -h / 2 + 0.06, xx + 0.055, deep + 0.02 * glass, h / 2 - 0.06, 0.012).mat('paint_worn', style.frame).worn(0.8)
+        m += rivets([(xx + s * 0.033, (h - 0.24) * (j / nh - 0.5)) for j in range(nh + 1) for s in (-1, 1)], 0.0095, 0.008, style.rib).at(0, front, 0)
     m += slab(-w / 2 + 0.04, 0.03, -h / 2 + 0.004, w / 2 - 0.04, deep, -h / 2 + 0.028, 0.004).mat('steel').worn(0.5)
     from kit.scene import matrix
 
@@ -287,11 +275,10 @@ def window(r: Room, side, style: Style, o, deep=0.42, glass=True) -> None:
     r.loose.append(g._rot(q[:3, :3]).at(*q[:3, 3]))
 
 
-def ceiling(r: Room, style: Style, seed=0, lights=None, strength=9.0, beams=True, night=0.06, pitch=2.4) -> None:
-    """Panels between beams, with recessed lights. `lights`: [(x, y, along-x?, length)], or None
-    for a sensible grid."""
-    from rooms.kit import light_trough
-
+def ceiling(r: Room, style: Style, seed=0, lights=None, strength=9.0, beams=True, night=0.2, pitch=2.4, deep=0.18, services=True, dead=()) -> None:
+    """The overhead: bare deck plate with its stiffeners, beams on knees across the room, tubes in wire
+    guards, a cable tray and pipes. `lights`: [(x, y, along-x?, length)], or None for a sensible grid;
+    `dead`: which of them don't work. `night`: how strong the red light is, against the white."""
     g = np.random.default_rng(seed + 5)
     W, D, z = r.x1 - r.x0, r.y1 - r.y0, r.z0 + r.h
     m = Mesh()
@@ -300,38 +287,92 @@ def ceiling(r: Room, style: Style, seed=0, lights=None, strength=9.0, beams=True
     if lights is None:
         rows = [0.5] if D < 4 else [0.29, 0.71] if D < 9 else [0.2, 0.5, 0.8]
         lights = [((a + b) / 2, r.y0 + D * f, True, min(1.5, b - a - 0.5)) for a, b in zip(xs[:-1], xs[1:]) for f in rows]
-    lw = 0.30
-    r.dusk = style.night
-    holes = []
+    # Lamps hang between the beams, not across them.
+    fit = []
     for x, y, along, l in lights:
-        hx, hy = (l / 2, lw / 2) if along else (lw / 2, l / 2)
-        holes.append((x - hx, y - hy, x + hx, y + hy))
-    ny = max(1, round(D / 1.25))
+        k = min(max(int((x - r.x0) / (W / nx)), 0), nx - 1)
+        a, b = xs[k] + 0.12, xs[k + 1] - 0.12
+        l = min(l, b - a) if along else l
+        half = l / 2 if along else 0.08
+        fit.append((min(max(x, a + half), b - half) if beams else x, y, along, l))
+    lights = fit
+    r.dusk = style.night
+    # Deck plate, one between every two beams, and the stiffeners that run fore and aft.
+    ny = max(1, round(D / 2.4))
     for a, b in zip(xs[:-1], xs[1:]):
         for j in range(ny):
             c, d = r.y0 + D * j / ny, r.y0 + D * (j + 1) / ny
-            mat = 'perf' if g.random() < 0.6 else 'paint'
-            for p0, q0, p1, q1 in subtract((a + 0.004, c + 0.004, b - 0.004, d - 0.004), holes):
-                m += slab(p0, -q1, z, p1, -q0, z + 0.02, 0.003).mat(mat, style.ceiling)
+            c, d = c - 0.045 * (j == 0), d + 0.045 * (j == ny - 1)
+            p = plane(b - a, d - c, max(1, round((b - a) / 1.3)), max(1, round((d - c) / 1.3))).rx(180).at((a + b) / 2, -(c + d) / 2, z)
+            p.uv = p.p[:, :2] - [r.x0, -r.y0] + g.uniform(0, 2, 2)
+            m += p.mat('hull', style.ceiling)
     m += slab(r.x0 - 0.05, -r.y1 - 0.05, z + 0.03, r.x1 + 0.05, -r.y0 + 0.05, z + 0.04, 0).mat('steel_dark').behind()
+    ns = max(1, round(D / 0.62))
+    for j in range(1, ns):
+        y = r.y0 + D * j / ns
+        for a, b in zip(xs[:-1], xs[1:]):
+            m += slab(a, -y - 0.005, z - 0.060, b, -y + 0.005, z + 0.002, 0.002).mat('paint_worn', style.ceiling).worn(0.6)
     if beams:
+        q = Mesh()
         for x in xs[1:-1]:
-            m += slab(x - 0.055, -r.y1, z - 0.10, x + 0.055, -r.y0, z + 0.02, 0.008).mat('paint_worn', style.rib).worn(0.5)
-    for (x, y, along, l), (x0, y0, x1, y1) in zip(lights, holes):
-        q = light_trough(0, 0, 0, l, lw, style)
-        if not along:
-            q.rz(90)
-        m += q.at(x, -y, z)
-        u, v = ((l / 2 - 0.03, 0, 0), (0, lw / 2 - 0.03, 0)) if along else ((lw / 2 - 0.03, 0, 0), (0, l / 2 - 0.03, 0))
-        r.lamp((x, y, r.h - 0.006), u, v, style.light, strength)
-        r.lamp((x, y, r.h - 0.006), u, v, style.night, strength * night, group=1)
-    # Sprinklers, a speaker.
-    for x in xs[:-1]:
-        px, py = x + (xs[1] - xs[0]) * 0.5, r.y0 + D * 0.5
-        if all(not (h[0] - 0.1 < px < h[2] + 0.1 and h[1] - 0.1 < py < h[3] + 0.1) for h in holes):
-            m += cyl(0.035, 0.012, 14, 0.003).at(px, -py, z - 0.012).mat('paint', style.ceiling)
-            m += cyl(0.009, 0.035, 8).at(px, -py, z - 0.045).mat('brass')
+            q += beam(r, x, style, deep)
+        if len(q.p):
+            r.add(q.at(0, 0, z), lit='atlas', density=16)
+    if services:
+        overhead(r, style, seed, xs, lights, z, m)
+    for k, (x, y, along, l) in enumerate(lights):
+        batten(r, m, x, y, l, style, z - 0.055, along, strength, strength * night, on=k not in dead)
     r.flats.append(Flat(m, np.array([0, 0, z]), np.array([1.0, 0, 0]), np.array([0, -1.0, 0]), np.array([0, 0, -1.0]), 24))
+
+
+def beam(r: Room, x, style: Style, deep=0.18) -> Mesh:
+    """A beam right across a room at x with a knee at either end, hanging from Z = 0 (the deckhead):
+    a web with holes for pipes, and a flat bar along its foot."""
+    from props.structure import flange, web
+
+    D = r.y1 - r.y0
+    h = D / 2
+    reach, drop = min(0.50, D * 0.14), min(0.46, D * 0.13)
+    foot = {}
+    for side, s in (('stbd', 1), ('port', -1)):  # in ship space port is -Y
+        *_, at = wall_frame(r, side)
+        s_ = at(x, 0)
+        glazed = any(o[4] in ('window', 'pane') and o[0] - 0.1 < s_ < o[1] + 0.1 and o[3] > r.h - deep - drop - 0.02 for o in openings(r, side))
+        foot[s] = 0.02 if glazed else drop
+    e = 0.03
+    free = [(-h + 0.055, -deep - foot[-1]), (-h + reach, -deep), (h - reach, -deep), (h - 0.055, -deep - foot[1])]
+    outline = [(-h - e, 0.02), (h + e, 0.02), (h + e, -deep - foot[1]), *free[::-1], (-h - e, -deep - foot[-1])]
+    ring = lambda px, pz, rr, n=14: [(px + a, pz + b) for a, b in circle(rr, n)]
+    holes = [ring(s * (h - 0.185), -deep * 0.78 - 0.02, min(0.095, deep * 0.52), 16) for s in (-1, 1) if foot[s] > 0.1]
+    n = int((D - 2 * reach - 0.3) / 0.62)
+    for i in range(n):
+        px = (i - (n - 1) / 2) * 0.62
+        holes.append([(px + a, -deep / 2 + b) for a, b in rrect(0.20, deep * 0.48, deep * 0.23, 4)])
+    m = web(outline, holes).mat('hull', style.rib).worn(0.8)
+    m += flange(free, 0.11, 0.012).mat('paint_worn', style.rib).worn(0.9)
+    # Built across X; it runs across the plan's Y.
+    return m.rz(90).at(x, -(r.y0 + r.y1) / 2, 0)
+
+
+def overhead(r: Room, style: Style, seed, xs, lights, z, m) -> None:
+    """A cable tray along the starboard side of the overhead and pipes along the port side, clear of
+    the lamps."""
+    from rooms.kit import pipes
+
+    D = r.y1 - r.y0
+    if D < 2.2 or r.x1 - r.x0 < 2.2:
+        return
+    lamps = [(y - 0.10, y + 0.10) if along else (y - l / 2, y + l / 2) for _, y, along, l in lights]
+    free = lambda a, b: all(b < p or a > q for p, q in lamps)
+    for base, w, kind in ((0.62, 0.22, 'tray'), (D - 0.62, 0.20, 'pipes')):
+        for k in range(12):
+            y = r.y0 + base + (k + 1) // 2 * 0.12 * (-1 if k % 2 else 1)
+            if r.y0 + 0.35 < y - w / 2 and y + w / 2 < r.y1 - 0.35 and free(y - w / 2 - 0.02, y + w / 2 + 0.02):
+                if kind == 'tray':
+                    r.add(tray(r.x0, r.x1, -y, z - 0.135, seed, 0.20))
+                else:
+                    r.add(pipes(r.x0, r.x1, -y - 0.10, z - 0.100, (0.030, 0.020), (style.rib, style.high)))
+                break
 
 
 def subtract(rect, holes):
@@ -356,8 +397,9 @@ def subtract(rect, holes):
     return [p for p in parts if p[2] - p[0] > 0.01 and p[3] - p[1] > 0.01]
 
 
-def floor(r: Room, style: Style, mat=None, tint=None, border='steel', holes=(), checks=None, size=0.6) -> None:
-    """The deck. `checks` is a second colour for a chequered floor of `size` metre tiles."""
+def floor(r: Room, style: Style, mat=None, tint=None, border='steel_dark', holes=(), checks=None, size=0.6) -> None:
+    """The deck. `checks` is a second colour for a chequered floor of `size` metre tiles (the galley's
+    and the heads' old tiles)."""
     z = r.z0
     m = Mesh()
     W, D = r.x1 - r.x0, r.y1 - r.y0
@@ -382,6 +424,10 @@ def floor(r: Room, style: Style, mat=None, tint=None, border='steel', holes=(), 
         # Measured from the room's middle: far from it, texture coordinates would run out.
         p.uv = p.p[:, :2] - np.round([(r.x0 + r.x1) / 2, -(r.y0 + r.y1) / 2])
         m += p.mat(mat or style.floor, tint or style.floor_tint)
+    # The straps under the frames, where one deck plate meets the next.
+    if not checks and not holes and (mat or style.floor) in ('nonskid', 'plate', 'rubber', 'hull'):
+        for x in pitches(W)[1:-1]:
+            m += slab(r.x0 + x - 0.045, -r.y1 + b, z - 0.01, r.x0 + x + 0.045, -r.y0 - b, z + 0.0028, 0.0014).mat('steel_dark').worn(0.9)
     for x0, y0, x1, y1 in ((r.x0, r.y0, r.x1, r.y0 + b), (r.x0, r.y1 - b, r.x1, r.y1), (r.x0, r.y0 + b, r.x0 + b, r.y1 - b), (r.x1 - b, r.y0 + b, r.x1, r.y1 - b)):
         n = max(1, int(max(x1 - x0, y1 - y0) / 1.5))
         # The border runs on under the wall's foot, so no gap shows.
@@ -403,9 +449,10 @@ def floor(r: Room, style: Style, mat=None, tint=None, border='steel', holes=(), 
     r.flats.append(Flat(m, np.array([0, 0, r.z0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), 34))
 
 
-def shell(r: Room, style: Style, seed=1, floor_mat=None, floor_tint=None, checks=None, tile=0.6, lights=None, strength=9.0, beams=True, walls=('stbd', 'port', 'fwd', 'aft'), low_mat='paint', high_mat=None, ceil=True, deck=True, **kw) -> Room:
+def shell(r: Room, style: Style, seed=1, floor_mat=None, floor_tint=None, checks=None, tile=0.6, lights=None, strength=9.0, beams=True, walls=('stbd', 'port', 'fwd', 'aft'), low_mat=None, high_mat=None, ceil=True, deck=True, **kw) -> Room:
     """Walls, ceiling and deck in a zone's style."""
-    r.style = style
+    r.style, r.walled = style, walls
+    r.panelled = low_mat == 'wood'  # no covers and stiffeners on top of it
     for i, s in enumerate(walls):
         wall(r, s, style, seed * 10 + i, low_mat=low_mat, high_mat=high_mat)
     if ceil:

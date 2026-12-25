@@ -48,35 +48,48 @@ export function step(any: Any, soft: boolean, hurry: boolean): Strike {
   };
 }
 
-/** A door sliding into the wall, or out of it. */
+/** A hatch: the wheel spins, the bolts let go, and the leaf runs into the wall; or all that backwards. */
 export function door(any: Any, opening: boolean): Strike {
-  const long = opening ? 0.42 : 0.5;
+  // When the leaf starts to run, when it stops, and when the bolts and the wheel move.
+  const [run, stop] = opening ? [0.2, 0.74] : [0.02, 0.74];
+  const [bolts, wheel] = opening ? [0.17, 0] : [0.8, 0.84];
+  const ratchet = [0, 0.045, 0.085, 0.13].map((late, i) =>
+    tick(between(any, 2100, 3000), 0.17 - i * 0.02, wheel + late, 0.016),
+  );
   return {
     tones: [
+      // The wheel's axle, and the rollers under the leaf.
+      { freq: 520, to: 610, level: 0.02, at: wheel, attack: 0.04, fall: 0.14 },
       {
-        freq: opening ? 74 : 96,
-        to: opening ? 104 : 66,
+        freq: opening ? 58 : 76,
+        to: opening ? 82 : 52,
         wave: 'sawtooth',
-        cut: 420,
-        level: 0.13,
-        attack: 0.05,
-        fall: long,
+        cut: 330,
+        level: 0.15,
+        at: run,
+        attack: 0.07,
+        fall: stop - run,
       },
-      { freq: 86, to: 50, level: 0.3, at: opening ? 0.01 : long - 0.02, fall: 0.13 },
-      ...metal(any, 310, 0.035, 0.2, 4).map((note) => ({ ...note, at: opening ? 0 : long })),
+      // The leaf comes up against its stop.
+      { freq: 74, to: 38, level: opening ? 0.3 : 0.46, at: stop, fall: 0.2 },
+      ...metal(any, 168, 0.05, 0.42, 5).map((note) => ({ ...note, at: stop })),
+      ...metal(any, 340, 0.045, 0.16, 4).map((note) => ({ ...note, at: bolts })),
     ],
     bursts: [
+      ...ratchet,
+      tick(1150, 0.34, bolts, 0.04),
       {
-        noise: 'white',
+        noise: 'pink',
         band: 'bandpass',
-        freq: opening ? 2600 : 1500,
-        to: opening ? 1300 : 2300,
-        q: 0.8,
-        level: 0.2,
-        attack: 0.06,
-        fall: long,
+        freq: opening ? 900 : 640,
+        to: opening ? 640 : 900,
+        q: 0.7,
+        level: 0.26,
+        at: run,
+        attack: 0.08,
+        fall: stop - run,
       },
-      tick(1400, 0.3, opening ? 0 : long, 0.035),
+      tick(520, 0.42, stop, 0.07),
     ],
   };
 }

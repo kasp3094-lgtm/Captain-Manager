@@ -31,9 +31,9 @@ _LIST = [
     ('quilt', 1.0, '#c9c3b2', 'none'),
     ('cardboard', 1.0, '#ffffff', 'none'),
     ('paper', 0.5, '#ffffff', 'none'),
-    ('carpet', 0.6, '#4b5562', 'none'),
+    ('nonskid', 2.0, '#4a4e50', 'none'),
     ('brass', 0.8, '#ffffff', 'light'),
-    ('planks', 2.0, '#a87a52', 'none'),
+    ('hull', 2.0, '#7d8584', 'metal'),
     ('mirror', 1.0, '#ffffff', 'none'),
     # Drawn in their own pass, not from the texture arrays:
     ('glass', 1.0, '#e8f2f2', 'none'),

@@ -5,7 +5,8 @@
     options: --q draft|good   --night 1   --ev 1.6   --size 1280x720   --fov 62   --sheet (all views in one picture)
 
 `--at` is x,y,height,yaw,pitch: metres on the deck plan, yaw in degrees clockwise from starboard
-(90 looks aft, 180 to port, 270 forward), pitch down. Several --at make several pictures (…-2.png).
+(90 looks aft, 180 to port, 270 forward), pitch down; a sixth value of 1 takes that one by night.
+Several --at make several pictures (…-2.png). A room's own options go as for props: slice~deck=3.
 Previews are written under public/assets/ship/rooms/_*.bin, which is never committed.
 """
 import argparse
@@ -20,7 +21,7 @@ import time
 ART = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, ART)
 from kit.bake import bake  # noqa: E402
-from kit.export import write_room  # noqa: E402
+from kit.export import exposure, write_room  # noqa: E402
 from kit.paths import PUBLIC, ROOT  # noqa: E402
 from kit.scene import PROPS, Room, build_prop  # noqa: E402
 
@@ -139,27 +140,29 @@ if __name__ == '__main__':
         import rooms
 
         for m in pkgutil.iter_modules(rooms.__path__):
-            if m.name.startswith('deck') or m.name in ('passages', 'shafts'):
+            if m.name.startswith('deck') or m.name in ('passages', 'shafts', 'slice'):
                 importlib.import_module(f'rooms.{m.name}')
         from rooms.registry import ROOMS
 
-        room = ROOMS[o.names[0]]()
+        name, _, args = o.names[0].partition('~')
+        room = ROOMS[name](**dict(a.split('=', 1) for a in args.split(',') if a))
         room.id = f'_{room.id}{os.getpid()}'
         for q in room.placed:
-            q.prop.name = q.prop.name.replace(o.names[0] + '.', room.id + '.')
+            q.prop.name = q.prop.name.replace(name + '.', room.id + '.')
         views = o.at or overview(room)
     tris = sum(len(f.mesh.t) for f in room.flats) + sum(len(q.prop.mesh.t) for q in room.placed)
     out = bake(room, o.q)
     write_room(room, out, shared=set())  # its props travel with it
-    print(f'{tris} triangles, {out["size"][0]}x{out["size"][1]} light sheet, built in {time.time() - t:.1f} s')
+    print(f'{tris} triangles, {out["size"][0]}x{out["size"][1]} light sheet, eye {exposure(out, 0):.1f}, built in {time.time() - t:.1f} s')
     server()
     args = []
     base, ext = os.path.splitext(o.out)
     for i, v in enumerate(views):
-        x, y, z, yaw, pitch = v.split(',')
+        x, y, z, yaw, pitch, *night = v.split(',')
+        night = night[0] if night else o.night
         z = float(z) + room.z0
         f = o.out if i == 0 else f'{base}-{i + 1}{ext}'
-        args += [f, f'rooms={room.id}&at={x},{y},{z}&yaw={yaw}&pitch={pitch}&night={o.night}&ev={o.ev}&fov={o.fov}']
+        args += [f, f'rooms={room.id}&at={x},{y},{z}&yaw={yaw}&pitch={pitch}&night={night}&ev={o.ev}&fov={o.fov}']
     subprocess.run(['node', f'{ART}/tools/look.mjs', *args], cwd=ROOT, env={**os.environ, 'SIZE': o.size}, check=True)
     folder = f'{PUBLIC}/ship/rooms'
     for f in os.listdir(folder):

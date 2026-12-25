@@ -92,6 +92,7 @@ void main() {
   vCorner = 1.0;
   if (min(aTint.r, min(aTint.g, aTint.b)) > 0.998) vTint = uPaint;
   else if (min(aTint.r, min(aTint.g, aTint.b)) > 0.994) vTint = uAccent;
+  else if (min(aTint.r, min(aTint.g, aTint.b)) > 0.990) vTint = uPaint * 0.55; // between the ribs
   float high = clamp((world.y - uSpan.x) / (uSpan.y - uSpan.x), 0.0, 1.0);
   vDay = mix(uAirLight[0], uAirLight[1], high);
   vec3 local = position.xyz * length(modelMatrix[0].xyz);
@@ -140,14 +141,16 @@ ${REFLECTION}
 ${SURFACE}
 
 void main() {
+  float on = vGlow.x < 1.5 ? uLamps.x : vGlow.x < 2.5 ? uLamps.y : 1.0;
+#ifndef DECAL
   if (vGlow.x > 0.5) {
-    float on = vGlow.x < 1.5 ? uLamps.x : vGlow.x < 2.5 ? uLamps.y : 1.0;
     // At night the day's lamps are turned down to a glimmer, in the colour of the night's light; by
     // day the glass of the night's lamps is only pale.
-    vec3 rest = vGlow.x < 1.5 ? uDusk * uLamps.y * 0.004 : vGlow.x < 2.5 ? vTint * uLamps.x * 0.04 : vec3(0.0);
+    vec3 rest = vGlow.x < 1.5 ? uDusk * uLamps.y * 0.004 : vGlow.x < 2.5 ? vTint * uLamps.x * 0.006 : vec3(0.0);
     outColor = vec4(vTint * vGlow.y * on + rest * vGlow.y + vTint * 0.012, 1.0);
     return;
   }
+#endif
   vec3 v = normalize(cameraPosition - vPos);
   vec3 g = normalize(vNormal);
   if (!gl_FrontFacing) g = -g;
@@ -251,6 +254,10 @@ void main() {
     } else if (info.y > 0.5) {
       albedo = mix(albedo, albedo * 1.7 + 0.02, worn * 0.6);
     }
+    // The same edges from further off: thinner than a pixel, so their glint would come and go in dots.
+    float thin = (1.0 - near) * smoothstep(0.12, 0.6, vEdge);
+    rough = mix(rough, 0.72, thin);
+    metal *= 1.0 - 0.55 * thin;
   }
   float shutIn = 1.0 - open;
   // Dirt gathers in corners and under things, where feet and buckets reach; higher up it is wiped off.
@@ -274,12 +281,17 @@ void main() {
   vec3 mirror = reflection(vPos, reflect(-v, n), 0.30);
   outColor = vec4(min(sane(mirror), vec3(1.2)) * fresnel * 0.7, clamp(fresnel * 0.8 + 0.03, 0.0, 1.0));
 #else
-  outColor = vec4(sane(shade(vPos, v, n, albedo, rough, metal, light, dir.xyz, open)), alpha);
+  vec3 seen = shade(vPos, v, n, albedo, rough, metal, light, dir.xyz, open);
+#ifdef DECAL
+  // Ink on a plate that is lit along its edge shines by itself.
+  if (vGlow.x > 0.5) seen += albedo * vGlow.y * on;
+#endif
+  outColor = vec4(sane(seen), alpha);
 #endif
 }
 `;
 
-/** Displays: a cell of the screen sheet (8 by 12: art/graphics/build.mjs), lit from behind. */
+/** Displays: a cell of the screen sheet (8 by 6: art/graphics/build.mjs), lit from behind. */
 const display = /* glsl */ `
 precision highp float;
 precision highp int;
@@ -298,7 +310,7 @@ ${REFLECTION}
 void main() {
   vec2 q = clamp(vUv, 0.002, 0.998);
   float kind = floor(vEdge * 255.0 + 0.5);
-  vec2 at = (vec2(mod(kind, 8.0), floor(kind / 8.0)) + vec2(q.x, 1.0 - q.y)) / vec2(8.0, 12.0);
+  vec2 at = (vec2(mod(kind, 8.0), floor(kind / 8.0)) + vec2(q.x, 1.0 - q.y)) / vec2(8.0, 6.0);
   vec3 c = texture(uScreens, at).rgb;
   c = c * c;
   vec3 v = normalize(cameraPosition - vPos), n = normalize(vNormal);
@@ -308,7 +320,8 @@ void main() {
   c *= 0.94 + 0.06 * smoothstep(0.0, 0.08, roll);
   c *= mix(0.55, 1.0, face);
   c += vec3(0.010, 0.012, 0.014);
-  vec3 mirror = reflection(vPos, reflect(-v, n), 0.12) * (0.035 + 0.6 * pow(1.0 - face, 5.0));
+  // A lamp mirrored at a flat angle must not wipe out the picture.
+  vec3 mirror = min(sane(reflection(vPos, reflect(-v, n), 0.12)), vec3(0.5)) * (0.035 + 0.4 * pow(1.0 - face, 5.0));
   outColor = vec4(sane(c * vGlow.y * vTint + mirror), 1.0);
 }
 `;

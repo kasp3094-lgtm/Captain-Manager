@@ -1,4 +1,5 @@
-// Helpers for the picture modules: repeatable randomness, SVG, and names from the content files.
+// Helpers for the picture modules: repeatable randomness, SVG, stencils and print, and names from
+// the content files.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,59 @@ export const svg = (w, h, body, extra = '') =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="position:absolute;left:0;top:0" ${extra}>${body}</svg>`;
 export const full = (style, body = '') =>
   `<div style="position:absolute;inset:0;${style}">${body}</div>`;
+
+// ---- The navy's print shop: a few dull inks, rough paper, and stencils.
+export const INK = {
+  black: '#1b1e1d',
+  white: '#cdcbbe',
+  yellow: '#b39740',
+  red: '#87382b',
+  blue: '#38516a',
+  olive: '#5a603f',
+  grey: '#6c7374',
+};
+export const PAPER = { buff: '#cfc7ae', white: '#d8d5c7', green: '#c1c6b4', grey: '#c3c4bd' };
+/** What each kind of room is painted as on signs and plans. */
+export const ZONE = {
+  command: '#4a5f72',
+  habitation: '#626c5e',
+  berthing: '#737061',
+  medical: '#567c77',
+  weapons: '#7c493d',
+  engineering: '#8a7342',
+  stores: '#676c6c',
+  passage: '#555c5f',
+  tank: '#555c5f',
+  shaft: '#555c5f',
+};
+
+let sprayed = 0;
+/** Paint sprayed through a stencil and scrubbed for years after: soft at the edges, thin in places. */
+export const spray = (w, h, body, seed = 1, chip = 1) => {
+  const n = ++sprayed;
+  return svg(
+    w,
+    h,
+    `<defs><filter id="sp${n}" x="-4%" y="-8%" width="108%" height="116%"><feTurbulence type="fractalNoise" baseFrequency="${(5 / Math.min(h, 260)).toFixed(4)}" numOctaves="4" seed="${seed}"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -11 ${(9.05 - 0.6 * chip).toFixed(2)}" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in" result="s"/><feGaussianBlur in="s" stdDeviation="${(h * 0.022).toFixed(2)}"/><feComponentTransfer result="o"><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode in="o"/><feMergeNode in="s"/></feMerge></filter></defs><g filter="url(#sp${n})">${body}</g>`,
+  );
+};
+/** Stencilled letters: `fit` squeezes them to that width when they would run wider. */
+export const letters = (x, y, s, size, fill, anchor = 'start', fit = 0) => {
+  const wide = s.length * size * 0.63;
+  const squeeze = fit && wide > fit ? ` textLength="${fit}" lengthAdjust="spacingAndGlyphs"` : '';
+  return `<text x="${x}" y="${y}" font-family="Stencil" font-size="${size}" fill="${fill}" text-anchor="${anchor}"${squeeze}>${s}</text>`;
+};
+/** Folds, rubbed corners and grime over anything printed on paper. */
+export const worn = (w, h, seed = 1, k = 1) => {
+  const g = rng(seed * 13 + 5);
+  const n = ++sprayed;
+  return svg(
+    w,
+    h,
+    `<defs><filter id="wn${n}"><feTurbulence type="fractalNoise" baseFrequency=".012 .016" numOctaves="4" seed="${seed}"/><feColorMatrix values="0 0 0 0 .22 0 0 0 0 .19 0 0 0 0 .14 0 0 0 3.4 -1.62"/></filter><filter id="wg${n}"><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="${seed + 9}"/><feColorMatrix values="0 0 0 0 .1 0 0 0 0 .1 0 0 0 0 .09 0 0 0 1.6 -.86"/></filter></defs><rect width="${w}" height="${h}" filter="url(#wn${n})" opacity="${0.34 * k}"/><rect width="${w}" height="${h}" filter="url(#wg${n})" opacity="${0.3 * k}"/>${[g.range(0.46, 0.54), g.range(0.22, 0.28)].map((f, i) => (i && w < 300 ? '' : `<path d="M0 ${(h * f).toFixed(1)}H${w}" stroke="#fff" stroke-width="${w * 0.004}" opacity=".22"/><path d="M0 ${(h * f + w * 0.004).toFixed(1)}H${w}" stroke="#000" stroke-width="${w * 0.003}" opacity=".2"/>`)).join('')}<path d="M${(w * 0.5).toFixed(1)} 0V${h}" stroke="#fff" stroke-width="${w * 0.003}" opacity=".13"/>`,
+    'data-worn=""',
+  );
+};
 
 /** A wavy line across a picture: hills, waves, traces. Returns the points of a path. */
 export function ridge(g, w, y, amp, step = 12, rough = 0.55) {

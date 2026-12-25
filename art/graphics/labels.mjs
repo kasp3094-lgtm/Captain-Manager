@@ -1,10 +1,26 @@
-// Labels, stencils, dials, name tags and plaques: the small print of a working ship.
-import { crest, crew, family, full, rng, shipName, svg, times } from './lib.mjs';
+// Labels, stencils, dials, name tags and plaques: the small print of a working ship. Dull inks on
+// enamel, letters sprayed through stencils, engraved tape and brass.
+import {
+  INK,
+  PAPER,
+  crest,
+  crew,
+  family,
+  full,
+  letters,
+  rng,
+  shipName,
+  spray,
+  svg,
+  times,
+  worn,
+} from './lib.mjs';
 
 const items = [];
 const add = (id, w, h, html, ppm = 1100) => items.push({ id, w, h, ppm, html });
+const ENAMEL = '#c4c1b2';
 
-// ---- Warning labels: a coloured head, a symbol and plain words.
+// ---- Warning plates: a head, a symbol and plain words, on chipped enamel.
 const symbols = {
   bolt: '<path d="M27 6L12 28h9l-5 18 18-24h-10l6-16z"/>',
   gear: '<path d="M25 6l4 6 7-2 0 7 7 3-4 6 4 6-7 3 0 7-7-2-4 6-4-6-7 2 0-7-7-3 4-6-4-6 7-3 0-7 7 2z M25 18a8 8 0 1 0 .01 0" fill-rule="evenodd"/>',
@@ -20,159 +36,172 @@ const symbols = {
 };
 const icon = (name, size, color) =>
   `<svg viewBox="0 0 50 50" width="${size}" height="${size}" style="flex:none;color:${color}" fill="${color}">${symbols[name]}</svg>`;
-const warn = (id, head, text, sym, colour = '#e2a51f', w = 210, h = 105, ink = '#17191a') =>
+const warn = (id, head, text, sym, colour = INK.yellow, w = 210, h = 105) => {
+  const dark = colour === INK.yellow || colour === ENAMEL;
   add(
     `label:${id}`,
     w,
     h,
     full(
-      `background:#f1efe6;border:3px solid ${ink};border-radius:7px;overflow:hidden`,
-      `<div class="c" style="background:${colour};color:${ink};height:32%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${h * 0.27}px;letter-spacing:3px;border-bottom:3px solid ${ink}">${head}</div>
-       <div style="height:68%;display:flex;align-items:center;gap:${w * 0.04}px;padding:0 ${w * 0.05}px">${icon(sym, h * 0.52, ink)}<div class="c" style="font-weight:600;font-size:${h * 0.18}px;line-height:1.08;color:${ink}">${text}</div></div>`,
-    ),
+      `background:${ENAMEL};border:3px solid ${INK.black};overflow:hidden`,
+      `<div class="st" style="background:${colour};color:${dark ? INK.black : INK.white};height:34%;display:flex;align-items:center;justify-content:center;font-size:${h * 0.25}px;letter-spacing:4px;border-bottom:3px solid ${INK.black}">${head}</div>
+       <div style="height:66%;display:flex;align-items:center;gap:${w * 0.04}px;padding:0 ${w * 0.05}px">${icon(sym, h * 0.5, INK.black)}<div class="c" style="font-weight:700;font-size:${h * 0.165}px;line-height:1.12;color:${INK.black};text-transform:uppercase">${text}</div></div>`,
+    ) + worn(w, h, id.length + 3, 1.2),
   );
+};
 warn(
   'danger-hv',
   'DANGER',
-  'HIGH VOLTAGE<br>Isolate and test<br>before you touch',
+  'High voltage<br>Isolate and test<br>before you touch',
   'bolt',
-  '#d2402c',
+  INK.red,
 );
 warn('rotating', 'CAUTION', 'Moving parts<br>start without<br>warning', 'gear');
-warn('flammable', 'DANGER', 'FLAMMABLE<br>No sparks within<br>five metres', 'flame', '#d2402c');
-warn(
-  'weapons',
-  'SECURE',
-  'Small arms<br>Sign out with the<br>duty armourer',
-  'gun',
-  '#b9bfc2',
-  230,
-  110,
-);
-warn('gas', 'GAS', 'Keep upright<br>Keep chained', 'flame', '#7fb3d0', 170, 95);
-warn('hearing', 'NOISE', 'Ear defenders<br>beyond this point', 'ear', '#4c86c6');
-warn(
-  'radiation',
-  'RADIATION',
-  'Dosimeter on<br>Twenty minutes,<br>then out',
-  'rad',
-  '#e2a51f',
-  240,
-  120,
-);
-warn(
-  'cold',
-  'COLD',
-  'Freezer, −18 °C<br>Look inside before<br>you lock it',
-  'cold',
-  '#7fb3d0',
-  230,
-  110,
-);
-warn('eyes', 'WORKSHOP', 'Eye protection on.<br>You only get two.', 'eye', '#4c86c6', 230, 110);
-warn('hot', 'HOT', 'Surface burns<br>at 180 °C', 'flame', '#d2402c', 170, 95);
+warn('flammable', 'DANGER', 'Flammable<br>No sparks within<br>five metres', 'flame', INK.red);
+warn('weapons', 'SMALL ARMS', 'Sign out with the<br>duty armourer.<br>No exceptions', 'gun', ENAMEL, 230, 110); // prettier-ignore
+warn('gas', 'GAS', 'Keep upright<br>Keep chained', 'flame', INK.blue, 170, 95);
+warn('hearing', 'NOISE', 'Ear defenders<br>beyond this point', 'ear', INK.blue);
+warn('radiation', 'RADIATION', 'Dosimeter on<br>Twenty minutes,<br>then out', 'rad', INK.yellow, 240, 120); // prettier-ignore
+warn('cold', 'COLD', 'Freezer, −18 °C<br>Look inside before<br>you lock it', 'cold', INK.blue, 230, 110); // prettier-ignore
+warn('eyes', 'CAUTION', 'Eye protection on.<br>You only get two', 'eye', INK.yellow, 230, 110);
+warn('hot', 'HOT', 'Surface burns<br>at 180 °C', 'flame', INK.red, 170, 95);
 add(
   'label:breathing',
   230,
   74,
   full(
-    'background:#f1efe6;border-radius:6px;color:#1b1d1e',
-    `<div style="display:flex;align-items:center;gap:9px;padding:7px 10px;height:100%">${icon('mask', 52, '#2f6a94')}<div class="c" style="font-weight:700;font-size:21px;line-height:22px;white-space:nowrap">EMERGENCY AIR<div style="font-weight:500;font-size:14px;line-height:15px;margin-top:2px">Pull tab, mask on, breathe<br>Lasts 15 minutes</div></div></div>`,
-  ),
+    `background:${ENAMEL};border:2px solid ${INK.black};color:${INK.black}`,
+    `<div style="display:flex;align-items:center;gap:9px;padding:5px 9px;height:100%">${icon('mask', 50, INK.black)}<div class="c" style="font-weight:700;font-size:21px;line-height:22px;white-space:nowrap">EMERGENCY AIR<div style="font-weight:600;font-size:14px;line-height:15px;margin-top:2px">PULL TAB. MASK ON. BREATHE.<br>GOOD FOR 15 MINUTES</div></div></div>`,
+  ) + worn(230, 74, 4, 1),
 );
 add(
   'label:heart',
   170,
   200,
   full(
-    'color:#fff',
-    `<div style="text-align:center">${icon('heart', 125, '#ffffff')}<div class="c" style="font-weight:700;font-size:33px;line-height:32px">HEART<br>STARTER</div></div>`,
+    `color:${INK.white}`,
+    `<div style="text-align:center">${icon('heart', 118, INK.white)}<div class="st" style="font-size:30px;line-height:32px">HEART<br>STARTER</div></div>`,
   ),
 );
-const tag = (id, text, bg = '#efe9d8', fg = '#1b1d1e', w = 130, h = 40, cls = 'c') =>
+// Who to ring: on the plate by every handset.
+add(
+  'label:phone',
+  120,
+  90,
+  full(
+    `background:#16191a;color:${INK.white};padding:7px 9px`,
+    `<div class="c" style="font-weight:600;font-size:13px;line-height:15.200px;white-space:nowrap">${[
+      ['BRIDGE', 1],
+      ['COMBAT CENTRE', 2],
+      ['DAMAGE CONTROL', 3],
+      ['ENGINEERING', 4],
+      ['SICKBAY', 5],
+    ]
+      .map(
+        ([a, b]) =>
+          `<div style="display:flex;justify-content:space-between"><span>${a}</span><b>${b}</b></div>`,
+      )
+      .join('')}</div>`,
+  ),
+  1500,
+);
+const tag = (id, text, bg = ENAMEL, fg = INK.black, w = 130, h = 40, cls = 'st') =>
   add(
     `label:${id}`,
     w,
     h,
     full(
-      `background:${bg};color:${fg};border-radius:4px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${Math.min(h * 0.55, (w * (cls === 'mark' ? 1.45 : 2.1)) / text.length)}px;letter-spacing:1px`,
+      `background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:${Math.min(h * 0.62, (w * (cls === 'mark' ? 1.18 : 1.36)) / text.length)}px;letter-spacing:1px`,
       `<span class="${cls}" style="white-space:nowrap">${text}</span>`,
     ),
     1500,
   );
+const TAPE = '#b9b08e';
 tag('tea', 'TEA');
 tag('coffee', 'COFFEE');
-tag('soup', 'SOUP OF THE DAY', '#efe9d8', '#1b1d1e', 190, 40);
-tag('med', 'STERILE', '#dfeeea', '#1f6f68');
-tag('fwd', 'FORWARD', '#1f272b', '#f0ede2');
-tag('aft', 'AFT', '#1f272b', '#f0ede2');
-tag('handsoff', 'HANDS OFF · THAT MEANS YOU', '#e9d66a', '#2a241a', 300, 44, 'mark');
-tag('mug', 'WASH YOUR OWN MUG', '#efe9d8', '#2a241a', 270, 46, 'hand');
-tag('outoforder', 'OUT OF ORDER (AGAIN)', '#efe9d8', '#a8261c', 300, 56, 'mark');
-tag('dust', 'Clean me', 'transparent', 'rgba(240,238,228,.75)', 170, 60, 'hand');
+tag('soup', 'SOUP', ENAMEL, INK.black, 150, 40);
+tag('med', 'STERILE', '#b6c4bd', '#24403c');
+tag('fwd', 'FORWARD', '#16191a', INK.white);
+tag('aft', 'AFT', '#16191a', INK.white);
+tag('handsoff', 'HANDS OFF. THAT MEANS YOU.', TAPE, '#2a241a', 300, 44, 'mark');
+tag('mug', 'WASH YOUR OWN MUG', TAPE, '#2a241a', 270, 46, 'mark');
+tag('outoforder', 'TAGGED OUT. DO NOT OPERATE', ENAMEL, INK.red, 300, 56);
+tag('dust', 'clean me', 'transparent', 'rgba(205,203,190,.6)', 170, 60, 'hand');
+
+// ---- What runs in the pipes: letters and an arrow, straight on the paint.
 for (const [id, t, c] of [
-  ['sea', 'SEA WATER', '#3d8f86'],
-  ['potable', 'DRINKING WATER', '#3f6f9f'],
-  ['coolant', 'COOLANT', '#4d9fc0'],
-  ['return', 'COOLANT RETURN', '#a8553a'],
-  ['air', 'BREATHING AIR', '#b9bfb4'],
-  ['waste', 'GREY WATER', '#7a6a4a'],
-  ['steam', 'STEAM', '#b3402c'],
-  ['data', 'DATA', '#7a5a9a'],
+  ['sea', 'RAW WATER', INK.white],
+  ['potable', 'FRESH WATER', INK.white],
+  ['coolant', 'COOLANT SUPPLY', INK.white],
+  ['return', 'COOLANT RETURN', INK.white],
+  ['air', 'BREATHING AIR', INK.black],
+  ['waste', 'GREY WATER', INK.white],
+  ['steam', 'STEAM', INK.yellow],
+  ['data', 'SIGNAL', INK.white],
 ])
   add(
     `pipe:${id}`,
     230,
     46,
-    full(
-      `background:${c};color:#fff;display:flex;align-items:center;gap:12px;padding:0 11px;font-weight:700;font-size:25px`,
-      `<svg viewBox="0 0 30 20" width="34" height="23" style="flex:none"><path d="M0 7h17V1l12 9-12 9v-6H0z" fill="#fff"/></svg><span class="c" style="white-space:nowrap;letter-spacing:1px">${t}</span>`,
+    spray(
+      230,
+      46,
+      `<path d="M4 17h22V9l16 14-16 14v-8H4z" fill="${c}"/>${letters(50, 34, t, 30, c, 'start', 174)}`,
+      id.length + 2,
+      1,
     ),
     900,
   );
 
-// ---- Stencils, sprayed straight onto things: a little uneven.
-const stencil = (id, text, w, h, colour = '#f0ede2', size = h * 0.92, ppm = 700) => {
-  const g = rng(id.length * 77 + w);
-  const wear = times(
-    46,
-    () =>
-      `<circle cx="${g.range(0, w)}" cy="${g.range(0, h)}" r="${g.range(0.6, 3.4)}" fill="black" opacity="${g.range(0.3, 1)}"/>`,
-  );
+// ---- Stencils, sprayed straight onto things.
+const stencil = (id, text, w, h, colour = INK.white, ppm = 700, chip = 1.1) =>
   add(
     `stencil:${id}`,
     w,
     h,
-    svg(
+    spray(
       w,
       h,
-      `<defs><mask id="m-${id}"><rect width="${w}" height="${h}" fill="white"/>${wear}</mask></defs><text x="${w / 2}" y="${h * 0.84}" text-anchor="middle" font-family="Bebas" font-size="${size}" fill="${colour}" mask="url(#m-${id})" textLength="${w * 0.96}" lengthAdjust="spacingAndGlyphs">${text}</text>`,
+      letters(w / 2, h * 0.83, text, h * 0.94, colour, 'middle', w * 0.97),
+      id.length * 7 + (w % 50),
+      chip,
     ),
     ppm,
   );
-};
-stencil('cns', shipName.toUpperCase(), 300, 80);
-stencil('ammo', '7.62 × 400 RDS', 320, 60, '#d9c23a');
-stencil('railgun', 'MAIN BATTERY', 620, 110);
-stencil('slugs', 'SLUGS 12 KG · LIFT WITH TWO', 560, 62);
-stencil('water', 'FRESH WATER', 400, 90, '#2f5f86');
-stencil('oxygen', 'OXYGEN', 320, 90, '#2f5f86');
-stencil('reactor', 'KEEP CLEAR OF CASING', 1000, 120, '#e2b23a', 118, 500);
-stencil('drive', 'MAIN DRIVE', 700, 130, '#f0ede2', 120, 500);
-stencil('cutter', `${shipName.toUpperCase()} 01`, 1300, 230, '#33404a', 215, 420);
-stencil('foam', 'COOLANT', 300, 80, '#f0ede2');
-stencil('port', 'PORT', 300, 100);
-stencil('starboard', 'STARBOARD', 460, 100);
+stencil('cns', shipName.toUpperCase(), 330, 80);
+stencil('ammo', '7.62 × 400 RDS', 380, 56, INK.yellow);
+stencil('railgun', 'MAIN BATTERY', 780, 110);
+stencil('slugs', 'SLUG 12 KG. TWO TO LIFT', 640, 58);
+stencil('water', 'FRESH WATER', 560, 90, INK.white);
+stencil('oxygen', 'OXYGEN', 340, 90, INK.white);
+stencil('reactor', 'KEEP CLEAR OF CASING', 1100, 110, INK.yellow, 500);
+stencil('drive', 'MAIN DRIVE', 780, 130, INK.white, 500);
+stencil('cutter', `${shipName.toUpperCase()} 01`, 1300, 230, '#22282a', 420);
+stencil('foam', 'COOLANT', 330, 80);
+stencil('port', 'PORT', 280, 100);
+stencil('starboard', 'STARBOARD', 560, 100);
+stencil('head', 'MIND YOUR HEAD', 620, 70, INK.yellow);
+stencil('clear', 'KEEP CLEAR', 560, 90, INK.yellow);
+stencil('shut', 'SHUT AND DOGGED UNDER WAY', 800, 50, INK.white);
+stencil('pressure', 'PRESSURE BOUNDARY', 640, 56, INK.yellow);
+stencil('escape', 'ESCAPE', 340, 80, INK.white);
+stencil('live', 'LIVE AMMUNITION', 620, 70, INK.yellow);
+stencil('nostep', 'NO STEP', 260, 56, INK.yellow);
+stencil('secure', 'SECURE FOR TURNS', 640, 60, INK.white);
+stencil('air', 'EMERGENCY AIR', 460, 60, INK.white);
+stencil('lamp', 'BATTLE LAMP', 330, 46, INK.white);
+stencil('phone', 'SOUND-POWERED', 330, 40, INK.white);
+// Lit from behind, on the box that says how ready the ship is.
+['BATTLE STATIONS', 'CRUISING WATCH', 'STAND EASY'].forEach((s, i) =>
+  stencil(`state-${i + 1}`, s, 300, 40, '#15181a', 900, 0),
+);
+for (let i = 1; i <= 4; i++) stencil(`repair-${i}`, `REPAIR LOCKER ${i}`, 640, 76, INK.white);
 for (let i = 1; i <= 12; i++)
   add(
     `number:${i}`,
     190,
     250,
-    svg(
-      190,
-      250,
-      `<text x="95" y="222" text-anchor="middle" font-family="Bebas" font-size="285" fill="#25292b">${i}</text>`,
-    ),
+    spray(190, 250, letters(95, 208, String(i), 235, '#1f2324', 'middle', 180), i, 1.2),
     420,
   );
 for (const l of 'ABCDEF')
@@ -180,16 +209,13 @@ for (const l of 'ABCDEF')
     `letter:${l}`,
     190,
     250,
-    svg(
-      190,
-      250,
-      `<text x="95" y="222" text-anchor="middle" font-family="Bebas" font-size="285" fill="#f0ede2">${l}</text>`,
-    ),
+    spray(190, 250, letters(95, 208, l, 235, INK.white, 'middle'), l.charCodeAt(0), 1.2),
     420,
   );
 
-// ---- Dials.
-const dial = (id, label, from, to, ticks, red, at) => {
+// ---- Dials. Pressure and heat on enamel, electrics white on black.
+const dial = (id, label, from, to, ticks, red, at, black = false) => {
+  const [face, ink] = black ? ['#121516', '#d3d1c5'] : ['#d3cfbe', '#1b1d1e'];
   const R = 50;
   const a = (t) => ((-225 + 270 * t) * Math.PI) / 180;
   const p = (t, r) =>
@@ -203,14 +229,14 @@ const dial = (id, label, from, to, ticks, red, at) => {
     svg(
       100,
       100,
-      `<circle cx="50" cy="50" r="49" fill="#f3f0e6"/>${arc(0, 1, 41, '#1b1d1e', 0.8)}${red ? arc(red[0], red[1], 38.5, '#c23020', 4.5) : ''}${times(ticks * 5 + 1, (i) => `<path d="M${p(i / (ticks * 5), 41)}L${p(i / (ticks * 5), i % 5 ? 38 : 33.5)}" stroke="#1b1d1e" stroke-width="${i % 5 ? 0.7 : 1.5}"/>`)}${times(ticks + 1, (i) => `<text x="${R + 25.5 * Math.cos(a(i / ticks))}" y="${R + 25.5 * Math.sin(a(i / ticks)) + 3.2}" font-size="9" font-weight="600" text-anchor="middle" font-family="Barlow Condensed" fill="#1b1d1e">${Math.round(from + ((to - from) * i) / ticks)}</text>`)}<text x="50" y="76" font-size="8" text-anchor="middle" font-family="Barlow Condensed" font-weight="600" fill="#1b1d1e">${label}</text><path d="M${p(at, 36)}L${p(at + 0.5 * (4 / 3), 8)}" stroke="#c23020" stroke-width="2.2" stroke-linecap="round"/><circle cx="50" cy="50" r="4.5" fill="#25282a"/>`,
+      `<circle cx="50" cy="50" r="49" fill="${face}"/>${arc(0, 1, 41, ink, 0.8)}${red ? arc(red[0], red[1], 38.5, black ? '#b0563f' : '#9a3a2a', 4.5) : ''}${times(ticks * 5 + 1, (i) => `<path d="M${p(i / (ticks * 5), 41)}L${p(i / (ticks * 5), i % 5 ? 38 : 33.5)}" stroke="${ink}" stroke-width="${i % 5 ? 0.7 : 1.5}"/>`)}${times(ticks + 1, (i) => `<text x="${R + 25.5 * Math.cos(a(i / ticks))}" y="${R + 25.5 * Math.sin(a(i / ticks)) + 3}" text-anchor="middle" font-size="8.500" font-weight="600" font-family="Barlow Condensed" fill="${ink}">${Math.round(from + ((to - from) * i) / ticks)}</text>`)}<text x="50" y="76" text-anchor="middle" font-size="8" font-weight="600" font-family="Barlow Condensed" fill="${ink}">${label}</text><path d="M${p(at + 0.5 / 0.75, 9)}L${p(at, 37)}" stroke="${black ? '#e2ded0' : '#1b1d1e'}" stroke-width="2.200"/><circle cx="50" cy="50" r="4.500" fill="${black ? '#8d8f88' : '#1b1d1e'}"/>`,
     ),
     2000,
   );
 };
 dial(1, 'BAR', 0, 16, 8, [0.8, 1], 0.46);
-dial(2, 'VOLTS', 0, 600, 6, [0.85, 1], 0.72);
-dial(3, 'AMPS × 10', 0, 100, 5, [0.8, 1], 0.38);
+dial(2, 'VOLTS', 0, 600, 6, [0.85, 1], 0.72, true);
+dial(3, 'AMPS × 10', 0, 100, 5, [0.8, 1], 0.38, true);
 dial(4, '°C', 0, 200, 8, [0.7, 1], 0.41);
 // The clocks' face, once round in 24 hours. No hands: the game draws those (src/render/clocks.ts).
 add(
@@ -220,58 +246,50 @@ add(
   svg(
     100,
     100,
-    `<circle cx="50" cy="50" r="50" fill="#f4f1e7"/>${times(60, (i) => `<path d="M50 3.500V${i % 5 ? 6 : 10}" transform="rotate(${i * 6} 50 50)" stroke="#1b1d1e" stroke-width="${i % 5 ? 0.7 : 2}"/>`)}${times(12, (i) => `<text x="${50 + 33.5 * Math.sin((i * Math.PI) / 6)}" y="${50 - 33.5 * Math.cos((i * Math.PI) / 6) + 4.3}" text-anchor="middle" font-size="12.500" font-weight="600" font-family="Barlow Condensed" fill="#1b1d1e">${i * 2 === 0 ? 24 : i * 2}</text>`)}`,
+    `<circle cx="50" cy="50" r="50" fill="#d6d2c2"/>${times(60, (i) => `<path d="M50 3.500V${i % 5 ? 6 : 10}" transform="rotate(${i * 6} 50 50)" stroke="#1b1d1e" stroke-width="${i % 5 ? 0.7 : 2}"/>`)}${times(12, (i) => `<text x="${50 + 33.5 * Math.sin((i * Math.PI) / 6)}" y="${50 - 33.5 * Math.cos((i * Math.PI) / 6) + 4.3}" text-anchor="middle" font-size="12.500" font-weight="600" font-family="Barlow Condensed" fill="#1b1d1e">${i ? i * 2 : 24}</text>`)}`,
   ),
   2400,
 );
 
-// ---- Name tags on lockers, racks, hooks and mugs. Each person's own way of doing it.
+// ---- Name tags on lockers, racks, hooks and mugs: engraved tape, stencilled canvas, typed cards.
 const people = [...crew.map((c) => c.name.split(' ').at(-1)), ...family].slice(0, 24);
 people.forEach((n, i) => {
-  const g = rng(500 + i);
-  const k = g.int(5);
-  const style = [
-    `background:#efe9d8;color:#1b1d1e;font-weight:700`,
-    `background:#1f272b;color:#efe9d8;font-weight:600;letter-spacing:2px`,
-    `background:${g.pick(['#e9d66a', '#9fcf9a', '#e6a0a0', '#9fc4e0'])};color:#25221c`,
-    `background:#f4f1e6;color:#2f4f8a`,
-    `background:#d9cfae;color:#3a2f20;font-weight:700`,
-  ][k];
-  const cls = ['c', 'c', 'mark', 'hand', 'm'][k];
-  const text = [n.toUpperCase(), n.toUpperCase(), n, n, n.toUpperCase()][k];
-  const size = Math.min(34, (170 / Math.max(5, text.length)) * (k === 3 ? 2.2 : 1.55));
+  const k = [0, 1, 0, 2, 3, 0, 1, 2][i % 8];
+  const text = n.toUpperCase();
+  const size = Math.min(31, 235 / Math.max(6, text.length));
   add(
     `name:${i + 1}`,
     170,
     46,
     full(
-      `${style};border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:${size}px;transform:rotate(${k > 1 ? g.range(-1.2, 1.2) : 0}deg)`,
-      `<span class="${cls}" style="white-space:nowrap">${text}</span>`,
+      `${
+        [
+          `background:#121516;color:#c9c7bb;font-weight:600;letter-spacing:4px`,
+          `background:#87815f;color:#1a1c18`,
+          `background:${PAPER.buff};color:#22231f;border:2px solid #6c7374`,
+          `background:linear-gradient(#a19a84,#8b846e);color:#1c1a14;font-weight:700;letter-spacing:2px`,
+        ][k]
+      };display:flex;align-items:center;justify-content:center;font-size:${k === 0 ? size * 0.92 : size}px`,
+      `<span class="${['c', 'st', 'type', 'c'][k]}" style="white-space:nowrap">${text}</span>`,
     ),
     1300,
   );
 });
 
 // ---- Plaques.
-add('sign:crest', 260, 260, crest('#c9a24a', '#22303a', 260), 1200);
+add('sign:crest', 260, 260, crest('#a3987a', '#262c2e', 260), 1200);
 add(
   'sign:board-damage',
   620,
   70,
-  full(
-    'color:#a8e0d2;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:58px;letter-spacing:16px',
-    '<span class="c">DAMAGE CONTROL</span>',
-  ),
+  spray(620, 70, letters(310, 57, 'DAMAGE CONTROL', 62, INK.white, 'middle', 600), 3, 1),
   700,
 );
 add(
   'sign:airlock',
-  560,
+  640,
   85,
-  full(
-    'color:#f0ede2;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:62px;letter-spacing:7px',
-    '<span class="c" style="white-space:nowrap">BOARDING AIRLOCK</span>',
-  ),
+  spray(640, 85, letters(320, 69, 'BOARDING AIRLOCK', 76, INK.white, 'middle', 620), 5, 1),
   700,
 );
 add(
@@ -279,8 +297,8 @@ add(
   1300,
   100,
   full(
-    'color:#d9b45a;display:flex;align-items:center;justify-content:center;font-size:74px;letter-spacing:6px;font-family:Playfair',
-    'Still on watch',
+    'color:#b3995c;display:flex;align-items:center;justify-content:center;font-size:66px;letter-spacing:14px;font-family:Playfair;font-weight:700',
+    'STILL ON WATCH',
   ),
   600,
 );
@@ -289,9 +307,9 @@ add(
   300,
   200,
   full(
-    'background:linear-gradient(135deg,#c9a24a,#a8812f 45%,#d6b45e);border-radius:8px;color:#2a2010;text-align:center;padding:18px 12px;font-family:Playfair',
+    'background:linear-gradient(135deg,#8d7d54,#756741 45%,#9a8a60);color:#1c170c;text-align:center;padding:18px 12px;font-family:Playfair;border:3px solid #5d5234',
     `<div style="font-size:19px">COMMONWEALTH NAVY</div><div style="font-size:50px;font-weight:700;line-height:58px">${shipName}</div><div style="font-size:16px;line-height:23px">Sentinel class · Yard number 417<br>Laid down at Corran Yards<br>In commission 38 years</div>`,
-  ),
+  ) + worn(300, 200, 6, 1),
   1100,
 );
 const lost = [
@@ -314,51 +332,54 @@ lost.forEach((n, i) =>
     240,
     50,
     full(
-      'color:#2a2010;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Playfair',
+      'color:#1d180d;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Playfair',
       `<div style="font-size:21px;font-weight:700;line-height:24px;white-space:nowrap">${n}</div><div style="font-size:12px;letter-spacing:2px">${['CORRAN GAP', 'THE LONG WATCH', 'TAMSIN STATION', 'CORRAN GAP'][i % 4]}</div>`,
     ),
     1300,
   ),
 );
 
-// ---- Box labels: freight, spares, food.
+// ---- Stores labels: a stock number, what it is, how much.
 const freight = [
-  ['FLOUR', 'Tamsin Mills', '25 KG', '#7a5638'],
-  ['TOMATOES', 'Peeled, whole', '12 × 2.5 KG', '#a8332a'],
-  ['PUMP SEALS', 'Type 4 · qty 40', 'SPARES', '#2f5f86'],
-  ['GASKETS', 'Assorted (sigh)', 'SPARES', '#4a5358'],
-  ['COFFEE', 'Dark roast. Guard this.', '10 KG', '#3a2415'],
-  ['FILTERS', 'CO₂ scrubber', 'QTY 6', '#3f7a4a'],
-  ['MEDICAL', 'Dressings, sterile', 'KEEP DRY', '#1f8f88'],
-  ['RICE', 'Long grain', '25 KG', '#7a5638'],
-  ['FRAGILE', 'This way up. Please.', 'GLASS', '#a8332a'],
-  ['MAIL', `CNS ${shipName}`, 'FORT MARROW', '#5a3a55'],
-  ['LAMPS', 'Passage, warm white', 'QTY 24', '#c9772a'],
-  ['BEANS', 'Again', '24 × 1 KG', '#3f7a4a'],
+  ['FLOUR', 'WHEAT, TYPE 2', '25 KG', '#6b5a44'],
+  ['TOMATOES', 'PEELED, WHOLE', '12 × 2.5 KG', '#6e4034'],
+  ['PUMP SEALS', 'TYPE 4', 'QTY 40', '#43586a'],
+  ['GASKETS', 'ASSORTED', 'QTY 200', '#4f585b'],
+  ['COFFEE', 'GROUND, DARK', '10 KG', '#3b3129'],
+  ['FILTERS', 'CO₂ SCRUBBER', 'QTY 6', '#55634a'],
+  ['MEDICAL', 'DRESSINGS, FIELD', 'STERILE', '#4d7570'],
+  ['RICE', 'LONG GRAIN', '25 KG', '#6b5a44'],
+  ['FRAGILE', 'TUBES, DISPLAY', 'THIS WAY UP', '#6e4034'],
+  ['MAIL', `CNS ${shipName.toUpperCase()}`, 'FORT MARROW', '#4c4a58'],
+  ['LAMPS', 'PASSAGE, 24 V', 'QTY 24', '#7d6838'],
+  ['BEANS', 'DRIED', '24 × 1 KG', '#55634a'],
 ];
 freight.forEach(([a, b, c, col], i) => {
   const g = rng(900 + i);
+  const stock = `${8000 + g.int(900)}-${10 + g.int(80)}-${100 + g.int(800)}-${1000 + g.int(8000)}`;
   add(
     `box:${i + 1}`,
     200,
     140,
     full(
-      'background:#f1ede0;border-radius:3px;color:#1b1d1e;padding:9px 11px',
-      `<div class="c" style="font-weight:800;font-size:${a.length > 8 ? 33 : 39}px;line-height:36px;border-bottom:5px solid ${col}">${a}</div><div style="font-size:16px;font-weight:500;line-height:20px;margin-top:6px">${b}</div><div style="display:flex;justify-content:space-between;align-items:flex-end;position:absolute;left:11px;right:11px;bottom:8px"><b class="c" style="font-size:23px">${c}</b><svg width="82" height="30">${times(26, (k) => `<rect x="${k * 3.1}" width="${g.pick([1, 1.6, 2.3])}" height="30" fill="#1b1d1e"/>`)}</svg></div>`,
-    ),
+      `background:${PAPER.buff};color:${INK.black};padding:7px 10px;border-top:9px solid ${col}`,
+      `<div class="st" style="font-size:${a.length > 8 ? 29 : 34}px;line-height:36px;white-space:nowrap">${a}</div><div class="c" style="font-weight:600;font-size:18px;line-height:21px;margin-top:2px">${b}</div><div class="m" style="font-size:12px;margin-top:5px">${stock}</div><div style="display:flex;justify-content:space-between;align-items:flex-end;position:absolute;left:10px;right:10px;bottom:7px"><b class="c" style="font-size:23px;white-space:nowrap">${c}</b><svg width="62" height="24">${times(22, (k) => `<rect x="${k * 2.8}" width="${g.range(0.7, 2.2).toFixed(1)}" height="24" fill="#1b1d1e"/>`)}</svg></div>`,
+    ) + worn(200, 140, i + 2, 1.2),
     900,
   );
 });
 
-// ---- Hazard tape and floor markings.
+// ---- Hazard bands and floor markings.
 add(
   'stripe:hazard',
   1000,
   80,
-  svg(
+  spray(
     1000,
     80,
-    `<rect width="1000" height="80" fill="#d9a72a"/>${times(14, (i) => `<path d="M${i * 80 - 40} 80L${i * 80 + 40} 0h40L${i * 80} 80z" fill="#222526"/>`)}`,
+    `<rect width="1000" height="80" fill="#a08537"/>${times(14, (i) => `<path d="M${i * 80 - 40} 80L${i * 80 + 40} 0h40L${i * 80} 80z" fill="#1b1f20"/>`)}`,
+    11,
+    1.5,
   ),
   420,
 );
@@ -367,20 +388,20 @@ add(
   300,
   300,
   full(
-    'background:#2f7d55;border-radius:10px;color:#f4f1e6;text-align:center',
-    `<svg viewBox="0 0 100 70" width="300" height="205">${[
+    `background:#42584a;border:6px solid ${INK.white};color:${INK.white};text-align:center`,
+    `<svg viewBox="0 0 100 70" width="288" height="190">${[
       [50, 30, 1],
       [28, 36, 0.8],
       [72, 36, 0.8],
     ]
       .map(
         ([x, y, k]) =>
-          `<circle cx="${x}" cy="${y - 11 * k}" r="${7 * k}" fill="#f4f1e6"/><path d="M${x - 10 * k} ${y + 22 * k}v-14q0 -9 ${10 * k} -9t${10 * k} 9v14z" fill="#f4f1e6"/>`,
+          `<circle cx="${x}" cy="${y - 11 * k}" r="${7 * k}" fill="${INK.white}"/><path d="M${x - 10 * k} ${y + 22 * k}v-14q0 -9 ${10 * k} -9t${10 * k} 9v14z" fill="${INK.white}"/>`,
       )
       .join(
         '',
-      )}</svg><div class="c" style="font-weight:700;font-size:47px;line-height:44px">MUSTER<br>POINT</div>`,
-  ),
+      )}</svg><div class="st" style="font-size:40px;line-height:42px">MUSTER<br>STATION</div>`,
+  ) + worn(300, 300, 9, 1),
   600,
 );
 add(
@@ -388,9 +409,9 @@ add(
   420,
   120,
   full(
-    'background:#22303a;border-radius:9px;color:#e6dfcc;display:flex;align-items:center;justify-content:center;font-family:Playfair;font-size:52px',
-    'Quiet, please',
-  ),
+    `background:#16191a;border:4px solid #5a6062;color:${INK.white};display:flex;flex-direction:column;align-items:center;justify-content:center`,
+    '<div class="st" style="font-size:54px;line-height:54px">QUIET</div><div class="c" style="font-weight:600;font-size:25px;letter-spacing:2px">PEOPLE ARE ASLEEP</div>',
+  ) + worn(420, 120, 12, 1),
   700,
 );
 add(
@@ -398,9 +419,9 @@ add(
   460,
   150,
   full(
-    'background:#b23a2c;border-radius:9px;color:#fff;text-align:center;padding-top:12px',
-    '<div class="c" style="font-weight:800;font-size:64px;line-height:62px;letter-spacing:3px">RESTRICTED</div><div class="c" style="font-weight:500;font-size:31px;letter-spacing:1px">Authorised crew only beyond this door</div>',
-  ),
+    `background:#16191a;border:6px solid ${INK.yellow};color:${INK.yellow};text-align:center;padding-top:10px`,
+    '<div class="st" style="font-size:62px;line-height:66px">RESTRICTED</div><div class="c" style="font-weight:600;font-size:28px;letter-spacing:1px">AUTHORISED CREW ONLY BEYOND HERE</div>',
+  ) + worn(460, 150, 14, 1.2),
   700,
 );
 export default items;

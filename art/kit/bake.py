@@ -11,6 +11,8 @@ import os
 import subprocess
 
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 from .materials import MATERIALS, NAMES
@@ -247,22 +249,46 @@ def read(path):
     return {'light': light, 'dir': d, 'ao': ao, 'ok': ok, 'sh': sh, 'probe_ok': pok, 'refl': refl}
 
 
+def skins(me) -> list:
+    """A mesh's separate parts: the triangles of each, and the box round them."""
+    _, same = np.unique(np.round(me.p / 1e-4).astype(np.int64), axis=0, return_inverse=True)
+    t = same.reshape(-1)[me.t]
+    k = t.max() + 1
+    e = np.concatenate([t[:, [0, 1]], t[:, [1, 2]]])
+    _, part = connected_components(coo_matrix((np.ones(len(e), np.int8), (e[:, 0], e[:, 1])), (k, k)), False)
+    part = part[t[:, 0]]
+    order = np.argsort(part, kind='stable')
+    tri = me.p[me.t[order]].astype(np.float32)
+    cuts = np.flatnonzero(np.diff(part[order])) + 1
+    return [(q, q.min((0, 1)) - 0.03, q.max((0, 1)) + 0.03) for q in np.split(tri, cuts)]
+
+
+def turns(at, tri):
+    """How often a skin goes round each point: one inside it, none outside, something between the two
+    where it was left open on a side that nobody sees."""
+    (ax, ay, az), (bx, by, bz), (cx, cy, cz) = ([tri[None, :, k, i] - at[:, i, None] for i in range(3)] for k in range(3))
+    la, lb, lc = (np.sqrt(x * x + y * y + z * z) for x, y, z in ((ax, ay, az), (bx, by, bz), (cx, cy, cz)))
+    full = la * lb * lc + (ax * bx + ay * by + az * bz) * lc + (bx * cx + by * cy + bz * cz) * la + (cx * ax + cy * ay + cz * az) * lb
+    return np.arctan2(ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx), full).sum(1) / (2 * np.pi)
+
+
 def inside(prop, ask):
     """Which of a thing's corners are inside another part of it: those whose view is taken up by
     its skin, seen from behind. Only the corners in `ask` are looked at; the answer is remembered."""
     known = prop.__dict__.setdefault('buried', np.full(len(prop.mesh.p), -1, np.int8))
     q = np.flatnonzero(ask & (known < 0))
-    me = prop.mesh
-    tri = me.p[me.t].astype(np.float32)
-    at = (me.p + me.n * 0.002).astype(np.float32)
-    for i in range(0, len(q), 64):
-        a, b, c = (tri[None, :, k] - at[q[i : i + 64], None] for k in range(3))
-        la, lb, lc = (np.linalg.norm(v, axis=2) for v in (a, b, c))
-        dot = lambda u, v: np.einsum('ijk,ijk->ij', u, v)
-        full = la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb
-        # The angles that the triangles take up add up to one whole view inside and to none outside;
-        # to something between the two where a skin was left open on a side that nobody sees.
-        known[q[i : i + 64]] = np.arctan2(dot(a, np.cross(b, c)), full).sum(1) / (2 * np.pi) > 0.3
+    if len(q):
+        me = prop.mesh
+        at = (me.p[q] + me.n[q] * 0.002).astype(np.float32)
+        round_ = np.zeros(len(q))
+        if 'skins' not in prop.__dict__:
+            prop.skins = skins(me)
+        for tri, lo, hi in prop.skins:  # only a part that reaches as far as the corner can hide it
+            near = np.flatnonzero(((at > lo) & (at < hi)).all(1))
+            n = max(1, 400_000 // len(tri))
+            for i in range(0, len(near), n):
+                round_[near[i : i + n]] += turns(at[near[i : i + n]], tri)
+        known[q] = round_ > 0.3
     return known > 0
 
 

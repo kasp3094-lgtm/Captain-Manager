@@ -28,9 +28,10 @@ def regions() -> dict:
     return _regions
 
 
-def decal(name: str, w: float | None = None, h: float | None = None, tint='#ffffff') -> Mesh:
+def decal(name: str, w: float | None = None, h: float | None = None, tint='#ffffff', lit=0.0) -> Mesh:
     """A picture standing in the XZ plane, facing -Y, its bottom centre at the origin. Leave out
-    the size for its natural one; keep it 1-2 mm in front of the surface it's on."""
+    the size for its natural one; keep it 1-2 mm in front of the surface it's on. `lit`: how strongly
+    it shines by itself, as writing does on a plate lit along its edge."""
     r = regions()['pictures'].get(name)
     if r is None:
         if name not in _missing:
@@ -50,11 +51,15 @@ def decal(name: str, w: float | None = None, h: float | None = None, tint='#ffff
     a = m.p[:, 0] / w + 0.5
     b = m.p[:, 2] / h
     m.uv = np.stack([page + u0 + (u1 - u0) * a, v0 + (v1 - v0) * b], 1)
+    if lit:
+        m.g[:] = 3, lit
     return m
 
 
-def display(name: str, w: float, h: float, strength=1.0, group='always', tint='#ffffff') -> Mesh:
-    """A lit display picture, standing in the XZ plane, facing -Y, bottom centre at the origin."""
+def display(name: str, w: float, h: float, strength=1.0, group='always', tint='#ffffff', bulge=0.0, shape=None) -> Mesh:
+    """A lit display picture, standing in the XZ plane, facing -Y, bottom centre at the origin. `bulge`:
+    how far its middle stands out, as the glass of a picture tube does. `shape`: an outline [(x, z), …]
+    to cut it to, within the same `w` by `h`."""
     cells = regions()['screens']
     cell = cells.get(name)
     if cell is None:
@@ -62,9 +67,22 @@ def display(name: str, w: float, h: float, strength=1.0, group='always', tint='#
             _missing.add(name)
             print(f'  (no screen called {name!r} yet)')
         cell = 0
-    m = sheet(w, h).glow(tint, strength, group)
+    if shape:
+        q = np.array([(x, 0.0, z) for x, z in shape])
+        c = q.mean(0)
+        k = np.arange(len(q))
+        fan = np.stack([k, np.roll(k, -1), np.full(len(q), len(q))], 1)
+        p = np.vstack([q, c])
+        turn = np.cross(p[fan[0, 1]] - p[fan[0, 0]], c - p[fan[0, 0]])[1]
+        m = Mesh(p, np.tile([0, -1.0, 0], (len(p), 1)), p[:, [0, 2]], fan if turn < 0 else fan[:, ::-1])
+    else:
+        m = sheet(w, h, *((6, 5) if bulge else (1, 1)))
+    m.glow(tint, strength, group)
     m.m[:] = MATERIALS['screen']['index']
-    m.uv = np.stack([cell + np.clip(m.p[:, 0] / w + 0.5, 0.0, 0.999), m.p[:, 2] / h], 1)
+    a, b = m.p[:, 0] / w + 0.5, m.p[:, 2] / h
+    m.uv = np.stack([cell + np.clip(a, 0.0, 0.999), b], 1)
+    if bulge:
+        m.p[:, 1] -= bulge * 16 * a * (1 - a) * b * (1 - b)
     return m
 
 

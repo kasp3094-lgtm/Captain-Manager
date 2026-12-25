@@ -11,7 +11,7 @@ from props.command import cheek, screen
 
 
 @prop('cutter', lit='atlas', density=15, solid=[[-4.6, -1.25, 0, 4.0, 1.25, 3.0]])
-def cutter(tint='#c9ccc6', dark='#4a5358', accent='#c9642a', L=8.6):
+def cutter(tint='#c2c5bf', dark='#4a5358', accent='#b28368', L=8.6):
     """The boarding cutter, nose to -X: a blunt armoured boat with a docking collar in its nose, a
     cockpit up top, two engine pods, and landing skids."""
     m = Mesh()
@@ -56,13 +56,13 @@ def cutter(tint='#c9ccc6', dark='#4a5358', accent='#c9642a', L=8.6):
         for x0, x1, h0, h1 in ((-2.66, -2.08, 0.30, 0.40), (-2.00, -1.42, 0.40, 0.40), (-1.34, -0.90, 0.40, 0.34)):
             p = np.array([[x0, s * 0.690, 2.55], [x1, s * 0.690, 2.55], [x1, s * 0.650, 2.55 + h1], [x0, s * 0.650, 2.55 + h0]])
             q = Mesh(p, np.tile([0, s, 0.1], (4, 1)), p[:, [0, 2]], np.array([[0, 1, 2], [0, 2, 3]] if s < 0 else [[0, 2, 1], [0, 3, 2]]))
-            m += q.mat('plastic', '#0e1a20')
+            m += q.mat('plastic', '#191e20')
             m += pipe([tuple(p[0]), tuple(p[1]), tuple(p[2]), tuple(p[3]), tuple(p[0])], 0.014, 0.02, 5).mat('steel_dark')
     p = np.array([[-3.02, -0.40, 2.52], [-3.02, 0.40, 2.52], [-2.72, 0.44, 2.88], [-2.72, -0.44, 2.88]])
-    m += Mesh(p, np.tile([-0.8, 0, 0.6], (4, 1)), p[:, [1, 2]], np.array([[0, 2, 1], [0, 3, 2]])).at(-0.015, 0, 0.012).mat('plastic', '#0e1a20')
+    m += Mesh(p, np.tile([-0.8, 0, 0.6], (4, 1)), p[:, [1, 2]], np.array([[0, 2, 1], [0, 3, 2]])).at(-0.015, 0, 0.012).mat('plastic', '#191e20')
     # Side door with a step, handholds, warning stripes.
     for s in (-1, 1):
-        q = extrude(rrect(0.92, 1.62, 0.12, 4), 0.05, 0.012).rx(90).mat('paint_worn', '#b9bdb7').worn(1) + slab(-0.30, -0.055, 0.25, 0.10, -0.045, 0.52, 0.004).mat('plastic', '#0e1a20') + bar_handle(0.22, 0.05, 0.012).at(0.25, -0.05, 0.0)
+        q = extrude(rrect(0.92, 1.62, 0.12, 4), 0.05, 0.012).rx(90).mat('paint_worn', '#b9bdb7').worn(1) + slab(-0.30, -0.055, 0.25, 0.10, -0.045, 0.52, 0.004).mat('plastic', '#191e20') + bar_handle(0.22, 0.05, 0.012).at(0.25, -0.05, 0.0)
         q += sweep([(x, -0.012, z) for x, z in rrect(1.02, 1.72, 0.14, 4)] + [(0.51, -0.012, 0.72)], circle(0.018, 6), caps=False, angle=100).mat('rubber_flat')
         q = q.at(0.65, 0, 1.68)
         m += (q if s < 0 else q.rz(180).at(1.3, 0, 0)).at(0, s * 1.195, 0)
@@ -83,8 +83,8 @@ def cutter(tint='#c9ccc6', dark='#4a5358', accent='#c9642a', L=8.6):
     # Stern: nozzles and a hazard stripe.
     m += lathe([(0.30, 0), (0.38, 0.25), (0.34, 0.25), (0.05, 0.02)], 24).ry(90).at(3.68, 0, 1.72).mat('steel_dark')
     # Roof: hatch, antenna, tie-down eyes.
-    m += cyl(0.34, 0.06, 24, 0.012).at(0.7, 0, 2.76).mat('paint_worn', dark) + valve(0.11, 4, '#b3352a', 0.05).rx(-90).at(0.7, 0, 2.81)
-    m += pipe([(1.8, 0.4, 2.70), (1.9, 0.4, 3.25)], 0.008, 0, 5).mat('steel') + cyl(0.14, 0.05, 18, 0.015).at(1.5, -0.35, 2.76).mat('plastic', '#d9dcd4')
+    m += cyl(0.34, 0.06, 24, 0.012).at(0.7, 0, 2.76).mat('paint_worn', dark) + valve(0.11, 4, '#5c4035', 0.05).rx(-90).at(0.7, 0, 2.81)
+    m += pipe([(1.8, 0.4, 2.70), (1.9, 0.4, 3.25)], 0.008, 0, 5).mat('steel') + cyl(0.14, 0.05, 18, 0.015).at(1.5, -0.35, 2.76).mat('plastic', '#c7cac2')
     # Umbilical at the port side to a point on the deck.
     m += pipe([(2.9, 0.85, 1.35), (3.3, 1.5, 1.0), (3.5, 1.9, 0.12), (3.7, 1.95, 0.05)], 0.045, 0.3, 8).mat('rubber_flat')
     return m
@@ -100,10 +100,10 @@ def airlock(w=2.4, h=2.55, tint='#8d9599'):
     zc = h / 2 - 0.08
     m += sweep([(x, -d / 2 - 0.004, z + zc) for x, z in rrect(1.52, 2.22, 0.36, 7)] + [(0.76, -d / 2 - 0.004, zc + 0.75)], rrect(0.06, 0.03, 0.006, 1), caps=False, angle=100).mat('steel')
     # Door leaf, set back, with ribs, a window, dogs and a wheel.
-    q = extrude(rrect(1.36, 2.06, 0.30, 6), 0.09, 0.012).rx(90).mat('paint_worn', '#c9ccc8').worn(1)
+    q = extrude(rrect(1.36, 2.06, 0.30, 6), 0.09, 0.012).rx(90).mat('paint_worn', '#c2c5c1').worn(1)
     for z in (-0.72, -0.36, 0.72):
         q += slab(-0.56, -0.115, z - 0.03, 0.56, -0.08, z + 0.03, 0.008).mat('paint_worn', '#b3b8b4')
-    q += torus(0.19, 0.03, 28, 8).rx(90).at(0, -0.09, 0.38).mat('steel') + cyl(0.18, 0.004, 26, 0).rx(90).at(0, -0.088, 0.38).mat('plastic', '#0b1418') + valve(0.24, 6, '#b3352a', 0.14).at(0, -0.09, -0.08)
+    q += torus(0.19, 0.03, 28, 8).rx(90).at(0, -0.09, 0.38).mat('steel') + cyl(0.18, 0.004, 26, 0).rx(90).at(0, -0.088, 0.38).mat('plastic', '#131618') + valve(0.24, 6, '#5c4035', 0.14).at(0, -0.09, -0.08)
     for s in (-1, 1):
         for z in (-0.75, -0.25, 0.25, 0.75):
             q += slab(s * 0.60 - 0.07, -0.14, z - 0.035, s * 0.60 + 0.07, -0.08, z + 0.035, 0.012).mat('steel')
@@ -111,31 +111,31 @@ def airlock(w=2.4, h=2.55, tint='#8d9599'):
     # Hazard edging, status lamps, control box.
     for k in range(10):
         for s in (-1, 1):
-            m += slab(s * 0.93 - 0.05, -d / 2 - 0.002, 0.25 + 0.20 * k, s * 0.93 + 0.05, -d / 2 + 0.002, 0.35 + 0.20 * k, 0).mat('paint', '#d2a12a' if k % 2 else '#25282a')
+            m += slab(s * 0.93 - 0.05, -d / 2 - 0.002, 0.25 + 0.20 * k, s * 0.93 + 0.05, -d / 2 + 0.002, 0.35 + 0.20 * k, 0).mat('paint', '#b29d68' if k % 2 else '#25282a')
     m += slab(-0.42, -d / 2 - 0.05, h - 0.21, 0.42, -d / 2, h - 0.07, 0.012).mat('plastic', '#1d1f21') + decal('sign:airlock', h=0.085).at(0, -d / 2 - 0.0515, h - 0.183)
-    m += slab(0.82, -d / 2 - 0.10, 1.05, 1.08, -d / 2, 1.50, 0.012).mat('paint_worn', '#c99a2e').worn(1) + display('airlock', 0.20, 0.125, 1.5).at(0.95, -d / 2 - 0.1015, 1.34)
-    for i, c in enumerate(('#59e38a', '#ff5a3c')):
+    m += slab(0.82, -d / 2 - 0.10, 1.05, 1.08, -d / 2, 1.50, 0.012).mat('paint_worn', '#b29c68').worn(1) + display('airlock', 0.20, 0.125, 1.5).at(0.95, -d / 2 - 0.1015, 1.34)
+    for i, c in enumerate(('#839e8d', '#5c4035')):
         m += cyl(0.026, 0.02, 14, 0.004).rx(90).at(0.90 + 0.10 * i, -d / 2 - 0.10, 1.25).glow(c, 2.2 if i == 0 else 0.4, 'always')
-    m += slab(0.86, -d / 2 - 0.14, 1.09, 1.04, -d / 2 - 0.10, 1.17, 0.008).mat('plastic', '#b3261e')
+    m += slab(0.86, -d / 2 - 0.14, 1.09, 1.04, -d / 2 - 0.10, 1.17, 0.008).mat('plastic', '#5c4035')
     m += slab(-0.36, -d / 2 - 0.002, h - 0.055, 0.36, -d / 2 + 0.01, h - 0.04, 0).glow('#59e38a', 3.5, 'always')
     return m, {'lamps': [lamp((0, -d / 2 - 0.03, h - 0.05), (0.36, 0, 0), (0, 0, 0.012), '#59e38a', 12, way='front')]}
 
 
 @prop('spacesuit', solid='box')
-def spacesuit(tint='#d8d6cc', accent='#c9642a', visor='#c9a24a', seed=1, stand=1):
+def spacesuit(tint='#c8c7bd', accent='#b28368', visor='#b29b68', seed=1, stand=1):
     """A vacuum suit hanging in its frame: ribbed joints, chest pack, gold visor."""
     m = Mesh()
     if stand:
         m += slab(-0.36, -0.20, 0, 0.36, 0.24, 0.04, 0.008).mat('steel_dark')
         for s in (-1, 1):
-            m += pipe([(s * 0.33, 0.20, 0.04), (s * 0.33, 0.20, 1.98), (0, 0.20, 1.98)], 0.02, 0.1, 8).mat('paint_worn', '#c99a2e')
+            m += pipe([(s * 0.33, 0.20, 0.04), (s * 0.33, 0.20, 1.98), (0, 0.20, 1.98)], 0.02, 0.1, 8).mat('paint_worn', '#b29c68')
     body = [(0.78, 0.16, 0.125, 0, 0, 2.6), (0.92, 0.185, 0.14, 0, 0, 2.6), (1.02, 0.175, 0.135, 0, 0, 2.6), (1.20, 0.215, 0.15, 0, 0, 2.8), (1.38, 0.235, 0.15, 0, 0, 2.8), (1.47, 0.19, 0.13, 0, 0, 2.4), (1.52, 0.135, 0.125, 0, 0)]
     m += stack(body, 22).mat('canvas', tint)
     for z in (0.93, 0.965, 1.0):
         m += torus(0.18, 0.010, 24, 5).scale(1, 0.77, 1).at(0, 0, z).mat('canvas', tint)
     m += torus(0.145, 0.022, 26, 8).scale(1, 0.95, 1).at(0, 0, 1.525).mat('steel')
     # Helmet.
-    m += sphere(0.165, 24).scale(1, 1.08, 1.06).at(0, 0, 1.68).mat('plastic', '#e9e8e0')
+    m += sphere(0.165, 24).scale(1, 1.08, 1.06).at(0, 0, 1.68).mat('plastic', '#cecdc6')
     m += grid(lambda u, v: (0.173 * np.sin((u - 0.5) * 2.7) * np.cos((v - 0.45) * 1.25), -0.188 * np.cos((u - 0.5) * 2.7) * np.cos((v - 0.45) * 1.25), 1.68 + 0.18 * np.sin((v - 0.45) * 1.25)), 14, 8, both=False).mat('brass', visor)
     for s in (-1, 1):
         m += box(0.035, 0.09, 0.05, 0.01).at(s * 0.172, -0.03, 1.70).mat('plastic', '#25282a') + cyl(0.014, 0.004, 10, 0).rx(90).at(s * 0.172, -0.076, 1.725).glow('#fff0d0', 1.2, 'always')
@@ -164,16 +164,16 @@ def spacesuit(tint='#d8d6cc', accent='#c9642a', visor='#c9a24a', seed=1, stand=1
         m += torus(0.082, 0.014, 16, 6).at(s * 0.115, 0, 0.20).mat('steel')
     m += boots('#8f9290', 0.20, 2).at(0, 0, 0.04)
     # Chest pack and hoses, backpack.
-    m += box(0.24, 0.10, 0.19, 0.02, 2).at(0, -0.17, 1.12).mat('plastic', '#b9bdb7') + display('suit', 0.10, 0.0625, 1.4).at(-0.045, -0.2215, 1.21) + knob(0.016, 0.02).at(0.06, -0.22, 1.24) + knob(0.016, 0.02, 'plastic', '#b3261e').at(0.06, -0.22, 1.17) + led(-0.07, -0.2215, 1.16) + led(-0.05, -0.2215, 1.16)
+    m += box(0.24, 0.10, 0.19, 0.02, 2).at(0, -0.17, 1.12).mat('plastic', '#b9bdb7') + display('suit', 0.10, 0.0625, 1.4).at(-0.045, -0.2215, 1.21) + knob(0.016, 0.02).at(0.06, -0.22, 1.24) + knob(0.016, 0.02, 'plastic', '#5c4035').at(0.06, -0.22, 1.17) + led(-0.07, -0.2215, 1.16) + led(-0.05, -0.2215, 1.16)
     for s in (-1, 1):
         m += pipe([(s * 0.09, -0.19, 1.13), (s * 0.18, -0.20, 1.02), (s * 0.24, -0.05, 1.02), (s * 0.18, 0.15, 1.15)], 0.014, 0.05, 8).mat('rubber_flat')
-    m += box(0.36, 0.17, 0.58, 0.04, 2).at(0, 0.20, 0.96).mat('plastic', '#cfd2cb')
-    m += slab(-0.09, -0.158, 1.36, 0.09, -0.150, 1.41, 0).mat('paper', '#d8d6cc')
+    m += box(0.36, 0.17, 0.58, 0.04, 2).at(0, 0.20, 0.96).mat('plastic', '#c4c7c0')
+    m += slab(-0.09, -0.158, 1.36, 0.09, -0.150, 1.41, 0).mat('paper', '#c8c7bd')
     return m
 
 
 @prop('tool_cart', lit='atlas', density=22, solid='box')
-def tool_cart(tint='#a8332a', seed=1):
+def tool_cart(tint='#5c4035', seed=1):
     """A roll-around tool chest."""
     from props.clutter import tool
 
@@ -200,21 +200,21 @@ def work_lamp(h=1.7):
     m = Mesh()
     for i in range(3):
         a = math.radians(120 * i + 90)
-        m += pipe([(0.02 * math.cos(a), 0.02 * math.sin(a), 0.75), (0.42 * math.cos(a), 0.42 * math.sin(a), 0.01)], 0.012, 0, 7).mat('paint_worn', '#c99a2e')
+        m += pipe([(0.02 * math.cos(a), 0.02 * math.sin(a), 0.75), (0.42 * math.cos(a), 0.42 * math.sin(a), 0.01)], 0.012, 0, 7).mat('paint_worn', '#b29c68')
     m += pipe([(0, 0, 0.35), (0, 0, h)], 0.015, 0, 8).mat('steel') + pipe([(-0.24, 0, h), (0.24, 0, h)], 0.012, 0, 7).mat('steel')
     ls = []
     for s in (-1, 1):
-        q = box(0.24, 0.10, 0.18, 0.012).at(0, 0.05, -0.09).mat('paint_worn', '#c99a2e').worn(1) + slab(-0.10, -0.002, -0.075, 0.10, 0.002, 0.075, 0).glow('#fff3dc', 9, 'always')
+        q = box(0.24, 0.10, 0.18, 0.012).at(0, 0.05, -0.09).mat('paint_worn', '#b29c68').worn(1) + slab(-0.10, -0.002, -0.075, 0.10, 0.002, 0.075, 0).glow('#fff3dc', 9, 'always')
         m += q.rx(18).at(s * 0.17, -0.02, h + 0.09)
         ls.append(lamp((s * 0.17, -0.04, h + 0.09), (0.10, 0, 0), (0, -0.023, 0.07), '#fff3dc', 24, way='front'))
-    m += cable([(0, 0.03, h), (0.05, 0.06, 0.6), (0.2, 0.3, 0.01), (0.7, 0.45, 0.008)], 0.007, '#c9772a')
+    m += cable([(0, 0.03, h), (0.05, 0.06, 0.6), (0.2, 0.3, 0.01), (0.7, 0.45, 0.008)], 0.007, '#b28c68')
     return m, {'lamps': ls}
 
 
 @prop('crane_hook', solid=None)
 def crane_hook(drop=1.6, w=4.0, z_top=0.0):
     """A travelling crane beam with a trolley and hook: z = the ceiling's height."""
-    m = slab(-w / 2, -0.09, -0.30, w / 2, 0.09, -0.27, 0.004).mat('paint_worn', '#c99a2e').worn(1) + slab(-w / 2, -0.09, -0.06, w / 2, 0.09, -0.03, 0.004).mat('paint_worn', '#c99a2e').worn(1) + slab(-w / 2, -0.012, -0.28, w / 2, 0.012, -0.05, 0.002).mat('paint_worn', '#c99a2e').worn(1)
+    m = slab(-w / 2, -0.09, -0.30, w / 2, 0.09, -0.27, 0.004).mat('paint_worn', '#b29c68').worn(1) + slab(-w / 2, -0.09, -0.06, w / 2, 0.09, -0.03, 0.004).mat('paint_worn', '#b29c68').worn(1) + slab(-w / 2, -0.012, -0.28, w / 2, 0.012, -0.05, 0.002).mat('paint_worn', '#b29c68').worn(1)
     x = w * 0.18
     m += box(0.42, 0.34, 0.24, 0.03, 2).at(x, 0, -0.56).mat('paint_worn', '#5a6266').worn(1)
     for s in (-1, 1):
@@ -222,13 +222,13 @@ def crane_hook(drop=1.6, w=4.0, z_top=0.0):
             m += cyl(0.045, 0.03, 14, 0.005).rx(90).at(x + k * 0.14, s * 0.07 + 0.015, -0.225).mat('steel')
         m += pipe([(x + s * 0.04, 0, -0.55), (x + s * 0.04, 0, -0.60 - drop)], 0.006, 0, 5).mat('steel')
     z = -0.62 - drop
-    m += box(0.16, 0.08, 0.16, 0.02).at(x, 0, z - 0.10).mat('paint_worn', '#c99a2e').worn(1)
+    m += box(0.16, 0.08, 0.16, 0.02).at(x, 0, z - 0.10).mat('paint_worn', '#b29c68').worn(1)
     m += pipe([(x, 0, z - 0.09), (x, 0, z - 0.18), (x + 0.075, 0, z - 0.25), (x, 0, z - 0.33), (x - 0.075, 0, z - 0.25), (x - 0.065, 0, z - 0.20)], 0.019, 0.05, 9).mat('steel')
     return m
 
 
 @prop('fuel_cart', solid='box')
-def fuel_cart(tint='#c9a02a'):
+def fuel_cart(tint='#b29f68'):
     m = slab(-0.60, -0.34, 0.20, 0.60, 0.34, 0.28, 0.01).mat('paint_worn', '#4a4f4d').worn(1)
     m += lathe([(0, 0), (0.18, 0.02), (0.27, 0.10), (0.29, 0.18), (0.29, 0.80), (0.27, 0.88), (0.18, 0.96), (0, 0.98)], 24, 45).ry(90).at(-0.55, 0, 0.58).mat('paint_worn', tint).worn(0.8)
     for x in (-0.42, 0.42):
@@ -240,8 +240,8 @@ def fuel_cart(tint='#c9a02a'):
 
 
 @prop('chocks', solid=None)
-def chocks(tint='#c9a02a'):
+def chocks(tint='#b29f68'):
     m = Mesh()
     for y in (-0.16, 0.16):
         m += extrude([(-0.10, 0), (0.12, 0), (-0.06, 0.12), (-0.10, 0.12)], 0.18, 0.008).rx(90).at(0, y + 0.09, 0).mat('rubber', tint)
-    return m + pipe([(0, -0.16, 0.06), (0.04, 0, 0.01), (0, 0.16, 0.06)], 0.006, 0.05, 5).mat('canvas', '#d8d4c8')
+    return m + pipe([(0, -0.16, 0.06), (0.04, 0, 0.01), (0, 0.16, 0.06)], 0.006, 0.05, 5).mat('canvas', '#c8c5ba')

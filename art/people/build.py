@@ -64,6 +64,10 @@ def feet_free(c):
     return c[:, 1] > 0.06
 
 
+# Officers' bars, from the shoulder in: 1 is a full one. Everyone else: how many chevrons, and a chief's star.
+BARS = {1: (1,), 2: (1, 0.45), 3: (1, 1), 4: (1, 1, 0.45, 1)}
+BADGES = ((1, False), (2, False), (3, False), (2, True), (3, True))
+
 # name: (how to make it, triangles at each level)
 PARTS = {
     'head': (head, (6400, 2300, 620)),
@@ -88,9 +92,14 @@ PARTS = {
     'rib-collar': (lambda: gear.rib_collar('tee'), (460, 240, 80)),
     'jacket-rib': (lambda: gear.rib_collar('jacket'), (460, 240, 80)),
     'belt': (gear.belt, (460, 240, 80)),
-    'boards': (gear.boards, (420, 160, 40)),
+    # Marks of rank (content/crew/uniforms.yaml says whose), for each kind of top.
+    **{f'{on}-bars-{n}': (lambda bars=bars, on=on: gear.boards(bars, on), (420, 160, 40)) for on in ('suit', 'jacket') for n, bars in BARS.items()},
+    **{f'{on}-chevrons-{n}{"-star" * star}': (lambda n=n, star=star, on=on: gear.chevrons(n, star, on), None) for on in ('suit', 'jacket') for n, star in BADGES},
+    'tags': (gear.tags, (384, 180, 0)),
+    'vest': (gear.vest, (3000, 1000, 300)),
     'apron': (gear.apron, (700, 360, 110)),
     'cap': (gear.cap, (900, 420, 130)),
+    'field-cap': (gear.field_cap, (800, 380, 120)),
     'beret': (gear.beret, (800, 380, 130)),
     'galley-cap': (gear.galley_cap, (420, 220, 90)),
     'glasses': (gear.glasses, (900, 300, 60)),
@@ -112,7 +121,7 @@ def finish(part, targets):
     else:
         levels, t = [], part.t
         for k in targets:
-            t = simplify(p, n, t, k)
+            t = simplify(p, n, t, k) if k else t[:0]
             levels.append(t)
     # Only the corners any level still uses, in the order the first level meets them.
     idx = levels[0].reshape(-1).astype(np.uint32)

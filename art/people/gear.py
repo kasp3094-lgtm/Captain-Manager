@@ -1,5 +1,5 @@
-"""What people wear besides the draped clothes: boots and shoes, collars, belts, shoulder boards, caps,
-glasses, headsets, aprons. Every piece is shaped against the average body and then fixed to the skin or
+"""What people wear besides the draped clothes: boots and shoes, collars, belts, marks of rank, caps,
+identity tags, the marines' vest, glasses, headsets, aprons. Every piece is shaped against the average body and then fixed to the skin or
 the clothes under it (parts.fix), so it follows every build.
 
 People space: metres, Y up, facing +Z, the person's left is +X.
@@ -13,8 +13,8 @@ import scipy.sparse as sp
 from scipy.spatial import cKDTree
 
 from .human import base, order
-from .parts import CLOTH, FELT, LEATHER, METAL, RUBBER, Part, _islands, cloth, fix, garment, rest_joints
-from .pattern import WORK  # noqa: F401  (the clothes this file reads are made there)
+from .parts import CLOTH, FELT, LEATHER, METAL, RUBBER, Part, _islands, cloth, fix, garment, quads_to_tris, rest_joints, tri_normals
+from .pattern import WORK, relax  # noqa: F401  (the clothes this file reads are made there)
 from .shapes import average_body
 
 # On clothes, texture coordinates point into the outfit's sheet; anything else uses metres. This spot
@@ -346,8 +346,8 @@ def belt(source='suit') -> Part:
 
 
 @lru_cache
-def boards(source='jacket') -> Part:
-    """Shoulder boards, for officers."""
+def boards(bars=(1, 1), source='jacket') -> Part:
+    """Shoulder boards, for officers. `bars`: how wide each is, from the shoulder in; 1 is a full one."""
     on, off, q, _, _ = garment(source)
     p = on @ average_body() + off
     from scipy.interpolate import griddata
@@ -373,19 +373,243 @@ def boards(source='jacket') -> Part:
         v, t, uv = grid(np.array(ends))
         mid = rows.reshape(-1, 3).mean(0)
         a = fix('boards', v, t[:, ::-1] if k > 0 else t, uv, FELT, 'dark', rigid=mid - [0, 0.008, 0])
-        for s in (0.62, 0.78):  # rank stripes
+        s = 0.90
+        for wide in bars:
+            half = 0.0046 * wide
+            s -= half / 0.088
             i = s * 7
             r0 = rows[int(i)] * (1 - i % 1) + rows[int(i) + 1] * (i % 1)
-            d = np.array([k * 0.0042, -0.0012, 0])
+            d = np.array([k * half, -0.0012 * wide, 0])
             st = np.array([r0[1:-1] - d + [0, 0.0010, 0], r0[1:-1] + d + [0, 0.0010, 0]])
             v2, t2, uv2 = grid(st)
-            a = a + fix('boards', v2, t2[:, ::-1] if k > 0 else t2, uv2, METAL, 'trim', rigid=mid - [0, 0.008, 0])
+            a = a + fix('boards', v2, t2[:, ::-1] if k > 0 else t2, uv2, METAL, 'metal', rigid=mid - [0, 0.008, 0])
+            s -= (half + 0.0052) / 0.088
         out = a if out is None else out + a
     # They bend with the shoulder as the cloth under them does.
     under = cloth('under', source)
     _, near = cKDTree(under.at()).query(out.at(), k=6)
     out.w = under.weights()[near].mean(1)
     return out
+
+
+def _sleeve(source, side):
+    """The outside of a sleeve laid flat: what a point is made of that lies `z` in front of the arm's
+    middle and `arm` metres down from the shoulder. Returns a function (z, arm) → (mix, places, out)."""
+    from .wear import SLEEVE, _down
+
+    on, off, q, _, panel = garment(source)
+    p = on @ average_body() + off
+    j = rest_joints()
+    a, b = j['upperarm_l'], j['lowerarm_l']
+    along = (b - a) / np.linalg.norm(b - a)
+    out = np.cross(along, [0, 0, 1.0])
+    out *= np.sign(out[0]) / np.linalg.norm(out)
+    m = p * [side, 1, 1]
+    t = quads_to_tris(q[(panel == SLEEVE) & (m[q].mean(1)[:, 0] > 0)])
+    n = tri_normals(relax(m, np.c_[t, t[:, 2]], len(m), 10, rim=True), t if side > 0 else t[:, ::-1])
+    flat = np.stack([m[:, 2], _down(m, 'arm')], 1)
+    # The outside only: not the cloth that gathers under the arm.
+    keep = ((n[t] @ out).mean(1) > 0.15) & (((m[t] - a) @ out).min(1) > 0.018) & (flat[t][..., 1].max(1) < 0.24)
+    t = t[keep]
+    A, B, C = (flat[t[:, i]] for i in range(3))
+    det = (B[:, 0] - A[:, 0]) * (C[:, 1] - A[:, 1]) - (C[:, 0] - A[:, 0]) * (B[:, 1] - A[:, 1])
+
+    def at(points):
+        rows, w3 = [], []
+        for z, s in points:
+            u = ((z - A[:, 0]) * (C[:, 1] - A[:, 1]) - (C[:, 0] - A[:, 0]) * (s - A[:, 1])) / det
+            v = ((B[:, 0] - A[:, 0]) * (s - A[:, 1]) - (z - A[:, 0]) * (B[:, 1] - A[:, 1])) / det
+            w = np.stack([1 - u - v, u, v], 1)
+            k = w.min(1).argmax()  # the triangle it is in, or the nearest to that
+            rows.append(t[k]), w3.append(np.clip(w[k], 0, 1) / np.clip(w[k], 0, 1).sum())
+        rows, w3 = np.array(rows), np.array(w3)
+        mix = sp.csr_matrix((w3.ravel(), (np.repeat(np.arange(len(rows)), 3), rows.ravel())), shape=(len(rows), len(p)))
+        k = mix @ n * [side, 1, 1]
+        return mix @ on, mix @ p, k / np.linalg.norm(k, axis=1, keepdims=True)
+
+    return at
+
+
+@lru_cache
+def chevrons(count, star=False, source='suit') -> Part:
+    """A rating's badge, sewn on both sleeves below the department's colour: chevrons, and a chief's star."""
+    out = None
+    high = 0.013 + 0.0095 * count + (0.016 if star else 0)
+    top = 0.071
+    mid = 0.010
+    for side in (1, -1):
+        at = _sleeve(source, side)
+
+        def patch(points, t, lift, mat, slot):
+            on, p, n = at([(mid + z, top + s) for z, s in points])
+            q = p + n * np.asarray(lift)[:, None]
+            t = np.asarray(t)
+            return Part('chevrons', on, q - on @ average_body(), t if side > 0 else t[:, ::-1], np.asarray(points) * 1.0 + PLAIN, mat, slot)
+
+        # The badge itself: stiff cloth, its edge turned down to the sleeve.
+        zs, ss = np.linspace(-0.0225, 0.0225, 7), np.linspace(-0.004, high + 0.004, 6)
+        g = [(z, s) for s in ss for z in zs]
+        edge = np.array([(i in (0, 5)) or (j in (0, 6)) for i in range(6) for j in range(7)])
+        i = np.arange(42).reshape(6, 7)
+        a, b, c, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel()
+        t = np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
+        part = patch(g, t, np.where(edge, -0.0010, 0.0026), FELT, 'dark')
+        marks, tris = [], []
+        for k in range(count):
+            s0 = (0.016 if star else 0) + 0.0095 * k
+            for one in (-1, 1):
+                n0 = len(marks)
+                for u in np.linspace(0, 1, 4):
+                    marks += [(one * 0.0175 * (1 - u), s0 + 0.0105 * u), (one * 0.0175 * (1 - u), s0 + 0.0105 * u + 0.0056)]
+                for u in range(3):
+                    a, b, c, d = (n0 + 2 * u + x for x in (0, 2, 3, 1))
+                    tris += [(a, b, c), (a, c, d)] if one < 0 else [(a, c, b), (a, d, c)]
+        if star:
+            n0 = len(marks)
+            marks.append((0, 0.0065))
+            for k in range(10):
+                r = 0.0078 if k % 2 == 0 else 0.0033
+                marks.append((r * np.sin(k * np.pi / 5), 0.0065 - r * np.cos(k * np.pi / 5)))
+            tris += [(n0, n0 + 1 + k, n0 + 1 + (k + 1) % 10) for k in range(10)]
+        part = part + patch(marks, tris, np.full(len(marks), 0.0036), CLOTH, 'metal')
+        out = part if out is None else out + part
+    out.levels = [out.t, out.t, out.t[:0]]
+    return out
+
+
+@lru_cache
+def tags(source='tee') -> Part:
+    """Two identity plates on a ball chain, over the undershirt."""
+    on, off, _, _, panel = garment(source)
+    p = on @ average_body() + off
+    front = p[(p[:, 2] > 0.0) & (np.abs(p[:, 0]) < 0.12) & (p[:, 1] > 1.15)]
+
+    def reach(x, y):
+        k = np.exp(-(((front[:, 0] - x) / 0.018) ** 2) - ((front[:, 1] - y) / 0.018) ** 2)
+        return (k * front[:, 2]).sum() / k.sum()
+
+    _, rim, angle = _neckline(source)
+    chain = []
+    for side in (-1, 1):
+        path = []
+        for u in np.linspace(0, 1, 16):
+            x, y = side * 0.064 * (1 - u) ** 0.85, 1.392 - 0.132 * u ** 1.15
+            path.append((x, y, reach(x, y) + 0.0032))
+        # Up over the neckband, and in behind it.
+        edge = rim[np.abs(angle - side * 1.02).argmin()]
+        away = np.array([np.sin(side * 1.02), 0, np.cos(1.02)])
+        chain.append(tube([edge + away * -0.004 + [0, 0.019, 0], edge + away * 0.0085 + [0, 0.020, 0], edge + away * 0.0085 + [0, 0.006, 0], *path[1:]], 0.0014, 5))
+    low = np.array([0, 1.258, reach(0, 1.25) + 0.004])
+    t = fix('tags', *join(*chain), METAL, 'metal')
+    plates = []
+    for x, y, lean, z in ((-0.005, -0.024, 0.10, 0.0), (0.006, -0.027, -0.16, 0.0024)):
+        v, f, uv = cube(0.027, 0.046, 0.0016, r=0.0006)
+        c, s = np.cos(lean), np.sin(lean)
+        v = v @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1.0]])
+        # They hang from their hole and lie against the shirt.
+        slope = (reach(0, 1.262) - reach(0, 1.215)) / 0.047
+        v = v + [x, y, 0]
+        v[:, 2] += z - v[:, 1] * -slope
+        plates.append((v + low, f, uv))
+    return t + fix('tags', *join(*plates), METAL, 'metal', rigid=low - [0, 0.02, 0.005])
+
+
+@lru_cache
+def vest(source='suit') -> Part:
+    """What marines carry on watch: a webbing vest with pouches, a radio, a canteen and a holster."""
+    on, off, q, _, panel = garment(source)
+    p = on @ average_body() + off
+    body = p[np.unique(q[panel < 2])]
+    hips = p[np.unique(q[(panel == 2) | (panel == 3)])]
+    z0 = 0.004
+
+    def round_(y, a, points=body):
+        """How far the shirt reaches at a height, in directions `a` from the front."""
+        near = points[np.abs(points[:, 1] - y) < 0.022]
+        ang, r = np.arctan2(near[:, 0], near[:, 2] - z0), np.hypot(near[:, 0], near[:, 2] - z0)
+        d = np.abs(np.angle(np.exp(1j * (ang[None] - np.asarray(a)[:, None]))))
+        return np.array([np.quantile(r[k], 0.88) if (k := row < 0.13).sum() > 3 else np.nan for row in d])
+
+    # Rows from the bottom up: how high, how far off the shirt (webbing stands out a little).
+    rows = [(1.022, 0.010), (1.024, 0.0165)]
+    for y in (1.045, 1.085, 1.125, 1.165):
+        rows += [(y, 0.0165), (y + 0.003, 0.0195), (y + 0.024, 0.0195), (y + 0.027, 0.0165)]
+    rows += [(1.215, 0.0165), (1.240, 0.0165), (1.265, 0.0165), (1.290, 0.0165), (1.315, 0.0160), (1.338, 0.0155), (1.340, 0.008)]
+    ys, outs = np.array(rows).T
+    n = 25
+    shell = []
+    for middle, wide in ((0.0, [1.60, 1.60, 1.22, 0.98, 0.86]), (np.pi, [1.60, 1.60, 1.22, 1.02, 0.92])):
+        half = np.interp(ys, [1.0, 1.205, 1.245, 1.295, 1.34], wide)
+        u = np.concatenate([[-1], np.linspace(-1, 1, n), [1]])
+        r = np.array([round_(y, middle + h * u) for y, h in zip(ys, half)])
+        bad = np.isnan(r)
+        r[bad] = np.interp(np.nonzero(bad)[0], np.nonzero(~bad)[0], r[~bad])
+        # Webbing is stiff: it lies on the folds, not in them.
+        for _ in range(6):
+            s = r.copy()
+            s[:, 1:-1] = (r[:, :-2] + 2 * r[:, 1:-1] + r[:, 2:]) / 4
+            s[1:-1] = (s[:-2] + 2 * s[1:-1] + s[2:]) / 4
+            r = np.maximum(s, r - 0.003)
+        lift = outs[:, None] * np.ones(n + 2)
+        lift[:, [0, -1]] = 0.004
+        a = middle + half[:, None] * u
+        g = np.stack([np.sin(a) * (r + lift), np.broadcast_to(ys[:, None], a.shape), z0 + np.cos(a) * (r + lift)], -1)
+        shell.append(grid(g))
+        if middle == 0:
+            front = [(h * u[1:-1], row[1:-1]) for h, row in zip(half, r)]
+
+    def face(y, a):
+        return float(np.interp(y, ys, [np.interp(a, where, row) for where, row in front]))
+
+    # Over the shoulders, measured round a line through them.
+    for side in (1, -1):
+        cols = []
+        for x, up in zip(np.array([0.066, 0.066, 0.079, 0.092, 0.105, 0.105]), (-0.002, 0.0145, 0.016, 0.016, 0.0145, -0.002)):
+            near = body[np.abs(body[:, 0] - side * x) < 0.012]
+            ang, r = np.arctan2(near[:, 1] - 1.28, near[:, 2]), np.hypot(near[:, 1] - 1.28, near[:, 2])
+            th = np.linspace(0.16, np.pi - 0.14, 17)
+            reach = np.array([np.quantile(r[np.abs(ang - k) < 0.16], 0.85) for k in th])
+            for _ in range(2):
+                reach[1:-1] = (reach[:-2] + 2 * reach[1:-1] + reach[2:]) / 4
+            far = reach + up + 0.0125 * smoothstep(0.62, 0.30, np.minimum(th, np.pi - th))
+            cols.append(np.stack([np.full(17, side * x), 1.28 + np.sin(th) * far, np.cos(th) * far], 1))
+        g = grid(np.array(cols).transpose(1, 0, 2))
+        shell.append(g if side < 0 else flip(g))
+    v, t, uv = join(*shell)
+    part = fix('vest', v, t, np.broadcast_to(PLAIN, uv.shape) + 0.05 * uv, CLOTH, 'second')
+    under = cloth('under', source)
+    _, near = cKDTree(under.at()).query(part.at(), k=6)
+    part.w = under.weights()[near].mean(1)
+    # It is stiff: a raised arm moves the shoulder under it, but doesn't pull it out of shape.
+    arms = [k for k, name in enumerate(order()) if 'arm' in name or 'hand' in name]
+    chest = order().index('spine_03')
+    part.w[:, chest] += 0.9 * part.w[:, arms].sum(1)
+    part.w[:, arms] *= 0.1
+
+    def stick(mesh, y, a, off, mat=CLOTH, slot='second', reach=None):
+        """Something fixed on the vest, facing the way the vest does there."""
+        c, s = np.cos(a), np.sin(a)
+        r = (face(y, a) if reach is None else reach) + off
+        turn = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
+        at = np.array([np.sin(a) * r, y, z0 + np.cos(a) * r])
+        v, t, uv = mesh
+        return fix('vest', v @ turn + at, t, np.broadcast_to(PLAIN, uv.shape) + 0.05 * uv, mat, slot, rigid=at - np.array([np.sin(a), 0, np.cos(a)]) * 0.02)
+
+    for a in (-0.60, -0.02, 0.56):  # magazines
+        part += stick(join(cube(0.064, 0.112, 0.032, (0, 0, 0.012), 0.006), cube(0.068, 0.046, 0.039, (0, 0.038, 0.013), 0.006)), 1.092, a, 0.0175)
+        part += stick(cube(0.016, 0.022, 0.004, (0, 0.012, 0.034), 0.001), 1.092, a, 0.0175, RUBBER, 'dark')
+    part += stick(join(cube(0.050, 0.082, 0.028, (0, 0, 0.012), 0.004), tube([(0.014, 0.036, 0.012), (0.015, 0.066, 0.012), (0.017, 0.096, 0.010)], 0.0036, 6), tube([(-0.012, 0.036, 0.014), (-0.012, 0.052, 0.014)], 0.006, 8)), 1.262, 0.52, 0.0165, RUBBER, 'dark')
+    part += stick(cube(0.058, 0.030, 0.032, (0, -0.022, 0.013), 0.004), 1.262, 0.52, 0.0165)
+    side = float(round_(1.075, [2.05])[0])
+    part += stick(join(cube(0.082, 0.120, 0.046, (0, 0, 0.018), 0.014), cube(0.086, 0.044, 0.050, (0, 0.046, 0.018), 0.012)), 1.085, 2.05, 0.017, reach=side)
+    # A pistol in its holster, low on the right hip.
+    hip = float(np.nanmax(round_(0.90, [-1.35, -1.25], hips)))
+    part += stick(join(cube(0.056, 0.150, 0.030, (0, -0.020, 0.008), 0.006), cube(0.060, 0.050, 0.036, (0, 0.034, 0.009), 0.006)), 0.895, -1.22, 0.006, LEATHER, 'dark', hip)
+    grip = cube(0.030, 0.070, 0.022, r=0.005)
+    co, si = np.cos(0.32), np.sin(0.32)
+    grip = (grip[0] @ np.array([[co, si, 0], [-si, co, 0], [0, 0, 1.0]]) + [0.012, 0.070, 0.008], grip[1], grip[2])
+    part += stick(grip, 0.895, -1.22, 0.006, RUBBER, 'dark', hip)
+    return part
 
 
 @lru_cache
@@ -491,6 +715,42 @@ def cap() -> Part:
 
 
 @lru_cache
+def field_cap() -> Part:
+    """The working cap of marines and deck gangs: straight sides, a flat top, a short stiff peak."""
+    seg, tilt = 32, 0.09
+    d, k = _dirs(tilt, seg, 0.03)
+    base_ = HEAD + d * (_head_radius(d) + 0.0090)[:, None]
+    top = float(_skull()[:, 1].max()) + 0.0050
+    mid = np.array([0, 0, base_[:, 2].mean()])
+    rows = [base_ - (base_ - HEAD) * [0.05, 0, 0.05], base_]
+    for u, out in ((0.10, 1.008), (0.36, 1.012), (0.38, 1.000), (0.66, 0.975), (0.90, 0.925), (0.985, 0.890), (1.0, 0.860)):
+        # The crown is a little higher in front.
+        high = top + 0.004 * np.cos(k)
+        y = base_[:, 1] + (high - base_[:, 1]) * u
+        lean = np.array([0, 0, -0.10 * u * (top - 1.60)])
+        # Never inside the head, whatever its shape at that height.
+        flat = (base_ - mid) * [1, 0, 1] * out
+        rows.append(np.stack([flat[:, 0], y, mid[2] + flat[:, 2]], 1) + lean)
+    last = rows[-1]
+    for s, dip in ((0.93, 0.0), (0.5, 0.0025), (0.12, 0.003)):
+        c = last.mean(0)
+        rows.append(c + (last - c) * [s, 1, s] - [0, dip, 0])
+    dome = grid(np.array(rows), True, -1)
+    a = np.linspace(-0.98, 0.98, 13)
+    d = np.stack([np.sin(a), np.full(13, 0.02), np.cos(a)], 1)
+    c, s = np.cos(tilt), np.sin(tilt)
+    d = np.stack([d[:, 0], d[:, 1] * c + d[:, 2] * s, d[:, 2] * c - d[:, 1] * s], 1)
+    e = HEAD + d * (_head_radius(d / np.linalg.norm(d, axis=1, keepdims=True)) + 0.0085)[:, None]
+    peak = []
+    for u, drop in ((0, 0.0), (0.4, 0.004), (0.75, 0.010), (1.0, 0.017)):
+        L = 0.054 * np.clip(1 - (np.abs(a) / 0.982) ** 2.6, 0, 1) ** 0.6
+        peak.append(e + np.stack([0.10 * u * np.sin(a) * L, -drop * L / 0.054 - 0.10 * (a / 0.98) ** 2 * u * L, u * L], 1))
+    peak = np.array(peak)
+    m = join(dome, flip(flip(grid(peak))), flip(grid(peak - [0, 0.0030, 0])))
+    return fix('field-cap', *m, FELT, 'main', to='body', joint='head')
+
+
+@lru_cache
 def beret() -> Part:
     seg, tilt = 30, 0.24
     rows = []
@@ -583,5 +843,6 @@ def headset() -> Part:
 
 GEAR = {
     'boots': boots, 'shoes': shoes, 'stand-collar': stand_collar, 'shirt-collar': shirt_collar, 'rib-collar': rib_collar, 'belt': belt,
-    'boards': boards, 'apron': apron, 'cap': cap, 'beret': beret, 'galley-cap': galley_cap, 'glasses': glasses, 'headset': headset,
+    'boards': boards, 'chevrons': lambda: chevrons(3, True), 'tags': tags, 'vest': vest, 'apron': apron, 'cap': cap, 'field-cap': field_cap,
+    'beret': beret, 'galley-cap': galley_cap, 'glasses': glasses, 'headset': headset,
 }

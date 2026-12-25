@@ -163,7 +163,7 @@ export function portrait(
     pieces.push({
       part,
       ...(sheet ? { sheet } : {}),
-      ...(outfit.split && part.startsWith('suit') ? { split: true } : {}),
+      ...(outfit.split && /^suit(-long)?$/.test(part) ? { split: true } : {}),
     });
   }
   const hat = outfit.pieces.some(({ part }) => HATS.has(part));

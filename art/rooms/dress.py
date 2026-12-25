@@ -19,7 +19,7 @@ from kit.graphics import decal
 from kit.mesh import Mesh, box, cyl, extrude, pipe, rrect, sheet, slab
 from kit.scene import Room, build_prop, matrix, turn
 from rooms.base import on_wall, openings, wall_frame
-from rooms.kit import glow_strip, pipes, tray
+from rooms.kit import PLATE, glow_strip, manhole, pipes, stiffener, strap, tray, vent
 
 INTO = {'stbd': 'port', 'port': 'stbd', 'fwd': 'aft', 'aft': 'fwd'}
 
@@ -175,17 +175,121 @@ class Dress:
 
     def switch(self, side, along, z=1.12):
         """A light switch and its little lamp, where a hand would look for it."""
-        m = box(0.085, 0.012, 0.13, 0.004).at(0, -0.006, 0).mat('plastic', '#e4e1d6')
+        m = box(0.085, 0.012, 0.13, 0.004).at(0, -0.006, 0).mat('paint_worn', '#565f61').worn(1.0)
         for k in (-1, 1):
-            m += box(0.028, 0.008, 0.05, 0.003).rx(6).at(k * 0.018, -0.014, 0.055).mat('plastic', '#f1efe6')
+            m += box(0.026, 0.010, 0.05, 0.003).rx(6).at(k * 0.018, -0.014, 0.055).mat('plastic', '#1d2022')
         m += cyl(0.003, 0.002, 8, 0).rx(90).at(0, -0.0125, 0.03).glow('#ffb35c', 2.0, 'always')
         along, _ = self._fit(side, along, 0.05, z, z + 0.13)
         self._claim(side, along, 0.05, z, z + 0.13, 'switch')
         on_wall(self.r, side, along, m, z, -0.014)
 
+    # ---- Bare steel
+
+    def _near(self, side, reach=0.30):
+        """What stands close to a wall, as [(from, to, bottom, top)] in metres from its left end."""
+        r = self.r
+        *_, at = wall_frame(r, side)
+        out = []
+        for x0, y0, z0, x1, y1, z1 in r.solids:
+            gap = {'stbd': y0 - r.y0, 'port': r.y1 - y1, 'fwd': x0 - r.x0, 'aft': r.x1 - x1}[side]
+            if gap < reach:
+                a, b = sorted((at(x0, y0), at(x1, y1)))
+                out.append((a, b, z0 - r.z0, z1 - r.z0))
+        return out
+
+    def _plan(self, side, s):
+        """The plan coordinate of a place `s` metres from a wall's left end."""
+        r = self.r
+        return {'stbd': r.x0 + s, 'port': r.x1 - s, 'fwd': r.y1 - s, 'aft': r.y0 + s}[side]
+
+    def steel(self, density=0.75, sides=None, seed=None):
+        """Finishes the bare walls, round everything that stands and hangs there already: riveted straps
+        over the joints between plates, and in the free stretches stiffeners, covers, vents, conduits
+        and boxes. `density`: how much of the free wall gets something."""
+        r = self.r
+        g = np.random.default_rng(seed if seed is not None else sum(map(ord, r.id)))
+        st = getattr(r, 'style', None)
+        if st is None:
+            return
+        for side in sides or getattr(r, 'walled', ('stbd', 'port', 'fwd', 'aft')):
+            *_, L, _ = wall_frame(r, side)
+            high = getattr(r, 'plate_top', r.h)
+            posts = sorted(self.posts(side))
+            ops = openings(r, side)
+            taken = [(a, b, z0, z1) for a, b, z0, z1, _ in self.taken.get(side, [])]
+            taken += [(o[0], o[1], o[2], o[3]) for o in ops]
+            stands = self._near(side)
+
+            def free(a, b, z0, z1, deep=True):
+                return not any(p < b and q > a and u < z1 and v > z0 for p, q, u, v in (taken + stands if deep else taken))
+
+            edges = [0.0, *posts, L]
+            for a, b in zip(edges[:-1], edges[1:]):
+                if b - a < 0.3:
+                    continue
+                n = max(1, round((b - a) / 1.2))
+                for i in range(1, n):
+                    s = a + (b - a) * i / n
+                    self._strap(side, s, high, taken, st)
+                for i in range(n):  # one plate at a time
+                    side_gap = self.POST + 0.02
+                    p, q = a + (b - a) * i / n + (0.06 if i else side_gap), a + (b - a) * (i + 1) / n - (0.06 if i < n - 1 else side_gap)
+                    if g.random() < density:
+                        self._fill(side, p, q, high, free, st, g)
+
+    def _strap(self, side, s, high, taken, st):
+        z, w = 0.12, 0.05
+        for u, v in sorted((u - 0.03, v + 0.03) for p, q, u, v in taken if p < s + w and q > s - w) + [(high - 0.03, 99)]:
+            if u - z > 0.25:
+                on_wall(self.r, side, self._plan(side, s), strap(0, z, u, st.rib), 0)
+            z = max(z, v)
+
+    def _fill(self, side, p, q, high, free, st, g):
+        """Something technical on the plate between p and q, where there is room for it."""
+        r, w, c = self.r, q - p, (p + q) / 2
+        at = self._plan(side, c)
+        up, low = free(p, q, 1.12, 2.1), free(p, q, 0.12, 0.98) and not getattr(r, 'panelled', False)
+
+        def bars(z0, z1, tint):
+            n = max(2, round(w / 0.36))
+            m = Mesh()
+            for i in range(n):
+                m += stiffener(-w / 2 + w * (i + 0.5) / n, z0, z1, tint)
+            on_wall(r, side, at, m, 0)
+
+        def boxes():
+            kind = ['box', 'breaker', 'panel', 'panel', 'meter'][int(g.integers(5))]
+            bw, bh = g.uniform(0.20, 0.32), g.uniform(0.26, 0.40)
+            if w > bw + 0.1:
+                z = g.uniform(1.28, 1.42)
+                s = c + g.uniform(-1, 1) * max(0.0, (w - bw) / 2 - 0.08)
+                self.hang(side, self._plan(side, s), z, 'junction', kind=kind, w=round(bw, 2), h=round(bh, 2), up=round(min(high, 2.72) - 0.24 - z - bh, 2), seed=int(g.integers(12)), tint=st.high)
+
+        if up and low and w > 0.75 and g.random() < 0.22:
+            self.hang(side, at, 0.42, 'valve_station', w=round(min(0.8, w - 0.1), 2), n=3 if w > 0.95 else 2, seed=int(g.integers(9)), tint=st.rib, up=round(min(high, 2.72) - 1.45, 2))
+            return
+        if up:
+            k = g.random()
+            if k < 0.34:
+                boxes()
+            elif k < 0.62:
+                bars(1.10, min(high, 2.72) - 0.30, st.high)
+            elif k < 0.80 and w > 0.5:
+                on_wall(r, side, at, manhole(0.44, 0.62, st.rib, int(g.integers(99))), 1.62)
+            elif w > 0.6:
+                on_wall(r, side, at, vent(0.52, 0.34, st.rib).at(-0.26, PLATE - 0.024, 0), 1.52)
+        if low:
+            k = g.random()
+            if k < 0.45:
+                bars(0.12, 0.94, st.low)
+            elif k < 0.70 and w > 0.72:
+                on_wall(r, side, at, manhole(0.62, 0.44, st.rib, int(g.integers(99))), 0.54)
+            elif k < 0.88 and w > 0.6:
+                on_wall(r, side, at, vent(0.52, 0.30, st.rib).at(-0.26, PLATE - 0.024, 0), 0.34)
+
     # ---- Overhead
 
-    def services(self, y, x0=None, x1=None, seed=1, drop=0.16, tints=('#b3482f', '#c4c8c4'), radii=(0.034, 0.022), cables=True, along='x'):
+    def services(self, y, x0=None, x1=None, seed=1, drop=0.16, tints=('#6d6447', '#7d8583'), radii=(0.034, 0.022), cables=True, along='x'):
         """Pipes and a cable tray under the ceiling, running fore and aft at `y` (or across, at x)."""
         r = self.r
         z = r.z0 + r.h - drop
@@ -297,18 +401,18 @@ class Dress:
         r.add(m.at(min(x0, x1), -min(y0, y1), r.z0), lit='atlas', density=20)
         r.solids.append((min(x0, x1) - t / 2, min(y0, y1) - t / 2, r.z0, max(x0, x1) + t / 2, max(y0, y1) + t / 2, r.z0 + h))
 
-    def platform(self, x0, y0, x1, y1, h=0.16, mat='carpet', tint='#3b4a58', edge='#d9a13b', corner=0.35, group='always'):
-        """A low step up with rounded corners, a covering, a steel nosing and a lit edge."""
+    def platform(self, x0, y0, x1, y1, h=0.16, mat='nonskid', tint='#3f4549', edge='#85763c', corner=0.12):
+        """A low step up with cut corners, a covering, a steel nosing and its edge painted to be seen."""
         r = self.r
         w, d = x1 - x0, y1 - y0
         m = extrude(rrect(w, d, corner, 6), h - 0.004, 0.012).mat('steel').worn(0.7)
         m += extrude(rrect(w - 0.10, d - 0.10, corner - 0.05, 6), 0.004, 0.001).at(0, 0, h - 0.004).mat(mat, tint)
-        m += extrude(rrect(w + 0.004, d + 0.004, corner, 6), 0.010, 0.0).at(0, 0, h * 0.42).glow(edge, 1.5, group)
+        m += extrude(rrect(w + 0.004, d + 0.004, corner, 6), 0.045, 0.0).at(0, 0, h * 0.5).mat('paint_worn', edge).worn(1.0)
         m.at((x0 + x1) / 2, -(y0 + y1) / 2, r.z0)
         r.add(m, lit='atlas', density=20)
         r.solids.append((x0, y0, r.z0, x1, y1, r.z0 + h))
 
-    def rail(self, pts, z=0.0, h=0.95, mat='brass', solid=True, bars=1):
+    def rail(self, pts, z=0.0, h=0.95, mat='steel', solid=True, bars=1):
         """A guard rail through plan points, with posts at every one and at most 1.1 m apart."""
         r = self.r
         q = [np.array([x, -y, r.z0 + z]) for x, y in pts]
@@ -397,6 +501,7 @@ class Dress:
     def check(self):
         """Says when a doorway is blocked or a place to sit or work can't be reached."""
         r = self.r
+        self.steel(getattr(r, 'bare_steel', 0.7))
         X, Y, free = self.grid()
         step = X[1] - X[0]
         seen = np.zeros_like(free)

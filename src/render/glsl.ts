@@ -124,7 +124,8 @@ vec3 shade(vec3 p, vec3 v, vec3 n, vec3 albedo, float rough, float metal, vec3 l
   float nh = clamp(dot(n, h), 0.0, 1.0), nl = clamp(dot(n, l), 0.0, 1.0);
   float d = a2 / (3.14159 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0));
   vec3 fr = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
-  spec += light * strength * strength * fr * min(d, 12.0) * nl * 0.35;
+  // A looking glass has it in its picture of the room already.
+  spec += light * strength * strength * fr * min(d, 12.0) * nl * 0.35 * (1.0 - glass);
   return albedo * (1.0 - metal) * e + spec;
 }
 `;

@@ -69,13 +69,16 @@ function within(gate: Gate, { x, y, z }: Eye): boolean {
 
 /** The rectangle on the picture an opening takes up; null if it is all behind the eye. */
 function opening(gate: Gate, share: number, m: ArrayLike<number>): Frame | null {
-  const half = (gate.width / 2) * share;
+  // Two leaves part in the middle; one slides away from the other side.
+  const half = gate.width / 2;
+  const from = gate.slide > 0 ? -half : gate.slide < 0 ? half - 2 * half * share : -half * share;
+  const to = from + 2 * half * share;
   const corners: [number, number, number][] = [];
   for (const [side, height] of [
-    [-half, gate.sill],
-    [half, gate.sill],
-    [half, gate.top],
-    [-half, gate.top],
+    [from, gate.sill],
+    [to, gate.sill],
+    [to, gate.top],
+    [from, gate.top],
   ] as const) {
     const x = gate.x - gate.ny * side;
     const y = gate.y + gate.nx * side;
