@@ -12,6 +12,7 @@ import {
 import { crew, ship } from '../../src/content/gameContent';
 import type { Doing } from '../../src/content/crew';
 import { loadCrewTextures, loadTextures } from '../../src/render/assets';
+import { handMaterial } from '../../src/render/clocks';
 import { actAt } from '../../src/render/crew/acts';
 import { Actor, type Act } from '../../src/render/crew/actor';
 import type { HoldName } from '../../src/render/crew/holds';
@@ -53,9 +54,10 @@ async function main() {
   const rooms: RoomView[] = [];
   const loader = new RoomLoader(base);
   const refiner = new LightRefiner(renderer, q.get('refine') !== '0');
+  const hands = handMaterial(materials.shared.uLamps);
   for (const id of (q.get('rooms') ?? 'slice').split(',')) {
     const room = new RoomView(await loader.load(id));
-    const steps = room.prepare(renderer, materials, refiner);
+    const steps = room.prepare(renderer, materials, refiner, hands);
     while (!steps.next().done);
     scene.add(room.group);
     rooms.push(room);

@@ -340,13 +340,19 @@ class Dress:
         self.strip(x - a, y - b, x + a, y + b, z, color, strength, group, up)
 
     def night_lamps(self, tint='#ffc27a', strength=1.6, power=30.0):
-        """A small caged lamp over every door, lit at night, so nobody falls over their own boots."""
+        """A small caged lamp over every door, lit at night, so nobody falls over their own boots.
+        Where a clock hangs over the door already, the lamp goes beside it: hang the clock first."""
         r = self.r
+        z, half = 2.44, 0.17
         for side in ('stbd', 'port', 'fwd', 'aft'):
             for o in openings(r, side):
                 if o[4] == 'door':
-                    along = {'stbd': r.x0 + o[5], 'port': r.x1 - o[5], 'fwd': r.y1 - o[5], 'aft': r.y0 + o[5]}[side]
-                    self.hang(side, along, 2.44, 'wall_light', tint=tint, strength=strength, power=power, w=0.30, group='night')
+                    c = o[5]
+                    for a, b, z0, z1, _ in self.taken.get(side, []):
+                        if a < c + half and b > c - half and z0 < z + 0.06 and z1 > z - 0.06:
+                            c = b + half + 0.06
+                    along = {'stbd': r.x0 + c, 'port': r.x1 - c, 'fwd': r.y1 - c, 'aft': r.y0 + c}[side]
+                    self.hang(side, along, z, 'wall_light', tint=tint, strength=strength, power=power, w=0.30, group='night')
 
     def slats(self, x0, y0, x1, y1, h=None, wood='#8a5a3a', step=0.11, w=0.035, d=0.06):
         """An open screen of upright wooden slats between two plan points, floor to ceiling."""

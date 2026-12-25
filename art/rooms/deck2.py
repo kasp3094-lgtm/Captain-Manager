@@ -210,8 +210,9 @@ def ships_office():
     d.hang('stbd', 26.0, 1.32, 'whiteboard', w=1.5, h=0.9, pic='board:2')
     d.poster('stbd', 24.3, 1.28, 'poster:language', w=0.44)
     d.poster('stbd', 28.1, 1.28, 'poster:recruit', w=0.44, tilt=1.5)
-    for i, x in enumerate((24.2, 24.62, 25.04)):
-        d.hang('port', x, 1.95, 'clock', r=0.13, rim=('#8a5a3a', '#3a3d40', '#8a5a3a')[i])
+    # Ship's time in the middle, and what the time is in two ports.
+    for x, rim, ahead in ((24.2, '#8a5a3a', -5), (24.62, '#3a3d40', 0), (25.04, '#8a5a3a', 7)):
+        d.hang('port', x, 1.95, 'clock', r=0.13, rim=rim, ahead=ahead)
     d.poster('port', 28.0, 1.30, 'poster:talk', w=0.38)
     d.hang('port', 24.6, 0.0, 'coat_hooks', n=3, seed=23)
     d.put('plant', 28.35, 6.35, 'fwd', size=1.0, seed=43, kind='broad')

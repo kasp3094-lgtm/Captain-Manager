@@ -6,7 +6,18 @@
  * At rest no bone is turned: a pose holds one turn per bone, in upright axes relative to its
  * parent (x: the person's left, y: up, z: forward), and where the hips are.
  */
-import { between, facing, from, mix, mul, normalise, rotate, unit, type Floats } from './turns';
+import {
+  about,
+  between,
+  facing,
+  from,
+  mix,
+  mul,
+  normalise,
+  rotate,
+  unit,
+  type Floats,
+} from './turns';
 
 /** Where every joint of one person is at rest: x, y, z per bone. */
 export type Joints = Float32Array;
@@ -53,6 +64,13 @@ const side = (arm: number, leg: number, sign: number): Side => ({
 export const LEFT = side(5, 45, 1);
 export const RIGHT = side(24, 49, -1);
 export const SIDES = [LEFT, RIGHT] as const;
+/**
+ * More bones for the shader alone, after the real ones: per side the upper arm without its turn
+ * about its own length, and with half of it. A shoulder doesn't turn with the arm; the turn builds
+ * up on the way to the elbow (compose.ts shares the corners out). Otherwise a sleeve is wrung like
+ * a sweet wrapper when somebody puts their hands behind their back.
+ */
+export const ROLLS = 2;
 
 export class Pose {
   /** x, y, z, w per bone. */
@@ -124,6 +142,8 @@ export class Bones {
   readonly rows: Float32Array<ArrayBuffer>;
   /** At rest: the way each arm bone runs and its elbow bends, and each hand points (as turns). */
   private readonly arms: Float32Array;
+  /** At rest: the way each upper arm runs. */
+  private readonly along: readonly (readonly [number, number, number])[];
 
   constructor(
     private readonly parents: readonly number[],
@@ -132,8 +152,9 @@ export class Bones {
     const n = parents.length;
     this.turn = new Float32Array(n * 4);
     this.at = new Float32Array(n * 3);
-    this.rows = new Float32Array(n * 12);
+    this.rows = new Float32Array((n + ROLLS * SIDES.length) * 12);
     this.arms = new Float32Array(2 * 12);
+    this.along = SIDES.map((s) => this.way(s.upper, s.lower));
     SIDES.forEach((s, i) => {
       const shoulder = this.way(s.upper, s.lower);
       const forearm = this.way(s.lower, s.hand);
@@ -386,39 +407,64 @@ export class Bones {
 
   /** Puts the bones in the game's space, for the shader. */
   place(stance: Stance): void {
-    const { turn, at, rows, rest } = this;
+    const { turn, parents } = this;
     const c = Math.cos(stance.facing) * stance.scale;
     const s = Math.sin(stance.facing) * stance.scale;
-    const k = stance.scale;
-    for (let i = 0; i < this.parents.length; i++) {
-      const [x, y, z, w] = [turn[i * 4]!, turn[i * 4 + 1]!, turn[i * 4 + 2]!, turn[i * 4 + 3]!];
-      const m0 = 1 - 2 * (y * y + z * z);
-      const m1 = 2 * (x * y - z * w);
-      const m2 = 2 * (x * z + y * w);
-      const m3 = 2 * (x * y + z * w);
-      const m4 = 1 - 2 * (x * x + z * z);
-      const m5 = 2 * (y * z - x * w);
-      const m6 = 2 * (x * z - y * w);
-      const m7 = 2 * (y * z + x * w);
-      const m8 = 1 - 2 * (x * x + y * y);
-      const [rx, ry, rz] = [rest[i * 3]!, rest[i * 3 + 1]!, rest[i * 3 + 2]!];
-      const px = at[i * 3]! - (m0 * rx + m1 * ry + m2 * rz);
-      const py = at[i * 3 + 1]! - (m3 * rx + m4 * ry + m5 * rz);
-      const pz = at[i * 3 + 2]! - (m6 * rx + m7 * ry + m8 * rz);
-      const o = i * 12;
-      rows[o] = c * m0 + s * m6;
-      rows[o + 1] = c * m1 + s * m7;
-      rows[o + 2] = c * m2 + s * m8;
-      rows[o + 3] = c * px + s * pz + stance.x;
-      rows[o + 4] = k * m3;
-      rows[o + 5] = k * m4;
-      rows[o + 6] = k * m5;
-      rows[o + 7] = k * py + stance.y;
-      rows[o + 8] = c * m6 - s * m0;
-      rows[o + 9] = c * m7 - s * m1;
-      rows[o + 10] = c * m8 - s * m2;
-      rows[o + 11] = c * pz - s * px + stance.z;
+    const n = parents.length;
+    for (let i = 0; i < n; i++) this.row(i, i, turn, i * 4, stance, c, s);
+    for (let i = 0; i < SIDES.length; i++) {
+      const arm = SIDES[i]!.upper;
+      const [x, y, z] = this.along[i]!;
+      // What the arm does at the shoulder is a swing after a turn about itself.
+      from(Q, 0, turn, parents[arm]! * 4, turn, arm * 4);
+      const roll = wrap(2 * Math.atan2(Q[0]! * x + Q[1]! * y + Q[2]! * z, Q[3]!));
+      for (let k = 0; k < ROLLS; k++) {
+        about(Q, 4, x, y, z, roll * (k / ROLLS - 1));
+        mul(Q, 8, turn, arm * 4, Q, 4);
+        this.row(n + i * ROLLS + k, arm, Q, 8, stance, c, s);
+      }
     }
+  }
+
+  /** Writes three rows for the shader: a joint turned by `q`. */
+  private row(
+    to: number,
+    joint: number,
+    q: Floats,
+    j: number,
+    stance: Stance,
+    c: number,
+    s: number,
+  ): void {
+    const { at, rows, rest } = this;
+    const k = stance.scale;
+    const [x, y, z, w] = [q[j]!, q[j + 1]!, q[j + 2]!, q[j + 3]!];
+    const m0 = 1 - 2 * (y * y + z * z);
+    const m1 = 2 * (x * y - z * w);
+    const m2 = 2 * (x * z + y * w);
+    const m3 = 2 * (x * y + z * w);
+    const m4 = 1 - 2 * (x * x + z * z);
+    const m5 = 2 * (y * z - x * w);
+    const m6 = 2 * (x * z - y * w);
+    const m7 = 2 * (y * z + x * w);
+    const m8 = 1 - 2 * (x * x + y * y);
+    const [rx, ry, rz] = [rest[joint * 3]!, rest[joint * 3 + 1]!, rest[joint * 3 + 2]!];
+    const px = at[joint * 3]! - (m0 * rx + m1 * ry + m2 * rz);
+    const py = at[joint * 3 + 1]! - (m3 * rx + m4 * ry + m5 * rz);
+    const pz = at[joint * 3 + 2]! - (m6 * rx + m7 * ry + m8 * rz);
+    const o = to * 12;
+    rows[o] = c * m0 + s * m6;
+    rows[o + 1] = c * m1 + s * m7;
+    rows[o + 2] = c * m2 + s * m8;
+    rows[o + 3] = c * px + s * pz + stance.x;
+    rows[o + 4] = k * m3;
+    rows[o + 5] = k * m4;
+    rows[o + 6] = k * m5;
+    rows[o + 7] = k * py + stance.y;
+    rows[o + 8] = c * m6 - s * m0;
+    rows[o + 9] = c * m7 - s * m1;
+    rows[o + 10] = c * m8 - s * m2;
+    rows[o + 11] = c * pz - s * px + stance.z;
   }
 }
 

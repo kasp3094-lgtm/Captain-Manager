@@ -10,11 +10,13 @@ import {
   Scene,
   WebGLRenderTarget,
   type PerspectiveCamera,
+  type RawShaderMaterial,
   type WebGLRenderer,
 } from 'three';
 import type { Gate, Place, ShipMap } from '../ship/map';
 import { byNearness, inSight, type Eye, type Frame } from '../ship/sight';
 import type { PropLibrary } from './assets';
+import { handMaterial } from './clocks';
 import { DoorViews, type DoorPaint } from './doors';
 import { LightRefiner } from './refine';
 import { RoomLoader, RoomView } from './room';
@@ -67,10 +69,13 @@ export class ShipView {
   exposure = EXPOSURE;
   /** How much of the day and night lamps are on. */
   readonly lamps: [number, number] = [1, 0];
+  /** The time of day for the clocks on the walls, minutes. */
+  minute = 0;
 
   private readonly slots = new Map<string, Slot>();
   private readonly loader: RoomLoader;
   private readonly refiner: LightRefiner;
+  private readonly hands: RawShaderMaterial;
   private readonly rooms = new Group();
   private readonly warm = new WebGLRenderTarget(4, 4);
   private wanted: readonly string[] = [];
@@ -91,6 +96,7 @@ export class ShipView {
     this.loader = new RoomLoader(base);
     this.materials = shipMaterials(textures, { soft: quality.soft });
     this.refiner = new LightRefiner(renderer, quality.refine);
+    this.hands = handMaterial(this.materials.shared.uLamps);
     this.sky = new Sky(textures.noise);
     this.doors = new DoorViews(moving, this.materials, map, paints);
     this.scene.add(this.sky.mesh, this.rooms, this.doors.group);
@@ -136,6 +142,7 @@ export class ShipView {
     for (const { id, room } of this.slots.values()) {
       if (!room) continue;
       room.group.visible = this.seen.has(id) && this.ready(id);
+      if (room.group.visible) room.clocks?.show(this.minute);
       if (this.map.place(id).kind === 'lift') room.raise(ways.car.z - room.head.box[2]);
     }
     this.materials.shared.uLamps.value.set(...this.lamps);
@@ -235,7 +242,7 @@ export class ShipView {
 
   /** Everything a room needs before it can be drawn without a hitch. */
   private *prepare(room: RoomView): Generator<void> {
-    yield* room.prepare(this.renderer, this.materials, this.refiner);
+    yield* room.prepare(this.renderer, this.materials, this.refiner, this.hands);
     // Drawn once, small and out of sight, so the graphics card has it all.
     const before = this.renderer.getRenderTarget();
     for (const mesh of [...room.group.children]) {

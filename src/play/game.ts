@@ -360,13 +360,14 @@ export class Game implements GameControls {
     this.target = who?.member.id ?? null;
   }
 
-  /** The lamps by ship's time, and how dark the picture is. */
+  /** Lamps and wall clocks by ship's time, and how dark the picture is. */
   private light(dt: number): void {
     const { view, post } = this.world;
     const { lamps } = this.content.balance;
     const day = share(this.clock.minute, minutes(lamps.day), minutes(lamps.night), lamps.fade);
     view.lamps[0] = day;
     view.lamps[1] = 1 - day;
+    view.minute = this.clock.minute;
     this.dark = Math.min(1, Math.max(0, this.dark + ((this.darken ? 1 : -1) * dt) / DIP));
     post.fade = 1 - this.dark * this.dark * (3 - 2 * this.dark);
   }

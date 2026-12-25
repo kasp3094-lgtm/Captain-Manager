@@ -91,6 +91,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/refine.ts` | Turns the baked light sheets into colours as they load, and smooths them |
 | `render/shipMaterial.ts`, `glsl.ts` | The one material of structure and furniture, and shader code shared inside the ship |
 | `render/air.ts` | The light in the air of a room, for people and moving things |
+| `render/clocks.ts` | The hands of the clocks on the walls, which show the ship's time |
 | `render/doors.ts` | The door leaves |
 | `render/sky.ts` | Outside the windows: planet, sun, stars, the Belt |
 | `render/post.ts` | From the 3D scene to the screen: contact shadows, glow, depth of field, exposure, film-like colour, smooth edges |

@@ -57,6 +57,7 @@ class Prop:
     solid: list = field(default_factory=list)  # boxes the captain bumps into: x0 y0 z0 x1 y1 z1
     spots: list = field(default_factory=list)  # places people use it from
     lamps: list = field(default_factory=list)
+    clock: tuple | None = None  # a clock's dial: how far it stands out, its radius, hours ahead
     uv2: np.ndarray | None = None
     tile: tuple = (0, 0)
 
@@ -89,7 +90,7 @@ def build_prop(name: str, **kw) -> Prop:
     p = Prop(
         name if not kw else f'{name}~{hashlib.md5(repr(key).encode()).hexdigest()[:7]}',
         out, extra.get('lit', d['lit']), extra.get('density', d['density']), solid or [],
-        extra.get('spots', d['spots']), extra.get('lamps', d['lamps'] or []),
+        extra.get('spots', d['spots']), extra.get('lamps', d['lamps'] or []), extra.get('clock'),
     )
     if p.lit == 'atlas':
         unwrap(p)
@@ -191,6 +192,7 @@ class Room:
         self.probes_at: list[tuple] | None = None
         self.reflect_at: list[tuple] = []
         self.screens: list[dict] = []
+        self.clocks: list[list] = []  # the middle of each dial (x, height, y), its facing, radius, hours ahead
         self.doors: list[dict] = []
         self.dusk = '#a9b9e2'  # what the ceiling's lamps still glow like at night
         self.mood = 1.0  # how bright the eye makes it: below 1 for a room that is meant to be dark
@@ -223,6 +225,11 @@ class Room:
                 self.solids.append(self._box(b, q.m))
         for l in p.lamps:
             self.lamps.append(Lamp(*[self._pt(q.m, l.c)], q.m[:3, :3] @ l.u, q.m[:3, :3] @ l.v, l.rgb, l.group, l.two_sided))
+        if p.clock:
+            out, r, ahead = p.clock
+            c, d = self._pt(q.m, (0, -out, 0)), q.m[:3, :3] @ (0, -1, 0)
+            yaw = math.degrees(math.atan2(d[0], d[1])) % 360
+            self.clocks.append([round(float(v), 4) for v in (c[0], c[2], -c[1], yaw, r * scale, ahead)])
         for s in p.spots if use else []:
             at = self._pt(q.m, np.array([s['x'], s['y'], s.get('z', 0.0)]))
             t = turn(face)

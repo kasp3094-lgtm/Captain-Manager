@@ -163,6 +163,8 @@ def crew_mess():
   about things that overlap, seats nobody can reach and walkways that are too narrow.
 - **Whose place it is**: in `content/crew/billets.yaml` a job's `post` is the name of the prop they
   work at. Where a room has several alike, `put(…, post='sensors')` gives one a name of its own.
+- **Clocks** have a dial but no hands: the game draws those, and they show the ship's time
+  (`src/render/clocks.ts`). `d.hang(…, 'clock', ahead=7)` hangs one that is seven hours ahead.
 - **The passages** are in `rooms/passages.py`: each deck's colours (`STYLES`), where the walls stay
   plain or have no handrail (`FURNISHED`, `BARE`), and one dressing function per deck. The lit sign by
   every door comes from the deck plan and `content/ship/symbols.yaml`.

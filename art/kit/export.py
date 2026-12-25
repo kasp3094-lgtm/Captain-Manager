@@ -232,7 +232,7 @@ def write_room(room, out, folder=None, meta=None, shared=None):
         id=room.id, name=room.name, centre=[round(float(x), 4) for x in c], scale=scale, parts=parts, props=inst, lib=lib,
         light={'size': [W, H], 'top': tops}, box=[room.x0, room.y0, room.z0, room.x1, room.y1, room.z0 + room.h],
         solids=[[round(float(x), 3) for x in b] for b in room.solids], uses=room.uses, screens=room.screens, doors=room.doors, floors=room.floors, ramps=room.ramps,
-        **(meta or {}),
+        **({'clocks': room.clocks} if room.clocks else {}), **(meta or {}),
     )
     from .spots import measure, triangles
 

@@ -5,6 +5,7 @@
  */
 import { BufferAttribute, BufferGeometry } from 'three';
 import { MATERIAL, UNIT, type CrewParts, type Move, type PartData, type Slot } from './parts';
+import { ROLLS, SIDES } from './skeleton';
 
 /** sRGB, 0 to 255. */
 export type Colour = readonly [number, number, number];
@@ -157,6 +158,7 @@ export function make(parts: CrewParts, recipe: Recipe): Made {
   });
 
   const own = jointsFor(parts, recipe.shapes);
+  roll(p, joints, weights, own, parts.head.bones.length);
   const corners = (i: number): Corners => ({ from: starts[i]!, count: data[i]!.count });
   const hat = pieces.findIndex((piece) => HATS.has(piece.part));
   if (hat >= 0) {
@@ -433,6 +435,48 @@ const MOUTH: Partial<Record<Slot, Colour>> & { skin: Colour } = {
   trim: [150, 82, 80],
   white: [222, 214, 198],
 };
+
+/**
+ * An upper arm's turn about its own length builds up from the shoulder, which doesn't turn at all,
+ * to just above the elbow: its corners go over from the bone without that turn to the one with half
+ * of it, and on to the arm itself (see ROLLS in skeleton.ts). `bones`: how many real ones there are.
+ */
+function roll(
+  p: Float32Array,
+  joints: Uint8Array,
+  weights: Uint8Array,
+  own: Float32Array,
+  bones: number,
+): void {
+  SIDES.forEach(({ upper, lower }, side) => {
+    const [x, y, z] = [own[upper * 3]!, own[upper * 3 + 1]!, own[upper * 3 + 2]!];
+    const dx = own[lower * 3]! - x;
+    const dy = own[lower * 3 + 1]! - y;
+    const dz = own[lower * 3 + 2]! - z;
+    const long = dx * dx + dy * dy + dz * dz;
+    const first = bones + side * ROLLS;
+    for (let slot = 0; slot < joints.length; slot++) {
+      const w = weights[slot]!;
+      if (joints[slot] !== upper || !w) continue;
+      const corner = slot >> 2;
+      const [px, py, pz] = [p[corner * 3]!, p[corner * 3 + 1]!, p[corner * 3 + 2]!];
+      const along = ((px / UNIT - x) * dx + (py / UNIT - y) * dy + (pz / UNIT - z) * dz) / long;
+      const turned = Math.min(1, Math.max(0, along / 0.85)) * ROLLS;
+      const step = Math.min(ROLLS - 1, Math.floor(turned));
+      const more = Math.round(w * (turned - step));
+      joints[slot] = first + step;
+      weights[slot] = w - more;
+      if (!more) continue;
+      // The next bone takes the emptiest of the corner's four places, and what was in it.
+      let to = -1;
+      for (let k = corner * 4; k < corner * 4 + 4; k++)
+        if (k !== slot && (to < 0 || weights[k]! < weights[to]!)) to = k;
+      joints[to] = step + 1 === ROLLS ? upper : first + step + 1;
+      weights[to]! += more;
+      if (to > slot && joints[to] === upper) slot = to;
+    }
+  });
+}
 
 /** Where a shaped body's joints are at rest. */
 export function jointsFor(

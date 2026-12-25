@@ -16,8 +16,10 @@ import {
 import { REFLECTION, SURFACE } from '../glsl';
 import type { SurfaceInfo } from '../shipMaterial';
 import { MATERIAL } from './parts';
+import { ROLLS, SIDES } from './skeleton';
 
-export const BONES = 53;
+/** The skeleton's, and those that only the shader has. */
+const BONES = 53 + ROLLS * SIDES.length;
 
 const VERTEX = /* glsl */ `
 precision highp float;

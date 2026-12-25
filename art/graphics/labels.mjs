@@ -212,6 +212,7 @@ dial(1, 'BAR', 0, 16, 8, [0.8, 1], 0.46);
 dial(2, 'VOLTS', 0, 600, 6, [0.85, 1], 0.72);
 dial(3, 'AMPS × 10', 0, 100, 5, [0.8, 1], 0.38);
 dial(4, '°C', 0, 200, 8, [0.7, 1], 0.41);
+// The clocks' face, once round in 24 hours. No hands: the game draws those (src/render/clocks.ts).
 add(
   'dial:clock',
   100,
@@ -219,7 +220,7 @@ add(
   svg(
     100,
     100,
-    `<circle cx="50" cy="50" r="50" fill="#f4f1e7"/>${times(60, (i) => `<path d="M50 3.500V${i % 5 ? 6 : 10}" transform="rotate(${i * 6} 50 50)" stroke="#1b1d1e" stroke-width="${i % 5 ? 0.7 : 2}"/>`)}${times(12, (i) => `<text x="${50 + 33.5 * Math.sin((i * Math.PI) / 6)}" y="${50 - 33.5 * Math.cos((i * Math.PI) / 6) + 4.3}" text-anchor="middle" font-size="12.500" font-weight="600" font-family="Barlow Condensed" fill="#1b1d1e">${i * 2 === 0 ? 24 : i * 2}</text>`)}<path d="M50 54L50 25" stroke="#1b1d1e" stroke-width="3.400" stroke-linecap="round" transform="rotate(236 50 50)"/><path d="M50 57L50 12" stroke="#1b1d1e" stroke-width="2.200" stroke-linecap="round" transform="rotate(312 50 50)"/><path d="M50 60L50 9" stroke="#c23020" stroke-width="1" transform="rotate(75 50 50)"/><circle cx="50" cy="50" r="3" fill="#c23020"/>`,
+    `<circle cx="50" cy="50" r="50" fill="#f4f1e7"/>${times(60, (i) => `<path d="M50 3.500V${i % 5 ? 6 : 10}" transform="rotate(${i * 6} 50 50)" stroke="#1b1d1e" stroke-width="${i % 5 ? 0.7 : 2}"/>`)}${times(12, (i) => `<text x="${50 + 33.5 * Math.sin((i * Math.PI) / 6)}" y="${50 - 33.5 * Math.cos((i * Math.PI) / 6) + 4.3}" text-anchor="middle" font-size="12.500" font-weight="600" font-family="Barlow Condensed" fill="#1b1d1e">${i * 2 === 0 ? 24 : i * 2}</text>`)}`,
   ),
   2400,
 );

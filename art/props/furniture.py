@@ -603,13 +603,13 @@ def whiteboard(w=1.4, h=0.9, pic='board:1'):
 
 
 @prop('clock', solid=None)
-def clock(r=0.15, rim='#3a3d40'):
+def clock(r=0.15, rim='#3a3d40', ahead=0):
+    """Goes round once in 24 hours, midnight on top. The game draws the hands, which show the ship's time
+    (src/render/clocks.ts); `ahead`: by how many hours it differs, for one that shows a port's."""
     m = lathe([(0, 0), (r, 0), (r * 1.02, 0.01), (r * 1.02, 0.035), (r * 0.95, 0.04), (r * 0.93, 0.026), (0, 0.026)], 28, 30).rx(90).mat('plastic', rim)
     m += cyl(r * 0.93, 0.002, 28, 0).rx(90).at(0, -0.0268, 0).mat('paper', '#f0ede2')
     m += decal('dial:clock', h=r * 1.8).at(0, -0.0298, -r * 0.9)
-    for a, l, w in ((-52, 0.55, 0.008), (124, 0.80, 0.005)):
-        m += slab(-w / 2 * 1.5, -0.034, -r * 0.1, w / 2 * 1.5, -0.032, r * l, 0).ry(a).mat('plastic', '#1d1f21')
-    return m
+    return m, {'clock': (0.0298, r, ahead)}
 
 
 @prop('mirror', solid=None)

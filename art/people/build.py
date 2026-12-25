@@ -49,14 +49,15 @@ def legs(c, panel):
 
 
 def arms(c):
-    """Bare arms from a little way up a short sleeve (pattern.py cuts it at 0.26, 1.24) to the wrist.
-    None farther up, where they would come through the shirt when they move."""
+    """Bare arms from 3 to 5 cm up inside a short sleeve (pattern.py cuts it at 0.26, 1.24, and it hangs
+    a little shorter) to the wrist. None farther up, where they would come through the shirt when they move."""
     x = np.abs(c[:, 0])
-    return ((x - c[:, 1]) * 0.7071 > -0.693 - 0.035) & (c[:, 1] > 0.95)
+    return ((x - c[:, 1]) * 0.7071 > -0.693 - 0.085) & (c[:, 1] > 0.95)
 
 
 def shins(c):
-    return (c[:, 1] < 0.62) & (np.abs(c[:, 0]) < 0.32)
+    """Bare legs from 5 to 10 cm up inside a pair of shorts."""
+    return (c[:, 1] < 0.66) & (np.abs(c[:, 0]) < 0.32)
 
 
 def feet_free(c):

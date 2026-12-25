@@ -5,6 +5,7 @@
 import type { Use } from '../ship/map';
 import type { ProbeHead } from './air';
 import type { PassName, PropInfo, PropLibrary } from './assets';
+import type { WallClock } from './clocks';
 import { STRIDE, type MeshRef, type Pack } from './pack';
 
 export interface PlacedProp {
@@ -37,6 +38,7 @@ export interface RoomInfo {
   readonly floors: readonly (readonly [number, number, number, number, number])[];
   /** Slopes and stairs: x0 y0 x1 y1 from, to, and the axis they run along. */
   readonly ramps: readonly (readonly [number, number, number, number, number, number, 'x' | 'y'])[];
+  readonly clocks?: readonly WallClock[];
   /** How far the eye opens in this room, by day and by night (1 = an evenly lit room). */
   readonly exposure: readonly [number, number];
   /** The colour the day's lamps still glimmer in at night (linear). */

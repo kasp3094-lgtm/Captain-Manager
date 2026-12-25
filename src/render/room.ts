@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { Air } from './air';
 import { loadData } from './assets';
+import { Clocks } from './clocks';
 import { asset } from './files';
 import { PASSES, type RoomData, type RoomInfo, type RoomPart } from './merge';
 import type { LightRefiner } from './refine';
@@ -99,6 +100,8 @@ export class RoomView {
   triangles = 0;
   /** The light in the air, for people. */
   readonly air: Air;
+  /** The hands of its clocks. */
+  clocks: Clocks | null = null;
   private readonly held: { dispose(): void }[] = [];
   private readonly mirrorSize: readonly [number, number];
 
@@ -115,6 +118,7 @@ export class RoomView {
     renderer: WebGLRenderer,
     materials: ShipMaterials,
     refiner: LightRefiner,
+    hands: RawShaderMaterial,
   ): Generator<void> {
     const { data, day, night, direction, mirror } = this.files;
     const keep = (sheet: WebGLRenderTarget) => {
@@ -135,6 +139,11 @@ export class RoomView {
       const material = materials.make(part.pass);
       this.dress(material, sheets);
       this.show(part, material);
+    }
+    const { clocks, box } = this.head;
+    if (clocks) {
+      this.clocks = new Clocks(clocks, this.air, box[2], hands);
+      this.group.add(this.clocks.mesh);
     }
     this.group.updateMatrixWorld(true);
   }
