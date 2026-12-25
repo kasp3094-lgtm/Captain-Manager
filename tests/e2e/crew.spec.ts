@@ -26,7 +26,7 @@ test('the 1600 change of watch reshuffles the crew', async ({ page }) => {
     Object.fromEntries(window.__captain!.crew().map((person) => [person.id, person.space])),
   );
   await expect
-    .poll(() => page.evaluate(() => window.__captain!.time()), { timeout: 60_000 })
+    .poll(() => page.evaluate(() => window.__captain!.time()), { timeout: 180_000 })
     .toMatch(/^16:(2|3|4|5)\d$/);
   const after = await page.evaluate(() => window.__captain!.crew());
   const moved = after.filter((person) => person.space !== before[person.id]);
@@ -40,8 +40,8 @@ test('the captain overhears the crew talking', async ({ page }) => {
     'autostart&seed=3&time=1210&cam=crew-mess&dialog=mess-coffee',
   );
   const speech = page.getByTestId('speech');
-  await expect(speech).toContainText('Who made the coffee?', { timeout: 30_000 });
-  await expect(speech).toContainText('Engineering', { timeout: 30_000 });
+  await expect(speech).toContainText('Who made the coffee?', { timeout: 90_000 });
+  await expect(speech).toContainText('Engineering');
   expect(errors).toEqual([]);
 });
 

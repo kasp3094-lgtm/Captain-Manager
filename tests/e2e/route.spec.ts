@@ -35,7 +35,7 @@ test('quarters → bridge → down the stairs to engineering → back up by lift
     .toMatchObject({ deck: 4, moving: false });
   await expect.poll(() => page.evaluate(() => window.__captain!.door('passage-4', 'lift'))).toBe(1);
   await page.keyboard.down('KeyW');
-  await expect.poll(async () => (await pose(page)).y, { timeout: 20_000 }).toBeGreaterThan(11);
+  await expect.poll(async () => (await pose(page)).y).toBeGreaterThan(11);
   await page.keyboard.up('KeyW');
   await expectRoom(page, 'Lift');
 
@@ -53,7 +53,7 @@ test('quarters → bridge → down the stairs to engineering → back up by lift
   await page.evaluate(() => window.__captain!.face(47.1, 8));
   await expect.poll(() => page.evaluate(() => window.__captain!.door('passage-1', 'lift'))).toBe(1);
   await page.keyboard.down('KeyW');
-  await expect.poll(async () => (await pose(page)).y, { timeout: 20_000 }).toBeLessThan(9);
+  await expect.poll(async () => (await pose(page)).y).toBeLessThan(9);
   await page.keyboard.up('KeyW');
   await walkTo(page, 'captains-quarters');
   await expectRoom(page, "Captain's quarters");

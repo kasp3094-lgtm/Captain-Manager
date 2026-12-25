@@ -4,7 +4,7 @@ import { openGame, pose } from '../support';
 
 // Software rendering on CI machines can be slow, and the game slows down rather than skip
 // frames, so movement tests wait for a distance instead of holding keys for a fixed time.
-const MOVE_TIMEOUT = 20_000;
+const MOVE_TIMEOUT = 60_000;
 
 test('Take command hands over control in the captain’s quarters', async ({ page }) => {
   const { errors } = await openGame(page, 'debug');

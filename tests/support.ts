@@ -79,7 +79,7 @@ export async function walkTo(page: Page, mark: string, timeout = 60_000): Promis
 export async function waitFrames(page: Page, count: number): Promise<void> {
   const start = await page.evaluate(() => window.__captain!.frames());
   await expect
-    .poll(() => page.evaluate(() => window.__captain!.frames()), { timeout: 30_000 })
+    .poll(() => page.evaluate(() => window.__captain!.frames()))
     .toBeGreaterThanOrEqual(start + count);
 }
 
