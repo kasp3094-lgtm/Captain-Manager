@@ -22,8 +22,11 @@ export interface TestHook {
   prompt(): string | null;
   /** True once everything near the captain is there (after a jump, too). */
   ready(): boolean;
-  /** Draws every pixel of the page while on, whatever the scale asked for: for screenshots. */
-  sharp(on: boolean): Promise<unknown>;
+  /**
+   * For screenshots: draws one picture with every pixel of the page, whatever the scale asked for,
+   * and holds it, with everything in it, until it is switched off again.
+   */
+  sharp(on: boolean): Promise<void>;
   frames(): number;
   mode(): GameMode;
   /** Ship's time, "HH:MM". */

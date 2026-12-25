@@ -104,8 +104,9 @@ export class Game implements GameControls {
   private last = 0;
   private time = 0;
   private frames = 0;
-  /** For screenshots: every pixel of the page drawn. */
+  /** For screenshots: every pixel of the page drawn, and that picture held. */
   private sharp = false;
+  private held = false;
   /** The picture: 0 clear, 1 black, and which way it is going. */
   private dark = 1;
   private darken = true;
@@ -295,6 +296,7 @@ export class Game implements GameControls {
     requestAnimationFrame(this.frame);
     const ms = Math.max(0, now - this.last);
     this.last = now;
+    if (this.held) return;
     // Clamped, so a stalled frame slows the game down instead of throwing the captain about.
     this.step(Math.min(ms / 1000, 0.1));
     this.world.draw(this.time);
@@ -1014,11 +1016,13 @@ export class Game implements GameControls {
       },
       prompt: () => gameUi.get().target?.label ?? null,
       ready: () => !this.hurry,
-      sharp: (on) => {
+      sharp: async (on) => {
         this.sharp = on;
+        this.held = false;
         this.fit();
         const { frames } = this;
-        return this.until(() => this.frames > frames + 1);
+        await this.until(() => this.frames > frames);
+        this.held = on;
       },
       frames: () => this.frames,
       mode: () => gameUi.get().mode,

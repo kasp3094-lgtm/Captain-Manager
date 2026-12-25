@@ -1,5 +1,6 @@
 # Screenshots for review (npm run shots): the interface, the crew and every room. Runs on every
 # push next to CI but doesn't gate the deploy; download them from the run's "screenshots" artifact.
+# These machines have no graphics card, so the pictures are shared out over several of them.
 name: Screenshots
 
 on:
@@ -15,10 +16,19 @@ concurrency:
 
 jobs:
   shots:
-    name: Screenshots for review
+    name: Screenshots for review (${{ matrix.part }})
     # The same as in ci.yml.
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: interface, pick: --grep-invert "every room" }
+          - { part: deck-1, pick: --grep "every room on deck 1" }
+          - { part: deck-2, pick: --grep "every room on deck 2" }
+          - { part: deck-3, pick: --grep "every room on deck 3" }
+          - { part: deck-4, pick: --grep "every room on deck 4" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -30,13 +40,26 @@ jobs:
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
       - name: Screenshots
-        run: npm run shots -- --workers=2 --trace off
+        run: npm run shots -- --trace off ${{ matrix.pick }}
         env:
           PW_SKIP_BUILD: '1'
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: artifacts/shots/
           if-no-files-found: ignore
+
+  collect:
+    name: All screenshots in one place
+    needs: shots
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/upload-artifact/merge@v4
+        with:
+          name: screenshots
+          pattern: screenshots-*
+          delete-merged: true
