@@ -94,6 +94,8 @@ const SHOTS: readonly Shot[] = [
     name: '19-mission-orders',
     query: 'autostart&seed=3&event=stranded-trader&cam=bridge',
     then: async (page) => {
+      // (On a slow machine the scene begins a moment after the game is ready.)
+      await expect(page.getByTestId('event')).toBeVisible({ timeout: 60_000 });
       expect(await untilChoices(page)).toHaveLength(4);
       await page.keyboard.press('Digit1');
       await untilChoices(page);
