@@ -87,6 +87,9 @@ export const hex = (colour: string): Colour => [
   parseInt(colour.slice(5, 7), 16),
 ];
 
+/** How high the ring of hair on a balding head reaches: metres above the floor on the usual body. */
+const BALD = 1.606;
+
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const ease = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1);
@@ -189,7 +192,7 @@ export function portrait(
     head: [
       // Under longer hair the scalp is dark all over, so that a parting never shows bare skin.
       style === 'buzz' ? 0.88 : style === 'sides' ? 0.95 : 1.9,
-      style === 'sides' ? 1.6 : 9,
+      style === 'sides' ? BALD : 9,
       0.72 + rng.next() * 0.28,
       0.5 + rng.next() * 0.35 + (figure.frame < 0 ? 0.15 : 0),
     ],

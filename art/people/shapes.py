@@ -11,7 +11,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from .human import AVERAGE, DATA, shape, target
+from .human import AVERAGE, DATA, base, shape, target
 
 PEOPLES = ('african', 'asian', 'caucasian')
 
@@ -149,6 +149,12 @@ def deltas(kind: str) -> dict[str, np.ndarray]:
             else:
                 _add(d, t, k)
         out[n] = d
+    if kind == 'expression':
+        # MakeHuman leaves the tongue up when the jaw goes down: it goes most of the way with it.
+        _, f, _, _, fg = base()
+        jaw, tongue = (np.unique(f[fg == f'helper-{part}']) for part in ('lower-teeth', 'tongue'))
+        turn, *_ = np.linalg.lstsq(np.c_[v[jaw], np.ones(len(jaw))], out['open'][jaw], rcond=None)
+        out['open'][tongue] = 0.85 * np.c_[v[tongue], np.ones(len(tongue))] @ turn
     return out
 
 

@@ -78,6 +78,19 @@ def noise(shape, cells, seed, octaves=4, gain=0.55):
     return out / 1.4
 
 
+def noise_in(p, size, seed, octaves=3, gain=0.55):
+    """The same kind of noise at places in space (…, 3), with clouds about `size` metres big: it runs
+    on from one piece of cloth to the next."""
+    out, a = np.zeros(p.shape[:-1]), 1.0
+    for k in range(octaves):
+        q = np.random.default_rng(seed + 100 * k).standard_normal((24, 24, 24))
+        at = np.moveaxis(p / size + 7.3, -1, 0)
+        out += a * ndimage.map_coordinates(q, at, order=3, mode='grid-wrap')
+        a *= gain
+        size /= 2
+    return out / 1.4
+
+
 def from_height(h, metres_per_texel):
     """The slope of a height field, per axis of the sheet (x right, y up)."""
     gy, gx = np.gradient(h, metres_per_texel)

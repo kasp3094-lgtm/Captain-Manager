@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+from kit.cloth import folds  # noqa: E402
 from kit.materials import MATERIALS, NAMES, TEXTURED  # noqa: E402
 from kit.paths import PUBLIC, WORK  # noqa: E402
 
@@ -368,12 +369,10 @@ def canvas(seed=240):
 
 def cloth(seed=260):
     h, shade = weave(512, seed, fuzz=0.06)
-    wr = np.abs(noise(seed + 2, 1, 10, 1.5))
-    wr2 = np.abs(noise(seed + 3, 3, 26, 1.5))
-    crease = (1 - ss(0, 0.35, wr)) + 0.5 * (1 - ss(0, 0.3, wr2))
+    creased = 1000 * folds((N, N), 1 / N, seed + 2, 36, (0.18, 0.50), (0.010, 0.022), (0.07, 0.20))
     soft = noise(seed + 5, 1, 9, 1.8)
     col = flat(WHITE) * (0.86 + 0.06 * h + 0.012 * shade)[..., None]
-    return col, np.ones((N, N)), h * 0.03 + blur(crease, 5) * 0.9 + soft * 1.6, 0.88 * np.ones((N, N)), np.zeros((N, N))
+    return col, np.ones((N, N)), h * 0.03 + creased + soft * 1.3, 0.88 * np.ones((N, N)), np.zeros((N, N))
 
 
 def wool(seed=280):
@@ -505,7 +504,8 @@ def build(name):
         n = bumps(blur(h, 3), MATERIALS[name]['tile'])
     a = np.concatenate([to_srgb(col), np.clip(mask, 0, 1)[..., None]], -1)
     # The relief is stretched over the whole range of a colour, and the game turns it down again
-    # ('relief'): rounded off, faint waves in smooth paint break a lamp's reflection up into squares.
+    # ('relief'), on the ship and on the crew's clothes: rounded off, faint waves in smooth paint
+    # break a lamp's reflection up into squares.
     relief = float(np.clip(np.percentile(np.abs(n[..., :2]).max(-1), 99.9), 0.12, 1))
     x, y = (np.clip(n[..., i] / relief, -1, 1) * 0.5 + 0.5 for i in (0, 1))
     s = np.stack([x, y, np.clip(r, 0.04, 1), np.clip(m, 0, 1)], -1)

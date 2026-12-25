@@ -19,7 +19,7 @@ import type { CrewParts } from './parts';
 import type { Portrait } from './recipe';
 import { BONE, Bones, Pose, type Stance } from './skeleton';
 
-const NECK = BONE.neck;
+const { neck: NECK, head: HEAD } = BONE;
 const AIR24 = new Float32Array(24);
 
 /** What a person needs to know about the room they are in. */
@@ -75,7 +75,10 @@ export class Person {
     colour(legs, look.recipe.tint.legs);
     u.uLegs.value.set(legs.x, legs.y, legs.z, this.body.belt);
     u.uFace.value.set(...look.face);
-    u.uHead.value.set(...look.head);
+    // Where hair ends on a balding head goes up and down with their own head.
+    const [scalp, bald, brows, lips] = look.head;
+    const higher = this.body.joints[HEAD * 3 + 1]! - parts.head.joints[HEAD]![1];
+    u.uHead.value.set(scalp, bald + higher, brows, lips);
     u.uCoat.value.set(look.coat[0], look.coat[1], 0, 0);
     const { eyes } = this.body;
     this.ring = eyes ? ringOf(parts.get('head'), eyes) : 0;

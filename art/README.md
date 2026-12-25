@@ -228,6 +228,7 @@ Mellon's recordings. Neither is needed to build the ship. See `CREDITS.md`.
 | `kit/mesh.py` | Modelling parts: box, cyl, lathe, pipe, sweep, extrude, cushion… |
 | `kit/parts.py` | Ready-made details: handles, drawers, books, cloth, jackets, gauges, bottles… |
 | `kit/materials.py` | The list of surfaces |
+| `kit/cloth.py` | How cloth creases: long soft folds, for the ship's cloth and the crew's clothes |
 | `kit/graphics.py` | Putting signs, posters and displays on things |
 | `kit/scene.py` | Props, rooms, placing things, lamps |
 | `kit/bake.py`, `baker/` | Lighting: layout of light texels, the C++ baker |

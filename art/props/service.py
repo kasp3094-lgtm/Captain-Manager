@@ -172,7 +172,7 @@ def fridge(w=1.3, h=2.05, d=0.8, doors=2, seed=1):
                 s = min(1, 0.2 / k.size[2])
                 m += k.scale(s).ry(g.uniform(-6, 6)).at(x + ww * g.uniform(0.35, 0.65), -d / 2 - 0.001, g.uniform(1.0, 1.5))
     m += slab(-w / 2, -d / 2 + 0.01, h - 0.20, w / 2, -d / 2 + 0.05, h, 0.005).mat('steel', STEEL)
-    m += display('temp', 0.16, 0.08, 1.4).at(w * 0.3, -d / 2 + 0.008, h - 0.14)
+    m += display('cold', 0.16, 0.08, 1.4).at(w * 0.3, -d / 2 + 0.008, h - 0.14)
     for i in range(9):
         m += slab(-w * 0.42, -d / 2 + 0.008, h - 0.17 + i * 0.016, w * 0.1, -d / 2 + 0.0105, h - 0.162 + i * 0.016, 0).mat('steel_dark').thin()
     return m

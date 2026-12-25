@@ -30,7 +30,7 @@ export interface Recipe {
 const SPINE = 2;
 
 /** Parts that move when the face does; they come first in the buffers. */
-const FACE_PARTS = new Set(['head', 'face', 'lashes']);
+const FACE_PARTS = new Set(['head', 'face', 'lashes', 'hair-beard']);
 /** What is worn on top of the hair: only its lower part shows, and none of it sticks through. */
 export const HATS: ReadonlySet<string> = new Set(['cap', 'beret', 'galley-cap']);
 /** What hair falls on. */
@@ -305,10 +305,12 @@ interface Corners {
 
 /** Corners of a hat at most about 14 degrees away say how far hair may stand out (a cosine). */
 const CLOSE = 0.97;
+/** How far inside those corners it has to stay, metres: the flat faces between them lie deeper. */
+const INSIDE = 0.004;
 
 /**
- * Tucks hair under a hat: where the hat covers it, no strand stands out further than the hat; just
- * below the rim it is let go again. `p` holds the corners of everything, `skull` is its middle.
+ * Tucks hair under a hat: down to the rim no strand stands out as far as the hat, and below it they
+ * are let go again. `p` holds the corners of everything, `skull` is its middle.
  */
 export function tuck(
   p: Float32Array,
@@ -346,8 +348,8 @@ export function tuck(
         }
         if (level + y * way[o + 1]! > CLOSE * r) least = Math.min(least, far[k]!);
       }
-      const under = Math.min(1, Math.max(0, (y / r - rim) / 0.1));
-      const most = least - 0.0015 * UNIT + (1 - under) * 0.03 * UNIT;
+      const below = Math.min(1, Math.max(0, (rim - y / r) / 0.1));
+      const most = least + (below * 0.03 - INSIDE) * UNIT;
       if (r <= most) continue;
       p[i] = skull[0] + (x * most) / r;
       p[i + 1] = skull[1] + (y * most) / r;
@@ -444,7 +446,7 @@ export function carry(
 const MOUTH: Partial<Record<Slot, Colour>> & { skin: Colour } = {
   skin: [96, 38, 36],
   trim: [150, 82, 80],
-  white: [222, 214, 198],
+  white: [240, 224, 196],
 };
 
 /**

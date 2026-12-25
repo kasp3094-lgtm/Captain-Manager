@@ -402,21 +402,24 @@ def apron(source='suit') -> Part:
         for c in cols:
             x = c * half
             k = np.exp(-(((near[:, 0] - x) / 0.045) ** 2))
-            z = (near[:, 2] + 0.03 * np.log(np.maximum(k, 1e-9))).max() + 0.012
+            z = (near[:, 2] + 0.03 * np.log(np.maximum(k, 1e-9))).max() + np.interp(y, [0.80, 0.92], [0.017, 0.012])
             row.append((x, y, z))
         rows.append(row)
     g = np.array(rows)
     for _ in range(3):
         g[1:-1, :, 2] = np.maximum(g[1:-1, :, 2], (g[:-2, :, 2] + g[2:, :, 2]) / 2)
-    front = g
-    back = g[:, ::-1] - [0, 0, 0.0035]
-    a = join(flip(grid(front)), flip(grid(back)))
     strap = []
     for k in (1, -1):
-        s = front[0, -1 if k > 0 else 0]
+        s = g[0, -1 if k > 0 else 0]
         strap.append(tube([s + [0, -0.004, 0], s + [-k * 0.012, 0.055, -0.012], (k * 0.066, 1.372, 0.052), (k * 0.060, 1.405, 0.0), (k * 0.030, 1.408, -0.052), (0, 1.404, -0.060)], 0.0045, 6))
-    part = fix('apron', a[0], a[1], a[2], CLOTH, 'white')
-    part.uv = np.broadcast_to(PLAIN, part.uv.shape) + 0.1 * a[2]
+    # One layer: cloth is drawn from both sides.
+    v, t, uv = flip(grid(g))
+    part = fix('apron', v, t, PLAIN + 0.1 * uv, CLOTH, 'white')
+    # Its middle hangs between the thighs instead of going along with one of them.
+    w = np.asarray(part.weights()).reshape(len(ys), len(cols), -1)
+    mid = len(cols) // 2
+    w[:, mid] = (w[:, mid - 1] + w[:, mid + 1]) / 2
+    part.w = w.reshape(len(v), -1)
     tie = fix('apron', *join(*strap), CLOTH, 'white', to='body')
     tie.uv[:] = PLAIN
     return part + tie

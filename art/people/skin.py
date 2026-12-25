@@ -88,6 +88,13 @@ def marks():
     }
 
 
+def _ear(p):
+    """How far a point is from the ear and the few millimetres round it, in metres (negative: on it)."""
+    z, y = p[..., 2] - 0.0405, (p[..., 1] - marks()['eye'][1] + 0.0205) / 1.45
+    d = (np.abs(z) ** 2.6 + np.abs(y) ** 2.6) ** (1 / 2.6) - 0.0200
+    return np.where(np.abs(p[..., 0]) > 0.055, d, 9)
+
+
 def hairline(p):
     """How far inside the hair a point of the head is, in metres (negative: bare skin)."""
     k = marks()
@@ -95,28 +102,29 @@ def hairline(p):
     ey, ez = k['eye'][1], k['eye'][2]
     # In front: an edge across the forehead that rounds back over the temples and down to the ears.
     front = y - (ey + 0.058 - 0.010 * np.exp(-((x / 0.016) ** 2)) + 0.006 * step(0.030, 0.048, x))
-    side_z = np.interp(y, [ey - 0.045, ey - 0.02, ey + 0.010, ey + 0.035, ey + 0.055], [0.052, 0.054, 0.058, 0.086, 0.118])
+    side_z = np.interp(y, [ey - 0.045, ey - 0.02, ey + 0.010, ey + 0.035, ey + 0.055], [0.071, 0.074, 0.078, 0.092, 0.118])
     side = side_z - z
     a = np.where(x > 0.040, np.minimum(side + 0.012 * step(0.05, 0.04, x), 9), front)
     a = np.where((x > 0.036) & (x < 0.052), np.maximum(np.minimum(front, 0.02), side), a)
     a = np.where(z < 0.03, 9, a)  # all of that is about the front of the head
     # Around the ears, and the nape.
-    ear = np.hypot((z - 0.022) / 1.0, (y - (ey - 0.014)) / 1.5) - 0.024
     low = y - np.interp(z, [-0.06, -0.01, 0.022, 0.045, 0.06], [ey - 0.095, ey - 0.082, ey - 0.030, ey - 0.030, ey - 0.030])
-    return np.minimum(np.minimum(a, low), np.where(x > 0.055, ear, 9))
+    return np.minimum(np.minimum(a, low), _ear(p))
 
 
 def beard_zone(p):
     k = marks()
     x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
     my, ny = k['mouth_y'], k['nose'][1]
-    # Below a line from the nose's foot to the ear, above the throat.
+    # Below a line from the nose's foot to the ear, above the throat, and not behind the jaw.
     top = np.interp(x, [0, 0.022, 0.034, 0.056, 0.075], [ny - 0.010, ny - 0.012, my + 0.004, ny - 0.004, ny + 0.030])
-    low = np.interp(z, [0.02, 0.07, 0.13], [k['chin'] + 0.022, k['chin'] - 0.030, k['chin'] - 0.034])
-    a = step(-0.004, 0.006, top - y) * step(-0.008, 0.008, y - low) * step(0.014, 0.030, z)
+    low = k['chin'] + np.interp(z, [0.036, 0.050, 0.065, 0.090, 0.130], [0.046, 0.034, 0.010, -0.012, -0.022])
+    a = step(-0.004, 0.006, top - y) * step(-0.008, 0.008, y - low) * step(0.034, 0.048, z) * step(-0.002, 0.002, _ear(p))
     lips = np.hypot(np.maximum(x - 0.004, 0) / 0.026, (y - my) / 0.0125)
     a *= step(0.95, 1.12, lips)
     under = np.hypot(x / 0.013, (y - (k['lips'][0] - 0.004)) / 0.004)
+    # It thins out next to the ears; those with hair on their heads have sideburns there.
+    a *= 1 - step(k['eye'][1] - 0.028, k['eye'][1] - 0.004, y)
     return a * (1 - 0.6 * step(1.3, 0.8, under))
 
 
@@ -253,9 +261,11 @@ def main():
     # ---- Where hair and beard grow, spots, gloss ----
     dots = ndimage.gaussian_filter(g.standard_normal(shape), 0.6)
     dots = np.clip(0.5 + dots / dots.std() * 0.42, 0, 1)
-    beard = beard_zone(p) * head * (0.35 + 0.65 * dots)
+    # (The neck is another piece of the sheet, too coarse for single hairs: it gets their shade.)
+    beard = beard_zone(p) * np.where(head, 0.35 + 0.65 * dots, (isl == 4) * (0.35 + 0.65 * dots[head].mean()))
     hl = hairline(p)
     fuzz = noise(shape, 90, 17, 2) * 0.0035 + noise(shape, 30, 18, 2) * 0.002
+    fuzz *= 1 - 0.75 * step(0.022, 0.012, _ear(p))  # trimmed neatly round the ears
     hair = step(-0.006, 0.010, hl + fuzz) * (head & (y > ey - 0.10)) * (0.45 + 0.55 * dots)
     spots = np.zeros(shape)
     cand = np.nonzero(m & (isl != 5))

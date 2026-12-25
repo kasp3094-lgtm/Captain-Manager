@@ -161,7 +161,12 @@ def fur(name, zone, depth, lean, *, beard=False, most=1000):
     h = head()
     p, n = h.at(), h.normals()
     on = zone(p) & (h.mat == 0)
-    t = simplify(p, n, h.t[on[h.t].any(1)], most)
+    t = h.t[on[h.t].any(1)]
+    # Not on the neck: its piece of the sheet is far too coarse to draw single hairs on.
+    a, b, c = p[t[:, 0]], p[t[:, 1]], p[t[:, 2]]
+    u, v = h.uv[t[:, 1]] - h.uv[t[:, 0]], h.uv[t[:, 2]] - h.uv[t[:, 0]]
+    room = np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]) / np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    t = simplify(p, n, t[room > np.median(room) / 8], most)
     used = np.unique(t)
     new = np.full(len(p), -1)
     new[used] = np.arange(len(used))
@@ -361,7 +366,7 @@ def swept():
 def sides():
     """Only a ring round the back and sides is left."""
     ey, _ = _ground()
-    deep = lambda p: 0.0055 * smooth(-0.004, 0.010, hairline(p)) * smooth(0.052, 0.036, p[:, 1] - ey)
+    deep = lambda p: 0.0055 * smooth(-0.004, 0.010, hairline(p)) * smooth(0.056, 0.018, p[:, 1] - ey)
     return fur('sides', _inside(-0.003, below=0.052), deep, _lie), None
 
 

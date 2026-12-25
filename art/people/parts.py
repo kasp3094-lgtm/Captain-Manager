@@ -192,6 +192,32 @@ def head() -> Part:
     return p
 
 
+# How wide the teeth are from the middle outwards, millimetres.
+UPPER = (8.5, 6.5, 7.5, 7.0, 7.0, 10.0, 10.0, 9.0)
+LOWER = (5.3, 5.9, 6.9, 7.0, 7.0, 11.0, 10.5, 9.0)
+
+
+def _row(e: Part, widths, up):
+    """Texture coordinates for a row of teeth, for the shader to draw them one by one: across, which
+    tooth it is, in eighths from the middle; up, 1 at the gums and 2 at the biting edge (0 to 1 is the
+    inside of the mouth, -1 the tongue). `up`: which way that edge points."""
+    from scipy.spatial import cKDTree
+
+    p = e.at()
+    edge = np.argsort(-up * p[:, 1])[: len(p) // 4]
+    edge = edge[np.argsort(p[edge, 0])]
+    line = p[edge]
+    way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line[:, [0, 2]], axis=0), axis=1))])
+    way -= np.interp(0, line[:, 0], way)
+    fine = np.linspace(way[0], way[-1], 3000)
+    x, y, z = (np.interp(fine, way, line[:, i]) for i in range(3))
+    _, near = cKDTree(np.stack([x, z], 1)).query(p[:, [0, 2]])
+    s = fine[near]
+    tooth = np.sign(s) * np.interp(np.abs(s) * 1000, np.cumsum((0, *widths)), np.arange(len(widths) + 1))
+    e.uv = np.stack([tooth / 8, 2 - np.clip(np.abs(p[:, 1] - y[near]) / 0.0164, 0, 1)], 1)
+    return e
+
+
 def face_extras() -> Part:
     """Eyeballs, teeth, tongue, lashes."""
     _, f, vt, ft, fg = base()
@@ -222,10 +248,13 @@ def face_extras() -> Part:
         on = sp.csr_matrix((np.full(len(p) * len(g), 1 / len(g)), (np.repeat(np.arange(len(p)), len(g)), np.tile(g, len(p)))), shape=(len(p), n))
         e = Part('face', on, p, np.array(t), np.array(uv), EYE, 'eyes')
         out = e if out is None else out + e
-    for grp, slot, mat in (('helper-upper-teeth', 'white', MOUTH), ('helper-lower-teeth', 'white', MOUTH), ('helper-tongue', 'trim', MOUTH)):
-        sel = fg == grp
-        e = from_quads('face', f[sel], np.broadcast_to([0.79 if slot == 'white' else 0.80, 0.02], (sel.sum(), 4, 2)).copy(), mat, slot)
-        out = out + e
+    # The base mesh has both rows of teeth too high: of the upper one nothing would show in speech, and
+    # of the lower one far too much.
+    for grp, slot, widths, up, lift in (('upper-teeth', 'white', UPPER, -1, -0.0040), ('lower-teeth', 'white', LOWER, 1, -0.0025), ('tongue', 'trim', None, 1, 0)):
+        sel = fg == f'helper-{grp}'
+        e = from_quads('face', f[sel], np.broadcast_to([0.0, -1.0], (sel.sum(), 4, 2)).copy(), MOUTH, slot)
+        e.off = e.off + [0, lift, -0.001 if up > 0 and widths else 0]
+        out = out + (_row(e, widths, up) if widths else e)
     return out
 
 
@@ -250,9 +279,10 @@ def garment(name: str):
     return on, after - on @ average_body(), q2, cuv, np.repeat(panel[which], 16)
 
 
-def cloth(name, source, keep=None, slot='main', soft=14, tucked=False) -> Part:
+def cloth(name, source, keep=None, slot='main', soft=14, tucked=False, under=False) -> Part:
     """A garment as a part. `keep`: which quads, from their centres (after draping) and panels.
-    `tucked`: the trousers go into the boots."""
+    `tucked`: the trousers go into the boots. `under`: a shirt or jacket hangs over their top, which is
+    a little narrower there, so that it doesn't come through when they move."""
     on, off, q, uv, panel = garment(source)
     p = on @ average_body() + off
     if tucked:
@@ -265,11 +295,17 @@ def cloth(name, source, keep=None, slot='main', soft=14, tucked=False) -> Part:
             q2 = mid + (p[k] - mid) * (1 - 0.50 * t[k])
             q2[:, 1] = p[k, 1] - 0.012 * np.sin(np.pi * t[k, 0])  # hangs over the edge a little
             p[k] = q2
-        off = p - on @ average_body()
+    if under:
+        t = np.clip((p[:, 1] - 0.845) / 0.035, 0, 1)
+        p = p - tri_normals(p, quads_to_tris(q)) * (0.006 * t * t * (3 - 2 * t))[:, None]
+    off = p - on @ average_body()
+    # Left and right share one drawing, mirrored: along the middle of the trousers they are two pieces
+    # (or, seen from afar, a triangle across the middle would show the same bit of it on both sides).
+    right = (panel > 1) & (panel < 4) & ((on @ average_body())[q].mean(1)[:, 0] < 0)
     if keep is not None:
         k = keep(p[q].mean(1), panel)
-        q, uv = q[k], uv[k]
-    key = np.concatenate([q.reshape(-1, 1), np.round(uv.reshape(-1, 2) * 20000).astype(int)], 1)
+        q, uv, right = q[k], uv[k], right[k]
+    key = np.concatenate([q.reshape(-1, 1), np.round(uv.reshape(-1, 2) * 20000).astype(int), np.repeat(right, 4)[:, None]], 1)
     u, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     i = u[:, 0]
     return Part(name, on[i], off[i], quads_to_tris(inv.reshape(-1, 4)), uv.reshape(-1, 2)[first], CLOTH, slot, soft)

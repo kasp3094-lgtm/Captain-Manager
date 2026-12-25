@@ -84,6 +84,7 @@ uniform vec3 uAir[8]; // light near the floor and at eye height: even part, slop
 uniform vec2 uFloor; // the floor under them, and one over the height between both
 uniform vec4 uKeyAt; // the face a scene is about, and how much a lamp of its own lights it
 uniform vec3 uKeyFrom; // the way to that lamp
+uniform vec4 uHead; // hair painted on the scalp, below this height only, brows, lips
 in vec3 vPos;
 centroid in vec3 vNormal;
 in vec3 vRest;
@@ -95,6 +96,15 @@ flat in float vSheet;
 out vec4 outColor;
 ${REFLECTION}
 ${SURFACE}
+/**
+ * How much hair a balding head still has here: a ring round the back and the sides, which thins out
+ * upwards and ends at the temples.
+ */
+float left() {
+  float up = vRest.y - uHead.y + max(0.0, vRest.z - 0.066) + 0.15 * max(0.0, -0.01 - vRest.z);
+  up += 0.003 * (sin(vRest.z * 95.0) + sin(vRest.x * 140.0 + 2.0));
+  return 1.0 - smoothstep(-0.034, 0.0, up);
+}
 vec3 lightA, lightX, lightY, lightZ;
 void air(vec3 p) {
   float t = clamp((p.y - uFloor.x - 0.4) * uFloor.y, 0.0, 1.0);
@@ -119,13 +129,13 @@ uniform vec3 uHair, uTrim, uSecond, uIris;
 uniform vec4 uLegs; // the colour below the belt, and how high that is
 flat in float vSplit;
 uniform vec4 uFace; // blood, stubble, freckles, age
-uniform vec4 uHead; // scalp hair, below this height only, brows, lips
 uniform vec2 uGaze;
 // The edges of the upper and the lower lid on the ball, radians up from its middle.
 uniform vec2 uLids;
 uniform float uMouth; // how far the mouth is open
 uniform float uCover; // under a blanket up to this height (on the resting body)
 uniform vec4 uDetail; // pages of the ship's surfaces: cloth, leather, rubber, felt
+uniform vec4 uRelief; // how much of the stored bumps each of them has
 uniform float uTime;
 
 /** Tilts the surface by a bump, with axes taken from how the texture lies on the screen. */
@@ -150,8 +160,11 @@ void main() {
     if (deep > 8.0 * (length(px - v * dot(px, v)) + length(py - v * dot(py, v)))) discard;
   }
   vec3 g = normalize(vNormal);
-  float inside = gl_FrontFacing ? 1.0 : 0.45;
-  if (!gl_FrontFacing) g = -g;
+  // Cloth has two sides. Skin, eyes and teeth are closed: where a little of their far side shows along
+  // an outline, it takes the light of the near one, or it would glint.
+  bool back = !gl_FrontFacing && vMaterial != ${MATERIAL.skin} && vMaterial != ${MATERIAL.eye} && vMaterial != ${MATERIAL.mouth};
+  float inside = back ? 0.45 : 1.0;
+  if (back) g = -g;
   air(vPos);
   float key = keyLight(vPos);
   vec3 dir = mix(mainLight(), uKeyFrom * 0.72, min(1.0, key));
@@ -172,9 +185,9 @@ void main() {
     albedo *= 1.0 - b.b * uFace.z * vec3(0.35, 0.52, 0.62);
     // Hair drawn on the skin: brows, stubble, and the scalp showing between strands.
     vec3 root = uHair * 0.55 + 0.004;
-    float scalp = b.g * uHead.x * smoothstep(uHead.y + 0.004, uHead.y - 0.006, vRest.y);
+    float scalp = b.g * uHead.x * left();
     albedo = mix(albedo, root, clamp(scalp, 0.0, 0.94));
-    albedo = mix(albedo, albedo * 0.55 + root * 0.25, b.r * uFace.y);
+    albedo = mix(albedo, albedo * 0.55 + root * 0.25, min(1.0, b.r * uFace.y));
     albedo = mix(albedo, root * 0.9, a.a * uHead.z);
     float hairy = max(scalp, a.a * uHead.z);
     rough = clamp(0.68 - 0.24 * b.a + 0.08 * uFace.y * b.r + hairy * 0.3, 0.38, 0.9);
@@ -189,7 +202,7 @@ void main() {
     vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
     vec4 s = texture(uWearN, vec3(uv, vSheet)), m = texture(uWearM, vec3(uv, vSheet));
     vec4 weave = texture(uSurfS, vec3(vUv * 5.2, uDetail.x));
-    vec2 bump = s.xy * 2.0 - 1.0 + (weave.xy * 2.0 - 1.0) * 0.55;
+    vec2 bump = s.xy * 2.0 - 1.0 + (weave.xy * 2.0 - 1.0) * 0.55 * uRelief.x;
     n = tilt(g, vUv, bump, 1.0);
     float below = smoothstep(uLegs.w + 0.001, uLegs.w - 0.001, vRest.y) * step(abs(vRest.x), 0.3);
     albedo = mix(albedo, uLegs.rgb, vSplit * below);
@@ -222,15 +235,27 @@ void main() {
     rough = 0.07;
     diffuse = lit(normalize(g + vec3(0.0, 0.25, 0.0)));
   } else if (vMaterial == ${MATERIAL.mouth}) {
-    // Teeth and tongue: deep in shadow unless the mouth is open.
-    rough = 0.35;
+    // Teeth, tongue and palate: deep in shadow unless the mouth is open.
+    rough = 0.55;
     open = 0.0;
-    albedo *= 0.10 + 0.75 * uMouth;
-    diffuse = lit(g);
+    if (vUv.y > 0.95) {
+      // One tooth after the other, each a little round, darker towards the gums; the back ones are
+      // lost in the dark.
+      float tooth = vUv.x * 8.0, high = vUv.y - 1.0, side = fract(tooth) - 0.5;
+      n = normalize(g + cross(vec3(0.0, 1.0, 0.0), g) * side * 0.7);
+      float gap = smoothstep(0.43 - 0.12 * smoothstep(0.85, 1.0, high), 0.5, abs(side));
+      albedo = mix(albedo, vec3(0.30, 0.085, 0.075), 1.0 - smoothstep(0.38, 0.44, high - 0.5 * side * side));
+      albedo *= 1.0 - 0.5 * gap * (1.0 - smoothstep(0.15, 0.5, fwidth(tooth)));
+      albedo = mix(albedo, vec3(0.14, 0.03, 0.028), smoothstep(2.2, 4.4, abs(tooth)));
+      rough = 0.35;
+      open = 0.6 * uMouth * high * (1.0 - smoothstep(1.0, 4.5, abs(tooth)));
+    }
+    albedo *= 0.15 + 0.80 * uMouth;
+    diffuse = lit(n);
   } else {
-    float page = vMaterial == ${MATERIAL.leather} ? uDetail.y : vMaterial == ${MATERIAL.felt} ? uDetail.w : uDetail.z;
-    vec4 s = texture(uSurfS, vec3(vUv * 3.0, page));
-    n = tilt(g, vUv, s.xy * 2.0 - 1.0, 0.8);
+    vec2 page = vMaterial == ${MATERIAL.leather} ? vec2(uDetail.y, uRelief.y) : vMaterial == ${MATERIAL.felt} ? vec2(uDetail.w, uRelief.w) : vec2(uDetail.z, uRelief.z);
+    vec4 s = texture(uSurfS, vec3(vUv * 3.0, page.x));
+    n = tilt(g, vUv, (s.xy * 2.0 - 1.0) * page.y, 0.8);
     rough = vMaterial == ${MATERIAL.leather} ? 0.42 + 0.3 * s.z : vMaterial == ${MATERIAL.metal} ? 0.28 : 0.55 + 0.35 * s.z;
     metal = vMaterial == ${MATERIAL.metal} ? 0.9 : 0.0;
     fuzz = vMaterial == ${MATERIAL.felt} ? 0.4 : 0.0;
@@ -267,7 +292,6 @@ ${COMMON}
 uniform sampler2D uStrands;
 uniform sampler2DArray uSkin;
 uniform vec4 uCoat; // grey strands, shine
-uniform vec4 uHead; // how much hair the scalp has
 in float vLayer;
 
 vec3 hash3(vec2 p) {
@@ -281,7 +305,7 @@ void main() {
   if (vMaterial == ${MATERIAL.fur}) {
     // Layers of short hair: a dot for every strand, thinner the farther out.
     vec4 zone = texture(uSkin, vec3(vUv.x, 1.0 - vUv.y, 1.0));
-    float thick = vSheet > 0.5 ? smoothstep(0.05, 0.85, zone.r) : smoothstep(0.05, 0.75, zone.g * uHead.x) * smoothstep(uHead.y + 0.002, uHead.y - 0.018, vRest.y);
+    float thick = vSheet > 0.5 ? smoothstep(0.05, 0.85, zone.r) : smoothstep(0.05, 0.75, zone.g * uHead.x);
     vec2 q = vUv * vec2(2048.0, 1024.0) * 0.5;
     vec2 cell = floor(q);
     vec3 r = hash3(cell);
@@ -292,7 +316,11 @@ void main() {
     a = smoothstep(wide + px * 0.5, wide - px * 0.5 - 0.05, d) * step(vLayer, tall);
     // Too small to draw one by one: the share they cover.
     float cover = 0.92 * thick * (1.0 - 0.80 * vLayer);
-    a = mix(a, cover, smoothstep(0.55, 1.6, px)) * smoothstep(0.0, 0.10, thick);
+    // Where hair thins out, single strands are missing.
+    float some = vSheet > 0.5 ? 1.0 : left();
+    a = mix(a * step(r.y + 0.05, some + step(1.0, some)), cover * some, smoothstep(0.55, 1.6, px)) * smoothstep(0.0, 0.10, thick);
+    // Seen from the side the layers come apart: the outer ones would hang round the head as a haze.
+    a *= 1.0 - vLayer * smoothstep(0.45, 0.05, abs(dot(n, normalize(cameraPosition - vPos))));
     tone = 0.30 + 0.50 * r.x;
     // Cropped short, single grey hairs would show as white specks: they mix with the others.
     grey = uCoat.x * (0.55 + 0.6 * r.y);
@@ -398,7 +426,9 @@ export class CrewMaterials {
     /** Smooth hair edges need a picture with several samples per pixel. */
     private readonly smooth: boolean,
   ) {
-    const page = (name: string) => list.find((row) => row.name === name)?.layer ?? 0;
+    const pages = ['cloth', 'leather', 'rubber', 'wool'].map((name) =>
+      list.find((row) => row.name === name),
+    );
     this.shared = {
       uWearN: { value: maps.wearN },
       uWearM: { value: maps.wearM },
@@ -406,7 +436,8 @@ export class CrewMaterials {
       uSkinN: { value: maps.skinN },
       uStrands: { value: maps.strands },
       uSurfS: { value: surface },
-      uDetail: { value: new Vector4(page('cloth'), page('leather'), page('rubber'), page('wool')) },
+      uDetail: { value: new Vector4(...pages.map((row) => row?.layer ?? 0)) },
+      uRelief: { value: new Vector4(...pages.map((row) => row?.relief ?? 0)) },
       uLamps: lamps,
       uTime: time,
       uKeyAt: { value: this.keyAt },

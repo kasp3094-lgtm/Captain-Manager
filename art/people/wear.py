@@ -16,10 +16,11 @@ import numpy as np
 from scipy import ndimage
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from kit.cloth import folds  # noqa: E402
 from people.garments import HEM  # noqa: E402
-from people.paint import box, from_height, line, noise, raster, spread, step  # noqa: E402
+from people.paint import box, from_height, line, noise, noise_in, raster, spread, step  # noqa: E402
 from people.parts import garment, quads_to_tris, rest_joints, tri_normals  # noqa: E402
-from people.pattern import PANELS, WORK, layout, places, average, pattern, relax, subdivide  # noqa: E402
+from people.pattern import PANELS, WORK, armhole, layout, places, average, pattern, relax, subdivide  # noqa: E402
 from people.shapes import average_body  # noqa: E402
 
 SIZE = 1024
@@ -54,6 +55,7 @@ class Sheet:
         # meet there too, but along the edges of the mesh, which jump to and fro.)
         self.outside = self.on(LEG_F, LEG_B) & (self.x > np.interp(self.y, [0.1, 0.5, 0.80, 0.95], [0.19, 0.15, 0.115, 0.09]))
         self.side = np.where(self.outside, self.z - np.interp(self.y, [0.1, 0.35, 0.65, 0.95], [0.003, 0.008, 0.033, 0.031]), 9.0)
+        self._armholes()
 
     x = property(lambda s: s.p[..., 0])
     y = property(lambda s: s.p[..., 1])
@@ -104,6 +106,33 @@ class Sheet:
             getattr(self, k)[m] = np.where(np.isin(panel[t[:, 0] // 4], (SLEEVE,) if k == 'arm' else (LEG_F, LEG_B)), at(val[:, None])[:, 0], 9.0)
         return m
 
+    def _armholes(self):
+        """Where a sleeve is sewn on. The pieces meet there along the edges of the mesh, in steps; the
+        seam, and any colour that ends at it, follow the plane through the shoulder instead."""
+        ring = average()[armhole(1)]
+        mid = ring.mean(0)
+        a, b, out = np.linalg.svd(ring - mid)[2]
+        out = out * np.sign(out[0])
+        q = np.stack([np.abs(self.x), self.y, self.z], -1) - mid
+        sleeve = self.on(SLEEVE)
+        trunk = self.on(FRONT, BACK) & (self.y > ring[:, 1].min() - 0.004)
+        # How far outside of the seam, and how far round it, in metres.
+        self.hole = np.where(sleeve | trunk, q @ out, -9.0)
+        self.turn = np.arctan2(q @ a, q @ b) * 0.10
+        self.body = (self.on(FRONT, BACK) | sleeve) * step(0.0008, -0.0008, self.hole)
+        self.behind = self.on(BACK) | (sleeve & (self.z < mid[2]))
+        # The texels whose nearest edge is that ragged one.
+        uv, _, panel = layout()
+        rough = np.zeros((self.size, self.size), bool)
+        edges = {frozenset(e) for k in (1, -1) for r in [armhole(k)] for e in zip(r, r[1:] + r[:1])}
+        for quad, corners in zip(pattern()[1], uv):
+            for i in range(4):
+                if frozenset((int(quad[i]), int(quad[(i + 1) % 4]))) in edges:
+                    at = np.linspace(corners[i], corners[(i + 1) % 4], 200) * self.size
+                    rows = np.clip(self.size - at[:, 1], 0, self.size - 1).astype(int)
+                    rough[rows, np.clip(at[:, 0], 0, self.size - 1).astype(int)] = True
+        self.ragged = ndimage.distance_transform_edt(~rough) * self.mpt <= self.edge + 2 * self.mpt
+
     # ---- Brushes ----
 
     def on(self, *panels):
@@ -125,14 +154,17 @@ class Sheet:
 
     def sewn(self, *panels, second=0.0062, where=True):
         """The seams around the pieces themselves."""
-        self._sewn(self.on(*panels) & where, second)
+        self._sewn(self.on(*panels) & where & ~self.ragged, second)
+        if FRONT in panels:
+            w = np.abs(self.hole) < 0.02
+            self.h += w * (-0.0010 * line(self.hole, 0.0022))
+            self.shade -= w * 0.10 * line(self.hole, 0.0022)
+            self.stitch(np.abs(self.hole) - second, self.turn, w)
 
-    def hang(self, open_front=False, side=True):
-        """The part of a shirt or jacket that hangs over the trousers: a hem, seams at the sides, and
-        one down the front if that is where it opens."""
+    def hang(self, side=True):
+        """The part of a shirt or jacket that hangs over the trousers: a hem, and seams at the sides."""
         t = self.tails
-        middle = np.abs(self.x) < 0.03
-        self._sewn(t & np.where(middle, open_front & (self.panel == LEG_F), side), 0.005)
+        self._sewn(t & side & (np.abs(self.x) > 0.03), 0.005)
         self.stitch(self.y - HEM - 0.017, self.x + self.z, t)
 
     def _sewn(self, w, second):
@@ -194,17 +226,19 @@ class Sheet:
         self.stitch(np.abs(a) - tape + 0.0030, self.y, where)
 
     def ribs(self, d, where, pitch=0.0045, high=0.0007):
-        s = np.cos(2 * np.pi * d / pitch)
+        # Where the cloth is stretched over too few texels for ribs, there are none.
+        fine = step(0.44, 0.34, np.hypot(*np.gradient(d)) / pitch)
+        s = np.cos(2 * np.pi * d / pitch) * fine
         self.h += where * high * s
         self.shade += where * 0.05 * s
 
-    def fold_lines(self, where, seed, amount=1.0, cells=26):
-        """Small random creases, along the cloth, for heavy wear."""
-        n = np.abs(noise((self.size, self.size), cells, seed, 2))
-        # Only pieces of them: whole ones would close into rings, like the lines on a map.
-        some = step(0.0, 0.5, noise((self.size, self.size), round(cells * 1.3), seed + 9, 1))
-        self.h += where * amount * 0.0008 * np.maximum(0, 1 - 2.2 * n) ** 2 * some
-        self.h += where * amount * 0.00022 * noise((self.size, self.size), cells * 3, seed + 5, 2)
+    def creases(self, where, seed, amount=1.0, angle=0.0, spread=np.pi):
+        """What wearing leaves in the cloth: bundles of shallow folds, a hand long, and a little
+        unevenness. angle: which way they run, up from the sheet's rows; spread: how far they stray."""
+        shape = (self.size, self.size)
+        many = round(42 * (self.size * self.mpt) ** 2)
+        self.h += where * amount * folds(shape, self.mpt, seed, many, (0.09, 0.28), (0.006, 0.014), (0.03, 0.12), angle, spread)
+        self.h += where * amount * 0.00022 * noise(shape, 78, seed + 5, 2)
 
     # ---- Result ----
 
@@ -294,9 +328,9 @@ def coverall(size=SIZE):
     trunk = f | b
     s.zip(x, (f | s.on(LEG_F)) & (y > 0.86) & (y < 1.395))
     s.patch(x, y - 1.13, 0.052, 0.62, f, high=0.0007, r=0.002)
-    s.seam(y - 1.315 - 0.10 * np.abs(x), f & (np.abs(x) > 0.027), 0.0008)  # yoke
-    s.seam(y - 1.30, b, 0.0008)
-    s.stitch(y - 1.294, x, b)
+    yoke = np.where(s.behind, y - 1.30, y - 1.315 - 0.10 * np.abs(x))
+    s.seam(yoke, (s.body > 0.5) & (s.behind | (np.abs(x) > 0.027)), 0.0008)
+    s.stitch(yoke + 0.006, x, (s.body > 0.5) & s.behind)
     for k in (1, -1):
         s.pocket(k * x - 0.088, y - 1.232, 0.092, 0.110, f, flap=0.036, button=True, puff=0.0026, second=0.0)
         s.seam(k * x - 0.092, b & (y < 1.30) & (y > 1.0), 0.0006)  # pleats behind
@@ -307,8 +341,8 @@ def coverall(size=SIZE):
     # A tool pocket on the upper sleeve.
     arm = s.on(SLEEVE)
     s.pocket((s.z - 0.012) * 1.0, 0.150 - s.arm, 0.082, 0.105, arm & (s.x > 0.17) & _outer(s), flap=0.030, puff=0.0016)
-    s.fold_lines(s.mask, 3)
-    s.second = np.maximum(s.second, trunk * step(-0.001, 0.001, y - 1.315 - 0.10 * np.abs(x)) * np.where(b, y > 1.30, 1.0))
+    s.creases(s.mask, 3)
+    s.second = np.maximum(s.second, s.body * step(-0.001, 0.001, yoke))
     return s
 
 
@@ -328,9 +362,9 @@ def shirt(size=SIZE):
         s.button(x, y - 1.352 + 0.066 * k, f)
     for k in (1, -1):
         s.pocket(k * x - 0.084, y - 1.235, 0.096, 0.112, f, flap=0.040, button=True, puff=0.0014)
-    s.seam(y - 1.33 - 0.02 * np.cos(x * 9), b, 0.0008)
+    s.seam(y - 1.33 - 0.02 * np.cos(x * 9), (s.body > 0.5) & s.behind, 0.0008)
     s.seam(np.abs(x) - 0.02, b & (y < 1.325) & (y > 1.02), 0.0007)
-    s.fold_lines(s.mask, 8, 0.6)
+    s.creases(s.mask, 8, 0.6)
     return s
 
 
@@ -344,17 +378,29 @@ def fatigues(size=SIZE):
     for k in (1, -1):
         s.pocket(k * x - 0.092, y - 1.225, 0.108, 0.128, f, flap=0.046, puff=0.0030, slant=0.30)
         s.seam(k * x - 0.10, b & (y < 1.32) & (y > 1.0), 0.0010)
-    s.seam(y - 1.32, b, 0.0009)
+    s.seam(y - 1.32, (s.body > 0.5) & s.behind, 0.0009)
     s.pocket(s.z - 0.012, 0.160 - s.arm, 0.115, 0.125, s.on(SLEEVE) & _outer(s), flap=0.036, puff=0.0028)
     s.patch(s.z - 0.0, 0.330 - s.arm, 0.10, 0.14, s.on(SLEEVE) & (s.edge < 0.12) & (s.edge > 0.01), high=0.0008, r=0.02)
-    s.fold_lines(s.mask, 12, 1.0)
-    # Broken-up shapes in the second and trim colours.
-    m = s.size, s.size
-    warp = noise(m, 6, 31, 2) * 0.5
-    a = noise(m, 9, 32, 3) + warp
-    c = noise(m, 14, 37, 3) - warp * 0.6
-    s.second = step(0.10, 0.17, a)
-    s.trim = step(0.42, 0.49, c)
+    s.creases(s.mask, 12, 1.0)
+    # Broken-up shapes in the second and trim colours, which run on from piece to piece. Both sleeves
+    # and both legs have the same ones, so towards them the trunk's are the same on both sides too.
+    q = np.stack([np.abs(x), y, s.z], -1)
+    own = (s.on(FRONT, BACK) * step(0.13, 0.05, np.abs(x)))[..., None]
+
+    def shapes(size, seed, octaves):
+        return own[..., 0] * noise_in(s.p, size, seed + 50, octaves) + (1 - own[..., 0]) * noise_in(q, size, seed, octaves)
+
+    def cover(field, share):
+        cut = np.quantile(field[s.mask], 1 - share)
+        # Without the specks, which look like holes: what isn't cut off by a seam and under 15 cm2.
+        spot, n = ndimage.label((field > cut - 0.035) & s.mask)
+        small = np.bincount(spot.ravel(), minlength=n + 1) * s.mpt ** 2 < 0.0015
+        whole = ndimage.minimum(s.edge, spot, np.arange(n + 1)) > 2 * s.mpt
+        return step(cut - 0.035, cut + 0.035, field) * ~(small & whole)[spot]
+
+    warp = shapes(0.30, 31, 2) * 0.5
+    s.second = cover(shapes(0.17, 32, 3) + warp, 0.50)
+    s.trim = cover(shapes(0.12, 37, 3) - warp * 0.6, 0.25)
     return s
 
 
@@ -363,7 +409,7 @@ def tunic(size=SIZE):
     s = Sheet('jacket', 'suit', size)
     f, b, x, y = s.on(FRONT), s.on(BACK), s.x, s.y
     s.sewn(FRONT, BACK)
-    s.hang(open_front=True)
+    s.hang()
     _long_sleeves(s, 0.075)
     _trousers(s, crease=True, stripe=True)
     # Closed on the right side: an edge that runs from the collar, turns, and goes straight down.
@@ -376,13 +422,13 @@ def tunic(size=SIZE):
     e = 0.478 - s.arm
     a = s.on(SLEEVE)
     s.trim = np.maximum(s.trim, a * step(0.0036, 0.0026, np.abs(e - 0.071)))
-    s.seam(y - 1.30 - 0.12 * np.abs(x), f & (x > 0.05), 0.0007)
-    s.seam(y - 1.31, b, 0.0007)
+    s.seam(y - 1.30 - 0.12 * np.abs(x), (s.body > 0.5) & ~s.behind & (np.abs(x) > 0.05), 0.0007)
+    s.seam(y - 1.31, (s.body > 0.5) & s.behind, 0.0007)
     for k in (1, -1):
         s.seam(k * x - 0.062 - 0.10 * np.maximum(y - 1.12, 0), b & (y < 1.31), 0.0006)
         s.seam(k * x - 0.098 + 0.05 * np.maximum(1.12 - y, 0), f & (y < 1.22), 0.0005)
     s.pocket(x - 0.090, y - 1.262, 0.092, 0.012, f, flap=0, puff=0.0006)
-    s.fold_lines(s.mask & ~s.on(LEG_F, LEG_B), 19, 0.35)
+    s.creases(s.mask & ~s.on(LEG_F, LEG_B), 19, 0.35)
     return s
 
 
@@ -392,7 +438,7 @@ def whites(size=SIZE):
     f, b, x, y = s.on(FRONT), s.on(BACK), s.x, s.y
     s.sewn(FRONT, BACK)
     _long_sleeves(s, 0.085)
-    s.hang(open_front=True)
+    s.hang()
     _trousers(s)
     edge = x + np.interp(y, [0.80, 1.20, 1.36, 1.42], [0.066, 0.074, 0.088, 0.060])
     s.h += f * step(-0.001, 0.001, edge) * 0.0015
@@ -401,9 +447,9 @@ def whites(size=SIZE):
     for k in range(5):
         for q in (-1, 1):
             s.button(x - q * np.interp(1.33 - 0.075 * k, [1.0, 1.33], [0.052, 0.066]), y - 1.33 + 0.075 * k, f, 0.0072)
-    s.seam(y - 1.32, b, 0.0007)
+    s.seam(y - 1.32, (s.body > 0.5) & s.behind, 0.0007)
     s.pocket(s.z - 0.010, 0.13 - s.arm, 0.055, 0.080, s.on(SLEEVE) & _outer(s), flap=0, puff=0.001)
-    s.fold_lines(s.mask, 25, 0.6)
+    s.creases(s.mask, 25, 0.6)
     legs = s.on(LEG_F, LEG_B)
     u, v = s.along()
     c = ((np.floor(u / 0.011) + np.floor(v / 0.011)) % 2) * 0.75
@@ -424,7 +470,7 @@ def scrubs(size=SIZE):
     s.pocket(x - 0.088, y - 1.225, 0.105, 0.115, f, flap=0, puff=0.0018)
     s.hang()
     s.stitch(0.152 - s.arm, s.x + s.z, s.on(SLEEVE))
-    s.fold_lines(s.mask, 41, 0.8)
+    s.creases(s.mask, 41, 0.8)
     return s
 
 
@@ -441,7 +487,7 @@ def tee(size=SIZE):
     legs = s.on(LEG_F, LEG_B)
     s.sewn(LEG_F, LEG_B)
     s.trim = np.maximum(s.trim, legs * step(0.0135, 0.0125, np.abs(s.side)))
-    s.fold_lines(s.mask, 47, 0.5)
+    s.creases(s.mask, 47, 0.5)
     return s
 
 
@@ -454,18 +500,19 @@ def sweater(size=SIZE):
     s.sewn(FRONT, BACK, SLEEVE, second=0.005, where=s.on(SLEEVE) | (y > PIT))
     s.hang(side=False)
     u, _ = s.along()
-    s.ribs(u, s.tails, 0.0065, 0.0010)
+    girth = np.arctan2(x, s.z - 0.01) * 0.16  # round the body, so that the ribs run straight down
+    s.ribs(girth, s.tails, 0.0065, 0.0010)
     knit = (f | b) & (y > 0.92)
-    s.ribs(x, knit, 0.0085, 0.0009)
+    s.ribs(girth, knit, 0.0085, 0.0009)
     around = np.where(a, u, 0)
     s.ribs(around, a, 0.0085, 0.0009)
     e = 0.478 - s.arm
     s.h += a * 0.0012 * step(0.066, 0.064, e)
     s.shade -= a * 0.14 * line(e - 0.066, 0.002)
     d = y - 1.318 - 0.06 * np.abs(x)
-    s.h = np.where((f | b) & (d > 0), 0.0012, s.h)
-    s.second = np.maximum(s.second, (f | b) * step(-0.001, 0.001, d))
-    s.stitch(d - 0.004, x, f | b)
+    s.h = np.where((s.body > 0.5) & (d > 0), 0.0012, s.h)
+    s.second = np.maximum(s.second, s.body * step(-0.001, 0.001, d))
+    s.stitch(d - 0.004, x, s.body > 0.5)
     el = box(s.z + 0.012, 0.262 - s.arm, 0.085, 0.13, 0.03)
     k = a & (s.edge < 0.10)
     s.h = np.where(k & (el < 0), 0.0012, s.h)
