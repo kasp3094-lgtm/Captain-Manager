@@ -15,36 +15,46 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Actor } from './crew/actor';
+import type { Colour } from './crew/compose';
 import type { CrewMaterials } from './crew/material';
 import type { Person } from './crew/person';
 import { BONE } from './crew/skeleton';
 import { FILM, quad } from './post';
 
 /** Pixels of a picture, each way. */
-const SIZE = 224;
+const SIZE = 320;
 /** How much light there is, from where: even part and slopes along x, y, z (three colours each). */
 const LIGHT = [0.62, 0.64, 0.68, 0.05, 0.05, 0.06, 0.16, 0.16, 0.17, 0.12, 0.12, 0.12];
-const SEEN = 19;
+const SEEN = 16;
 
 const BACKDROP = /* glsl */ `precision highp float;
 in vec2 vUv;
 out vec4 outColor;
+uniform float uGain;
 void main() {
   float r = length((vUv - vec2(0.42, 0.62)) * vec2(1.0, 0.85));
-  outColor = vec4(mix(vec3(0.20, 0.27, 0.33), vec3(0.035, 0.05, 0.07), smoothstep(0.0, 0.95, r)), 1.0);
+  // The same behind everyone, however the lens is set.
+  outColor = vec4(mix(vec3(0.25, 0.34, 0.41), vec3(0.044, 0.062, 0.088), smoothstep(0.0, 0.95, r)) / uGain, 1.0);
 }
 `;
 
 const DEVELOP = /* glsl */ `precision highp float;
 precision highp sampler2D;
 uniform sampler2D uMap;
+uniform float uGain;
 in vec2 vUv;
 out vec4 outColor;
 ${FILM}
 void main() {
-  outColor = vec4(pow(clamp(film(texture(uMap, vUv).rgb * 1.25), 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  outColor = vec4(pow(clamp(film(texture(uMap, vUv).rgb * uGain), 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }
 `;
+
+/** Pale faces would lose their shape in the light that dark ones need, so they get less of it. */
+function exposure([r, g, b]: Colour): number {
+  const light = 0.21 * (r / 255) ** 2.2 + 0.72 * (g / 255) ** 2.2 + 0.07 * (b / 255) ** 2.2;
+  return Math.min(1.35, Math.max(0.8, 1.25 * (0.2 / light) ** 0.4));
+}
 
 export class Studio {
   private readonly scene = new Scene();
@@ -54,6 +64,8 @@ export class Studio {
   private readonly film: WebGLRenderTarget;
   private readonly print: WebGLRenderTarget;
   private readonly developer: RawShaderMaterial;
+  /** How far the lens is open. */
+  private readonly gain = { value: 1 };
 
   constructor(
     private readonly renderer: WebGLRenderer,
@@ -63,12 +75,16 @@ export class Studio {
     this.print = new WebGLRenderTarget(SIZE, SIZE, { depthBuffer: false });
     const plane = new PlaneGeometry(2, 2);
     const paper = { glslVersion: GLSL3, vertexShader: quad, depthTest: false, depthWrite: false };
-    const backdrop = new Mesh(plane, new RawShaderMaterial({ ...paper, fragmentShader: BACKDROP }));
+    const uGain = this.gain;
+    const backdrop = new Mesh(
+      plane,
+      new RawShaderMaterial({ ...paper, fragmentShader: BACKDROP, uniforms: { uGain } }),
+    );
     backdrop.renderOrder = -1;
     this.developer = new RawShaderMaterial({
       ...paper,
       fragmentShader: DEVELOP,
-      uniforms: { uMap: { value: this.film.texture } },
+      uniforms: { uMap: { value: this.film.texture }, uGain },
     });
     const sheet = new Mesh(plane, this.developer);
     backdrop.frustumCulled = sheet.frustumCulled = false;
@@ -76,9 +92,10 @@ export class Studio {
     this.flat.add(sheet);
   }
 
-  /** The picture of someone, as an address for an <img>. */
-  async take(person: Person, actor: Actor): Promise<string | null> {
+  /** The picture of someone, as an address for an <img>. The lens is set for their skin. */
+  async take(person: Person, actor: Actor, skin: Colour): Promise<string | null> {
     const { renderer, scene, camera } = this;
+    this.gain.value = exposure(skin);
     Object.assign(person.stance, { x: 0, y: 0, z: 0, facing: 0 });
     // They turn a little to one side, and look into the lens. First let them settle.
     const side = person.id.length % 2 ? 0.3 : -0.3;

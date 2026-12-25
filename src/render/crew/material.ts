@@ -140,6 +140,13 @@ float hash(float x) { return fract(sin(x * 91.17) * 43758.5); }
 void main() {
   if (vRest.y < uCover && vSheet < 63.5) discard;
   vec3 v = normalize(cameraPosition - vPos);
+  if (vMaterial == ${MATERIAL.eye} || vMaterial == ${MATERIAL.mouth}) {
+    // Seen edge-on, a triangle's depth can be far off (without a graphics card it is), and sparks of
+    // white eye and teeth would shine through the skin.
+    vec3 px = dFdx(vPos), py = dFdy(vPos);
+    float deep = abs(dot(px, v)) + abs(dot(py, v));
+    if (deep > 8.0 * (length(px - v * dot(px, v)) + length(py - v * dot(py, v)))) discard;
+  }
   vec3 g = normalize(vNormal);
   float inside = gl_FrontFacing ? 1.0 : 0.45;
   if (!gl_FrontFacing) g = -g;
@@ -203,11 +210,11 @@ void main() {
     vec3 iris = uIris * (0.45 + 0.9 * streak * smoothstep(ring, pupil, r) + 0.55 * smoothstep(0.42, 0.28, r));
     iris *= 0.35 + 0.65 * smoothstep(ring + 0.01, ring - 0.10, r);
     iris = mix(vec3(0.006), iris, smoothstep(pupil - px, pupil + px + 0.02, r));
-    vec3 white = vec3(0.60, 0.57, 0.54) * mix(vec3(1.0), vec3(0.95, 0.62, 0.55), smoothstep(0.70, 1.25, r) * 0.7);
+    vec3 white = vec3(0.54, 0.51, 0.48) * mix(vec3(1.0), vec3(0.95, 0.62, 0.55), smoothstep(0.70, 1.25, r) * 0.7);
     float edge = smoothstep(ring + 0.035 + px, ring - 0.035 - px, r);
     albedo = mix(white, iris, edge);
-    // Shaded by the lids, more from above.
-    open = 0.80 - 0.55 * smoothstep(0.05, 0.62, (vUv.y - 0.5) * 4.0) - 0.25 * smoothstep(0.6, 1.1, abs(vUv.x - 0.5) * 4.0);
+    // Shaded by the lids, more from above and in the corners.
+    open = 0.80 - 0.55 * smoothstep(0.05, 0.62, (vUv.y - 0.5) * 4.0) - 0.38 * smoothstep(0.45, 1.0, abs(vUv.x - 0.5) * 4.0);
     // The clear front bulges, and catches the lamps.
     rough = 0.07;
     diffuse = lit(normalize(g + vec3(0.0, 0.25, 0.0)));
@@ -244,6 +251,8 @@ void main() {
   float nv = clamp(dot(n, v), 0.0, 1.0);
   vec3 shine = shade(vPos, v, n, metal > 0.5 ? albedo : vec3(0.0), rough, metal, lightA, dir, open);
   if (vMaterial == ${MATERIAL.skin}) shine *= 0.62 * smoothstep(0.10, 0.75, open);
+  // Lids and lashes keep the lamps off the white of the eye; only the clear front catches them.
+  if (vMaterial == ${MATERIAL.eye}) shine *= mix(0.10, 1.0, smoothstep(0.85, 0.50, length(vUv - 0.5) * 4.0));
   vec3 c = albedo * (1.0 - metal) * diffuse * mix(0.32, 1.0, open) + shine * mix(0.35, 1.0, open);
   c += albedo * diffuse * fuzz * pow(1.0 - nv, 3.0) * 1.6 + glow;
   outColor = vec4(sane(c), 1.0);

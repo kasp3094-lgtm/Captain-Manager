@@ -16,7 +16,7 @@ import { Actor, type Climb } from './crew/actor';
 import type { BodyReply, BodyRequest } from './crew/bodyWorker';
 import type { Made, Recipe } from './crew/compose';
 import { CrewMaterials, type CrewTextures } from './crew/material';
-import { Moves } from './crew/moves';
+import { Moves, POSING } from './crew/moves';
 import { CrewParts } from './crew/parts';
 import { Person } from './crew/person';
 import { portrait, type Portrait } from './crew/recipe';
@@ -147,10 +147,10 @@ export class Crowd {
         await this.make(look.recipe),
       );
       const actor = new Actor(person, this.files.moves, hash(id), this.average);
-      actor.do({ body: 'stand' }, 0.01);
+      actor.do({ body: 'stand', move: POSING }, 0.01);
       this.studio ??= new Studio(this.renderer, this.materials);
       try {
-        return await this.studio.take(person, actor);
+        return await this.studio.take(person, actor, look.recipe.tint.skin);
       } finally {
         person.dispose();
       }

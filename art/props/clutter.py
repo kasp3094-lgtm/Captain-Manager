@@ -599,11 +599,11 @@ def bunting(w=3.0, n=11, drop=0.22, colours='#8f3b32|#d2a83a|#2f5f86|#c9c3b4|#4f
 
 @prop('oxygen_mask', solid=None)
 def oxygen_mask(seed=1):
-    """Emergency breathing set in its wall box: two orange cases. Put it at z = 1.3."""
+    """Emergency breathing set in its wall box: two blue cases. Put it at z = 1.3."""
     m = Mesh()
     for i in (-1, 1):
         x = i * 0.13
-        m += slab(x - 0.115, -0.11, 0, x + 0.115, 0, 0.32, 0.016, 2).mat('plastic', '#c9642a')
+        m += slab(x - 0.115, -0.11, 0, x + 0.115, 0, 0.32, 0.016, 2).mat('plastic', '#3a6f96')
         m += slab(x - 0.05, -0.118, 0.135, x + 0.05, -0.105, 0.175, 0.004).mat('plastic', '#1d1f21')
         m += decal('label:breathing', w=0.16).at(x, -0.1112, 0.20)
     return m

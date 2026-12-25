@@ -77,7 +77,7 @@ add(
   74,
   full(
     'background:#f1efe6;border-radius:6px;color:#1b1d1e',
-    `<div style="display:flex;align-items:center;gap:9px;padding:7px 10px;height:100%">${icon('mask', 52, '#c9642a')}<div class="c" style="font-weight:700;font-size:21px;line-height:22px;white-space:nowrap">EMERGENCY AIR<div style="font-weight:500;font-size:14px;line-height:15px;margin-top:2px">Pull tab, mask on, breathe<br>Lasts 15 minutes</div></div></div>`,
+    `<div style="display:flex;align-items:center;gap:9px;padding:7px 10px;height:100%">${icon('mask', 52, '#2f6a94')}<div class="c" style="font-weight:700;font-size:21px;line-height:22px;white-space:nowrap">EMERGENCY AIR<div style="font-weight:500;font-size:14px;line-height:15px;margin-top:2px">Pull tab, mask on, breathe<br>Lasts 15 minutes</div></div></div>`,
   ),
 );
 add(

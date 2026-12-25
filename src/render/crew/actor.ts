@@ -779,7 +779,7 @@ export class Actor {
       : this.blink < 0
         ? Math.sin((-this.blink / 0.17) * Math.PI)
         : 0;
-    // Eyes open up for whoever they look at.
+    // Eyes open up a little for whoever they look at; much more, and they would look startled.
     this.eager += ((this.looking || this.talking > 0 ? 1 : 0) - this.eager) * close(4, dt);
     if (this.talking > 0) {
       this.talking -= dt;
@@ -803,7 +803,7 @@ export class Actor {
         ...this.mood,
         'blink-left': shut,
         'blink-right': shut,
-        wide: (0.1 + 0.26 * this.eager) * (1 - shut),
+        wide: (0.04 + 0.12 * this.eager) * (1 - shut),
         'brow-up': (this.mood['brow-up'] ?? 0) + 0.3 * this.stress,
         open: m * 0.62,
         forward: this.round > 0.6 ? m * 0.8 : 0,

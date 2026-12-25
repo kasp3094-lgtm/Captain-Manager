@@ -9,6 +9,9 @@ import { normalise } from './turns';
 
 export type MoveKind = 'stand' | 'sit' | 'gait' | 'talk' | 'lie';
 
+/** The calmest way of standing, for having a picture taken: hands down, head straight. */
+export const POSING = 'stand-2';
+
 interface MoveRef {
   readonly kind: MoveKind;
   readonly frames: number;

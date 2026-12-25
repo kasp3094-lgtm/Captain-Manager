@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sample, type Clip } from '../../src/render/crew/moves';
+import { POSING, sample, type Clip } from '../../src/render/crew/moves';
 import { BONE, Pose, SIDES } from '../../src/render/crew/skeleton';
 import { bones, moveNames, moves, rest } from './support/crew';
 
@@ -42,6 +42,19 @@ describe('the recorded movements', () => {
       const { least, most } = lean(moves.get(name));
       expect(least, name).toBeGreaterThan(-30);
       expect(most, name).toBeLessThan(35);
+    }
+  });
+
+  it('has people stand still for their picture: hands down, head over the feet', () => {
+    expect(moves.family('stand')).toContain(POSING);
+    const clip = moves.get(POSING);
+    for (let f = 0; f < clip.frames; f++) {
+      pose.rest();
+      sample(clip, f / clip.fps, rest, pose);
+      bones.solve(pose);
+      const [x, y] = [bones.at[BONE.head * 3]!, bones.at[BONE.head * 3 + 1]!];
+      expect(Math.abs(x)).toBeLessThan(0.08);
+      for (const side of SIDES) expect(y - bones.at[side.hand * 3 + 1]!).toBeGreaterThan(0.5);
     }
   });
 
