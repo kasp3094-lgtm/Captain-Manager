@@ -107,6 +107,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/crew/skeleton.ts`, `turns.ts` | Bones, limbs that reach for a place, and quaternion maths (no Three.js) |
 | `render/crew/recipe.ts` | From how someone is described to the parts, shapes and colours they are made of |
 | `render/crew/compose.ts`, `bodyWorker.ts`, `parts.ts` | Put a person together from the parts in `crew.bin`, in a worker |
+| `render/crew/eyes.ts` | Measures each face's eyes, so that everyone looks awake and every eye shuts all the way (no Three.js) |
 | `render/crew/material.ts` | How skin, cloth, eyes and hair look |
 | `render/crew/shadows.ts` | The shadows people cast on the floor |
 | **sound/** | **What is heard (Web Audio, no recordings)** |

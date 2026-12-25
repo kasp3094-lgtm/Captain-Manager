@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { type Air, kindToSkin } from '../air';
 import { assemble, carry, compose, type Body, type Colour, type Made } from './compose';
+import { lidsFor, ringOf } from './eyes';
 import type { CrewMaterial, CrewMaterials } from './material';
 import type { CrewParts } from './parts';
 import type { Portrait } from './recipe';
@@ -40,6 +41,9 @@ export class Person {
   private readonly solid: Mesh;
   private readonly hair: Mesh;
   private level = -1;
+  /** How far up the eyes look, and where their coloured rings sit when they look straight ahead. */
+  private up = 0;
+  private readonly ring: number;
   private item: { readonly name: string; readonly mesh: Mesh } | null = null;
 
   constructor(
@@ -73,6 +77,8 @@ export class Person {
     u.uFace.value.set(...look.face);
     u.uHead.value.set(...look.head);
     u.uCoat.value.set(look.coat[0], look.coat[1], 0, 0);
+    const { eyes } = this.body;
+    this.ring = eyes ? ringOf(parts.get('head'), eyes) : 0;
     this.solid = mesh(this.body.solid, this.material.solid);
     this.hair = mesh(this.body.hair, this.material.hair);
     this.group.add(this.solid, this.hair);
@@ -115,10 +121,20 @@ export class Person {
     this.bones.place(this.stance);
   }
 
-  /** Shows an expression (how much of each look), and how far the mouth is open. */
+  /**
+   * Shows an expression (how much of each look), and how far the mouth is open. The lids go where
+   * these eyes need them.
+   */
   show(look: Readonly<Record<string, number>>, mouth: number): void {
-    this.body.face.show(look);
-    this.material.uniforms.uMouth.value = Math.min(1, mouth * 1.6);
+    const { face, eyes } = this.body;
+    const u = this.material.uniforms;
+    if (eyes) {
+      const { 'blink-left': shut = 0, wide = 0 } = look;
+      const lids = lidsFor(this.parts.get('head'), eyes, shut, wide, this.up);
+      face.show({ ...look, 'blink-left': lids.blink, 'blink-right': lids.blink, wide: lids.wide });
+      (u.uLids.value as Vector2).set(lids.top / eyes.ball, eyes.lower / eyes.ball);
+    } else face.show(look);
+    u.uMouth.value = Math.min(1, mouth * 1.6);
   }
 
   /**
@@ -154,7 +170,8 @@ export class Person {
 
   /** Where the eyes look, relative to the head: radians to their left, and up. */
   gaze(left: number, up: number): void {
-    (this.material.uniforms.uGaze.value as Vector2).set(left, up);
+    this.up = up;
+    (this.material.uniforms.uGaze.value as Vector2).set(left, up + this.ring);
   }
 
   dispose(): void {

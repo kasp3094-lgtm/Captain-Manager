@@ -803,7 +803,7 @@ export class Actor {
         ...this.mood,
         'blink-left': shut,
         'blink-right': shut,
-        wide: (0.04 + 0.12 * this.eager) * (1 - shut),
+        wide: 0.04 + 0.12 * this.eager,
         'brow-up': (this.mood['brow-up'] ?? 0) + 0.3 * this.stress,
         open: m * 0.62,
         forward: this.round > 0.6 ? m * 0.8 : 0,

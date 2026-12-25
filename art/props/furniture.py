@@ -234,7 +234,7 @@ def bed(w=1.2, cover='#46586a', wood='#9a6e48', seed=1):
     for i in range(3):
         m += front(L / 3 - 0.05, 0.21, wood, 'wood', handle='cup').at(-L / 2 + 0.035 + i * (L - 0.02) / 3, -w / 2, 0.10)
     m += slab(-L / 2 - 0.05, -w / 2 - 0.01, 0.06, -L / 2, w / 2 + 0.01, 0.98, 0.014).mat('wood', wood)
-    m += cushion(w - 0.12, 0.44, 0.07, 0.25, 8, 0.1).rx(90).rz(-90).at(-L / 2 - 0.0, 0, 0.70).mat('leather', '#5a4030')
+    m += cushion(w - 0.12, 0.44, 0.07, 0.25, 8, 0.1).rx(90).rz(90).at(-L / 2, 0, 0.72).mat('leather', '#5a4030')
     m += cushion(L - 0.05, w - 0.03, 0.17, 0.2, 10, 0.03).at(0, 0, 0.33).mat('cloth', '#e2e0d8')
     for s in (-1, 1):
         m += wobble(cushion(0.42, w * 0.44, 0.13, 0.4, 9, 0.4), seed + s, 0.006, 8).rz(g.uniform(-6, 6)).at(-L / 2 + 0.27, s * w * 0.235, 0.485).mat('cloth', '#eceae2')

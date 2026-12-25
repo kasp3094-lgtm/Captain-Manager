@@ -78,7 +78,8 @@ const SHOTS: readonly Shot[] = [
     name: '17-speech',
     query: 'autostart&seed=3&time=1210&cam=crew-mess&dialog=mess-coffee',
     then: async (page) => {
-      await expect(page.getByTestId('speech')).toContainText('coffee', { timeout: 30_000 });
+      // Two people have to meet over a meal first; without a graphics card that takes a while.
+      await expect(page.getByTestId('speech')).toContainText('coffee', { timeout: 120_000 });
     },
   },
   // The first mission: the call, the scene on the bridge, orders with one of them locked.

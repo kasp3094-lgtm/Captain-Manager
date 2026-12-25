@@ -121,6 +121,8 @@ flat in float vSplit;
 uniform vec4 uFace; // blood, stubble, freckles, age
 uniform vec4 uHead; // scalp hair, below this height only, brows, lips
 uniform vec2 uGaze;
+// The edges of the upper and the lower lid on the ball, radians up from its middle.
+uniform vec2 uLids;
 uniform float uMouth; // how far the mouth is open
 uniform float uCover; // under a blanket up to this height (on the resting body)
 uniform vec4 uDetail; // pages of the ship's surfaces: cloth, leather, rubber, felt
@@ -205,16 +207,17 @@ void main() {
     vec2 q = (vUv - 0.5) * 4.0 - uGaze;
     float r = length(q), a = atan(q.y, q.x);
     float px = fwidth(r) + 1e-4;
-    float ring = 0.50, pupil = 0.185;
+    float ring = 0.43, pupil = 0.165;
     float streak = 0.5 + 0.5 * sin(a * 23.0 + 3.0 * sin(a * 7.0)) * sin(a * 41.0 + r * 9.0);
-    vec3 iris = uIris * (0.45 + 0.9 * streak * smoothstep(ring, pupil, r) + 0.55 * smoothstep(0.42, 0.28, r));
+    vec3 iris = uIris * (0.45 + 0.9 * streak * smoothstep(ring, pupil, r) + 0.55 * smoothstep(0.36, 0.24, r));
     iris *= 0.35 + 0.65 * smoothstep(ring + 0.01, ring - 0.10, r);
     iris = mix(vec3(0.006), iris, smoothstep(pupil - px, pupil + px + 0.02, r));
     vec3 white = vec3(0.54, 0.51, 0.48) * mix(vec3(1.0), vec3(0.95, 0.62, 0.55), smoothstep(0.70, 1.25, r) * 0.7);
     float edge = smoothstep(ring + 0.035 + px, ring - 0.035 - px, r);
     albedo = mix(white, iris, edge);
     // Shaded by the lids, more from above and in the corners.
-    open = 0.80 - 0.55 * smoothstep(0.05, 0.62, (vUv.y - 0.5) * 4.0) - 0.38 * smoothstep(0.45, 1.0, abs(vUv.x - 0.5) * 4.0);
+    vec2 on = (vUv - 0.5) * 4.0;
+    open = 0.82 - 0.42 * smoothstep(uLids.x - 0.30, uLids.x + 0.02, on.y) - 0.15 * smoothstep(uLids.y + 0.10, uLids.y, on.y) - 0.38 * smoothstep(0.45, 1.0, abs(on.x));
     // The clear front bulges, and catches the lamps.
     rough = 0.07;
     diffuse = lit(normalize(g + vec3(0.0, 0.25, 0.0)));
@@ -365,6 +368,7 @@ function personUniforms() {
     uFace: { value: new Vector4(1, 0, 0, 0) },
     uHead: { value: new Vector4(1, 9, 1, 1) },
     uGaze: { value: new Vector2() },
+    uLids: { value: new Vector2(0.25, -0.45) },
     uMouth: { value: 0 },
     uCover: { value: 0 },
     uCoat: { value: new Vector4(0, 1, 0, 0) },

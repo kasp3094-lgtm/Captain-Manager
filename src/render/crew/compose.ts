@@ -4,6 +4,7 @@
  * Faces can be blended again every frame, for blinking and talking.
  */
 import { BufferAttribute, BufferGeometry } from 'three';
+import { eyesOf, type Eyes } from './eyes';
 import { MATERIAL, UNIT, type CrewParts, type Move, type PartData, type Slot } from './parts';
 import { ROLLS, SIDES } from './skeleton';
 
@@ -56,6 +57,8 @@ export interface Body {
   /** How high this body wears its belt, metres. */
   readonly belt: number;
   readonly face: Face;
+  /** Null for a body without a head. */
+  readonly eyes: Eyes | null;
   dispose(): void;
 }
 
@@ -73,6 +76,7 @@ export interface Made {
   /** Where its own joints are at rest. */
   readonly own: Float32Array;
   readonly belt: number;
+  readonly eyes: Eyes | null;
   /** The parts of the face, where they start, and their corners before any expression. */
   readonly looks: readonly { readonly part: string; readonly start: number }[];
   readonly faceP: Float32Array;
@@ -191,6 +195,11 @@ export function make(parts: CrewParts, recipe: Recipe): Made {
     for (let k = 0; k < n; k++) sum += p[(from + k) * 3 + 1]!;
     belt = sum / n / UNIT;
   }
+  const [head, inside] = ['head', 'face'].map((name) => pieces.findIndex((o) => o.part === name));
+  const eyes =
+    head! >= 0 && inside! >= 0
+      ? eyesOf(p, data[head!]!, starts[head!]!, data[inside!]!, starts[inside!]!)
+      : null;
   const isHair = ({ material: [first] }: PartData) =>
     first === MATERIAL.cards || first === MATERIAL.fur;
   return {
@@ -204,6 +213,7 @@ export function make(parts: CrewParts, recipe: Recipe): Made {
     hair: triangles(data, starts, count, isHair),
     own,
     belt,
+    eyes,
     looks: pieces.flatMap((piece, i) =>
       FACE_PARTS.has(piece.part) ? [{ part: piece.part, start: starts[i]! }] : [],
     ),
@@ -371,6 +381,7 @@ export function assemble(parts: CrewParts, made: Made): Body {
     hairRanges: made.hair.ranges,
     joints: made.own,
     belt: made.belt,
+    eyes: made.eyes,
     face: new Face(
       made.looks.map(({ part, start }) => ({ part: parts.get(part), start })),
       made.faceP,
