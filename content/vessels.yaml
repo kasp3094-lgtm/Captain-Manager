@@ -95,6 +95,30 @@ ours: # Her name and class are in ship/ship.yaml.
       state: Cruising
       about: Two of them, older than most of the crew. She is quick for her age.
 
+# Whom we meet. `hull` is how they are built (art/ships/others.py); the model is named after the `id`,
+# since a ship with a `port` has her name and her port painted on. `side`: how the plot shows them.
+others:
+  - id: sable-wren # placeholder, as in events/leg1/stranded-trader.yaml
+    hull: hauler
+    name: Sable Wren
+    port: Tamsin
+    kind: Independent hauler, 74 m
+    side: unknown
+  - id: runner
+    hull: runner
+    name: Unmarked vessel
+    kind: Fast boat, 29 m, no transponder
+    side: hostile
+  - id: cutter
+    hull: cutter
+    name: Our cutter
+    kind: Boarding cutter, six marines
+    side: friendly
+  - id: belt-rock
+    hull: rock
+    name: Rock
+    kind: Drifting, 90 m
+
 # What we are out here to do, as the tablet shows it.
 orders:
   title: First patrol of the Reach # placeholder

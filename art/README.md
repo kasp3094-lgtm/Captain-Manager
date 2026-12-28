@@ -99,7 +99,7 @@ Ships seen from outside (`ships/`) are built at once for the game, and looked at
 ```sh
 python art/tools/ships.py patrol                                                       # draft light
 node art/tools/look.mjs /tmp/c.png "ships=patrol&yaw=38&pitch=14&far=165"              # from port, ahead
-node art/tools/look.mjs /tmp/d.png "ships=patrol|hauler@0,-20,160,90&yaw=60&far=320"   # two of them
+node art/tools/look.mjs /tmp/d.png "ships=patrol|sable-wren@0,-20,160,90&yaw=60&far=320"   # two of them
 ```
 
 There `yaw` is where the camera is: 0 to port of the ship, 90 ahead of her, 180 to starboard, 270

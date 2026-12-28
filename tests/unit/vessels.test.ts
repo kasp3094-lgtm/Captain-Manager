@@ -16,10 +16,19 @@ describe('the ship from outside', () => {
     expect(checkVessels(wrong, ship)).toHaveLength(2);
   });
 
-  it('has a finished model, with its light', () => {
-    for (const end of ['.bin', '_a.avif', '_b.avif', '_d.avif', '_r.avif'])
-      expect(existsSync(`public/assets/ship/outside/${vessels.ours.model}${end}`), end).toBe(true);
+  it('gives everybody we meet a name of their own', () => {
+    const wrong = structuredClone(vessels);
+    wrong.others[0]!.id = wrong.ours.model;
+    expect(checkVessels(wrong, ship)).toHaveLength(1);
   });
+
+  it.each([vessels.ours.model, ...vessels.others.map((one) => one.id)])(
+    'has a finished model of %s, with its light',
+    (model) => {
+      for (const end of ['.bin', '_a.avif', '_b.avif', '_d.avif', '_r.avif'])
+        expect(existsSync(`public/assets/ship/outside/${model}${end}`), end).toBe(true);
+    },
+  );
 
   it('shows a part from the side it is on', () => {
     const middle = [47, 9, 0] as const;

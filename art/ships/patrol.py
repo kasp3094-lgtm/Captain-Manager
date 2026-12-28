@@ -12,10 +12,10 @@ import math
 import numpy as np
 
 from kit.graphics import decal
-from kit.mesh import Mesh, bar, circle, cyl, extrude, lathe, pipe, rrect, slab, sphere, sweep
+from kit.mesh import Mesh, bar, cyl, extrude, lathe, pipe, rrect, slab, sphere, sweep
 from kit.parts import rng
 from ships.hull import (
-    HULL, HULL_DARK, HULL_LIGHT, MARK, PRIMER, Hull, bell, dish, finish, flood, frame, handrail, hatch, lens, mark, mix, nav_light, on, plate, plates, radiator, rungs, shade, tank, thruster, trench, vent, windows,
+    HULL, HULL_DARK, HULL_LIGHT, MARK, Hull, bell, dish, finish, flood, frame, handrail, hatch, lens, mark, nav_light, on, plate, plates, radiator, rungs, shade, tank, thruster, trench, vent, windows,
 )
 
 MAIN = Hull([(-4, 1.8, 1.6, 7.6, 0.7, 0.8), (10, 9.6, -1.6, 10.8, 1.9, 1.2), (80, 9.6, -1.6, 10.8, 1.9, 1.2), (86, 8.7, -1.0, 10.2, 2.0, 1.6)])

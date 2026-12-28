@@ -19,7 +19,7 @@ import math
 import numpy as np
 
 from kit.graphics import decal
-from kit.mesh import Mesh, bar, circle, cyl, extrude, lathe, pipe, rrect, slab, sphere
+from kit.mesh import Mesh, bar, cyl, extrude, lathe, pipe, rrect, slab, sphere
 from kit.parts import loft, rng
 from kit.scene import Lamp, Room, srgb
 

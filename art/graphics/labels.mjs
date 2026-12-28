@@ -13,6 +13,7 @@ import {
   spray,
   svg,
   times,
+  vessels,
   worn,
 } from './lib.mjs';
 
@@ -172,6 +173,24 @@ stencil('cns', shipName.toUpperCase(), 330, 80);
 // On the hull, seen from far away: her name, and her number from the builder's plate.
 stencil('ship', shipName.toUpperCase(), 700, 170, INK.white, 420);
 stencil('hull', '417', 330, 190, INK.white, 420);
+// What the ships we meet have painted on them: a name, and the port they belong to.
+for (const { id, name, port } of vessels.others)
+  if (port) {
+    add(
+      `name:${id}`,
+      620,
+      110,
+      spray(620, 110, letters(310, 91, name.toUpperCase(), 103, INK.white, 'middle', 600), 23, 1.5),
+      420,
+    );
+    add(
+      `port:${id}`,
+      330,
+      70,
+      spray(330, 70, letters(165, 58, port.toUpperCase(), 66, INK.white, 'middle', 320), 31, 1.5),
+      420,
+    );
+  }
 stencil('ammo', '7.62 × 400 RDS', 380, 56, INK.yellow);
 stencil('railgun', 'MAIN BATTERY', 780, 110);
 stencil('slugs', 'SLUG 12 KG. MACHINE FED', 640, 58);

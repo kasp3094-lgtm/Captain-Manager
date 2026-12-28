@@ -73,9 +73,10 @@ def _cabin(tint, x0=-1.15, x1=1.72):
 
 
 @prop('cutter', lit='atlas', density=15, solid=[[-4.6, -1.25, 0, 4.0, 1.25, 3.0]])
-def cutter(tint='#565d5b', dark='#33393c', accent='#7d6f3a'):
+def cutter(tint='#565d5b', dark='#33393c', accent='#7d6f3a', shut=False):
     """The boarding cutter, nose to -X: a slab-sided armoured boat with a docking collar in its nose, a
-    gun under its chin, slits to steer by, two engines, and legs that have landed too hard too often."""
+    gun under its chin, slits to steer by, two engines, and legs that have landed too hard too often.
+    `shut`: as she flies, the starboard hatch closed and no cable to the deck."""
     m = _open_side(loft([_ring(f[0]) for f in FRAMES], True, 12), 1.20).mat('paint_worn', tint).worn(1.3)
     # The flat of her side with the hatch cut out of it, as thick as the hull and its lining together.
     doorway = [(x + HATCH[0], z + HATCH[1]) for x, z in rrect(0.92, 1.14, 0.12, 4)]
@@ -126,7 +127,8 @@ def cutter(tint='#565d5b', dark='#33393c', accent='#7d6f3a'):
         for z in (-0.36, 0.36):
             q += slab(-0.60, -0.075, z - 0.035, -0.22, -0.045, z + 0.035, 0.006).mat('steel_dark') + cyl(0.026, 0.13, 10, 0.004).at(-0.56, -0.062, z - 0.065).mat('steel')
         # To port it is shut. To starboard, where people board her, it has slid forward along its rails.
-        m += side(q, HATCH[0] - (1.02 if s > 0 else 0), HATCH[1], s, 0.075 if s > 0 else 0)
+        open_ = s > 0 and not shut
+        m += side(q, HATCH[0] - (1.02 if open_ else 0), HATCH[1], s, 0.075 if open_ else 0)
         if s > 0:
             m += sweep([(x, 1.205, z) for x, z in rrect(1.00, 1.22, 0.14, 4) + HATCH] + [(HATCH[0] + 0.50, 1.205, HATCH[1] + 0.47)], circle(0.022, 6), caps=False, angle=100).mat('rubber_flat')
             for z in (HATCH[1] - 0.66, HATCH[1] + 0.63):
@@ -188,7 +190,8 @@ def cutter(tint='#565d5b', dark='#33393c', accent='#7d6f3a'):
     for k in range(9):
         m += slab(2.30 + 0.088 * k, -0.37, 2.775, 2.33 + 0.088 * k, 0.37, 2.80, 0.002).mat('steel_dark')
     # Umbilical at the port side to a point on the deck.
-    m += pipe([(2.9, 0.85, 1.35), (3.3, 1.5, 1.0), (3.5, 1.9, 0.12), (3.7, 1.95, 0.05)], 0.045, 0.3, 8).mat('rubber_flat')
+    if not shut:
+        m += pipe([(2.9, 0.85, 1.35), (3.3, 1.5, 1.0), (3.5, 1.9, 0.12), (3.7, 1.95, 0.05)], 0.045, 0.3, 8).mat('rubber_flat')
     return m, {'lamps': [lamp((x, 0, 2.645), (0.28, 0, 0), (0, 0.035, 0), '#e4ece6', 26, way='down') for x in CABIN_LIGHTS]}
 
 
