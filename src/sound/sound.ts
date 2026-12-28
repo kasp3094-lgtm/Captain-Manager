@@ -27,6 +27,8 @@ export interface Ear extends At {
 const HERE: Heard = { gain: 1, pan: 0, cut: 18000 };
 /** Metres from one footfall to the next. */
 const STRIDE = { walk: 0.74, run: 1.15 };
+/** Before the game: the title screen, and the file a new captain fills in. */
+const BEFORE = new Set(['title', 'file']);
 /** Seconds the title's music goes on for after taking command. */
 const AFTER_TITLE = 34;
 
@@ -57,7 +59,8 @@ export class Sound {
     for (const kind of ['pointerdown', 'keydown'] as const)
       addEventListener(kind, this.wake, { capture: true });
     document.addEventListener('click', (event) => {
-      if (event.target instanceof Element && event.target.closest('button')) this.ui('tap');
+      if (event.target instanceof Element && event.target.closest('button, [type=radio]'))
+        this.ui('tap');
     });
     document.addEventListener('visibilitychange', () => {
       const { context } = this.rig ?? {};
@@ -230,8 +233,8 @@ export class Sound {
       const before = seen.mode;
       seen.mode = mode;
       rig.desk.close(mode === 'paused');
-      if (mode === 'title') rig.music.play(3600);
-      else if (before === 'title' || before === '') {
+      if (BEFORE.has(mode)) rig.music.play(3600);
+      else if (BEFORE.has(before) || before === '') {
         rig.music.stop();
         if (mode === 'playing') rig.music.play(AFTER_TITLE);
       }

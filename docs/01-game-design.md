@@ -97,6 +97,28 @@ Tiers:
 - Tiers and trend arrows for relations. After a choice, a short notice says who noticed ("Master Chief Delgado will remember that."), never the number.
 - The tablet keeps a log of every change and its cause.
 
+### 5.3 Who the captain is
+
+(You asked for this in December 2026: an introduction "where you can select your name and gender, and background which should give you interesting traits that will be relevant throughout the game".)
+
+A new game begins with the captain's personnel file: a name (the file suggests one), a gender, which decides whether the crew say ma'am, sir or Captain and how they talk about the captain, and one of six backgrounds. Each background leaves two **traits** behind, and most have a price. They last the whole game and show in four places:
+
+- **Orders of one's own.** Every dilemma led from the chair has at least one thing in it that only this captain notices, can ask for or can order, marked with the trait's name.
+- **The meters.** They start elsewhere, or move faster or slower: a hard driver's readiness grows half as fast again, and so does the crew's fatigue by a quarter. The log says when a trait had a hand in a change.
+- **Named officers** who trust, or don't trust, somebody with that past from the first day.
+- **What the crew say**, to the captain's face and behind their back.
+
+| Background | Traits |
+|---|---|
+| The gun line | Battle-tested, Hard driver |
+| Up from the lower deck | Engine-room ears, One of them |
+| Child of the Reach | Knows the Reach, Watched |
+| Naval Intelligence | Ear for a lie, Closed book |
+| The cutter service | First across, Nobody left behind |
+| An old Navy family | Friends in high places, Silver spoon |
+
+Names, words and numbers are in `content/crew/captain.yaml`. The captain is never seen and never heard.
+
 ## 6. Choices and gating
 
 - Every major choice trades off **at least two** meters. No free wins.
@@ -146,7 +168,7 @@ All narrative content is made of **events**: a small data record plus an Ink scr
 
 Act 1 counts per type are in the [Act 1 spec](02-act1-content.md#7-event-list-targets).
 
-Ambient barks are the one exception to the Ink rule. They have no choices, so they are plain YAML in `content/dialog/`: who says them (a group, a job or a named character), where, when and doing what, and the lines. That keeps hundreds of them quick to write and edit; the format is in `content/dialog/README.md`. Once the meters and flags exist (M2), barks will be able to require them too.
+Ambient barks are the one exception to the Ink rule. They have no choices, so they are plain YAML in `content/dialog/`: who says them (a group, a job or a named character), where, when and doing what, and the lines. That keeps hundreds of them quick to write and edit; the format is in `content/dialog/README.md`. They can ask for a captain with a certain past; with M2 they will be able to require meters and flags, too.
 
 ### 7.1 Reactivity
 
@@ -237,7 +259,6 @@ In the spirit of naval command games like *Fleet Command*, the captain commands 
 | Question | Proposal |
 |---|---|
 | Does the player ever leave the ship? | Not in Act 1. Station and colony scenes are text with an illustration. |
-| Is the captain customisable? | A name, plus one background choice that unlocks 1–2 options per chapter. |
 | How much of the meters to reveal? | As in §5.2; revisit after the first playtest. |
 | Can key characters die in Act 1? | Yes, two of them, under specific conditions, so death feels possible but stays rare. |
 

@@ -35,7 +35,7 @@ let form = 210;
 /** The line at the foot of everything the navy prints. */
 const foot = (fill = K, w = W, h = H) => {
   form += 7;
-  return `${cond(20, h - 12, 'COMMONWEALTH NAVY', 13, fill, 'start', 'letter-spacing="2"')}${cond(w - 20, h - 12, `FORM ${form} · REV ${1 + (form % 9)}`, 13, fill, 'end', 'letter-spacing="1"')}`;
+  return `${cond(20, h - 12, 'REPUBLIC NAVY', 13, fill, 'start', 'letter-spacing="2"')}${cond(w - 20, h - 12, `FORM ${form} · REV ${1 + (form % 9)}`, 13, fill, 'end', 'letter-spacing="1"')}`;
 };
 
 // ---- Bills: a picture cut in lino, a few big words, one line that explains.
@@ -260,7 +260,7 @@ add(
   'poster:orders',
   full(
     `background:${PAPER.white};color:${K};padding:26px 30px`,
-    `<div class="st" style="font-size:37px;line-height:40px;text-align:center;white-space:nowrap">STANDING ORDERS</div><div class="type" style="font-size:14px;text-align:center;border-bottom:3px solid ${K};padding:3px 0 8px;margin-bottom:10px">CNS ${shipName.toUpperCase()} · ALL HANDS · READ AND INITIAL</div><div class="type" style="font-size:14.500px;line-height:17px">${[
+    `<div class="st" style="font-size:37px;line-height:40px;text-align:center;white-space:nowrap">STANDING ORDERS</div><div class="type" style="font-size:14px;text-align:center;border-bottom:3px solid ${K};padding:3px 0 8px;margin-bottom:10px">RNS ${shipName.toUpperCase()} · ALL HANDS · READ AND INITIAL</div><div class="type" style="font-size:14.500px;line-height:17px">${[
       'Hatches are shut under way. If you opened it, you shut it.',
       'Uniform at all times outside the racks and the heads.',
       'Nothing loose above the deck. Nothing hung on pipes.',
@@ -278,7 +278,7 @@ add(
       )
       .join(
         '',
-      )}</div><div style="position:absolute;right:34px;bottom:34px;font-family:Caveat;font-size:36px;color:#2c3f63;transform:rotate(-4deg)">E. Vance</div><div class="type" style="position:absolute;right:34px;bottom:20px;font-size:12px">Commander, Commonwealth Navy</div>`,
+      )}</div><div style="position:absolute;right:34px;bottom:34px;font-family:Caveat;font-size:36px;color:#2c3f63;transform:rotate(-4deg)">E. Vance</div><div class="type" style="position:absolute;right:34px;bottom:20px;font-size:12px">Commander, Republic Navy</div>`,
   ) + worn(W, H, 21),
 );
 
@@ -389,7 +389,7 @@ const rad = (id, stops, cx = '50%', cy = '50%', r = '50%') =>
       `${svg(
         1000,
         600,
-        `${times(20, (i) => `<path d="M${i * 50} 0V600" stroke="#9d9478" stroke-width="${i % 4 ? 0.6 : 1.3}"/>`)}${times(12, (i) => `<path d="M0 ${i * 50}H1000" stroke="#9d9478" stroke-width="${i % 4 ? 0.6 : 1.3}"/>`)}<path d="M880 0q-60 150 10 300t-10 300h120V0z" fill="${red}" opacity=".16"/><path d="M880 0q-60 150 10 300t-10 300" stroke="${red}" stroke-width="4" stroke-dasharray="16 9" fill="none"/>${times(130, () => `<circle cx="${470 + g.range(-110, 110)}" cy="${440 + g.range(-46, 46)}" r="${g.range(0.8, 3.4)}" fill="#6a5f45"/>`)}${link.map(([a, b]) => `<path d="M${places[a][1]} ${places[a][2]}L${places[b][1]} ${places[b][2]}" stroke="#2b3c47" stroke-width="2" stroke-dasharray="3 6"/>`).join('')}${places.map(([n, x, y, r]) => `${r ? `<circle cx="${x}" cy="${y}" r="${r}" fill="#1e282e"/><circle cx="${x}" cy="${y}" r="${r + 7}" fill="none" stroke="#1e282e" stroke-width="1.500"/>` : ''}<text x="${x + (r ? r + 13 : -36)}" y="${y + (r ? (n === 'TAMSIN' || n === 'HAVENMERE' ? 31 : -9) : 66)}" stroke="${PAPER.buff}" stroke-width="5" paint-order="stroke" font-family="Barlow Condensed" font-weight="700" font-size="20" letter-spacing="2" fill="#1e282e">${n}</text>`).join('')}<path d="M150 420Q240 300 360 300T612 252Q560 150 520 122T270 130 152 416" fill="none" stroke="#2c4a80" stroke-width="3.500" opacity=".8"/><g font-family="Caveat" fill="#2c4a80" font-size="27"><text x="395" y="262">day 3</text><text x="634" y="300" fill="${red}">who maps this??</text><text x="300" y="180">water, food</text></g><circle cx="764" cy="380" r="40" fill="none" stroke="${red}" stroke-width="3.500"/><text x="24" y="44" font-family="Stencil" font-size="31" fill="#1e282e">THE MARROW REACH</text><text x="24" y="70" font-family="Barlow Condensed" font-size="17" fill="#1e282e">COMMONWEALTH SURVEY · SHEET 14 · CORRECTED BY HAND TO THIS PATROL</text>`,
+        `${times(20, (i) => `<path d="M${i * 50} 0V600" stroke="#9d9478" stroke-width="${i % 4 ? 0.6 : 1.3}"/>`)}${times(12, (i) => `<path d="M0 ${i * 50}H1000" stroke="#9d9478" stroke-width="${i % 4 ? 0.6 : 1.3}"/>`)}<path d="M880 0q-60 150 10 300t-10 300h120V0z" fill="${red}" opacity=".16"/><path d="M880 0q-60 150 10 300t-10 300" stroke="${red}" stroke-width="4" stroke-dasharray="16 9" fill="none"/>${times(130, () => `<circle cx="${470 + g.range(-110, 110)}" cy="${440 + g.range(-46, 46)}" r="${g.range(0.8, 3.4)}" fill="#6a5f45"/>`)}${link.map(([a, b]) => `<path d="M${places[a][1]} ${places[a][2]}L${places[b][1]} ${places[b][2]}" stroke="#2b3c47" stroke-width="2" stroke-dasharray="3 6"/>`).join('')}${places.map(([n, x, y, r]) => `${r ? `<circle cx="${x}" cy="${y}" r="${r}" fill="#1e282e"/><circle cx="${x}" cy="${y}" r="${r + 7}" fill="none" stroke="#1e282e" stroke-width="1.500"/>` : ''}<text x="${x + (r ? r + 13 : -36)}" y="${y + (r ? (n === 'TAMSIN' || n === 'HAVENMERE' ? 31 : -9) : 66)}" stroke="${PAPER.buff}" stroke-width="5" paint-order="stroke" font-family="Barlow Condensed" font-weight="700" font-size="20" letter-spacing="2" fill="#1e282e">${n}</text>`).join('')}<path d="M150 420Q240 300 360 300T612 252Q560 150 520 122T270 130 152 416" fill="none" stroke="#2c4a80" stroke-width="3.500" opacity=".8"/><g font-family="Caveat" fill="#2c4a80" font-size="27"><text x="395" y="262">day 3</text><text x="634" y="300" fill="${red}">who maps this??</text><text x="300" y="180">water, food</text></g><circle cx="764" cy="380" r="40" fill="none" stroke="${red}" stroke-width="3.500"/><text x="24" y="44" font-family="Stencil" font-size="31" fill="#1e282e">THE MARROW REACH</text><text x="24" y="70" font-family="Barlow Condensed" font-size="17" fill="#1e282e">REPUBLIC SURVEY · SHEET 14 · CORRECTED BY HAND TO THIS PATROL</text>`,
       )}${worn(1000, 600, 31, 1.1)}`,
     ),
     1000,

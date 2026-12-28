@@ -6,12 +6,59 @@ import { openGame, pose } from '../support';
 // frames, so movement tests wait for a distance instead of holding keys for a fixed time.
 const MOVE_TIMEOUT = 60_000;
 
-test('Take command hands over control in the captain’s quarters', async ({ page }) => {
+test('a new captain fills in their file and takes command in their quarters', async ({ page }) => {
   const { errors } = await openGame(page, 'debug');
+  const mode = () => page.evaluate(() => window.__captain!.mode());
   await expect(page.getByRole('heading', { name: 'Captain Manager' })).toBeVisible();
-  await page.getByRole('button', { name: 'Take command' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  const file = page.getByTestId('file');
+  const given = file.getByLabel('First name');
+  const family = file.getByLabel('Last name');
+
+  // A name is suggested, and changes with the gender until the player has written their own.
+  await expect(file.getByRole('heading', { level: 1 }).first()).toHaveText(/^Commander \S+ \S+$/);
+  const suggested = await given.inputValue();
+  await file.getByRole('radio', { name: 'Man', exact: false }).last().check({ force: true });
+  await expect(given).not.toHaveValue(suggested);
+  await given.fill('  Ada 3');
+  await file.getByRole('button', { name: 'Take command' }).click();
+  await expect(file.getByRole('status')).toHaveText(/Letters/);
+  expect(await mode()).toBe('file');
+  await given.fill('  Ada  ');
+  await family.fill('Marsh');
+  await file.getByRole('radio', { name: /Non-binary/ }).check({ force: true });
+  await expect(given).toHaveValue('  Ada  ');
+
+  // The number keys choose a background, but not while a name is being written.
+  await page.keyboard.press('3');
+  await expect(file.getByRole('heading', { name: 'Child of the Reach' })).toBeVisible();
+  await family.press('End');
+  await family.press('4');
+  await expect(family).toHaveValue('Marsh4');
+  await family.press('Backspace');
+  await expect(file.getByRole('heading', { name: 'Child of the Reach' })).toBeVisible();
+
+  await file.getByRole('button', { name: 'Take command' }).click();
   await expect(page.locator('.minimap')).toContainText("Captain's quarters");
-  expect(await page.evaluate(() => window.__captain!.mode())).toBe('playing');
+  expect(await mode()).toBe('playing');
+  const who = { given: 'Ada', family: 'Marsh', gender: 'other', background: 'reach-born' };
+  expect(await page.evaluate(() => window.__captain!.who())).toEqual(who);
+
+  // The tablet knows them, too.
+  await page.keyboard.press('Tab');
+  await page.getByRole('tab', { name: 'How we stand' }).click();
+  await expect(page.locator('.pad')).toContainText('Commander Ada Marsh');
+  await expect(page.locator('.pad')).toContainText('Knows the Reach');
+  expect(errors).toEqual([]);
+});
+
+test('Esc leaves the captain’s file, and nothing has begun', async ({ page }) => {
+  const { errors } = await openGame(page, 'debug');
+  await page.getByRole('button', { name: 'New game' }).click();
+  await expect(page.getByTestId('file')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
+  expect(await page.evaluate(() => window.__captain!.mode())).toBe('title');
   expect(errors).toEqual([]);
 });
 

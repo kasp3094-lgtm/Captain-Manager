@@ -9,7 +9,7 @@ const QUALITIES: readonly { readonly id: Settings['quality']; readonly name: str
   { id: 'medium', name: 'Medium' },
   { id: 'low', name: 'Low' },
 ];
-const percent = (value: number) => `${Math.round(value * 100)} %`;
+const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 export function SettingsPage() {
   const now = useStore(settings, (state) => state);

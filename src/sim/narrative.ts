@@ -242,7 +242,7 @@ export class Narrative {
     return { index, text: text.trim(), cost, locked, ask, backers, own: this.own(tags) };
   }
 
-  /** "Requires: Lt. Holm — Trusted", "Requires: ₡300", "Requires: readiness 60 %". */
+  /** "Requires: Lt. Holm — Trusted", "Requires: ₡300", "Requires: readiness 60%". */
   private describe(requirement: string): string {
     const [, target = '', , value = ''] =
       /^((?:rel\.)?[\w-]+)\s*(>=|<=|>|<)\s*(.+)$/.exec(requirement) ?? [];
@@ -251,7 +251,7 @@ export class Narrative {
       return `Requires: ${who} — ${capitalise(value)}`;
     }
     if (target === 'budget') return `Requires: ₡${Number(value).toLocaleString('en-GB')}`;
-    if (target === 'readiness') return `Requires: readiness ${value} %`;
+    if (target === 'readiness') return `Requires: readiness ${value}%`;
     if (target === 'crew' || target === 'highCommand') {
       const meter = target === 'crew' ? 'Crew' : 'High Command';
       return `Requires: ${meter} — ${capitalise(value)}`;
@@ -304,7 +304,7 @@ export class Narrative {
           tone,
         };
       case 'readiness':
-        return { text: `Readiness ${amount > 0 ? '+' : '−'}${Math.abs(amount)} %`, tone };
+        return { text: `Readiness ${amount > 0 ? '+' : '−'}${Math.abs(amount)}%`, tone };
       case 'fatigue':
         // More fatigue is bad news.
         return {

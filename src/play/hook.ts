@@ -3,6 +3,7 @@
  * (`window.__captain`, there with `?debug` or `?autostart`): mostly questions, and a few moves
  * that spare them long walks.
  */
+import type { CaptainFile } from '../sim/captain';
 import type { GameMode } from '../ui/state';
 
 export interface TestHook {
@@ -32,6 +33,8 @@ export interface TestHook {
   sharp(on: boolean): Promise<void>;
   frames(): number;
   mode(): GameMode;
+  /** The captain's file. */
+  who(): CaptainFile;
   /** Ship's time, "HH:MM". */
   time(): string;
   /** Every crew member: where they are and what they're doing. */

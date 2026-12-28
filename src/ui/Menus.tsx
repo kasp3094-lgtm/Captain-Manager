@@ -60,7 +60,7 @@ export function TitleScreen({ game, ship }: { game: GameControls; ship: Ship }) 
               </Item>
             )}
             <Item primary={!latest} onPick={game.newGame}>
-              {latest ? 'New game' : 'Take command'}
+              New game
             </Item>
             {latest && <Item onPick={() => setPage('load')}>Load game</Item>}
             <Item onPick={() => setPage('settings')}>Settings</Item>

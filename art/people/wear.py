@@ -320,8 +320,8 @@ def _down(p, kind):
 
 # Strokes of the few letters that are stencilled on clothes: x and y from 0 to 1.
 LETTERS = {
-    'C': ((1, 0.80), (0.78, 1), (0.22, 1), (0, 0.80), (0, 0.20), (0.22, 0), (0.78, 0), (1, 0.20)),
     'N': ((0, 0), (0, 1), (1, 0), (1, 1)),
+    'R': ((0, 0), (0, 1), (0.75, 1), (1, 0.82), (1, 0.66), (0.75, 0.48), (0, 0.48), (0.45, 0.48), (1, 0)),
     'S': ((1, 0.82), (0.78, 1), (0.22, 1), (0, 0.82), (0, 0.66), (0.20, 0.52), (0.80, 0.48), (1, 0.34), (1, 0.18), (0.78, 0), (0.22, 0), (0, 0.18)),
 }
 
@@ -390,7 +390,7 @@ def coverall(size=SIZE):
     arm = s.on(SLEEVE)
     s.pocket((s.z - 0.012) * 1.0, 0.196 - s.arm, 0.082, 0.105, arm & (s.x > 0.17) & _outer(s), flap=0.030, puff=0.0016)
     s.tape(x + 0.088, y - 1.301, f)
-    s.tape(x - 0.088, y - 1.301, f, 'CNS', w=0.060)
+    s.tape(x - 0.088, y - 1.301, f, 'RNS', w=0.060)
     s.flash()
     s.creases(s.mask, 3)
     s.second = np.maximum(s.second, s.body * step(-0.001, 0.001, yoke))
@@ -427,7 +427,7 @@ def utility(size=SIZE):
         s.seam(k * x - 0.088, f & (np.abs(y - 1.208) < 0.045), 0.0006)  # a pleat down the pocket
         s.seam(k * x - 0.096, b & (y < 1.30) & (y > 1.0), 0.0008)
     s.tape(x + 0.088, y - 1.303, f)
-    s.tape(x - 0.088, y - 1.303, f, 'CNS', w=0.060)
+    s.tape(x - 0.088, y - 1.303, f, 'RNS', w=0.060)
     # Double cloth on the shoulders and the elbows, where a warship wears through it first.
     yoke = np.where(s.behind, y - 1.298, y - 1.332 - 0.05 * np.abs(x))
     s.second = np.maximum(s.second, s.body * step(-0.001, 0.001, yoke))
@@ -571,7 +571,7 @@ def kit(size=SIZE):
     """The undershirt again, stencilled for the gym."""
     s = tee(size)
     f, b, x, y = s.on(FRONT), s.on(BACK), s.x, s.y
-    print_ = np.maximum(s.letters(x, y - 1.235, 'CNS', 0.056, f), s.letters(-x, y - 1.225, 'CNS', 0.085, b))
+    print_ = np.maximum(s.letters(x, y - 1.235, 'RNS', 0.056, f), s.letters(-x, y - 1.225, 'RNS', 0.085, b))
     s.second = np.maximum(s.second, print_ * (0.92 - 0.35 * np.clip(noise((s.size, s.size), 60, 9, 3), 0, 1)))
     return s
 

@@ -29,6 +29,8 @@ const BackgroundSchema = z.strictObject({
   text: z.string().min(1).max(260),
   /** Their line in the opening film. */
   film: z.string().min(1).max(80),
+  /** What somebody aboard says when they hear of it. */
+  word: z.strictObject({ by: Id, says: z.string().min(1).max(90) }),
   /** What it has made of them, by id. */
   traits: z.array(Id).min(1).max(3),
 });
@@ -65,6 +67,8 @@ const TraitSchema = z
   });
 
 export const CaptainSchema = z.strictObject({
+  /** Whose file it is that a new captain fills in. */
+  office: Word,
   /** How the Navy writes the captain. */
   rank: Word,
   genders: z.array(GenderSchema).min(1),
@@ -75,6 +79,8 @@ export const CaptainSchema = z.strictObject({
   }),
   /** The captain of a game that began without a file. */
   unnamed: z.strictObject({ given: Word, family: Word, gender: Id }),
+  /** What the file ends with: a few words, and what it says about them ({ship} is the ship's name). */
+  assignment: z.array(z.tuple([z.string().min(1).max(12), z.string().min(1).max(70)])).max(4),
   /** Each has a number key. */
   backgrounds: z.array(BackgroundSchema).min(1).max(6),
   traits: z.array(TraitSchema).min(1),

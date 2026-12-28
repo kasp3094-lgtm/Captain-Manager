@@ -107,19 +107,19 @@ describe('what a trait does, in words', () => {
 
   it('is said from its numbers, good or bad', () => {
     expect(effects('hard-driver')).toEqual([
-      { text: 'Readiness grows 50 % faster.', good: true },
-      { text: 'The crew tire 25 % faster.', good: false },
+      { text: 'Readiness grows 50% faster.', good: true },
+      { text: 'The crew tire 25% faster.', good: false },
     ]);
     expect(effects('watched')).toEqual([
-      { text: 'High Command’s regard grows 25 % faster.', good: true },
-      { text: 'High Command’s regard falls 50 % faster.', good: false },
+      { text: 'High Command’s regard grows 25% faster.', good: true },
+      { text: 'High Command’s regard falls 50% faster.', good: false },
     ]);
     expect(effects('knows-the-reach').at(-1)).toEqual({
-      text: 'Everything costs you 25 % less.',
+      text: 'Everything costs you 25% less.',
       good: true,
     });
     expect(effects('closed-book').at(-1)).toEqual({
-      text: 'Officers come to trust you 25 % slower.',
+      text: 'Officers come to trust you 25% slower.',
       good: false,
     });
   });

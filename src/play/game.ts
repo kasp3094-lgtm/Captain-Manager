@@ -26,7 +26,7 @@ import { canTake, chairIn, type Chair } from '../ship/chair';
 import { Routes } from '../ship/routes';
 import type { Screen } from '../ship/screens';
 import { wayTo, type Way } from '../ship/wayfinding';
-import { backgroundOf, captainOf, unnamed, type Captain } from '../sim/captain';
+import { backgroundOf, captainOf, unnamed, type Captain, type CaptainFile } from '../sim/captain';
 import { ShipClock } from '../sim/clock';
 import { Command } from '../sim/command';
 import { heldIn, type Contact } from '../sim/contacts';
@@ -47,6 +47,7 @@ import {
   savesUi,
   shipUi,
   speech,
+  type BackgroundCard,
   type CaptainCard,
   type GameControls,
   type GameMode,
@@ -371,7 +372,8 @@ export class Game implements GameControls {
     this.step(dt);
     if (this.deciding) this.drawScope();
     else if (this.outside) this.showOutside(dt);
-    else this.world.draw(this.time);
+    // Nothing of the ship shows behind the captain's file.
+    else if (gameUi.get().mode !== 'file') this.world.draw(this.time);
     this.frames++;
     for (const wait of [...this.waiting]) {
       if (!wait.test()) continue;
@@ -685,12 +687,29 @@ export class Game implements GameControls {
   }
 
   readonly newGame = (): void => {
+    if (gameUi.get().mode === 'title' && !gameUi.get().fading) this.setMode('file');
+  };
+
+  readonly closeFile = (): void => {
+    if (gameUi.get().mode === 'file' && !gameUi.get().fading) this.setMode('title');
+  };
+
+  readonly takeCommand = (file: CaptainFile): void => {
+    if (gameUi.get().mode !== 'file' || gameUi.get().fading) return;
     void this.blink(() => {
-      this.restore(this.fresh, true);
+      this.restore({ ...this.fresh, who: file }, true);
+      // Everything stands as it does for a new captain, not as it did for nobody in particular.
+      this.command.begin(this.who.nature);
       this.begin('playing');
     });
     this.lockPointer();
   };
+
+  backgrounds(): BackgroundCard[] {
+    const { captain } = this.content.crew;
+    const { command } = this.content.balance;
+    return captain.backgrounds.map((one) => cardOf(captain, one, command, this.callOf));
+  }
 
   readonly resume = (): void => {
     if (gameUi.get().mode !== 'paused') return;
@@ -764,14 +783,10 @@ export class Game implements GameControls {
 
   private fillPad(): void {
     const { command, life, world, events } = this;
-    const nameOf = (id: string) => {
-      const member = events.aboard(id);
-      return member ? callSign(member) : id;
-    };
     padUi.set({
       meters: pad.meters(command),
       crew: pad.cards(life, command, world.map),
-      log: pad.logLines(command, nameOf, this.traitName),
+      log: pad.logLines(command, this.callOf, this.traitName),
       events: [
         ...(events.director.active
           ? [{ title: events.director.active.event.title, done: false }]
@@ -781,17 +796,23 @@ export class Game implements GameControls {
           .map((event) => ({ title: event.title, done: true })),
       ],
       mission: pad.mission(events.director, this.content.events, this.content.ship),
-      captain: this.captainCard(nameOf),
+      captain: this.captainCard(),
     });
   }
 
-  private captainCard(nameOf: (id: string) => string): CaptainCard {
+  /** "Lt. Holm". */
+  private readonly callOf = (id: string): string => {
+    const member = this.events.aboard(id);
+    return member ? callSign(member) : id;
+  };
+
+  private captainCard(): CaptainCard {
     const { crew, balance } = this.content;
     const { file, words } = this.who;
     const background = backgroundOf(crew.captain, file.background);
     return {
       name: `${words.rank} ${words.given} ${words.family}`,
-      background: background && cardOf(crew.captain, background, balance.command, nameOf),
+      background: background && cardOf(crew.captain, background, balance.command, this.callOf),
     };
   }
 
@@ -942,7 +963,8 @@ export class Game implements GameControls {
   /** There's a game to save, and not in the middle of a scene. */
   private canSave(): boolean {
     const { started, mode, fading } = gameUi.get();
-    if (!started || mode === 'title' || (fading && mode !== 'event')) return false;
+    if (!started || mode === 'title' || mode === 'file') return false;
+    if (fading && mode !== 'event') return false;
     return !this.events.director.inScene && eventUi.get().outcome === null;
   }
 
@@ -1365,6 +1387,7 @@ export class Game implements GameControls {
       },
       frames: () => this.frames,
       mode: () => gameUi.get().mode,
+      who: () => this.who.file,
       time: () => this.clock.time,
       crew: () =>
         life.people.map(({ member, ...one }) => ({

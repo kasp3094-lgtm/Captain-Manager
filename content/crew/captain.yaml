@@ -1,12 +1,15 @@
 # Who the captain can be: the file the player fills in when a new game begins.
 #
+#   office:      whose file it is.
 #   rank:        how the Navy writes the captain. Aboard, everybody says "Captain".
 #   genders:     what the crew call the captain to their face (`sir`), and the words for them when they
 #                talk about them. Lines use them as {sir}, {they}, {them}, {their}.
 #   names:       what the file suggests: given names by gender, and family names nobody aboard has.
 #   unnamed:     the captain of a game that began without a file.
+#   assignment:  the last lines of the file. {ship} is the ship's name.
 #   backgrounds: where the captain has served. Six at most: each has a number key.
-#                `film` is their line in the opening film.
+#                `film` is their line in the opening film, `word` what somebody aboard says when they
+#                hear of it.
 #   traits:      what that has made of them, for the whole game.
 #     start:     added to where a meter or a relation (rel.<character id>) starts (balance.yaml).
 #     bends:     how much more or less a meter moves from then on, up (`gains`) and down (`losses`):
@@ -17,6 +20,7 @@
 #
 # What the crew say about it is in content/dialog/captain.yaml.
 
+office: Republic Navy, Bureau of Personnel
 rank: Commander
 
 genders:
@@ -47,6 +51,11 @@ names:
 
 unnamed: { given: Robin, family: Marlowe, gender: other }
 
+assignment:
+  - [Ship, '{ship}, patrol vessel, 38 years in service']
+  - [Station, 'The Marrow Reach, on the border with the Hegemony']
+  - [Relieves, 'Cdr. E. Vance, for cause. Cause: not on file']
+
 backgrounds:
   - id: gun-line
     name: The gun line
@@ -55,6 +64,7 @@ backgrounds:
       Twelve years behind the guns of the Republic's big ships, most of them within range of the
       Hegemony's. You have given the order to fire twice, and you remember both.
     film: You have given the order to fire before. Twice.
+    word: { by: sethi, says: 'At last. A captain who knows what the railgun is for.' }
     traits: [battle-tested, hard-driver]
 
   - id: lower-deck
@@ -64,6 +74,11 @@ backgrounds:
       You signed on at seventeen and spent nine years in engine rooms before somebody made you an
       officer. You still wake up when the pumps change their tune.
     film: You came up from an engine room much like hers.
+    word:
+      {
+        by: ost,
+        says: "An officer who has held a wrench? I'll believe it when I've seen the hands.",
+      }
     traits: [engine-room-ears, one-of-them]
 
   - id: reach-born
@@ -73,6 +88,7 @@ backgrounds:
       Born in the upper galleries at Tamsin, to a family that dug ore and owed Halvard for the air.
       You left on a Navy transport at eighteen. Now the Navy has sent you back.
     film: You were born out here. You had no plans to come back.
+    word: { by: barros, says: "Grew up on Tamsin rations? Finally, somebody who'll like my soup." }
     traits: [knows-the-reach, watched]
 
   - id: intelligence
@@ -82,6 +98,7 @@ backgrounds:
       Seven years in rooms without windows, listening to other people's signals, and three across a
       table from the people who sent them. You know what a lie sounds like.
     film: You have read her last captain's file. Half of it is blacked out.
+    word: { by: raman, says: "I asked for the captain's file. They asked why I wanted to know." }
     traits: [ear-for-a-lie, closed-book]
 
   - id: cutter-service
@@ -91,6 +108,11 @@ backgrounds:
       Fifteen years in small boats: smugglers, wrecks, people in suits with an hour of air left. You
       have been first through more hatches than you can count.
     film: You have pulled people out of better ships than this one.
+    word:
+      {
+        by: strand,
+        says: "Fifteen years first through the hatch, and still breathing. That'll do.",
+      }
     traits: [first-across, nobody-left-behind]
 
   - id: navy-family
@@ -100,6 +122,11 @@ backgrounds:
       There has been somebody of your name on the Navy List for two hundred years. This is your first
       ship, and everyone aboard has an idea how you came by her.
     film: Your family has had ships for two hundred years. None like this one.
+    word:
+      {
+        by: delgado,
+        says: "I served under one of that name. Good sailor. We'll see about this one.",
+      }
     traits: [friends-in-high-places, silver-spoon]
 
 traits:

@@ -30,7 +30,7 @@ if (!(canvas instanceof HTMLCanvasElement) || !uiRoot) {
 const root = createRoot(uiRoot);
 const show = (page: ReactNode) => root.render(<StrictMode>{page}</StrictMode>);
 
-show(<App game={null} params={params} ship={ship} />);
+show(<App game={null} params={params} ship={ship} captain={crew.captain} />);
 try {
   const game = await Game.load(canvas, params, {
     balance,
@@ -42,7 +42,7 @@ try {
     dialog,
     events,
   });
-  show(<App game={game} params={params} ship={ship} />);
+  show(<App game={game} params={params} ship={ship} captain={crew.captain} />);
 } catch (error) {
   console.error(error);
   const graphics = document.createElement('canvas').getContext('webgl2') !== null;

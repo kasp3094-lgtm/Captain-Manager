@@ -8,7 +8,7 @@ import { parse } from 'yaml';
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (f) => parse(readFileSync(join(root, 'content', f), 'utf8'));
 export const ship = read('ship/ship.yaml');
-export const shipName = ship.name.replace(/^\S+\s+/, ''); // without the CNS
+export const shipName = ship.name.replace(/^\S+\s+/, ''); // without the RNS
 export const crew = read('crew/characters.yaml').characters;
 export const vessels = read('vessels.yaml');
 export const displays = read('ship/displays.yaml');

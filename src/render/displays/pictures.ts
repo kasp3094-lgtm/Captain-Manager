@@ -569,7 +569,7 @@ const COLUMNS: readonly (readonly [PartGroup, string])[] = [
 /** Our own ship: what works, what is loaded and what is worn. */
 export const ship: Draw = (pen, now, _, shapes) => {
   const { ours, name, readiness } = now;
-  pen.head(name, `Readiness ${Math.round(readiness)} %`, readiness >= 40 ? INK.good : INK.note);
+  pen.head(name, `Readiness ${Math.round(readiness)}%`, readiness >= 40 ? INK.good : INK.note);
   const outline = shapes(ours.model);
   if (outline) {
     const at = drawShape(pen, outline, [40, 84, pen.w - 80, 196], INK.plain, `${INK.friendly}14`);

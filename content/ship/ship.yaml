@@ -8,7 +8,7 @@
 # bow, position 0 = centreline, odd = starboard, even = port; use letters: C control, L living,
 # Q other, A stores, M ammunition, E machinery, W water, F fuel, V void.
 
-name: CNS Kestrel # placeholder
+name: RNS Kestrel # placeholder
 class: Sentinel-class patrol vessel # placeholder
 
 # Where every day starts. Every room must be reachable on foot from here (npm run validate).

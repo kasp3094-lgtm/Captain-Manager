@@ -4,13 +4,14 @@
  * the captain is, speech, the marker) doesn't make the rest of the interface draw again.
  */
 import type { SlotId, SlotSummary } from '../saveSlots';
+import type { CaptainFile } from '../sim/captain';
 import { createStore } from './store';
 
 /**
- * loading → title → playing ⇄ paused; playing ⇄ pad (the captain's tablet: map, ship, status,
- * crew, log); playing ⇄ event (a scene, with its choices).
+ * loading → title → file (who the captain is) → playing ⇄ paused; playing ⇄ pad (the captain's tablet:
+ * map, ship, status, crew, log); playing ⇄ event (a scene, with its choices).
  */
-export type GameMode = 'loading' | 'title' | 'playing' | 'paused' | 'pad' | 'event';
+export type GameMode = 'loading' | 'title' | 'file' | 'playing' | 'paused' | 'pad' | 'event';
 
 export const PAD_TABS = ['map', 'ship', 'status', 'crew', 'log'] as const;
 export type PadTab = (typeof PAD_TABS)[number];
@@ -263,7 +264,7 @@ export interface MeterView {
   readonly label: string;
   /** What it means, in a line. */
   readonly about: string;
-  /** "₡6,000", "52 %", "Steady". */
+  /** "₡6,000", "52%", "Steady". */
   readonly value: string;
   /** 0 to 1 along its bar; null: no bar. */
   readonly share: number | null;
@@ -307,6 +308,8 @@ export interface BackgroundCard {
   /** "Destroyers, twelve years". */
   readonly service: string;
   readonly text: string;
+  /** What somebody aboard makes of it. */
+  readonly word: { readonly by: string; readonly says: string };
   readonly traits: readonly TraitCard[];
 }
 
@@ -369,8 +372,14 @@ export const savesUi = createStore<{ readonly slots: readonly SlotSummary[] }>({
 
 /** What the interface may ask the game to do. */
 export interface GameControls {
-  /** Begin a new game. */
+  /** On to a new game: the captain's file first. */
   newGame(): void;
+  /** Where a captain can come from, for the file. */
+  backgrounds(): readonly BackgroundCard[];
+  /** The file is filled in: the game begins. */
+  takeCommand(file: CaptainFile): void;
+  /** Back to the title screen, without a new game after all. */
+  closeFile(): void;
   /** Hand control to the player (locks the mouse pointer where the browser allows it). */
   resume(): void;
   /** Back to the title screen; the game is saved first. */

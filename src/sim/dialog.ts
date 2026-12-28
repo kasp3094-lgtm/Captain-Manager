@@ -420,7 +420,7 @@ export function fillIn(text: string, speakers: readonly CrewMember[], names: Dia
   });
 }
 
-/** The ship's name as the crew say it: "Kestrel" for "CNS Kestrel". */
+/** The ship's name as the crew say it: "Kestrel" for "RNS Kestrel". */
 export function spokenShipName(name: string): string {
   return name.replace(/^[A-Z]{2,4}\s+/, '');
 }

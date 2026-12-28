@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| **Ship** | CNS *Kestrel*, a Sentinel-class patrol vessel of the Commonwealth Navy: ~110 m long, 38 years in service |
+| **Ship** | RNS *Kestrel*, a Sentinel-class patrol vessel of the Republic Navy: ~110 m long, 38 years in service |
 | **Crew** | 100 aboard (108 authorised, so short-handed from the start) |
 | **Setting** | The Marrow Reach: a frontier of mining colonies on the border with a rival power, the Hegemony |
 | **Play time** | 3–4 hours: a prologue, three patrol legs, ~14 played days |
@@ -21,7 +21,7 @@ High Command's orders are simple: show the flag, inspect traffic, keep the miner
 
 Act 1 ends at the border, with an order to stand down and a decision only you can make.
 
-## 3. The ship: CNS *Kestrel*
+## 3. The ship: RNS *Kestrel*
 
 ### 3.1 Requirements
 
@@ -140,7 +140,7 @@ Hot-rack pairs always come from different watch sections (A+B, B+C, A+C; 8 racks
 
 | Group | Count | Notes |
 |---|---:|---|
-| Captain | 1 | The player (rank: Commander) |
+| Captain | 1 | The player (rank: Commander): name, gender and one of six backgrounds of their choice ([design doc](01-game-design.md#53-who-the-captain-is)) |
 | Officers | 9 | XO, Tactical, Chief Engineer, Navigation, Operations, Supply, Surgeon, Ensign, Marine Lieutenant |
 | Chiefs | 6 | The Master Chief plus five department chiefs |
 | Petty officers | 24 | — |

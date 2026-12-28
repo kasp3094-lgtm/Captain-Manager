@@ -337,7 +337,7 @@ add(
   200,
   full(
     'background:linear-gradient(135deg,#8d7d54,#756741 45%,#9a8a60);color:#1c170c;text-align:center;padding:18px 12px;font-family:Playfair;border:3px solid #5d5234',
-    `<div style="font-size:19px">COMMONWEALTH NAVY</div><div style="font-size:50px;font-weight:700;line-height:58px">${shipName}</div><div style="font-size:16px;line-height:23px">Sentinel class · Yard number 417<br>Laid down at Corran Yards<br>In commission 38 years</div>`,
+    `<div style="font-size:19px">REPUBLIC NAVY</div><div style="font-size:50px;font-weight:700;line-height:58px">${shipName}</div><div style="font-size:16px;line-height:23px">Sentinel class · Yard number 417<br>Laid down at Corran Yards<br>In commission 38 years</div>`,
   ) + worn(300, 200, 6, 1),
   1100,
 );
@@ -379,7 +379,7 @@ const freight = [
   ['MEDICAL', 'DRESSINGS, FIELD', 'STERILE', '#4d7570'],
   ['RICE', 'LONG GRAIN', '25 KG', '#6b5a44'],
   ['FRAGILE', 'TUBES, DISPLAY', 'THIS WAY UP', '#6e4034'],
-  ['MAIL', `CNS ${shipName.toUpperCase()}`, 'FORT MARROW', '#4c4a58'],
+  ['MAIL', `RNS ${shipName.toUpperCase()}`, 'FORT MARROW', '#4c4a58'],
   ['LAMPS', 'PASSAGE, 24 V', 'QTY 24', '#7d6838'],
   ['BEANS', 'DRIED', '24 × 1 KG', '#55634a'],
 ];

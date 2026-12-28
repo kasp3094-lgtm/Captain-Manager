@@ -40,7 +40,7 @@ const page = (i, body, bg = PAPER.white) =>
     700,
   );
 const head = (t, sub = '') =>
-  `<div class="st" style="font-size:${t.length > 20 ? 12.5 : 16}px;line-height:19px">${t}</div><div class="m" style="font-size:6.500px;color:#6a6f70;border-bottom:1.200px solid #23272a;padding-bottom:4px;margin-bottom:7px">${sub || `CNS ${shipName.toUpperCase()} · FOR OFFICIAL USE`}</div>`;
+  `<div class="st" style="font-size:${t.length > 20 ? 12.5 : 16}px;line-height:19px">${t}</div><div class="m" style="font-size:6.500px;color:#6a6f70;border-bottom:1.200px solid #23272a;padding-bottom:4px;margin-bottom:7px">${sub || `RNS ${shipName.toUpperCase()} · FOR OFFICIAL USE`}</div>`;
 const para = (g, n, w = 100) =>
   times(
     n,

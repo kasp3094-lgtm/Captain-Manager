@@ -393,11 +393,11 @@ export class EventPlayer {
 const opinion = ({ id, text }: { readonly id: string; readonly text: string }): string =>
   `${id}: ${text}`;
 
-/** "₡8,000", "52 %", "Steady": where a meter or a relation stands. */
+/** "₡8,000", "52%", "Steady": where a meter or a relation stands. */
 export function standing(command: Command, target: Target): string {
   const value = command.value(target);
   if (target === 'budget') return `₡${value.toLocaleString('en-GB')}`;
-  if (target === 'readiness' || target === 'fatigue') return `${value} %`;
+  if (target === 'readiness' || target === 'fatigue') return `${value}%`;
   const tier = command.tier(target) ?? '';
   return tier.charAt(0).toUpperCase() + tier.slice(1);
 }
@@ -425,7 +425,7 @@ export function changeOf(
       target === 'budget'
         ? `${sign}₡${much.toLocaleString('en-GB')}`
         : target === 'readiness'
-          ? `${sign}${much} %`
+          ? `${sign}${much}%`
           : amount > 0
             ? '▲'
             : '▼',

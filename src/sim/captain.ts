@@ -139,7 +139,7 @@ export function effectsOf(
           ? `₡${value.toLocaleString('en-GB')} to begin with, not ₡${Number(from).toLocaleString('en-GB')}.`
           : tier
             ? `${METER_NAMES[target] ?? nameOf(target.slice(4))} to begin with: ${tier}.`
-            : `${target === 'readiness' ? 'Readiness' : 'Fatigue'} to begin with: ${value} %.`,
+            : `${target === 'readiness' ? 'Readiness' : 'Fatigue'} to begin with: ${value}%.`,
     });
   }
   for (const { of, gains, losses } of trait.bends) {
@@ -149,10 +149,10 @@ export function effectsOf(
   return lines;
 }
 
-/** "Crew morale grows 50 % faster." */
+/** "Crew morale grows 50% faster." */
 function bendLine(of: string, factor: number, gains: boolean): EffectLine {
   const more = factor > 1;
-  const much = `${Math.round(Math.abs(factor - 1) * 100)} %`;
+  const much = `${Math.round(Math.abs(factor - 1) * 100)}%`;
   const pace = `${much} ${more ? 'faster' : 'slower'}.`;
   // More of a gain is good, more of a loss is bad; for fatigue it is the other way round.
   const good = (more === gains) !== (of === 'fatigue');
@@ -218,6 +218,10 @@ export function checkCaptain(
     const other = aboard.find((member) => member.family === name);
     if (other) problems.push(`names.family: "${name}" is already aboard: ${callSign(other)}`);
   }
+
+  for (const { id, word } of content.backgrounds)
+    if (!characters.has(word.by))
+      problems.push(`backgrounds: ${id}: word: there is no character "${word.by}"`);
 
   const known = new Map(content.traits.map((trait) => [trait.id, trait]));
   const used = new Set(content.backgrounds.flatMap(({ traits }) => traits));
