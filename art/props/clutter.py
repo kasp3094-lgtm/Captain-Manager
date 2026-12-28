@@ -36,40 +36,6 @@ def fork(kind='fork'):
     return m.mat('steel')
 
 
-FOOD = {'stew': ('#6b3d1e', '#c2703a', '#697042'), 'rice': ('#d9d0b8', '#b98a3e', '#737a45'), 'curry': ('#b8772a', '#d9d0b8', '#646b38'), 'pasta': ('#d6b05a', '#a8371f', '#646b3d')}
-
-
-def food(kind='stew', r=0.075, seed=1):
-    g = rng(seed)
-    a, b, c = FOOD[kind]
-    m = wobble(lathe([(0, 0.018), (r * 0.5, 0.016), (r * 0.9, 0.007), (r, 0.0)][::-1], 16, 80), seed, 0.002, 60).mat('leather', a)
-    for _ in range(9):
-        t, q = g.uniform(0, 6.28), g.uniform(0, r * 0.75)
-        m += box(g.uniform(0.012, 0.022), 0.012, 0.009, 0.004).rz(g.uniform(0, 90)).at(q * math.cos(t), q * math.sin(t), 0.010).mat('leather', b if g.random() < 0.6 else c)
-    return m
-
-
-@prop('meal', solid=None)
-def meal(kind='stew', seed=1, eaten=0.3, tray='#8f9696'):
-    """Somebody's dinner on a tray (`tray=''`: straight on the table); the eater sits at -Y."""
-    g = rng(seed)
-    m = Mesh()
-    if tray:
-        m += extrude(rrect(0.42, 0.30, 0.03, 4), 0.006, 0.002).mat('steel', tray)
-        m += sweep([(x, y, 0.010) for x, y in rrect(0.41, 0.29, 0.03, 4)] + [(0.205, 0.115, 0.010)], circle(0.005, 5), caps=False, angle=100).mat('steel', tray)
-    m += plate().at(-0.05, 0.0, 0.006)
-    if g.random() > eaten * 0.3:
-        m += food(kind, 0.075 * (1 - 0.5 * eaten), seed).at(-0.05, 0.0, 0.014)
-    m += bowl(0.055, 0.04, '#b9bdb4').at(0.135, 0.075, 0.006)
-    m += lathe([(0, 0), (0.044, 0)], 14).at(0.135, 0.075, 0.034).mat('leather', '#737a45')
-    m += fork('fork').rz(g.uniform(-12, 12)).at(0.10 if eaten > 0.2 else -0.18, -0.04, 0.006)
-    m += fork('knife').rz(g.uniform(-9, 9)).at(0.13, -0.05, 0.006)
-    m += box(0.09, 0.09, 0.006, 0.002).rz(g.uniform(-20, 20)).at(0.155, -0.02, 0.006).mat('paper', '#ece7d8') if g.random() < 0.6 else Mesh()
-    if g.random() < 0.7:
-        m += wobble(sphere(0.042, 12).scale(1.25, 0.95, 0.62), seed, 0.0025, 45).rz(30).at(-0.165, 0.09, 0.030).mat('leather', '#d9a45c')
-    return m
-
-
 @prop('dishes', solid=None)
 def dishes(seed=1, n=3):
     """Used plates and bowls stacked up."""

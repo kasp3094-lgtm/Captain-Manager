@@ -1,7 +1,7 @@
 """Where the hands of people go: for every place someone sits, stands or works, how far in front of them
-the desk, counter or rail begins and how high it is, or how far away the panel on the wall is. Measured on
-the finished room, so it is right however things are arranged. The game puts people's hands there
-(src/render/crew/holds.ts).
+the desk, counter or rail begins and how high it is, or how far away the panel on the wall is; and whether
+the table in front of a seat is clear, so that a tray can stand there. Measured on the finished room, so it
+is right however things are arranged. The game puts people's hands there (src/render/crew/holds.ts).
 
     python art/kit/spots.py [room ids]      measures again and updates the built rooms
 """
@@ -19,6 +19,9 @@ ACROSS = np.array([-0.17, -0.06, 0.06, 0.17])
 # What to look for from each pose: lowest and highest desk, and how far up the eyes' side starts.
 LOOK = {'sit': (0.55, 0.95, 1.05), 'type': (0.50, 1.05, 1.12), 'relax': None, 'lie': None, 'run': None, 'cycle': (0.85, 1.35, 1.4), 'stretch': None}
 STANDING = (0.70, 1.30, 1.42)
+# Where a mess tray stands, from the edge of the table: ahead and to both sides, without its round corners
+# (art/people/items.py; the game puts it there in src/render/crew/person.ts).
+TRAY = [(f, s) for f in np.linspace(0.045, 0.295, 10) for s in np.linspace(-0.172, 0.172, 10) if abs(f - 0.17) < 0.12 or abs(s) < 0.16]
 
 
 def triangles(room) -> np.ndarray:
@@ -54,13 +57,14 @@ def pierce(T, a, b, along, points, start):
 
 
 def measure(uses, tris, z0):
-    """Adds `desk` [edge, height] and `wall` (distance) to the uses that have one."""
+    """Adds `desk` [edge, height] and `wall` (distance) to the uses that have one, and `clear` to seats
+    with room for a tray on the table."""
     if not len(tris):
         return uses
     middle = tris.mean(1)
     size = np.abs(tris - middle[:, None]).max((1, 2))
     for u in uses:
-        u.pop('desk', None), u.pop('wall', None)
+        u.pop('desk', None), u.pop('wall', None), u.pop('clear', None)
         look = LOOK.get(u['pose'], STANDING)
         if look is None:
             continue
@@ -85,6 +89,11 @@ def measure(uses, tris, z0):
                 area = area[(area > low) & (area < high)]
                 if len(area) > 6:
                     u['desk'] = [round(float(AHEAD[i]) - 0.01, 3), round(float(np.median(area)), 3)]
+        if u['pose'] == 'sit' and 'desk' in u:
+            edge, table = u['desk']
+            at = top - pierce(T, 0, 1, 2, [(edge + f, s) for f, s in TRAY], top)
+            if (np.abs(at - table) > 0.003).sum() <= 1:  # not even papers
+                u['clear'] = 1
         if u['pose'] in ('work', 'stand', 'cook', 'lean'):
             # Straight ahead at chest height: turn the axes so the rays run forward.
             F = T * [-1, 1, 1]

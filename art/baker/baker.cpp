@@ -789,7 +789,12 @@ int main(int argc, char **argv) {
             } else {
               for (uint32_t g = 0; g < G; g++) got[g] += environment(g) * h.tint;
               // A small bright sun would turn into fireflies in the blurred levels: keep it modest.
-              for (const Disc &l : discs) if (dot(l.dir, d) > l.cosRad) got[l.group] += l.rgb * h.tint * std::min(1.f, 12.f / std::max(1e-3f, std::max(l.rgb.x, std::max(l.rgb.y, l.rgb.z))));
+              // And the planet lights the room far more than it shows: a table by the window must
+              // mirror the dim one that is seen through the glass (src/render/sky.ts), not a white glare.
+              for (const Disc &l : discs) if (dot(l.dir, d) > l.cosRad) {
+                float top = std::max(1e-3f, std::max(l.rgb.x, std::max(l.rgb.y, l.rgb.z)));
+                got[l.group] += l.rgb * h.tint * (l.cosRad < 0.99f ? 0.03f : std::min(1.f, 12.f / top));
+              }
             }
           }
           for (uint32_t g = 0; g < G; g++) base[g][y * reflRes + x] = got[g] * (1.f / (A * A));

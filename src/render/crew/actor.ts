@@ -31,6 +31,8 @@ export interface Act {
   /** What is in their hand (a name from CrewHead.items), and its colour. */
   readonly item?: string;
   readonly tint?: Colour;
+  /** They have a tray in front of them, on the desk: the colour of the main dish. */
+  readonly dish?: Colour;
   /** Pedalling: turns a second. */
   readonly pedal?: number;
   /** What their eyes are on, seen from where they stand: to their left, up, ahead (metres). */
@@ -220,6 +222,7 @@ export class Actor {
     if (act.hands !== this.act.hands) this.busyTo = 0;
     this.act = act;
     this.person.hold(act.item ?? null, act.tint);
+    this.person.serve((act.dish && act.desk) ?? null, act.dish);
     if (same) return;
     this.switch(act.move ? this.moves.get(act.move) : this.choose(act.body), seconds);
   }
@@ -242,6 +245,7 @@ export class Actor {
       const clip = this.choose(family);
       this.act = { body: family };
       this.person.hold(null);
+      this.person.serve(null);
       this.switch(clip, 0.28, phase * clip.length);
     }
     const natural =

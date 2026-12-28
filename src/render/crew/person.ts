@@ -33,6 +33,9 @@ export interface Surroundings {
   readonly open: number;
 }
 
+/** From the edge of the table to the middle of a tray: a hand's breadth of table shows. */
+const TRAY = 0.17;
+
 export class Person {
   readonly group = new Group();
   readonly pose: Pose;
@@ -47,6 +50,8 @@ export class Person {
   private up = 0;
   private readonly ring: number;
   private item: { readonly name: string; readonly mesh: Mesh } | null = null;
+  /** The tray they eat from. */
+  private tray: Mesh | null = null;
 
   constructor(
     /** Anything that is only theirs: habits are made from it. */
@@ -117,6 +122,24 @@ export class Person {
     this.group.add(this.item.mesh);
   }
 
+  /**
+   * Puts a tray on the table in front of them (`desk`: how far its edge is, and how high) with a dish
+   * of this colour; null takes it away.
+   */
+  serve(desk: readonly [number, number] | null, dish?: Colour): void {
+    if (this.tray) {
+      this.group.remove(this.tray);
+      this.tray.geometry.dispose();
+      this.tray = null;
+    }
+    if (!desk) return;
+    const { scale } = this.stance;
+    const off = [0, desk[1] / scale, desk[0] / scale + TRAY] as const;
+    const geometry = carry(this.parts, 'tray', this.body.joints, dish, off);
+    this.tray = mesh(geometry, this.material.solid);
+    this.group.add(this.tray);
+  }
+
   get triangles(): number {
     return (this.body.solidRanges[this.level]![1] + this.body.hairRanges[this.level]![1]) / 3;
   }
@@ -183,6 +206,7 @@ export class Person {
 
   dispose(): void {
     this.hold(null);
+    this.serve(null);
     this.body.dispose();
     this.material.solid.dispose();
     this.material.hair.dispose();

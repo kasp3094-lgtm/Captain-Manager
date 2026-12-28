@@ -163,6 +163,10 @@ def crew_mess():
 
 - **Leave room to live**: 0.9 m walkways, nothing within 1.2 m of a door on its inside, every seat
   and post reachable on foot. People are 0.5 m wide.
+- **Leave room to eat**: whoever eats has a steel tray in front of them, which the game brings and
+  takes away (`tray` in `people/items.py`). It needs bare table: 35 cm wide, from 4 to 30 cm in from
+  the edge. So mugs and papers go between the seats, sauce bottles down the middle. Where something
+  is in the way, people have only a mug; `kit/spots.py` measures it (`clear` in `plan.json`).
 - **Compose for the doorway**: what you see on walking in should have a focal point, something
   tall, something bright, and something human.
 - **Light**: use `lights=[…]` to place ceiling lights where they matter, plus practicals (desk
@@ -200,7 +204,9 @@ Every room is lit twice, for the day's lamps and the night's (a lamp's `group`: 
   whatever stands within half a metre of one glows, cardboard and pale paint most of all, and at night
   it glows orange. Look along each passage from both ends, by day and by night.
 - `outside(r)` lets the planet's glow in through a room's windows, and `sun=0.5` adds patches of
-  sunlight; windows to other rooms are `panes` in the deck plan.
+  sunlight; windows to other rooms are `panes` in the deck plan. The planet lights a room far more
+  than it shows, so the baker dims it in the reflections: otherwise every table by a window has a
+  white glare on it that nobody can see the reason for.
 - The export works out how far the eye opens in each room, by day and by night (`exposure`): dim
   rooms are lifted most of the way, not all of it. At night the ship stays much darker than by day,
   but light enough to walk about in. Set `r.mood = 0.6` where a room is meant to be dark, like the
@@ -264,7 +270,7 @@ Mellon's recordings. Neither is needed to build the ship. See `CREDITS.md`.
 | `people/human.py`, `shapes.py` | The body everyone starts from, and the shapes that blend it into anyone |
 | `people/pattern.py`, `garments.py`, `gear.py`, `wear.py` | Uniforms: cut, draped by simulation; boots, belts, caps, vests and marks of rank; how they all look |
 | `people/skin.py`, `hair.py`, `paint.py` | Skin, hair and beards, and the brushes |
-| `people/items.py`, `lying.py` | What people hold, and people in bed under a blanket |
+| `people/items.py`, `lying.py` | What people hold or eat from, and people in bed under a blanket |
 | `people/motion.py`, `moves.py` | Recorded movement, and the pieces of it the game uses |
 | `people/parts.py`, `lod.py`, `build.py` | Fixes every piece to the body, makes lighter copies for afar, writes the files |
 | `tools/build.py`, `plan.py`, `moving.py` | Build for the game |

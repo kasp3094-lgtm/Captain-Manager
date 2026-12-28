@@ -187,7 +187,7 @@ def write_parts():
     average_body()
     done = {}
     with Pool(4) as pool:
-        for got in pool.imap_unordered(_work, list(PARTS) + [f'hair:{s}' for s in hair.STYLES] + [f'item:{s}' for s in [*items.ITEMS, 'blanket-1', 'blanket-2', 'blanket-3']]):
+        for got in pool.imap_unordered(_work, list(PARTS) + [f'hair:{s}' for s in hair.STYLES] + [f'item:{s}' for s in [*items.ITEMS, 'tray', 'blanket-1', 'blanket-2', 'blanket-3']]):
             done.update(got)
     total = 0
     k.head['items'] = {}
@@ -220,7 +220,7 @@ def _planes(a):
 def _work(name):
     if name.startswith('item:'):
         n = name[5:]
-        return {f'item-{n}': finish(items.blanket(int(n[-1])) if n.startswith('blanket') else items.item(n), None)}
+        return {f'item-{n}': finish(items.blanket(int(n[-1])) if n.startswith('blanket') else items.tray() if n == 'tray' else items.item(n), None)}
     if not name.startswith('hair:'):
         n, d = prepare(name)
         return {n: d}

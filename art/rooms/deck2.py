@@ -21,20 +21,21 @@ def crew_mess():
     d = Dress(r)
     top = 0.742
 
-    # Long tables by the windows, benches bolted down, dinner in full swing; a lamp over each.
+    # Long tables by the windows, benches bolted down; a lamp over each. Whoever eats brings a tray (the
+    # game's doing), so most of the places are clear: things stand in the middle or between two seats.
     for i, x in enumerate((30.75, 33.15, 35.55, 39.55, 41.95)):
         d.put('mess_table', x, 1.72, 'aft', w=1.95, d=0.8)
         for s, f in ((-1, 'aft'), (1, 'fwd')):
             d.put('bench', x + s * 0.63, 1.72, f, w=1.85)
         r.put('pendant', x, 1.72, 'port', z=r.h, drop=0.95)
         t = d.at(x, 1.72, 'aft', top)
-        t.put('condiments', -0.72 if i % 2 else 0.05, 0, 0, 20 * i, seed=i + 1)
+        t.put('condiments', -0.72 if i % 2 else 0.05, 0, 0, 180 * (i % 3 == 1), seed=i + 1)
         for name, dx, dy, a, kw in [
-            [('mug', 0.52, -0.22, 0, {}), ('mug', 0.40, 0.24, 0, dict(color=CUP)), ('papers', -0.42, -0.18, 8, dict(n=3, seed=2)), ('dishes', -0.60, 0.20, 0, dict(seed=4, n=2))],
-            [('meal', 0.55, -0.23, 0, dict(kind='stew', seed=4, eaten=0.3)), ('meal', -0.45, 0.23, 180, dict(kind='stew', seed=9, eaten=0.7)), ('mug', 0.30, -0.10, 0, {}), ('mug', -0.18, 0.12, 0, dict(color=CUP)), ('glass_tumbler', -0.62, 0.02, 0, {})],
-            [('meal', 0.40, 0.23, 180, dict(kind='curry', seed=5, eaten=0.1)), ('meal', -0.10, -0.23, 0, dict(kind='curry', seed=12, eaten=0.5)), ('meal', 0.62, -0.24, 0, dict(kind='rice', seed=3, eaten=0.8)), ('glass_tumbler', 0.14, 0.12, 0, {}), ('mug', 0.32, -0.12, 0, {}), ('dishes', -0.35, 0.16, 0, dict(seed=3, n=2))],
-            [('cards', 0.25, 0.0, 90, dict(seed=5, r=0.30)), ('mug', -0.18, -0.26, 0, {}), ('mug', 0.62, 0.24, 0, dict(full=0)), ('glass_tumbler', 0.60, -0.26, 0, {}), ('book_open', -0.45, 0.20, 170, {})],
-            [('meal', -0.35, 0.23, 180, dict(kind='pasta', seed=8, eaten=0.2)), ('clipboard', 0.35, -0.20, 14, {}), ('mug', 0.05, -0.25, 0, dict(color=CUP)), ('dishes', 0.70, 0.20, 0, dict(seed=7, n=3)), ('papers', 0.42, 0.18, 160, dict(n=2, seed=3))],
+            [('mug', 0.28, -0.22, 0, {}), ('mug', 0.27, 0.24, 0, dict(color=CUP)), ('papers', -0.55, -0.20, 8, dict(n=3, seed=2)), ('dishes', -0.42, 0.0, 0, dict(seed=4, n=2))],
+            [('mug', 0.28, -0.16, 0, {}), ('mug', -0.28, 0.20, 0, dict(color=CUP)), ('glass_tumbler', -0.27, -0.12, 0, {})],
+            [('glass_tumbler', 0.28, 0.16, 0, {}), ('mug', 0.27, -0.14, 0, {}), ('dishes', -0.42, 0.0, 0, dict(seed=3, n=2))],
+            [('cards', 0.55, 0.0, 90, dict(seed=5, r=0.30)), ('mug', 0.27, -0.26, 0, {}), ('mug', 0.28, 0.24, 0, dict(full=0)), ('glass_tumbler', -0.28, -0.20, 0, {}), ('book_open', -0.55, 0.20, 170, {})],
+            [('clipboard', 0.55, -0.20, 14, {}), ('mug', -0.28, -0.22, 0, dict(color=CUP)), ('dishes', 0.42, 0.0, 0, dict(seed=7, n=3))],
         ][i]:
             t.put(name, dx, dy, 0, a, **kw)
 
@@ -47,11 +48,11 @@ def crew_mess():
             for dx in (-0.55, 0.0, 0.55):
                 pull = g.uniform(0.0, 0.10) if g.random() < 0.7 else g.uniform(0.15, 0.26)
                 t.put('chair', dx + g.uniform(-0.03, 0.03), s * (0.60 + pull), -top, (0 if s > 0 else 180) + g.uniform(-10, 10))
-        t.put('condiments', 0.0, 0.0, 0, 15 * i, seed=20 + i)
+        t.put('condiments', 0.0, 0.0, 0, 180 * (i % 2), seed=20 + i)
         for name, dx, dy, a, kw in [
-            [('chess', -0.52, 0.0, 90, dict(seed=4)), ('mug', -0.18, 0.24, 0, {}), ('mug', 0.5, -0.22, 0, dict(color=CUP)), ('book_open', 0.55, 0.20, 180, dict(tint='#2f3a42'))],
-            [('meal', -0.55, -0.23, 0, dict(kind='rice', seed=14, eaten=0.4)), ('meal', 0.02, 0.23, 180, dict(kind='stew', seed=15, eaten=0.1)), ('meal', 0.55, -0.23, 0, dict(kind='curry', seed=17, eaten=0.6)), ('glass_tumbler', -0.28, -0.12, 0, {}), ('mug', 0.28, 0.16, 0, {}), ('glass_tumbler', 0.27, -0.10, 0, dict(full=0))],
-            [('laptop', 0.42, -0.05, 6, dict(pic='text')), ('papers', 0.0, -0.24, 0, dict(n=5, seed=6)), ('mug', 0.72, 0.18, 0, {}), ('dishes', -0.55, 0.2, 0, dict(seed=8, n=1)), ('clipboard', -0.45, -0.2, 12, {})],
+            [('chess', -0.55, 0.0, 90, dict(seed=4)), ('mug', -0.27, 0.05, 0, {}), ('mug', 0.25, -0.03, 0, dict(color=CUP)), ('book_open', 0.55, 0.20, 180, dict(tint='#2f3a42'))],
+            [('glass_tumbler', -0.27, -0.05, 0, {}), ('mug', 0.27, 0.04, 0, {}), ('glass_tumbler', 0.38, -0.04, 0, dict(full=0))],
+            [('laptop', 0.55, -0.20, 6, dict(pic='text')), ('papers', 0.0, -0.24, 0, dict(n=5, seed=6)), ('mug', 0.27, 0.03, 0, {}), ('dishes', -0.40, 0.0, 0, dict(seed=8, n=1))],
         ][i]:
             t.put(name, dx, dy, 0, a, **kw)
 
@@ -326,7 +327,7 @@ def chiefs_quarters():
     d.put('mess_table', 77.95, 4.60, 'aft', w=1.5, d=0.75)
     d.put('chair', 77.28, 4.25, 95)
     d.put('chair', 77.25, 4.95, 82)
-    d.lay(d.at(77.95, 4.60, 'aft'), 0.742, [('mug', -0.45, 0.12, 0, {}), ('cards', 0.12, 0.0, 0, dict(seed=21, r=0.24, hands=3)), ('mug', 0.52, 0.18, 0, dict(color=CUP)), ('dishes', -0.52, -0.16, 0, dict(seed=3, n=1))])
+    d.lay(d.at(77.95, 4.60, 'aft'), 0.742, [('mug', 0.0, 0.22, 0, {}), ('cards', 0.05, -0.15, 0, dict(seed=21, r=0.18, hands=2)), ('mug', 0.64, -0.12, 0, dict(color=CUP)), ('dishes', -0.52, -0.16, 0, dict(seed=3, n=1))])
     r.put('pendant', 77.95, 4.60, 'port', z=r.h, drop=0.95)
     d.hang('aft', 4.60, 1.42, 'picture', pic='art:ship', w=1.2, frame='#3d4446', mat='paint_worn')
     k = d.against('fwd', 2.75, 'cabinet', w=1.6, d=0.48, h=0.90, doors=3, drawers=3)

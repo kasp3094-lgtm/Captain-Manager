@@ -30,6 +30,14 @@ const BLANKETS: readonly Colour[] = [
   [84, 80, 92],
 ];
 
+/** What the galley has on today: stew, curry, beans in tomato. */
+const DISHES: readonly Colour[] = [
+  [104, 62, 34],
+  [178, 116, 42],
+  [146, 62, 34],
+];
+const EATING = { eat: 7, mug: 2, table: 1 };
+
 type Pick = (topic: string) => number;
 const among = <T>(list: readonly T[], x: number): T => list[Math.floor(x * list.length)]!;
 
@@ -86,11 +94,11 @@ export function actAt(use: Use, doing: Doing, pick: Pick): Act {
       const low = (act: Partial<Act>): Act => sitting({ body: 'sit', seat, ...at, ...act }, seat);
       if (!desk)
         return low(idle({ lap: 3, clasped: 2, tablet: 2, book: 1, mug: 2, none: 2 }, pick));
+      // Where something lies on the table in front of them, there is only room for a coffee.
       if (doing === 'eat')
-        return low({
-          lean: 0.1,
-          ...idle({ eat: 7, mug: 2, table: 2 }, pick),
-        });
+        return use.clear
+          ? low({ lean: 0.1, dish: among(DISHES, pick('dish')), ...idle(EATING, pick) })
+          : low({ lean: 0.06, ...idle({ mug: 4, table: 2, crossed: 1 }, pick) });
       return low(idle({ table: 3, cards: 2, book: 2, tablet: 2, mug: 3, crossed: 1 }, pick));
     }
     case 'relax':

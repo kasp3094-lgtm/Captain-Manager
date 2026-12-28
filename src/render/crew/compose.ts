@@ -400,13 +400,14 @@ export function assemble(parts: CrewParts, made: Made): Body {
 
 /**
  * Something held, shaped like a body's mesh so the same material can draw it: made for the average
- * body and moved to this body's hand. The first of its colours can be chosen.
+ * body and moved to this body's hand, and from there by `off`. The first of its colours can be chosen.
  */
 export function carry(
   parts: CrewParts,
   item: string,
   joints: Float32Array,
   colour?: Colour,
+  off: readonly [number, number, number] = [0, 0, 0],
 ): BufferGeometry {
   const part = parts.get(`item-${item}`);
   const { bone, colours } = parts.head.items[item]!;
@@ -414,8 +415,8 @@ export function carry(
   const place = new Int16Array(n * 4);
   const normal = new Int8Array(n * 4);
   const tint = new Uint8Array(n * 4);
-  const shift = [0, 1, 2].map((k) =>
-    Math.round((joints[bone * 3 + k]! - parts.head.joints[bone]![k]!) * UNIT),
+  const shift = off.map((by, k) =>
+    Math.round((joints[bone * 3 + k]! - parts.head.joints[bone]![k]! + by) * UNIT),
   );
   for (let i = 0; i < n; i++) {
     const slot = part.slot[i]!;

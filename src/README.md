@@ -99,7 +99,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/files.ts` | Addresses of the files in `public/assets/` (with their version), and trying again when one doesn't arrive |
 | `render/crowd.ts` | The crew on screen: who is made ready, who is drawn, and what they act out |
 | `render/studio.ts` | Takes the portraits for the crew files and for voices from elsewhere |
-| `render/crew/person.ts` | One person: two meshes, a pose, the light around them, eyes and expression |
+| `render/crew/person.ts` | One person: two meshes, a pose, what they hold or eat from, the light around them, eyes and expression |
 | `render/crew/actor.ts` | Makes one person move: recorded movements, feet on the floor and on stairs, hands on things, breath, glances, speech |
 | `render/crew/acts.ts` | What people do with their bodies at each kind of spot |
 | `render/crew/holds.ts` | What hands do: where each wrist is, how the fingers curl |

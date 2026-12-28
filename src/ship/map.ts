@@ -28,6 +28,8 @@ export interface Use {
   readonly item?: string;
   /** The surface in front: how far its edge is, and how high. */
   readonly desk?: readonly [number, number];
+  /** A seat with room for a tray on the table in front. */
+  readonly clear?: 1;
   readonly wall?: number;
   /** Bunks: 0 is the lowest. */
   readonly level?: number;

@@ -1,6 +1,7 @@
-"""What people hold: a mug, a fork, tools, a tablet, a book, cards, a broom; and the blankets they sleep
-under. Each is a part of its own that hangs on one hand (blankets: on the hips), drawn with the person's
-own material; the game adds it when they pick it up.
+"""What people hold: a mug, a fork, tools, a tablet, a book, cards, a broom; the tray they eat from, and
+the blankets they sleep under. Each is a part of its own that hangs on one hand (blankets: on the hips;
+the tray stays where it stands), drawn with the person's own material; the game adds it when they pick
+it up.
 
 A thing in the hand is built in the hand's own directions: x towards the thumb, y along the fingers, z out
 of the palm, with the wrist at the origin. The fist closes round (0, 0.10, 0.03). Things that must face a
@@ -285,6 +286,48 @@ def item(name):
         return (p @ T.T + at) @ F + wrist, n @ T.T @ F
 
     return _part(f'item-{name}', pieces, f'hand_{side}', place)
+
+
+def tray():
+    """A steel mess tray with somebody's meal: x to the eater's left, y up, z away from them, its middle
+    at the origin on the table. The main dish has the colour the game chooses."""
+    rng = np.random.default_rng(7)
+    W, D, H = 0.35, 0.255, 0.017
+    steel, food = Mesh(), []
+    steel += extrude(rrect(W - 0.012, D - 0.012, 0.030, 3), 0.0025, 0.0008)
+    steel += sweep([(x, y, H - 0.004) for x, y in rrect(W, D, 0.034, 4)] + [(W / 2, D / 2 - 0.034, H - 0.004)], [(-0.010, -0.0125), (-0.0075, -0.0125), (-0.001, 0.002), (0.006, 0.002), (0.006, 0.0035), (-0.003, 0.0035)], caps=False, angle=50)
+    # Ribs between the compartments: the big one is at the far side, the cutlery's along the near edge.
+    for x0, y0, x1, y1 in ((-0.166, -0.052, 0.166, -0.052), (-0.045, -0.052, -0.045, 0.118), (0.080, -0.052, 0.080, 0.118), (-0.166, 0.038, -0.045, 0.038), (0.080, 0.034, 0.166, 0.034)):
+        a, b = np.array([x0, y0]), np.array([x1, y1])
+        long = np.linalg.norm(b - a)
+        rib = extrude(rrect(long, 0.009, 0.0044, 2), H - 0.006, 0.003).rz(np.degrees(np.arctan2(*(b - a)[::-1])))
+        steel += rib.at(*((a + b) / 2), 0.001)
+
+    def mound(r, h, x, y, seg=14, rough=0.0016, stretch=1.0):
+        m = lathe([(0, 0), (r, 0.0), (r * 0.93, h * 0.45), (r * 0.66, h * 0.85), (r * 0.3, h), (0, h * 1.02)], seg, 80)
+        m.p = m.p + rng.normal(0, rough, m.p.shape) * (m.p[:, 2:] > 0.001)
+        return m.scale(stretch, 1, 1).at(x, y, 0.0025)
+
+    food.append((mound(0.058, 0.015, 0.018, 0.034, 18, 0.0012, 0.98), LEATHER, 0))
+    lumps = Mesh()
+    for _ in range(9):
+        t, q = rng.uniform(0, 6.28), rng.uniform(0, 0.042)
+        lumps += slab(-rng.uniform(0.007, 0.010), -0.0065, 0, 0.008, 0.0065, 0.010, 0).rz(rng.uniform(0, 90)).at(0.018 + q * np.cos(t), 0.034 + q * np.sin(t), 0.0125)
+    food.append((lumps, LEATHER, (150, 84, 44)))
+    food.append((mound(0.035, 0.020, -0.105, -0.007, 14, 0.0015, 1.35), LEATHER, (222, 208, 172)))  # mash
+    green = Mesh()
+    for _ in range(13):
+        green += slab(-0.008, -0.004, 0, 0.008, 0.004, 0.008, 0).rz(rng.uniform(0, 90)).at(rng.uniform(-0.148, -0.066), rng.uniform(0.056, 0.102), 0.003 + rng.uniform(0, 0.006))
+    food.append((green, LEATHER, (92, 112, 52)))
+    roll = lathe([(0, 0), (0.034, 0.002), (0.040, 0.014), (0.032, 0.029), (0.014, 0.037), (0, 0.038)], 14, 80).scale(1.15, 0.85, 1).rz(70).at(0.123, -0.009, 0.0025)
+    food.append((roll, LEATHER, (196, 142, 78)))
+    cup = lathe([(0, 0), (0.031, 0), (0.034, 0.006), (0.036, 0.062), (0.0345, 0.062), (0.032, 0.008), (0, 0.006)], 16, 50).at(0.124, 0.076, 0.0025)
+    water = cyl(0.0335, 0.001, 14, 0).at(0.124, 0.076, 0.047)
+    knife = slab(-0.030, -0.099, 0.003, 0.060, -0.088, 0.0055, 0.0010) + slab(0.058, -0.1015, 0.003, 0.150, -0.0855, 0.0044, 0.0006)
+    pieces = [(steel, METAL, (158, 162, 164)), (cup, METAL, (176, 180, 182)), (water, LEATHER, (120, 96, 66)), (knife, METAL, (196, 198, 200)), *food]
+    # From the table's directions (x right as the eater sees it, y away, z up) to the eater's own.
+    T = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)
+    return _part('item-tray', pieces, order()[0], lambda p, n: (p @ T, n @ T))
 
 
 def blanket(k):

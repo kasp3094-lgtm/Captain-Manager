@@ -246,8 +246,7 @@ def wardroom():
     d.at(53.8, 4.0, 'port').put('chair', -2.62, 0.05, 0, 95, tint=HIDE)
     d.at(53.8, 4.0, 'port').put('chair', 2.68, -0.04, 0, -82, tint=HIDE)
     d.lay(d.at(53.8, 4.0, 'port'), 0.75, [
-        ('meal', -1.55, -0.38, 0, dict(kind='pasta', seed=3, eaten=0.3)), ('glass_tumbler', -1.25, -0.22, 0, {}),
-        ('meal', -0.52, 0.38, 180, dict(kind='curry', seed=5, eaten=0.6)), ('glass_tumbler', -0.80, 0.25, 0, {}), ('dishes', 0.52, 0.36, 0, dict(seed=2, n=3)),
+        ('glass_tumbler', -1.25, -0.22, 0, {}), ('glass_tumbler', -0.80, 0.25, 0, {}), ('dishes', 1.02, 0.30, 0, dict(seed=2, n=3)),
         ('papers', 1.55, -0.34, 4, dict(n=4, seed=6)), ('mug', 1.22, -0.22, 0, {}), ('clipboard', 1.62, 0.34, 190, {}), ('condiments', -0.45, -0.05, 90, dict(seed=5)), ('mug', 0.92, 0.22, 0, {})])
     for x in (52.4, 53.8, 55.2):
         r.put('pendant', x, 4.0, 'port', z=r.h, drop=0.95, strength=26, r=0.20)
