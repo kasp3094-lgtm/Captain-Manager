@@ -109,7 +109,7 @@ const SHOTS: readonly Shot[] = [
     query: MISSION,
     then: async (page) => {
       await untilAsked(page);
-      await portraits(page);
+      await page.waitForTimeout(1000);
     },
   },
   {
@@ -128,7 +128,7 @@ const SHOTS: readonly Shot[] = [
       await untilAsked(page);
       await page.keyboard.press('Digit1');
       await decide(page);
-      await portraits(page);
+      await page.waitForTimeout(2000);
     },
   },
   {
@@ -138,8 +138,8 @@ const SHOTS: readonly Shot[] = [
       await decide(page);
       await choose(page, 'Best speed');
       await decide(page);
-      await expect(page.locator('.event-choices button:disabled')).toHaveCount(1);
-      await portraits(page);
+      await expect(page.locator('.orders button:disabled')).toHaveCount(1);
+      await page.waitForTimeout(2000);
     },
   },
   // Saving: the pause menu's slots after a save, and Continue on the title screen.

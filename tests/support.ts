@@ -113,7 +113,7 @@ export async function decide(page: Page): Promise<void> {
 
 /** Gives the order, or makes the choice, that has these words in it, by its number. */
 export async function choose(page: Page, words: string): Promise<void> {
-  const choices = await page.locator('.event-choices button').allInnerTexts();
+  const choices = await page.locator('.event-choices button, .orders button').allTextContents();
   const n = choices.findIndex((text) => text.includes(words));
   expect(n, `"${words}" in ${choices.join(' | ')}`).toBeGreaterThanOrEqual(0);
   const screen = page.getByTestId('decision');

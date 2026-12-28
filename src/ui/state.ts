@@ -193,16 +193,6 @@ export interface EventOrder extends EventChoice {
   readonly backers: readonly number[];
 }
 
-/** A ship, or a thing, on the decision screen. */
-export interface PictureLabel {
-  /** As the marks over the picture have it. */
-  readonly id: string;
-  readonly name: string;
-  readonly note: string;
-  /** How the plot shows it. */
-  readonly side: 'friendly' | 'unknown' | 'hostile' | null;
-}
-
 /** A decision: heard out from the captain's chair first, then made on a screen of its own. */
 export interface EventDecision {
   readonly phase: 'listen' | 'decide';
@@ -215,9 +205,8 @@ export interface EventDecision {
   /** What can be asked before deciding. */
   readonly asks: readonly EventChoice[];
   readonly orders: readonly EventOrder[];
-  /** The picture on the decision screen: who is in it, and how far it is between them. */
-  readonly labels: readonly PictureLabel[];
-  readonly links: readonly { readonly from: string; readonly to: string; readonly text: string }[];
+  /** In words, what the sensors show beside it. */
+  readonly outside: string;
 }
 
 /** "−₡300", "Lt. Cmdr. Okafor will remember that." */
@@ -313,18 +302,16 @@ export interface MissionView {
   readonly done: boolean;
 }
 
-/** A label on the ships outside: where it points, in shares of the window from its top left. */
+/** A label on the tablet's model of the ship: where it points, in shares of the window from its top left. */
 export interface ShipMark {
   readonly id: string;
   readonly x: number;
   readonly y: number;
   /** What it points at is behind the hull. */
   readonly hidden: boolean;
-  /** For a whole ship: the part of the window it takes up, left, top, right and bottom. */
-  readonly box: readonly [number, number, number, number] | null;
 }
 
-/** The picture of the ships outside, for the labels over it: new every frame. */
+/** The tablet's model of the ship, for the labels over it: new every frame. */
 export const shipUi = createStore<{
   /** The model is there to be seen. */
   readonly ready: boolean;
@@ -356,13 +343,13 @@ export interface GameControls {
   /** Open the tablet on a page, or close it. */
   openPad(tab?: PadTab): void;
   closePad(): void;
-  /** The ships outside, on the tablet or the decision screen: turns them by hand, degrees round and up. */
+  /** The tablet's model of the ship: turns it by hand, degrees round and up. */
   turnShip(yaw: number, pitch: number): void;
   /** Comes closer (more than 1) or goes farther off. */
   zoomShip(by: number): void;
   /** Looks at a part of it; null: at all of it again. */
   showPart(id: string | null): void;
-  /** Which part of the window they have to themselves: the edges, in shares of the window. */
+  /** Which part of the window it has to itself: the edges, in shares of the window. */
   frameShip(left: number, top: number, right: number, bottom: number): void;
   /** In the lift: go to a deck. */
   chooseDeck(deck: number): void;
@@ -375,6 +362,8 @@ export interface GameControls {
   /** On to the decision screen, and back to those round the chair. */
   decide(): void;
   reconsider(): void;
+  /** Where the decision screen wants its sensor picture drawn; null once it has gone. */
+  showScope(canvas: HTMLCanvasElement | null): void;
   /** Close an event's outcome card and play on. */
   closeOutcome(): void;
   /** Save into one of the player's slots. Says how it went: "Saved in slot 1." */

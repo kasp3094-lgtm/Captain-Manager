@@ -19,6 +19,8 @@ import type { Vessels } from '../content/vessels';
 import { Chatter, type CaptainView } from '../crew/chatter';
 import { CrewLife } from '../crew/life';
 import { Crowd, loadCrew, type CrewFiles } from '../render/crowd';
+import type { Readings } from '../render/displays/readings';
+import { Scope } from '../render/displays/scope';
 import { listSlots, readSlot, slotName, writeSlot, type SlotId } from '../saveSlots';
 import { canTake, chairIn, type Chair } from '../ship/chair';
 import { Routes } from '../ship/routes';
@@ -85,8 +87,6 @@ const DIP = 0.32;
 const SETTLE = 0.9;
 const TURNED = 0.55;
 const CROSS = 0.9;
-/** The decision screen waits this long in the dark for the models of the ships. */
-const PATIENCE = 4;
 /** The ship within this many metres on foot is there before the picture opens. */
 const REACH = 11;
 /** How long a ship-wide call and a short word stay on screen, in milliseconds. */
@@ -149,8 +149,9 @@ export class Game implements GameControls {
   private target:
     { readonly who: string } | { readonly chair: Chair } | { readonly screen: Screen } | null =
     null;
-  /** The decision screen is up: the picture is of the ships outside. */
+  /** The decision screen is up, and the sensor picture on it. */
   private deciding = false;
+  private scope: Scope | null = null;
   /** Whom an event has brought within range, as last worked out. */
   private held: { readonly since: number; readonly of: object; readonly met: Met } | null = null;
   /** The captain's chair in each room they have been in, if it has one. */
@@ -277,13 +278,7 @@ export class Game implements GameControls {
     );
     this.closer = new CloserLook(this.world, this.scene.shots, content.displays);
     this.crowd.hidden = this.closer.hides;
-    this.world.displays.tell = () =>
-      readingsAt(this.clock.total, {
-        name: ship.name,
-        vessels: content.vessels,
-        readiness: this.command.value('readiness'),
-        met: this.met(),
-      });
+    this.world.displays.tell = () => this.readings();
     this.events = new EventPlayer(
       content.events,
       this.command,
@@ -355,7 +350,8 @@ export class Game implements GameControls {
     // Clamped, so a stalled frame slows the game down instead of throwing the captain about.
     const dt = Math.min(ms / 1000, 0.1);
     this.step(dt);
-    if (this.outside) this.showOutside(dt);
+    if (this.deciding) this.drawScope();
+    else if (this.outside) this.showOutside(dt);
     else this.world.draw(this.time);
     this.frames++;
     for (const wait of [...this.waiting]) {
@@ -397,17 +393,17 @@ export class Game implements GameControls {
     });
     this.light(dt);
     this.aim(dt, mode);
-    if (!this.outside) {
+    if (!this.outside && !this.deciding) {
       world.see(dt, this.hurry);
       this.crowd.update(alive, world.camera, captain.eye, this.canvas.height, this.hurry);
     }
     this.report(walking);
   }
 
-  /** The picture is of the ships outside rather than of what is in front of the captain. */
+  /** The picture is of our ship from outside rather than of what is in front of the captain. */
   private get outside(): boolean {
     const { mode, tab } = gameUi.get();
-    return this.deciding || (mode === 'pad' && tab === 'ship');
+    return mode === 'pad' && tab === 'ship';
   }
 
   private showOutside(dt: number): void {
@@ -415,6 +411,25 @@ export class Game implements GameControls {
     showcase.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight));
     world.drawOutside(this.time);
     shipUi.set({ ...shipUi.get(), ready: showcase.ready, marks: showcase.marks() });
+  }
+
+  readonly showScope = (canvas: HTMLCanvasElement | null): void => {
+    this.scope = canvas && new Scope(canvas);
+  };
+
+  /** What the sensors show, on the decision screen. */
+  private drawScope(): void {
+    const situation = this.events.director.outside?.situation ?? null;
+    this.scope?.draw(this.readings(), situation, STILL.matches ? 1 : this.time, (model) =>
+      this.showcase.outside.outlineOf(model),
+    );
+  }
+
+  /** What the bridge's displays and the decision screen are drawn from. */
+  private readings(): Readings {
+    const { ship, vessels } = this.content;
+    const readiness = this.command.value('readiness');
+    return readingsAt(this.clock.total, { name: ship.name, vessels, readiness, met: this.met() });
   }
 
   /** What only goes on while the captain walks about. */
@@ -474,7 +489,7 @@ export class Game implements GameControls {
     return chair;
   }
 
-  /** Whom an event has brought within range, for the displays on the bridge. */
+  /** Whom an event has brought within range. */
   private met(): Met | null {
     const now = this.events.director.outside;
     if (!now) return null;
@@ -700,7 +715,7 @@ export class Game implements GameControls {
       [{ model: ours.model, burn: 0.4 }],
       SHIP_VIEW,
       ours.parts.map(({ id, at }) => ({ id, ship: 0, at })),
-      { fill: 1.1 },
+      1.1,
     );
     shipUi.set({ ready: this.showcase.ready, part: null, marks: [] });
   }
@@ -766,7 +781,6 @@ export class Game implements GameControls {
   private async openScene(play: () => void): Promise<void> {
     this.chatter.hush();
     this.setMode('event');
-    this.prepareOutside();
     // Where everybody stands before the captain's chair already, it simply begins.
     if (this.scene.gathered(this.called())) {
       this.scene.set(this.called());
@@ -799,17 +813,6 @@ export class Game implements GameControls {
     return done;
   }
 
-  /** The ships an event may show are fetched as it begins. */
-  private prepareOutside(): void {
-    const situations = Object.values(this.events.director.active?.event.situations ?? {});
-    const ships = situations.flatMap((one) => one.ships.map(({ ship }) => this.modelOf(ship)));
-    this.showcase.outside.prepare(new Set(ships));
-  }
-
-  private modelOf(ship: string): string {
-    return ship === 'ours' ? this.content.vessels.ours.model : ship;
-  }
-
   /** To the decision screen, or back from it to the scene, by way of the dark. */
   private async toScreen(decision: boolean, then: () => void): Promise<void> {
     const turn = ++this.turn;
@@ -818,34 +821,9 @@ export class Game implements GameControls {
     await this.until(() => this.dark >= 1);
     if (turn !== this.turn) return;
     this.deciding = decision;
-    if (decision) {
-      this.showSituation();
-      const late = this.time + PATIENCE;
-      await this.until(() => this.showcase.ready || this.time > late);
-      if (turn !== this.turn) return;
-    }
     this.darken = false;
     gameUi.set({ fading: false });
     then();
-  }
-
-  /** How things stand outside, from where the event's record has it taken. */
-  private showSituation(): void {
-    const situation = this.events.director.outside?.situation;
-    if (!situation) return this.showShip();
-    const { ships, links, view } = situation;
-    const ends = new Set(links.flatMap(({ from, to }) => [from, to]));
-    this.showcase.show(
-      ships.map(({ ship, at, yaw, pitch, roll, size, burn }) => ({
-        ...{ model: this.modelOf(ship), at, yaw, pitch, roll, size, burn },
-      })),
-      view,
-      ships.flatMap(({ ship, note }, i) =>
-        note || ends.has(ship) ? [{ id: ship, ship: i, at: null }] : [],
-      ),
-      { turning: false, fill: 0.55 },
-    );
-    shipUi.set({ ready: this.showcase.ready, part: null, marks: [] });
   }
 
   private async cutScene(then: () => void): Promise<void> {
@@ -1395,6 +1373,8 @@ export class Game implements GameControls {
 }
 
 const AT = new Vector3();
+/** For players who don't want things to move by themselves, the beam on the scope stands still. */
+const STILL = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** The keys that take the captain away from a display. */
 const AWAY = new Set([

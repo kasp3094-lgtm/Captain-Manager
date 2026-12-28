@@ -1,8 +1,8 @@
 /**
- * Space, seen from outside: ships in the sun before the sky, for the tablet's model of our own ship,
- * the decision screen and the bridge's displays. The ships are made like rooms (art/ships/): the light
- * of the planet and the stars, of windows and engines is baked. The sun is added here, with the
- * shadows it throws, so a ship can lie in it any way it likes.
+ * Space, seen from outside: ships in the sun before the sky, for the tablet's model of our own ship
+ * and the bridge's displays; and their outlines, for the displays and the decision screen. The ships are
+ * made like rooms (art/ships/): the light of the planet and the stars, of windows and engines is baked.
+ * The sun is added here, with the shadows it throws, so a ship can lie in it any way it likes.
  *
  * Distances here are a model's: one unit is METRES metres.
  */
@@ -15,7 +15,6 @@ import {
   Matrix4,
   Mesh,
   NearestFilter,
-  type Object3D,
   OrthographicCamera,
   PerspectiveCamera,
   RawShaderMaterial,
@@ -44,16 +43,14 @@ const TURN = Math.PI / 180;
 const FAR = 1e5;
 
 /** One ship in the picture: its model, where its middle is (metres: aft, up, to port of the middle
- * of the picture), its heading (degrees, 0: bow to the left as our own ship lies), how many times its
- * real size it is, how hard its engines burn and whether its lamps are lit (0 to 1; ships of one kind
- * share theirs). */
+ * of the picture), its heading (degrees, 0: bow to the left as our own ship lies), how hard its
+ * engines burn and whether its lamps are lit (0 to 1). */
 export interface Placed {
   readonly model: string;
   readonly at?: readonly [number, number, number];
   readonly yaw?: number;
   readonly pitch?: number;
   readonly roll?: number;
-  readonly size?: number;
   readonly burn?: number;
   readonly lamps?: number;
 }
@@ -75,14 +72,6 @@ interface Vessel {
   /** Its middle in its own space, and how far it reaches. */
   readonly middle: Vector3;
   readonly reach: number;
-  /** One for each of its kind there has been in a picture; they share everything but their place. */
-  readonly groups: Object3D[];
-}
-
-interface Shown {
-  readonly placed: Placed;
-  readonly vessel: Vessel;
-  readonly group: Object3D;
 }
 
 const depthOnly = () =>
@@ -110,7 +99,7 @@ export class Outside {
   private readonly vessels = new Map<string, Vessel>();
   private readonly loading = new Map<string, Promise<Vessel | null>>();
   private wanted: readonly Placed[] = [];
-  private shown: Shown[] = [];
+  private shown: { placed: Placed; vessel: Vessel }[] = [];
   private readonly shade: WebGLRenderTarget;
   private readonly sunCamera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   private readonly shadow = depthOnly();
@@ -185,7 +174,7 @@ export class Outside {
 
   /** How hard a ship's engines burn, and how bright its lamps are; by its number in the picture. */
   power(index: number, burn: number, lamps = 1): void {
-    const ship = this.ship(index);
+    const ship = this.shown.find(({ placed }) => placed === this.wanted[index]);
     for (const material of ship?.vessel.room.materials ?? [])
       (material.uniforms['uLamps']!.value as Vector2).set(burn, lamps);
   }
@@ -227,7 +216,7 @@ export class Outside {
 
   /** The middle of a ship in its own space, metres aft, up and to port; null until it is here. */
   middleOf(index: number): [number, number, number] | null {
-    const ship = this.ship(index);
+    const ship = this.shown.find(({ placed }) => placed === this.wanted[index]);
     if (!ship) return null;
     const { x, y, z } = ship.vessel.middle;
     return [x * METRES, y * METRES, z * METRES];
@@ -236,43 +225,17 @@ export class Outside {
   /** A point of a ship, given in metres from its bow aft, above its keel line and to port of its
    * middle, where that ship lies in the picture. */
   onShip(index: number, [aft, up, port]: readonly [number, number, number]): Vector3 | null {
-    const ship = this.ship(index);
+    const ship = this.shown.find(({ placed }) => placed === this.wanted[index]);
     if (!ship) return null;
     const point = new Vector3(aft / METRES, up / METRES, port / METRES);
-    return point.applyMatrix4(ship.group.matrixWorld).multiplyScalar(METRES);
-  }
-
-  /** The part of the picture a ship takes up: left, top, right and bottom, in shares of its width and
-   * height; null if it isn't there, or not all of it is before the camera. */
-  boundsOf(index: number): [number, number, number, number] | null {
-    const ship = this.ship(index);
-    if (!ship) return null;
-    const [x0, y0, z0, x1, y1, z1] = ship.vessel.room.head.box;
-    const out: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const x of [x0, x1])
-      for (const up of [z0, z1])
-        for (const port of [y0, y1]) {
-          const {
-            x: a,
-            y: b,
-            z: c,
-          } = POINT.set(x, up, port).applyMatrix4(ship.group.matrixWorld).multiplyScalar(METRES);
-          const spot = this.project([a, b, c]);
-          if (!spot) return null;
-          out[0] = Math.min(out[0], spot[0]);
-          out[1] = Math.min(out[1], spot[1]);
-          out[2] = Math.max(out[2], spot[0]);
-          out[3] = Math.max(out[3], spot[1]);
-        }
-    return out;
+    return point.applyMatrix4(ship.vessel.room.group.matrixWorld).multiplyScalar(METRES);
   }
 
   /** Whether a ship's own hull hides a point on it from the camera. */
   hides(index: number, at: readonly [number, number, number]): boolean {
-    const ship = this.ship(index);
+    const ship = this.shown.find(({ placed }) => placed === this.wanted[index]);
     if (!ship) return true;
-    const { group } = ship;
-    const { head } = ship.vessel.room;
+    const { group, head } = ship.vessel.room;
     const eye = this.camera.position.clone().applyMatrix4(TURNED.copy(group.matrixWorld).invert());
     eye.multiplyScalar(METRES);
     return (head.boxes ?? []).some((box) => crosses(box, [eye.x, eye.y, eye.z], at));
@@ -285,12 +248,10 @@ export class Outside {
     this.shadowOf = key;
     let far = 0;
     const middle = new Vector3();
-    for (const ship of this.shown) middle.add(this.centre(ship).divideScalar(this.shown.length));
-    for (const ship of this.shown)
-      far = Math.max(
-        far,
-        this.centre(ship).distanceTo(middle) + ship.vessel.reach * (ship.placed.size ?? 1),
-      );
+    for (const { vessel } of this.shown)
+      middle.add(this.centre(vessel).divideScalar(this.shown.length));
+    for (const { vessel } of this.shown)
+      far = Math.max(far, this.centre(vessel).distanceTo(middle) + vessel.reach);
     const { sunCamera: sun, renderer, scene } = this;
     sun.left = sun.bottom = -far;
     sun.right = sun.top = far;
@@ -323,18 +284,14 @@ export class Outside {
     this.shadow.dispose();
   }
 
-  private ship(index: number): Shown | undefined {
-    return this.shown.find(({ placed }) => placed === this.wanted[index]);
-  }
-
-  private centre({ vessel, group }: Shown): Vector3 {
-    return vessel.middle.clone().applyMatrix4(group.matrixWorld);
+  private centre({ room, middle }: Vessel): Vector3 {
+    return middle.clone().applyMatrix4(room.group.matrixWorld);
   }
 
   private meshes(which: (mesh: Mesh) => boolean): Mesh[] {
     const out: Mesh[] = [];
-    for (const { group } of this.shown)
-      for (const child of group.children)
+    for (const { vessel } of this.shown)
+      for (const child of vessel.room.group.children)
         if (child instanceof Mesh && which(child)) out.push(child);
     return out;
   }
@@ -356,7 +313,6 @@ export class Outside {
         room,
         middle: new Vector3((x0 + x1) / 2, (z0 + z1) / 2, (y0 + y1) / 2),
         reach: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2,
-        groups: [room.group],
       };
       this.vessels.set(model, vessel);
       this.place();
@@ -369,40 +325,36 @@ export class Outside {
   }
 
   private place(): void {
-    for (const { group } of this.shown) this.scene.remove(group);
+    for (const { vessel } of this.shown) this.scene.remove(vessel.room.group);
     this.shown = [];
-    const used = new Map<Vessel, number>();
+    const used = new Set<Vessel>();
     for (const placed of this.wanted) {
       const vessel = this.vessels.get(placed.model);
-      if (!vessel) continue;
-      const n = used.get(vessel) ?? 0;
-      used.set(vessel, n + 1);
-      const group = (vessel.groups[n] ??= vessel.room.group.clone());
+      // One of each kind: a second would need a mesh of its own.
+      if (!vessel || used.has(vessel)) continue;
+      used.add(vessel);
+      const { group } = vessel.room;
       const [x, y, z] = placed.at ?? [0, 0, 0];
-      const size = placed.size ?? 1;
       group.rotation.set(
         (placed.roll ?? 0) * TURN,
         -(placed.yaw ?? 0) * TURN,
         -(placed.pitch ?? 0) * TURN,
         'YZX',
       );
-      group.scale.setScalar(size);
       // Its middle is where it is put, whichever way it lies.
-      const middle = vessel.middle.clone().multiplyScalar(size).applyEuler(group.rotation);
+      const middle = vessel.middle.clone().applyEuler(group.rotation);
       group.position.set(x, y, z).divideScalar(METRES).sub(middle);
       group.updateMatrixWorld(true);
       for (const child of group.children) child.updateMatrixWorld(true);
       this.scene.add(group);
-      if (n === 0)
-        for (const { uniforms } of vessel.room.materials)
-          (uniforms['uLamps']!.value as Vector2).set(placed.burn ?? 0, placed.lamps ?? 1);
-      this.shown.push({ placed, vessel, group });
+      for (const { uniforms } of vessel.room.materials)
+        (uniforms['uLamps']!.value as Vector2).set(placed.burn ?? 0, placed.lamps ?? 1);
+      this.shown.push({ placed, vessel });
     }
   }
 }
 
 const AIM = new Vector3();
-const POINT = new Vector3();
 const TURNED = new Matrix4();
 
 /** Whether the way from `a` to just before `b` goes through a box (its low corner, then its high one). */

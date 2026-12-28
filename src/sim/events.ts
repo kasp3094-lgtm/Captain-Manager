@@ -421,24 +421,25 @@ export function checkEventScript(
   return problems;
 }
 
-/** Every ship in a picture has a model, and is there only once if a line or a label needs it. */
+/** Whoever the sensors hold is in vessels.yaml, once, and lines go between those who are there. */
 function checkSituations({ situations, trigger }: EventData, vessels: Vessels): string[] {
   const problems: string[] = [];
-  const known = new Set(['ours', ...vessels.others.map(({ id }) => id)]);
+  const known = new Set(vessels.others.map(({ id }) => id));
   if (trigger.situation && !situations[trigger.situation])
     problems.push(`trigger.situation: there is no situation "${trigger.situation}"`);
-  for (const [id, { ships, links, contacts }] of Object.entries(situations)) {
+  for (const [id, { contacts, lines }] of Object.entries(situations)) {
     const say = (message: string) => problems.push(`situations: ${id}: ${message}`);
-    for (const { ship } of [...ships, ...contacts])
-      if (!known.has(ship)) say(`"${ship}" is neither "ours" nor one of others in vessels.yaml`);
-    if (contacts.some(({ ship }) => ship === 'ours')) say('contacts: we are not our own contact');
-    const count = (ship: string) => ships.filter((one) => one.ship === ship).length;
-    for (const { from, to } of links)
-      for (const end of [from, to])
-        if (count(end) !== 1) say(`links: "${end}" must be in the picture once`);
-    for (const { ship } of ships.filter(({ note }) => note))
-      if (ships.filter((one) => one.ship === ship && one.note).length > 1)
-        say(`ships: only one "${ship}" can have a note`);
+    const there = new Set<string>();
+    for (const { ship } of contacts) {
+      if (!known.has(ship)) say(`"${ship}" is not one of others in vessels.yaml`);
+      if (there.has(ship)) say(`contacts: there are two called "${ship}"`);
+      there.add(ship);
+    }
+    for (const { from, to } of lines) {
+      if (from !== 'ours' && from !== 'track' && !there.has(from))
+        say(`lines: from "${from}": write ours, track or one of its contacts`);
+      if (!there.has(to)) say(`lines: to "${to}": it is not one of its contacts`);
+    }
   }
   return problems;
 }

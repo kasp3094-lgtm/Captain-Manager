@@ -1,8 +1,8 @@
 /**
  * The first mission, played in the browser: the call to the bridge, the captain's chair, hearing what
- * people think, the decision screen, a locked order, the walk to the hangar to see the boarding party off
- * and back, the verdict, and the outcome card, with the command meters changed. (Screenshots of it:
- * tests/shots.)
+ * people think, the decision screen with its scope, a locked order, the walk to the hangar to see the
+ * boarding party off and back, the verdict, and the outcome card, with the command meters changed.
+ * (Screenshots of it: tests/shots.)
  */
 import { expect, test } from '@playwright/test';
 import { choose, decide, goTo, openGame, untilAsked, waitFrames } from '../support';
@@ -45,29 +45,45 @@ test('the stranded trader, led from the captain’s chair', async ({ page }) => 
   await page.keyboard.press('Space');
   await expect(council.locator('.voices button[data-heard]')).toHaveCount(1);
 
-  // Then decide, on a screen that shows the ships and sums it up.
+  // Then decide, on a screen that shows what the sensors have and sums it up.
   await decide(page);
   await expect(decision).toContainText('Do we answer the call?');
   await expect(decision.locator('.brief li')).toHaveCount(4);
-  await expect(decision.locator('.opinions')).toContainText('Regulations say we help');
-  await expect(decision.locator('.picture-name')).toHaveCount(2);
-  await expect(decision.locator('.picture')).toContainText('Sable Wren');
-  await expect(decision.locator('.picture')).toContainText('11,000 km');
-  await expect(decision.locator('.event-choices button')).toHaveCount(4);
-  await decision
-    .getByRole('button', { name: 'Ask what they think' })
-    .first()
-    .evaluate((button: HTMLElement) => button.click());
-  await expect(decision.locator('.opinions')).toContainText('guns warm');
-  // Esc goes back to the chair, not to the pause menu.
+  await expect(decision.locator('.orders button')).toHaveCount(4);
+  const scope = decision.getByRole('img');
+  await expect(scope).toHaveAttribute('aria-label', /Sable Wren: .+ 11,000 km off our track/);
+  // The scope is drawn, and its beam goes round.
+  const picture = () => scope.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  await expect.poll(async () => (await picture()).length).toBeGreaterThan(20_000);
+  const first = await picture();
+  await expect.poll(picture).not.toBe(first);
+  // It keeps to the window when that changes.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 1500, height: 640 });
+  await page.setViewportSize({ width: 1100, height: 620 });
+  await expect
+    .poll(() => scope.evaluate((canvas) => canvas.getBoundingClientRect().height))
+    .toBe(620);
+  await page.setViewportSize(size);
+  // Whoever has been heard is named with the order they are for.
+  await expect(decision).toContainText('Heard 1 of 5');
+  const quiet = decision.locator('.orders button', { hasText: 'Go in quiet' });
+  await expect(quiet).toContainText('For: Lt. Cmdr. Okafor');
+  // Esc goes back to the chair, not to the pause menu, to hear somebody else.
   await page.keyboard.press('Escape');
-  await expect(council.locator('.voices button[data-heard]')).toHaveCount(2, { timeout: 60_000 });
+  await expect(council).toBeVisible({ timeout: 60_000 });
+  await expect(decision).toHaveCount(0);
+  await page.keyboard.press('Digit2');
+  await expect(scene).toContainText('guns warm');
+  await page.keyboard.press('Space');
+  await expect(council.locator('.voices button[data-heard]')).toHaveCount(2);
   await decide(page);
+  await expect(decision).toContainText('Heard 2 of 5');
 
   // Best speed: the Wren answers, and engineering has doubts. One order is locked.
   await choose(page, 'Best speed');
   await decide(page);
-  const locked = decision.locator('.event-choices button:disabled');
+  const locked = decision.locator('.orders button:disabled');
   await expect(locked).toHaveCount(1);
   await expect(locked).toContainText(/Requires: Lt\. \w+ — Trusted/);
 

@@ -34,8 +34,8 @@ content/events/**   → content/ink.ts (Ink compiled at build time) → sim/even
                       sim/narrative.ts (the scene) + sim/command.ts (the meters)
                     → play/eventPlayer.ts → play/scene.ts + shots.ts (who stands where, the camera)
                       and ui/SceneView.tsx (words and choices); for a decision ui/Council.tsx (whom to
-                      hear), then ui/DecisionView.tsx over the ships of the event's situation, which
-                      play/showcase.ts + render/outside.ts draw
+                      hear), then ui/DecisionView.tsx beside the scope that render/displays/scope.ts
+                      draws from the event's situation
 saving:               sim/clock.ts + command.ts + events.ts → sim/save.ts (the save file, checked and
                       migrated) → saveSlots.ts (the browser's localStorage) → ui/SaveSlots.tsx
 ```
@@ -56,7 +56,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `saveSlots.ts` | The save slots in the browser's localStorage: the autosave and three of the player's own |
 | **play/** | **The running game** |
 | `play/game.ts` | The Game: frame loop, modes (title, walking, scene, tablet, pause), ship's time, saving and loading, what every button does |
-| `play/showcase.ts` | The camera that shows the ships outside, for the tablet and the decision screen: turned by hand, coming close to a part of one, and where the labels point |
+| `play/showcase.ts` | The camera that shows our ship from outside, for the tablet: turned by hand, coming close to a part of her, and where the labels point |
 | `play/world.ts` | The ship with the captain in it: walking, doors and lift, camera, the finished picture. Knows nothing of crew, story or interface |
 | `play/captain.ts` | The captain seen from inside: walking, looking, eye height, sitting in their chair |
 | `play/input.ts` | Keyboard and mouse state while walking |
@@ -107,7 +107,9 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/displays/displays.ts` | The big displays on the bridge and in the combat centre: which of them is drawn anew when |
 | `render/displays/pictures.ts` | What they show: the plot, the contact, the listening array, the course, our own ship |
 | `render/displays/view.ts` | What is outside, as the camera on the mast and the long lens see it |
-| `render/displays/pen.ts`, `readings.ts` | Their letters, lines, signs and colours; and what they have to be told |
+| `render/displays/scope.ts` | The scope on the decision screen: rings, beam, noise, contacts and what stands beside them |
+| `render/displays/layout.ts` | How far the scope reaches, and where the writing on it goes, clear of everything else (pure) |
+| `render/displays/pen.ts`, `readings.ts` | Letters, lines, signs and colours of all of them; and what they have to be told |
 | `render/sky.ts` | Outside the windows: planet, sun, stars, the Belt |
 | `render/post.ts` | From the 3D scene to the screen: contact shadows, glow, depth of field, exposure, the look of film (muted colour, contrast, grain), smooth edges |
 | `render/assets.ts` | Loads the shared textures and the prop library |
@@ -164,10 +166,9 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `ui/SaveSlots.tsx`, `ui/SettingsPage.tsx` | Saved games; settings |
 | `ui/Hud.tsx` | While walking: where the captain is wanted, whom they could talk to, speech, the lift, the small map |
 | `ui/SceneView.tsx` | A scene: words, choices, notices, the outcome |
-| `ui/Council.tsx` | Before a decision, from the captain's chair: who has something to say about it, and what can be asked |
-| `ui/DecisionView.tsx` | The decision screen: the ships as they stand, what it is about, what people think, and the orders |
-| `ui/outside/Hand.tsx`, `callouts.ts` | A picture of ships outside to turn by hand, and where the labels on it go, clear of each other (for the tablet and the decision screen) |
-| `ui/pad/Pad.tsx` | The captain's tablet, with its pages: `MapPage`, `ShipPage`, `CrewPage`, `StatusPage`, `LogPage`; `Portrait` shows a crew member's picture |
+| `ui/Council.tsx` | Before a decision, round the captain's chair: who has something to say about it, and what can be asked |
+| `ui/DecisionView.tsx` | The decision screen, a sensor display: the scope, what it is about, and the orders |
+| `ui/pad/Pad.tsx` | The captain's tablet, with its pages: `MapPage`, `ShipPage`, `CrewPage`, `StatusPage`, `LogPage`; `Portrait` shows a crew member's picture, `callouts.ts` keeps the labels round the ship clear of each other |
 | `ui/map/DeckPlan.tsx`, `MiniMap.tsx`, `labels.ts` | A deck drawn as a plan, the small map, and fitting names into rooms |
 | `ui/icons.tsx` | The interface's own line drawings |
 | `ui/DebugPanel.tsx` | Debug figures, with `?debug` |

@@ -13,7 +13,16 @@ import { eventUi, type EventLine, type GameControls } from './state';
 import { useStore } from './store';
 
 export function SceneView({ game }: { game: GameControls }) {
-  const { title, lines, choices, decision, notices, outcome } = useStore(eventUi, (state) => state);
+  const { title, decision, outcome } = useStore(eventUi, (state) => state);
+  if (outcome) return <Outcome game={game} title={title} />;
+  if (decision?.phase === 'decide')
+    return <DecisionView game={game} title={title} decision={decision} />;
+  return <Talk game={game} />;
+}
+
+/** People talking, and the captain among them. */
+function Talk({ game }: { game: GameControls }) {
+  const { title, lines, choices, decision, notices } = useStore(eventUi, (state) => state);
   const [history, setHistory] = useState(false);
   const last = lines.at(-1);
   const voice = decision && decision.hearing !== null ? decision.voices[decision.hearing] : null;
@@ -23,10 +32,6 @@ export function SceneView({ game }: { game: GameControls }) {
     : decision || last?.captain
       ? null
       : last;
-
-  if (outcome) return <Outcome game={game} title={title} />;
-  if (decision?.phase === 'decide')
-    return <DecisionView game={game} title={title} decision={decision} />;
   return (
     <div className="scene" data-testid="event" data-cut={line?.cut ? '' : undefined}>
       <div className="scene-bar" />

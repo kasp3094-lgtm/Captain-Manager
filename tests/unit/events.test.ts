@@ -437,23 +437,23 @@ describe('checking an event', () => {
     ]);
   });
 
-  it('wants the ships of a picture to have models, and lines between ships that are in it', () => {
-    const view = { yaw: 0, pitch: 0, wide: 100 };
-    const ours = { ship: 'ours', at: [0, 0, 0], note: 'Here' };
-    const adrift = {
-      view,
-      ships: [ours, { ...ours, ship: 'nobody' }],
-      links: [{ from: 'ours', to: 'sable-wren', text: 'Far' }],
-      contacts: [{ ship: 'ours', at: [0, 10], seen: [['Length', '1 m']] }],
-    };
-    const found = check({ situations: { ...situations, adrift } }).join('\n');
-    expect(found).toMatch(/adrift: "nobody" is neither "ours" nor one of others/);
-    expect(found).toMatch(/adrift: contacts: we are not our own contact/);
-    expect(found).toMatch(/adrift: links: "sable-wren" must be in the picture once/);
-    const twice = { view, ships: [ours, ours] };
-    expect(check({ situations: { ...situations, adrift: twice } }).join('\n')).toMatch(
-      /adrift: ships: only one "ours" can have a note/,
-    );
+  it('wants whoever the sensors hold to be known, there once, and at the end of its lines', () => {
+    const one = { note: 'Here', at: [0, 10], seen: [['Length', '1 m']] };
+    const wren = { ...one, ship: 'sable-wren' };
+    const adrift = (changes: object) =>
+      check({ situations: { ...situations, adrift: { ours: 'Here', ...changes } } });
+    expect(adrift({ contacts: [wren, { ...one, ship: 'nobody' }] })).toEqual([
+      'test.yaml: situations: adrift: "nobody" is not one of others in vessels.yaml',
+    ]);
+    expect(adrift({ contacts: [wren, wren] })).toEqual([
+      'test.yaml: situations: adrift: contacts: there are two called "sable-wren"',
+    ]);
+    const line = (from: string, to: string) =>
+      adrift({ contacts: [wren], lines: [{ from, to, text: 'Far' }] }).join('\n');
+    expect(line('ours', 'sable-wren')).toBe('');
+    expect(line('track', 'sable-wren')).toBe('');
+    expect(line('runner', 'sable-wren')).toMatch(/adrift: lines: from "runner": write ours, track/);
+    expect(line('sable-wren', 'ours')).toMatch(/adrift: lines: to "ours": it is not one of its/);
   });
 
   it('knows every tag, where it may stand and how long its line may be', () => {

@@ -35,14 +35,14 @@ const SIDE_NAME: Readonly<Record<Side, string>> = {
 export const inkOf = (side: Side | null): string => (side ? SIDE_INK[side] : INK.plain);
 
 /** Which way something points on a plot, radians clockwise from our bow; null if it only drifts. */
-function wayOf({ drift, loud }: Contact): number | null {
+export function wayOf({ drift, loud }: Contact): number | null {
   return loud > 0 ? Math.atan2(drift[1], drift[0]) : null;
 }
 
 const timeOf = (total: number): string => clock(Math.floor(total % DAY));
 
 /** The same "chance" every time: 0 to 1 for a number. */
-function chance(n: number): number {
+export function chance(n: number): number {
   const x = Math.sin(n * 127.1 + 11.7) * 43758.5453;
   return x - Math.floor(x);
 }

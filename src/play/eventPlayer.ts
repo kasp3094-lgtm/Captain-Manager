@@ -126,20 +126,18 @@ export class EventPlayer {
     this.hooks.screen(false, onward);
   }
 
-  /** Asks somebody what they think of the decision to make. */
+  /** Asks somebody round the chair what they think of the decision to make. */
   hear(n: number): void {
     const { decision } = eventUi.get();
     const voice = decision?.voices[n];
-    if (!decision || !voice || this.busy) return;
+    if (decision?.phase !== 'listen' || !voice || this.busy) return;
     if (!voice.heard) {
       this.heard.add(opinion(voice));
       this.append({ speaker: voice, text: voice.text });
     }
     const voices = decision.voices.map((one, i) => (i === n ? { ...one, heard: true } : one));
-    // On the decision screen their words simply stand there.
-    const listening = decision.phase === 'listen';
-    if (listening) this.hooks.line(voice.id, voice.text);
-    eventUi.set({ decision: { ...decision, voices, hearing: listening ? n : null } });
+    this.hooks.line(voice.id, voice.text);
+    eventUi.set({ decision: { ...decision, voices, hearing: n } });
   }
 
   /** On to the decision screen. */
@@ -288,7 +286,6 @@ export class EventPlayer {
       const voice = { id, name, role, text, away: !this.hooks.here(id) };
       return { ...voice, heard: this.heard.has(opinion(voice)) };
     });
-    const { labels, links } = this.picture();
     return {
       phase: 'listen',
       question,
@@ -304,22 +301,20 @@ export class EventPlayer {
             .map((id) => advice.findIndex(({ speaker }) => speaker.id === id))
             .filter((n) => n >= 0),
         })),
-      labels,
-      links,
+      outside: this.outside(),
     };
   }
 
-  /** What is written over the picture of how things stand outside. */
-  private picture(): Pick<EventDecision, 'labels' | 'links'> {
-    const situation = this.director.outside?.situation;
-    if (!situation) return { labels: [], links: [] };
-    const labels = situation.ships.flatMap(({ ship, note }) => {
-      if (!note) return [];
-      const other = this.vessels.others.find(({ id }) => id === ship);
-      const side = ship === 'ours' ? 'friendly' : (other?.side ?? null);
-      return [{ id: ship, name: other?.name ?? this.shipName, note, side }];
+  /** What the sensors show on the decision screen, for those who can't see it. */
+  private outside(): string {
+    const { ours, contacts, lines } = this.director.outside?.situation ?? {
+      ...{ ours: 'Nobody else is out here', contacts: [], lines: [] },
+    };
+    const said = contacts.map(({ ship, note }) => {
+      const { name } = this.vessels.others.find(({ id }) => id === ship)!;
+      return `${name}: ${note}`;
     });
-    return { labels, links: situation.links };
+    return `${[`${this.shipName}: ${ours}`, ...said, ...lines.map(({ text }) => text)].join('. ')}.`;
   }
 
   private append(line: Omit<EventLine, 'key'>): void {

@@ -19,7 +19,6 @@ const DRAWINGS = {
   ),
   log: <path d="M6 3.500h12v17H6Z M9 8h6 M9 12h6 M9 16h3.5" />,
   lock: <path d="M6 11h12v9H6Z M8.5 11V8a3.5 3.5 0 0 1 7 0v3" />,
-  check: <path d="M5 12.500l5 5L19.5 7" />,
   close: <path d="M6 6l12 12 M18 6 6 18" />,
   back: <path d="M14.5 5.5 8 12l6.5 6.5" />,
   next: <path d="M9.5 5.5 16 12l-6.5 6.5" />,

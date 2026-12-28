@@ -42,43 +42,50 @@ true`; only the bridge has one). A talk in somebody's cabin or a scene in the me
 
 ### Situations: how things stand outside
 
-A situation is what the decision screen shows and what the sensors on the bridge hold. The record
-has a list of them by name; `trigger.situation` and `#situation:<name>` in the script switch
-between them. The last one stays when the event is over, until another event changes it.
+A situation is what the ship's sensors show: on the scope of the decision screen, and on the big
+displays on the bridge. The record has a list of them by name; `trigger.situation` and
+`#situation:<name>` in the script switch between them. The last one stays when the event is over,
+until another event changes it.
 
 ```yaml
 situations:
-  in-range:
-    view: { yaw: 334, pitch: -13, wide: 300 }
-    ships:
-      - { ship: ours, at: [63, -40, -7], burn: 0.1, note: Holding off }
-      - { ship: sable-wren, at: [-105, 51, -38], yaw: 138, pitch: -6, roll: 18, note: Stone cold }
-      - { ship: belt-rock, at: [-308, 180, -180], size: 1.4 }
-    links:
-      - { from: ours, to: sable-wren, text: 40 km }
+  tether:
+    ours: Silent running
     contacts:
       - ship: sable-wren
-        at: [12, 40]
+        note: Taking cargo aboard
+        at: [8, 600]
+        seen:
+          - [Length, 74 m]
+          - [Drive, Silent]
+      - ship: runner
+        note: Lying cold, no transponder
+        at: [8, 601]
         drift: [-200, 0]
         loud: 0.2
         seen:
-          - [Length, 74 m]
-          - [Drive, 'Silent, and stone cold']
+          - [Length, 29 m]
+    lines:
+      - { from: sable-wren, to: runner, text: A line across }
+    rocks:
+      - { at: [12, 640], wide: 300 }
 ```
 
-- `ships` is the picture: `ours` or a ship from `content/vessels.yaml` (`others`), `at` metres
-  [aft, up, to port] of the middle of the picture. `yaw` is her heading, clockwise from ours;
-  `pitch` and `roll` tip her; `size` makes her bigger than she is; `burn` (0 to 1) is how hard her
-  engines burn. A `note` (at most 44 letters) puts her name and the note beside her; without one she
-  is scenery. The picture isn't to scale: two ships 11,000 km apart share it all the same, and
-  `links` say how far it really is.
-- `view` is where the picture is taken from: `yaw` 0 from our port side, 90 from ahead, 180 from
-  starboard, 270 from astern; `pitch` from above (minus: from below); `wide` metres across it. From
-  about `yaw: 335, pitch: -14` the ships stand against the stars, over the edge of the planet.
-- `contacts` are for the displays on the bridge: `at` [bearing, kilometres], `drift` how many
-  kilometres an hour they move ahead and to starboard of where they were, `loud` (0 to 1) how much
-  the array hears of their drive, `seen` what the sensors make of them, line by line. The sensors
-  watch the first one.
+- `ours` says in a few words what we are doing ourselves. It stands below our name, in the middle of
+  the scope.
+- `contacts` are whom the sensors hold because of the event: each a `ship` from
+  `content/vessels.yaml` (`others`), which also says whose side they are on, and so their sign and
+  colour. The sensors watch the first one. The ordinary traffic is on the scope too, small and dim.
+  - `note`: what they are up to, in a few words (at most 32 letters).
+  - `at`: [bearing, kilometres], the bearing in degrees clockwise off our bow. The scope reaches as
+    far as the farthest contact needs, and signs that would lie on each other move apart.
+  - `drift`: how many kilometres an hour they move ahead and to starboard, as we see it: an arrow
+    shows where they will be in half an hour. `loud` (0 to 1): how much the array hears of their
+    drive. Both can be left out.
+  - `seen`: what the sensors make of them, line by line, for the contact display on the bridge.
+- `lines` join two of them (`ours` or a contact) with a few words (at most 28 letters). A line from
+  `track`, our course, shows how far off it somebody lies.
+- `rocks` are clouds of echoes: where, and how many kilometres across.
 
 ## The script
 
@@ -116,10 +123,10 @@ Do we answer the call? #decide
 
 What the captain decides goes in two steps. First they hear people out: everyone with an `#advice`
 line is on offer, those in the room in person and the others over the intercom, together with
-whatever can be asked (`#ask`). Then comes the decision screen, with the ships of the situation, the
-question (`#decide`), what it is about point by point (`#brief`), what people think, and the orders;
-beside an order stands whoever the captain has heard speak for it (`#for`). They can go back and
-forth between the two as often as they like.
+whatever can be asked (`#ask`). Then comes the decision screen, a sensor display: the scope with the
+situation, and beside it the question (`#decide`), what it is about point by point (`#brief`) and the
+orders; below an order stands whoever the captain has heard speak for it (`#for`). They can go back
+and forth between the two as often as they like.
 
 A decision needs its `#decide` line, two to four `#brief` lines, and at least one order besides
 what can be asked. A few `#advice` lines make it a dilemma: let people disagree, each for a reason of

@@ -21,29 +21,14 @@ summon: [okafor, ashford, sethi]
 cast:
   varga: { name: Captain Ilse Varga, role: Master of the Sable Wren }
 
-# How things stand outside, scene by scene: the picture on the decision screen (metres, not to scale
-# between ships far apart) and what the sensors on the bridge hold.
+# What the sensors show, scene by scene: on the decision screen and on the bridge's displays.
 situations:
-  # She lies ahead of us, among the rocks. We pass her at 11,000 km if we keep our course.
+  # She lies ahead of us, at the edge of the Belt. We pass her at 11,000 km if we keep our course.
   adrift:
-    view: { yaw: 336, pitch: -15, wide: 400 }
-    ships:
-      - { ship: ours, at: [94, -47, -10], burn: 0.45, note: On patrol }
-      - {
-          ship: sable-wren,
-          at: [-207, 111, -136],
-          yaw: 128,
-          pitch: -9,
-          roll: 24,
-          note: 'Adrift, asks for help',
-        }
-      - { ship: belt-rock, at: [-373, 259, -234], yaw: 40, pitch: 20, size: 1.5 }
-      - { ship: belt-rock, at: [-256, 51, -52], yaw: 200, roll: 70, size: 0.5 }
-      - { ship: belt-rock, at: [-370, 475, -716], yaw: 110, pitch: 50, size: 1.6 }
-    links:
-      - { from: ours, to: sable-wren, text: '11,000 km off our track' }
+    ours: On patrol
     contacts:
       - ship: sable-wren
+        note: Adrift, asks for help
         at: [38, 17800]
         drift: [-11900, 0]
         seen:
@@ -52,26 +37,17 @@ situations:
           - [Drive, Silent]
           - [Heat, Too far off to say]
           - [In this place since, '03:00']
+    lines:
+      - { from: track, to: sable-wren, text: '11,000 km off our track' }
+    rocks:
+      - { at: [52, 20500], wide: 11000 }
 
   # Alongside, as they say, though still a good way off.
   in-range:
-    view: { yaw: 334, pitch: -13, wide: 300 }
-    ships:
-      - { ship: ours, at: [63, -40, -7], burn: 0.1, note: Holding off }
-      - {
-          ship: sable-wren,
-          at: [-105, 51, -38],
-          yaw: 138,
-          pitch: -6,
-          roll: 18,
-          note: 'Drive section stone cold',
-        }
-      - { ship: belt-rock, at: [-308, 180, -180], yaw: 40, pitch: 20, size: 1.4 }
-      - { ship: belt-rock, at: [-135, 257, -439], yaw: 200, roll: 70, size: 0.8 }
-    links:
-      - { from: ours, to: sable-wren, text: 40 km }
-    contacts: &wren-near
+    ours: Holding off
+    contacts:
       - ship: sable-wren
+        note: Drive section stone cold
         at: [12, 40]
         seen:
           - [Transponder, 'Sable Wren, Tamsin']
@@ -79,36 +55,15 @@ situations:
           - [Drive, 'Silent, and stone cold']
           - [Heat, 'Cabin only, no leak in sight']
           - [Asks for, A coupling and 40 l of coolant]
+    rocks:
+      - { at: [30, 44], wide: 26 }
 
   # Someone was waiting behind the rock.
   runner-bolts:
-    view: { yaw: 330, pitch: -14, wide: 340 }
-    ships:
-      - { ship: ours, at: [80, -50, -13], burn: 0.6, note: At battle stations }
-      - {
-          ship: sable-wren,
-          at: [-128, 4, 4],
-          yaw: 134,
-          pitch: -6,
-          roll: 18,
-          note: Not going anywhere,
-        }
-      - {
-          ship: runner,
-          at: [18, 76, -60],
-          yaw: 98,
-          pitch: 13,
-          roll: -18,
-          size: 1.5,
-          burn: 1,
-          note: Running for the Belt,
-        }
-      - { ship: belt-rock, at: [-206, 157, -229], yaw: 40, pitch: 20, size: 1.6 }
-      - { ship: belt-rock, at: [-45, 344, -708], yaw: 200, roll: 70, size: 1.8 }
-    links:
-      - { from: ours, to: runner, text: 160 km and opening }
+    ours: At battle stations
     contacts:
       - ship: runner
+        note: Running for the Belt
         at: [40, 160]
         drift: [9000, 5200]
         loud: 0.95
@@ -119,38 +74,21 @@ situations:
           - [Heat, 'Cold until a minute ago']
           - [Hid behind, A rock 400 m across]
       - ship: sable-wren
+        note: Not going anywhere
         at: [12, 40]
         seen:
           - [Transponder, 'Sable Wren, Tamsin']
           - [Length, 74 m]
           - [Drive, 'Silent, and stone cold']
+    rocks:
+      - { at: [34, 205], wide: 120 }
 
   # The two of them, seen from the dark.
   tether:
-    view: { yaw: 342, pitch: -12, wide: 170 }
-    ships:
-      - {
-          ship: sable-wren,
-          at: [-31, -3, 9],
-          yaw: 172,
-          pitch: -3,
-          roll: 10,
-          note: Taking cargo aboard,
-        }
-      - {
-          ship: runner,
-          at: [38, 22, -51],
-          yaw: 168,
-          pitch: 4,
-          roll: -8,
-          note: 'Lying cold, no transponder',
-        }
-      - { ship: belt-rock, at: [-25, 123, -244], yaw: 40, pitch: 20, size: 2 }
-      - { ship: belt-rock, at: [-287, 185, -317], yaw: 200, roll: 70, size: 0.9 }
-    links:
-      - { from: sable-wren, to: runner, text: A line across }
+    ours: Silent running
     contacts:
       - ship: sable-wren
+        note: Taking cargo aboard
         at: [8, 600]
         seen:
           - [Transponder, 'Sable Wren, Tamsin']
@@ -160,29 +98,23 @@ situations:
           - [Alongside, 'Another hull, 29 m']
           - [Between them, 'A line, and cargo on it']
       - ship: runner
+        note: Lying cold, no transponder
         at: [8, 601]
         seen:
           - [Transponder, None]
           - [Length, 29 m]
           - [Drive, Cold]
+    lines:
+      - { from: sable-wren, to: runner, text: A line across }
+    rocks:
+      - { at: [12, 640], wide: 300 }
 
   # The marines are aboard.
   boarded:
-    view: { yaw: 334, pitch: -13, wide: 250 }
-    ships:
-      - { ship: ours, at: [15, 36, -147], burn: 0.05, note: Standing by }
-      - {
-          ship: sable-wren,
-          at: [-55, 15, 8],
-          yaw: 164,
-          pitch: -3,
-          roll: 6,
-          note: 'Sixty crates, three people',
-        }
-      - { ship: cutter, at: [-30, -10, 26], yaw: 160, note: The boarding party }
-      - { ship: belt-rock, at: [-320, 205, -225], yaw: 40, pitch: 20, size: 1.4 }
+    ours: Standing by
     contacts:
       - ship: sable-wren
+        note: Sixty crates, three people
         at: [350, 1]
         seen:
           - [Transponder, 'Sable Wren, Tamsin']
@@ -190,15 +122,22 @@ situations:
           - [Drive, Worn coupling]
           - [Cargo, '60 crates, serials ground off']
           - [Aboard, '3, and our boarding party']
+      - ship: cutter
+        note: The boarding party
+        at: [350, 1]
+        seen:
+          - [Transponder, Ours]
+          - [Length, 8 m]
+          - [Aboard, One marine at the lock]
+    rocks:
+      - { at: [20, 1.6], wide: 1 }
 
   # Afterwards: she stays behind us as we go on our way,
   behind:
-    view: { yaw: 24, pitch: -14, wide: 420 }
-    ships:
-      - { ship: ours, at: [-79, -37, -23], burn: 0.6, note: On our way }
-      - { ship: sable-wren, at: [253, 130, -145], yaw: 118, note: Behind us }
+    ours: On our way
     contacts:
       - ship: sable-wren
+        note: Behind us
         at: [165, 60]
         drift: [-11900, 0]
         seen:
@@ -208,13 +147,10 @@ situations:
 
   # or makes off with whoever was waiting for her.
   both-gone:
-    view: { yaw: 330, pitch: -14, wide: 360 }
-    ships:
-      - { ship: ours, at: [84, -49, -15], burn: 0.1, note: Left behind }
-      - { ship: sable-wren, at: [-134, 85, -136], yaw: 60, burn: 1, note: Under way again }
-      - { ship: runner, at: [-249, 142, -124], yaw: 62, burn: 1, note: No transponder }
+    ours: Left behind
     contacts:
       - ship: sable-wren
+        note: Under way again
         at: [40, 300]
         drift: [6000, 5000]
         loud: 0.8
@@ -223,6 +159,7 @@ situations:
           - [Length, 74 m]
           - [Drive, 'Full burn, nothing wrong']
       - ship: runner
+        note: No transponder
         at: [42, 340]
         drift: [6400, 5600]
         loud: 0.9

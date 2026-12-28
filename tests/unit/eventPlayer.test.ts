@@ -128,11 +128,11 @@ describe('a decision from the captain’s chair', () => {
     arrive();
     expect(decision().phase).toBe('decide');
 
-    // There, asking somebody only writes down what they think; and Space gives no order.
+    // There nobody is asked any more, and Space gives no order.
     player.hear(2);
-    expect(decision()).toMatchObject({ phase: 'decide', hearing: null });
     player.continue();
-    expect(decision().phase).toBe('decide');
+    expect(decision()).toMatchObject({ phase: 'decide', hearing: null });
+    expect(decision().voices[2]!.heard).toBe(false);
 
     player.reconsider();
     expect(log.at(-1)).toBe('to the chair');
@@ -142,7 +142,7 @@ describe('a decision from the captain’s chair', () => {
       decision()
         .voices.map(({ heard }) => heard)
         .slice(0, 4),
-    ).toEqual([...[true, false, true, false]]);
+    ).toEqual([true, false, false, false]);
   });
 
   it('asks something else, and comes back with what was heard', () => {
@@ -178,17 +178,15 @@ describe('a decision from the captain’s chair', () => {
     expect(said()).toContain(order!.text);
   });
 
-  it('writes who is who over the picture', () => {
-    const { labels, links } = decision();
-    const situation = event.situations[event.trigger.situation!]!;
-    expect(labels.map(({ note }) => note)).toEqual(
-      situation.ships.flatMap(({ note }) => note ?? []),
-    );
-    expect(labels.find(({ id }) => id === 'ours')).toMatchObject({
-      name: 'Kestrel',
-      side: 'friendly',
-    });
-    expect(links).toEqual(situation.links);
+  it('says in words what the sensors show', () => {
+    const { ours, contacts, lines } = event.situations[event.trigger.situation!]!;
+    const { outside } = decision();
+    expect(outside).toContain(`Kestrel: ${ours}.`);
+    for (const { ship, note } of contacts) {
+      const { name } = vessels.others.find(({ id }) => id === ship)!;
+      expect(outside).toContain(`${name}: ${note}.`);
+    }
+    for (const { text } of lines) expect(outside).toContain(text);
   });
 
   it('starts from nothing when another game is loaded', () => {

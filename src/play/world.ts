@@ -214,7 +214,7 @@ export class World {
     post.render(view.scene, this.camera, time);
   }
 
-  /** The ships outside instead of the inside of ours: for the tablet and the decision screen. */
+  /** The ships outside instead of the inside of ours: for the tablet. */
   drawOutside(time: number): void {
     const { view, post } = this;
     const { outside, materials } = view;

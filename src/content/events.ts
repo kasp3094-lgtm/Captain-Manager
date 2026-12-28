@@ -22,55 +22,37 @@ export const EVENT_TYPES = [
   'high-command',
 ] as const;
 
-/** Metres: aft, up and to port of the middle of the picture. */
-const PlaceSchema = z.tuple([z.number(), z.number(), z.number()]);
+/** What stands below a name on the decision screen: what they are up to, in a few words. */
+const NoteSchema = z.string().min(1).max(32);
 
-/** A ship, or a thing, in the picture of a situation. */
-const ShownSchema = z.strictObject({
-  /** `ours`, or one of `others` in vessels.yaml. */
-  ship: Id,
-  at: PlaceSchema.default([0, 0, 0]),
-  /** Which way it points: degrees clockwise from our own bow, which is to the left; nose up; rolled over. */
-  yaw: z.number().default(0),
-  pitch: z.number().default(0),
-  roll: z.number().default(0),
-  /** How many times its real size: rocks come in all sizes. */
-  size: z.number().positive().max(6).default(1),
-  /** How hard its engines burn, 0 to 1. */
-  burn: z.number().min(0).max(1).default(0),
-  /** What stands below its name in the picture. Without a note it has no label. */
-  note: z.string().min(1).max(44).optional(),
-});
+/** Where something is: degrees clockwise off our bow, and kilometres. */
+const FixSchema = z.tuple([z.number().min(0).max(360), z.number().positive()]);
 
-/** Whom the sensors hold because of the event, for the displays on the bridge. */
+/** Whom the sensors hold because of the event. */
 const HeldSchema = z.strictObject({
   /** One of `others` in vessels.yaml. */
   ship: Id,
-  /** Degrees clockwise off our bow, and kilometres. */
-  at: z.tuple([z.number().min(0).max(360), z.number().positive()]),
+  note: NoteSchema,
+  at: FixSchema,
   /** How it moves as we see it: kilometres an hour ahead, and to starboard. */
   drift: z.tuple([z.number(), z.number()]).default([0, 0]),
   /** How loud its drive is, 0 to 1. */
   loud: z.number().min(0).max(1).default(0),
-  /** What the sensors make of it. */
+  /** What the sensors make of it, for the contact display on the bridge. */
   seen: SeenSchema,
 });
 
-/** How things stand outside: the picture on the decision screen, and what the bridge's displays hold. */
+/** How things stand outside: what the sensors show, on the decision screen and on the bridge's displays. */
 const SituationSchema = z.strictObject({
-  /** From where the picture is taken: degrees round (0 from port, 90 from ahead, 180 from starboard,
-   * 270 from astern) and up, and how many metres across it shows, round a point. */
-  view: z.strictObject({
-    yaw: z.number(),
-    pitch: z.number().min(-80).max(80),
-    wide: z.number().positive(),
-    at: PlaceSchema.default([0, 0, 0]),
-  }),
-  ships: z.array(ShownSchema).min(1),
-  /** Lines between two of them, with how far it is from one to the other. */
-  links: z.array(z.strictObject({ from: Id, to: Id, text: z.string().min(1).max(24) })).default([]),
+  /** What we are doing ourselves. */
+  ours: NoteSchema,
   /** The first is the one the sensors watch. */
   contacts: z.array(HeldSchema).default([]),
+  /** Lines on the decision screen between `ours` or one contact and another, with a few words along them.
+   * From `track` (our course, straight ahead) a line shows how far off it somebody lies. */
+  lines: z.array(z.strictObject({ from: Id, to: Id, text: z.string().min(1).max(28) })).default([]),
+  /** Where there are rocks about, and how many kilometres across that is. */
+  rocks: z.array(z.strictObject({ at: FixSchema, wide: z.number().positive() })).default([]),
 });
 
 export type Situation = z.infer<typeof SituationSchema>;
@@ -106,7 +88,7 @@ export const EventSchema = z.strictObject({
   cast: z
     .record(Id, z.strictObject({ name: z.string().min(1), role: z.string().min(1) }))
     .default({}),
-  /** What the captain sees on the decision screen, by the name `#situation:` uses. */
+  /** What is out there at each point of the story, by the name `#situation:` uses. */
   situations: z.record(Id, SituationSchema).default({}),
 });
 

@@ -108,11 +108,11 @@ Tiers:
 
 ### 6.1 Dilemmas are led from the captain's chair
 
-(You asked for this in December 2026: "When in a dilemma most of it should really be done via the captain chair and then you can hear what the crew thinks", then "a decision screen (which should display the relevant ships/situation)" and sum up "what it is about".)
+(You asked for this in December 2026: "When in a dilemma most of it should really be done via the captain chair and then you can hear what the crew thinks", then "a decision screen (which should display the relevant ships/situation)" and sum up "what it is about". The first one showed the ships as a picture, with portraits and cards; you wanted it "more like you would see sensor array, so more simple and militaristic".)
 
 1. **Take the chair.** Anything about the ship and what is outside her waits until the captain sits down in their chair on the bridge. The people it concerns gather in front of it, where they don't hide the big displays.
 2. **Hear people out.** The scene tells what has happened. Then everybody with an opinion is on offer: those on the bridge in person, the others over the intercom. The captain hears as many as they like, in any order, and can ask for more ("Play me the call again"). Opinions are words on screen; nobody's voice is played (§12).
-3. **Decide.** The decision screen shows the ships from outside, where they are and how far apart, as a picture to turn by hand. Beside it stand the question, the situation in two to four points, what people said, and the orders, each with whoever spoke for it. Nothing hurries the captain, and they can go back to the chair to hear more.
+3. **Decide.** The decision screen is a sensor display: black and green, thin lines, plain capitals. On its scope is what the sensors have, bow up, with range rings and bearings: our own ship in the middle, every contact with its sign, name, bearing, range, silhouette and what it is up to, and an arrow for where it is going. Beside it stand the question, the situation in two to four points, and the orders, each with whoever spoke for it. Nothing hurries the captain, and they can go back to the chair to hear more.
 
 People disagree, each for a reason of their own, and none of them is simply right. Talks in a cabin or in the mess keep their choices where the talk is. Later the same chair is where battles are commanded from (§9).
 
@@ -131,7 +131,7 @@ All narrative content is made of **events**: a small data record plus an Ink scr
 
 - **Data**: id, type, trigger (when: act, leg, day, slot; where: room; who must be present; conditions on meters and flags; weight; cooldown; repeatable), cost (command time, budget), participants.
 - **Script**: an Ink knot with the dialogue and choices. It reads and changes game state through a small set of functions (`fx`, `req`, `flag`), and says with tags who speaks, what a decision is about and who is for what.
-- **Situations**: how things stand outside, by name: which ships are in the picture and where, for the decision screen and for the displays on the bridge.
+- **Situations**: how things stand outside, by name: whom the sensors have, where, and what they are up to, for the scope of the decision screen and for the displays on the bridge.
 
 | Type | What it is |
 |---|---|
