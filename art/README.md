@@ -29,8 +29,14 @@ submarine, an aircraft carrier's hangar.
   and boots pass, a little rust under old chips. Words are stencilled.
 - **Light is scarce and practical.** Tubes behind wire and caged bulkhead lamps make pools of light with
   shadow between them; tungsten at desks and bunks. At night the ship goes to red light.
-- **Old, solid machines**: switches, dials, handsets on cords, paper, grease pencil, small screens in
-  thick cases that show one colour. No holograms, no wall-sized displays, no slim monitors.
+- **High technology in old, solid cases.** Sensors, computers and automatic machines do the work; people
+  watch them, with switches, dials, handsets on cords and small screens in thick cases that show one
+  colour. Nothing is done by hand that a warship among the stars wouldn't do by hand: no binoculars (nor
+  anything that looks like a pair of them), rulers, chart tables, hand-written boards or shells carried to a
+  gun. The owner asked for that.
+- **Big displays only where the ship is fought**, on the bridge, which has no windows, and in the combat
+  centre: plates of glass in a riveted frame, thin lines and plain letters on near black. No holograms, no
+  slim monitors, and none in the other rooms.
 - **Everything is issue**: steel racks, grey blankets, lockers, steel tables, benches that fold away. What
   is personal fits in a locker or inside a bunk: photographs, a pack of cards, letters.
 - **No** plants, rugs, sofas, string lights, wooden floors, coloured walls or cheerful posters. The one
@@ -250,6 +256,7 @@ props when none of them changed.
 | When you change | run |
 |---|---|
 | a surface (`textures/`, `kit/materials.py`) | `python art/textures/build.py --pack` |
+| what a big display shows (`src/render/displays/`) | nothing: it is drawn while the game runs. Look at it with `node art/tools/look.mjs OUT.png "displays=all&time=490"` |
 | a sign, poster, label or display (`graphics/`) | `node art/graphics/build.mjs --pack`; if pictures moved on their sheets, build the rooms too |
 | a hatch or its wheel (`props/doors.py`) | `python art/tools/moving.py`, and `plan.py` if a deck's paint changed |
 | bodies, hats, things in hands (`people/`) | `python art/people/build.py` (`--parts` for shapes, `--sheets` for colours); `skin.py` and `hair.py` paint theirs |

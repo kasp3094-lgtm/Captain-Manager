@@ -42,6 +42,9 @@ heads:
   junior: heads-fwd
   marine: heads-aft
 
+# Who salutes the captain in passing. The others nod, and so does whoever sits, eats or works.
+salute: [junior, petty-officer, marine]
+
 # Where people go when they're off duty and awake, and how likely each place is.
 # `berthing` means their own berthing.
 leisure:

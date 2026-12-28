@@ -29,12 +29,12 @@ function run(
   from: number,
   span: number,
   each?: (now: number) => void,
-  captain: CaptainAt | null = null,
+  captain: CaptainAt | null | (() => CaptainAt) = null,
 ): number {
   let now = from;
   for (let t = 0; t < span / (RATE * STEP) - 1e-9; t++) {
     now += RATE * STEP;
-    life.update(STEP, now, captain);
+    life.update(STEP, now, typeof captain === 'function' ? captain() : captain);
     each?.(now);
   }
   return now;
@@ -265,37 +265,6 @@ describe('crew life', () => {
     expect(jumps).toEqual([]);
   });
 
-  it('makes way for the captain, then walks round them', () => {
-    const { life, now } = startAt('07:50');
-    let at = now;
-    let walker: CrewView | undefined;
-    for (let i = 0; i < 400 && !walker; i++) {
-      at = run(life, at, 0.1);
-      walker = life.people.find(
-        (person) =>
-          person.pose === 'walk' &&
-          person.speed > 1 &&
-          map.place(person.space).kind === 'passage' &&
-          Math.abs(Math.sin((person.yaw * Math.PI) / 180)) > 0.99,
-      );
-    }
-    const { x, y, z, yaw } = walker!;
-    const a = (yaw * Math.PI) / 180;
-    const captain = { x: x + Math.sin(a) * 0.7, y: y - Math.cos(a) * 0.7, z };
-    at = run(life, at, 0.4, undefined, captain);
-    expect(Math.hypot(walker!.x - x, walker!.y - y)).toBeLessThan(0.08);
-    let least = Infinity;
-    run(
-      life,
-      at,
-      2.5,
-      () => (least = Math.min(least, Math.hypot(walker!.x - captain.x, walker!.y - captain.y))),
-      captain,
-    );
-    expect(Math.hypot(walker!.x - x, walker!.y - y)).toBeGreaterThan(1.2);
-    expect(least).toBeGreaterThan(0.45);
-  });
-
   it('turns to whoever they talk to', () => {
     const { life, now } = startAt('09:30');
     // Someone standing who stays put for the next while.
@@ -319,6 +288,263 @@ describe('crew life', () => {
     run(b.life, b.now, 20);
     expect(a.life.people.map((p) => [p.space, p.x, p.y])).toEqual(
       b.life.people.map((p) => [p.space, p.x, p.y]),
+    );
+  });
+});
+
+describe('making way for the captain', () => {
+  const PACE = balance.player.walkSpeed;
+  const SPOT = { x: 0, y: 0 };
+  const far = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.hypot(a.x - b.x, a.y - b.y);
+
+  /** A captain in a space who walks straight on, a step every time they are asked where they are. */
+  function strider(space: string, x: number, y: number, z: number, way: number) {
+    const a = (way * Math.PI) / 180;
+    const at = { place: { id: space }, x, y, z };
+    return {
+      at,
+      next: () => {
+        at.x += Math.sin(a) * PACE * STEP;
+        at.y -= Math.cos(a) * PACE * STEP;
+        return { ...at };
+      },
+    };
+  }
+
+  /** The first person who fits, however long it takes. */
+  function wait(life: CrewLife, from: number, fits: (person: CrewView) => boolean) {
+    let at = from;
+    for (let i = 0; i < 900; i++) {
+      const person = life.people.find(fits);
+      if (person) return { person, at };
+      at = run(life, at, RATE * STEP);
+    }
+    throw new Error('nobody like that');
+  }
+
+  /** On their way along a passage, with room to spare on every side and nobody else about. */
+  const strolls = (life: CrewLife) => (person: CrewView) =>
+    person.pose === 'walk' &&
+    person.speed > 1 &&
+    map.place(person.space).kind === 'passage' &&
+    person.x > 34 &&
+    person.x < 60 &&
+    Math.abs(person.y - 8.5) < 0.9 &&
+    Math.abs(Math.sin((person.yaw * Math.PI) / 180)) > 0.99 &&
+    !life.people.some(
+      (one) => one !== person && one.space === person.space && far(one, person) < 5,
+    );
+
+  it('steps out of the way when the captain walks towards them, and then walks on', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { life, now } = startAt('07:55', seed);
+      const { person, at } = wait(life, now, strolls(life));
+      // Head on, from eight metres away.
+      const { x, y, z, yaw } = person;
+      const a = (yaw * Math.PI) / 180;
+      const from = [x + Math.sin(a) * 8, y - Math.cos(a) * 8] as const;
+      const captain = strider(person.space, from[0], from[1], z, yaw + 180);
+      let least = Infinity;
+      let greeting: string | null = null;
+      const later = run(
+        life,
+        at,
+        4 * RATE,
+        () => {
+          least = Math.min(least, far(person, captain.at));
+          greeting ??= person.greeting;
+        },
+        captain.next,
+      );
+      expect(least, person.member.id).toBeGreaterThan(0.7);
+      expect(greeting, person.member.id).toBe(
+        crew.routine.salute.includes(person.member.group) ? 'salute' : 'nod',
+      );
+      const { x: stood } = person;
+      run(life, later, 3 * RATE);
+      expect(Math.abs(person.x - stood), person.member.id).toBeGreaterThan(2);
+      expect(person.greeting).toBeNull();
+    }
+  });
+
+  it('turns to the captain to salute, and stands still for it', () => {
+    const { life, now } = startAt('07:55', 3);
+    const { person, at } = wait(
+      life,
+      now,
+      (one) => strolls(life)(one) && crew.routine.salute.includes(one.member.group),
+    );
+    const { x, y, z, yaw } = person;
+    const a = (yaw * Math.PI) / 180;
+    const captain = strider(person.space, x + Math.sin(a) * 8, y - Math.cos(a) * 8, z, yaw + 180);
+    let saluted = 0;
+    let where = SPOT;
+    run(
+      life,
+      at,
+      4 * RATE,
+      () => {
+        if (person.greeting !== 'salute') return;
+        if (saluted > 0) expect(far(person, where)).toBeLessThan(0.2);
+        where = { x: person.x, y: person.y };
+        saluted++;
+        const off = person.yaw - heading(person.x, person.y, captain.at.x, captain.at.y);
+        if (far(person, captain.at) > 1.5)
+          expect(Math.abs(((off + 540) % 360) - 180)).toBeLessThan(60);
+      },
+      captain.next,
+    );
+    expect(saluted * STEP).toBeGreaterThan(1);
+    expect(saluted * STEP).toBeLessThan(3);
+  });
+
+  it('walks round a captain who just stands there', () => {
+    const { life, now } = startAt('07:50');
+    const { person, at } = wait(life, now, strolls(life));
+    const { x, y, z, yaw, space } = person;
+    const a = (yaw * Math.PI) / 180;
+    const captain = { place: { id: space }, x: x + Math.sin(a) * 4, y: y - Math.cos(a) * 4, z };
+    let least = Infinity;
+    run(life, at, 8 * RATE, () => (least = Math.min(least, far(person, captain))), captain);
+    expect(least).toBeGreaterThan(0.6);
+    // Past them, whatever greeting that took.
+    expect((person.x - captain.x) * Math.sin(a)).toBeGreaterThan(0.5);
+  });
+
+  it('has those standing about take a step aside, and go back when the captain has passed', () => {
+    const { life, now } = startAt('19:40', 2);
+    // Which way the captain could walk right through where someone stands; there is room beside it.
+    const through = (one: CrewView) => {
+      const { x, y, z } = one;
+      const grid = routes.grid(map.place(one.space));
+      return [0, 90, 180, 270].find((way) => {
+        const [fx, fy] = [Math.sin((way * Math.PI) / 180), -Math.cos((way * Math.PI) / 180)];
+        const side = [1, -1].some((s) => {
+          const [ax, ay] = [x - fy * 1.05 * s, y + fx * 1.05 * s];
+          const free = life.people.every((o) => o === one || far(o, { x: ax, y: ay }) > 0.6);
+          return free && grid.clear([x, y, z], [ax, ay, z]);
+        });
+        return side && grid.clear([x - fx * 4.5, y - fy * 4.5, z], [x + fx * 2, y + fy * 2, z]);
+      });
+    };
+    const { person, at } = wait(
+      life,
+      now,
+      (one) =>
+        one.settled &&
+        one.pose === 'stand' &&
+        one.spot?.kind === 'floor' &&
+        blockOf(one, now).to > (now % DAY) + 10 &&
+        through(one) !== undefined,
+    );
+    const { x, y, z } = person;
+    const way = through(person)!;
+    const a = (way * Math.PI) / 180;
+    const captain = strider(person.space, x - Math.sin(a) * 4.5, y + Math.cos(a) * 4.5, z, way);
+    let least = Infinity;
+    const later = run(
+      life,
+      at,
+      2.2 * RATE,
+      () => (least = Math.min(least, far(person, captain.at))),
+      captain.next,
+    );
+    expect(least).toBeGreaterThan(0.65);
+    run(life, later, 2.5 * RATE);
+    expect(far(person, { x, y })).toBeLessThan(0.05);
+    expect(person.pose).toBe('stand');
+  });
+
+  it('greets through a door that is open, not through a shut one', () => {
+    /** How many greet a captain who walks along the passage, from behind its doors. */
+    const behindDoors = (open: boolean) => {
+      let greeted = 0;
+      for (const [time, deck] of [
+        ['07:52', 1],
+        ['11:35', 2],
+        ['15:55', 2],
+        ['15:55', 3],
+      ] as const) {
+        const { life, now } = startAt(time, deck);
+        life.open = () => open;
+        const passage = map.place(`passage-${deck}`);
+        const captain = strider(passage.id, 25, 8.5, passage.box[2], 90);
+        const doors = passage.gates.filter((gate) => gate.kind === 'door');
+        const rooms = new Set(doors.flatMap((gate) => [gate.a, gate.b]));
+        rooms.delete(passage.id);
+        const before = new Set<CrewView>();
+        const look = () => {
+          for (const person of life.people)
+            if (!person.greeting) before.delete(person);
+            else if (!before.has(person)) {
+              before.add(person);
+              if (rooms.has(person.space)) greeted++;
+            }
+        };
+        run(life, now, 11 * RATE, look, captain.next);
+      }
+      return greeted;
+    };
+    expect(behindDoors(false)).toBe(0);
+    expect(behindDoors(true)).toBeGreaterThan(0);
+  });
+
+  it('greets once, not every time the captain comes by', () => {
+    const { life, now } = startAt('12:05', 4);
+    // Round and round in the mess, at lunch.
+    const { box } = map.place('crew-mess');
+    const [cx, cy] = [(box[0] + box[3]) / 2, (box[1] + box[4]) / 2];
+    let t = 0;
+    const captain = () => {
+      t += STEP;
+      const a = t * 1.2;
+      return {
+        place: { id: 'crew-mess' },
+        x: cx + Math.cos(a) * 2.5,
+        y: cy + Math.sin(a) * 2.5,
+        z: box[2],
+      };
+    };
+    const times = new Map<string, number>();
+    const greets = new Set<string>();
+    run(
+      life,
+      now,
+      40 * RATE,
+      () => {
+        for (const { member, greeting } of life.people) {
+          if (greeting && !greets.has(member.id))
+            times.set(member.id, (times.get(member.id) ?? 0) + 1);
+          if (greeting) greets.add(member.id);
+          else greets.delete(member.id);
+        }
+      },
+      captain,
+    );
+    expect(times.size).toBeGreaterThan(4);
+    expect([...times].filter(([, n]) => n > 1)).toEqual([]);
+  });
+
+  it('leaves people be in a scene, and those asleep always', () => {
+    const { life, now } = startAt('07:55', 1);
+    life.courteous = false;
+    const { person, at } = wait(life, now, strolls(life));
+    const { x, y, z, yaw } = person;
+    const a = (yaw * Math.PI) / 180;
+    const captain = strider(person.space, x + Math.sin(a) * 8, y - Math.cos(a) * 8, z, yaw + 180);
+    run(life, at, 4 * RATE, () => expect(person.greeting).toBeNull(), captain.next);
+
+    const night = startAt('03:00', 1);
+    const asleep = night.life.people.find((one) => one.pose === 'lie')!;
+    const by = { place: { id: asleep.space }, x: asleep.x + 1.2, y: asleep.y, z: asleep.z };
+    let step = 0;
+    run(
+      night.life,
+      night.now,
+      4 * RATE,
+      () => expect(asleep.greeting).toBeNull(),
+      () => ({ ...by, y: by.y + Math.sin((step += 0.1)) }),
     );
   });
 });

@@ -45,6 +45,8 @@ export interface TestHook {
     activity: string;
     space: string;
     settled: boolean;
+    /** How they greet the captain, while they do. */
+    greeting: 'salute' | 'nod' | null;
   }[];
   /** The line being said, if any. */
   speech(): { name: string; text: string; onScreen: boolean } | null;

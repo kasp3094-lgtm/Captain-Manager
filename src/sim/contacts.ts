@@ -37,7 +37,7 @@ export function placeAt(bearing: number, range: number): [ahead: number, right: 
 
 /** Degrees clockwise off our bow, 0 to 360. */
 export function bearingOf({ ahead, right }: Pick<Contact, 'ahead' | 'right'>): number {
-  return ((Math.atan2(right, ahead) / TURN) % 360 + 360) % 360;
+  return (((Math.atan2(right, ahead) / TURN) % 360) + 360) % 360;
 }
 
 /** Kilometres. */

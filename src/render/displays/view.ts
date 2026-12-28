@@ -125,8 +125,7 @@ export class View {
   draw(now: Readings, time: number): void {
     const { renderer, outside, shared, pen, scale } = this;
     const held = now.watched;
-    const seen =
-      held?.model && (held.side !== null || time % ROUND > ROUND - GLANCE) ? held : null;
+    const seen = held?.model && (held.side !== null || time % ROUND > ROUND - GLANCE) ? held : null;
     pen.start(scale, null);
     if (seen) this.follow(seen, now, time);
     else this.ahead(now, time);
@@ -195,7 +194,8 @@ export class View {
     this.place([{ model: one.model!, yaw, burn: one.loud, lamps: 1 }]);
     const wide = long * LENS.wide;
     const far = long * LENS.far;
-    const shake = (n: number) => (Math.sin(time * 1.7 + n) + Math.sin(time * 2.9 + n * 5)) * long * 0.0022;
+    const shake = (n: number) =>
+      (Math.sin(time * 1.7 + n) + Math.sin(time * 2.9 + n * 5)) * long * 0.0022;
     Object.assign(outside.orbit, {
       yaw: Math.atan2(-one.ahead, one.right) / TURN,
       pitch: 7,
@@ -211,9 +211,14 @@ export class View {
     pen.text(x, h / 2 - 60, one.name, { size: 40, colour: INK.bright, bold: true });
     pen.text(x, h / 2 - 22, `${thousands(rangeOf(one), 100)} km`, { size: 32 });
     const speed = closing(one);
-    pen.text(x, h / 2 + 12, `${speed >= 0 ? 'closing' : 'opening'} ${Math.abs(speed).toFixed(1)} km/s`, {
-      size: 28,
-    });
+    pen.text(
+      x,
+      h / 2 + 12,
+      `${speed >= 0 ? 'closing' : 'opening'} ${Math.abs(speed).toFixed(1)} km/s`,
+      {
+        size: 28,
+      },
+    );
     this.write('Long lens', now, Number(spokenBearing(one)), 1.2);
   }
 
@@ -232,11 +237,25 @@ export class View {
       const x = w / 2 + ((mark - bearing) / step) * 54;
       if (Math.abs(x - w / 2) > 230) continue;
       const large = Math.round(mark / step) % 2 === 0;
-      pen.line([[x, 0], [x, large ? 16 : 9]], INK.plain, 3);
+      pen.line(
+        [
+          [x, 0],
+          [x, large ? 16 : 9],
+        ],
+        INK.plain,
+        3,
+      );
       if (large)
         pen.text(x, 42, String((mark + 360) % 360).padStart(3, '0'), { size: 25, align: 'center' });
     }
-    pen.shape([[w / 2 - 9, 60], [w / 2 + 9, 60], [w / 2, 47]], INK.note);
+    pen.shape(
+      [
+        [w / 2 - 9, 60],
+        [w / 2 + 9, 60],
+        [w / 2, 47],
+      ],
+      INK.note,
+    );
   }
 }
 

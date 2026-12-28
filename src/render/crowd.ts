@@ -5,6 +5,7 @@
  */
 import { Group, Vector4, type PerspectiveCamera, type WebGLRenderer } from 'three';
 import type { Doing, Uniforms } from '../content/crew';
+import type { Greeting } from '../crew/courtesy';
 import type { CrewView } from '../crew/life';
 import type { Eye, Frame } from '../ship/sight';
 import { onFlight, type ShipMap } from '../ship/map';
@@ -55,8 +56,9 @@ interface Body {
   readonly actor: Actor;
   /** Which clothes they have on. */
   readonly outfit: string;
-  /** What they were doing when last told (CrewView.stint). */
+  /** What they were doing when last told (CrewView.stint), and how they greeted the captain. */
   stint: number;
+  greeting: Greeting | null;
   shown: boolean;
   /** Whether the light of a room has reached them yet. */
   lit: boolean;
@@ -206,7 +208,11 @@ export class Crowd {
       stance.z = view.y;
       stance.facing = Math.PI - (view.yaw * Math.PI) / 180;
       person.detail(pixels > 520 ? 0 : pixels > 170 ? 1 : 2);
+      const hand = body.greeting === 'salute' || view.greeting === 'salute';
       if (body.stint !== view.stint) this.act(body, was ? undefined : 0.01);
+      else if (body.greeting !== view.greeting && hand) this.act(body, 0.35);
+      if (view.greeting === 'nod' && body.greeting !== 'nod') actor.nod();
+      body.greeting = view.greeting;
       actor.climb(this.stairs(view));
       if (view.pose === 'walk') actor.walk(Math.max(0.35, view.speed));
       this.attend(body, dt, captain);
@@ -364,6 +370,7 @@ export class Crowd {
       actor: new Actor(person, this.files.moves, hash(id), this.average),
       outfit,
       stint: -1,
+      greeting: null,
       shown: false,
       lit: false,
       owed: 0.5,
@@ -383,7 +390,9 @@ export class Crowd {
     const pick = (topic: string) => random(view.member.id, `${topic}:${view.stint}`);
     const { spot } = view;
     const doing = doingOf(view);
-    if (view.pose === 'run') {
+    if (view.greeting === 'salute') {
+      actor.do({ body: 'stand', hands: 'salute' }, seconds);
+    } else if (view.pose === 'run') {
       actor.walk(2.5);
     } else if (view.perch !== null) {
       actor.do(perched(view.perch), seconds ?? 1.2);

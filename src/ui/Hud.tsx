@@ -8,14 +8,7 @@ import type { Ship } from '../content/ship';
 import { settings } from '../play/settings';
 import { Icon, Key } from './icons';
 import { MiniMap } from './map/MiniMap';
-import {
-  gameUi,
-  marker,
-  speech,
-  type DisplayView,
-  type GameControls,
-  type Here,
-} from './state';
+import { gameUi, marker, speech, type DisplayView, type GameControls, type Here } from './state';
 import { useStore } from './store';
 
 export function Hud({ ship, game }: { ship: Ship; game: GameControls }) {
@@ -23,7 +16,7 @@ export function Hud({ ship, game }: { ship: Ship; game: GameControls }) {
   const display = useStore(gameUi, (state) => state.display);
   if (display)
     return (
-      <div className="hud">
+      <div className="hud" data-closer="">
         <DisplayCaption display={display} key={display.number} />
         <Speech />
         <Call />
@@ -32,7 +25,7 @@ export function Hud({ ship, game }: { ship: Ship; game: GameControls }) {
   return (
     <div className="hud">
       <Marker />
-      <div className="reticle" data-on={useStore(gameUi, (s) => s.target) ? '' : undefined} />
+      <Reticle />
       <Prompt />
       <Speech />
       <div className="hud-left">
@@ -50,6 +43,12 @@ export function Hud({ ship, game }: { ship: Ship; game: GameControls }) {
       <ClickToLook />
     </div>
   );
+}
+
+/** The dot in the middle of the picture: it opens up when there is something to do. */
+function Reticle() {
+  const target = useStore(gameUi, (state) => state.target);
+  return <div className="reticle" data-on={target ? '' : undefined} />;
 }
 
 function ObjectiveCard() {

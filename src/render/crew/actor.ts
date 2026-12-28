@@ -5,7 +5,16 @@
  */
 import { Rng } from '../../sim/rng';
 import type { Colour } from './compose';
-import { CURLS, HOLDS, type Curl, type Frame, type Grip, type Hold, type HoldName } from './holds';
+import {
+  CLOSED,
+  CURLS,
+  HOLDS,
+  type Curl,
+  type Frame,
+  type Grip,
+  type Hold,
+  type HoldName,
+} from './holds';
 import { sample, type Clip, type Moves } from './moves';
 import type { Person } from './person';
 import { BONE, LEFT, Pose, RIGHT, SIDES, cross, type Joints, type Side } from './skeleton';
@@ -52,6 +61,9 @@ export interface Climb {
   readonly above: number;
 }
 
+/** A nod: how long it takes (seconds) and how deep it is (radians, shared by back, neck and head). */
+const NOD_LONG = 0.7;
+const NOD_DEEP = 0.36;
 /** Pelvis joint above the seat they sit on, on the average body. */
 const CUSHION = 0.095;
 const TAU = Math.PI * 2;
@@ -76,11 +88,15 @@ class Arm {
   readonly curl = Float32Array.from(CURLS.loose);
   /** How each finger joint bends: its axis. */
   readonly axes: readonly (readonly [number, number, number])[];
+  /** How far each finger (index, middle, little, ring, thumb) turns about the palm to lie beside the
+   * middle one, and how much of that they do now. */
+  readonly spread: readonly number[];
+  closed = 0;
 
   constructor(
     readonly side: Side,
     rest: Joints,
-    palm: readonly [number, number, number],
+    readonly palm: readonly [number, number, number],
   ) {
     const joint = (i: number) => [rest[i * 3]!, rest[i * 3 + 1]!, rest[i * 3 + 2]!] as const;
     const way = (a: number, b: number) => {
@@ -101,6 +117,14 @@ class Arm {
               palm[2] * 0.5 + across[2]! * 14,
             ];
       return cross(next, into);
+    });
+    const middle = way(f[3]!, f[4]!);
+    this.spread = [0, 1, 2, 3, 4].map((finger) => {
+      const own = way(f[finger * 3]!, f[finger * 3 + 1]!);
+      const over = cross(own, middle).reduce((sum, v, k) => sum + v * palm[k]!, 0);
+      const along = own.reduce((sum, v, k) => sum + v * middle[k]!, 0);
+      const angle = Math.acos(clamp(along / Math.hypot(...own) / Math.hypot(...middle), -1, 1));
+      return Math.sign(over) * angle * (finger === 4 ? 0.6 : 1);
     });
   }
 }
@@ -171,6 +195,8 @@ export class Actor {
   private busyFor: number;
   private chewing = 0;
   private leaning = 0;
+  /** How far along a nod is, 0 to 1: below 0 they are still turning to whom it is for. */
+  private nodding = 1;
 
   constructor(
     readonly person: Person,
@@ -276,6 +302,11 @@ export class Actor {
     }
     this.toOwn(at[0], at[1], at[2], this.target);
     this.looking = 1;
+  }
+
+  /** Nods once to whomever they look at. */
+  nod(): void {
+    this.nodding = -0.2;
   }
 
   /** From the game's space to the person's own. */
@@ -567,7 +598,10 @@ export class Actor {
     this.pitch += (toPitch - this.pitch) * k;
     this.lean += (toLean - this.lean) * k;
     person.gaze(eyeYaw, eyePitch);
-    const bow = this.busy * (this.hold?.then?.bow ?? 0);
+    // A nod goes down faster than it comes up.
+    this.nodding = Math.min(1, this.nodding + dt / NOD_LONG);
+    const nod = NOD_DEEP * Math.sin(Math.PI * Math.max(0, this.nodding) ** 0.7);
+    const bow = this.busy * (this.hold?.then?.bow ?? 0) + nod;
     for (const [bone, share] of NOD)
       this.steer(bone, this.yaw * share, (this.pitch - bow) * share, yaw, this.lean * share);
   }
@@ -755,6 +789,7 @@ export class Actor {
     const k = close(9, dt);
     const wanted = CURLS[to];
     for (let i = 0; i < 15; i++) arm.curl[i]! += (wanted[i]! - arm.curl[i]!) * k;
+    arm.closed += ((CLOSED[to] ?? 0) - arm.closed) * k;
   }
 
   private fingers(near: boolean): void {
@@ -768,6 +803,10 @@ export class Actor {
           a += 0.22 * Math.max(0, Math.sin(this.clock * (9 + i * 0.7) + i * 2.1 + side * 4)) ** 3;
         }
         about(pose.turn, bone * 4, x, y, z, a);
+        if (i % 3 === 0 && arm.closed > 0.01) {
+          about(Q4, 0, ...arm.palm, arm.spread[i / 3]! * arm.closed);
+          mul(pose.turn, bone * 4, pose.turn, bone * 4, Q4, 0);
+        }
       });
     });
   }

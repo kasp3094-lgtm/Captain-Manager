@@ -64,11 +64,12 @@ Rules:
 | `src/sim/battle` | Fixed-step deterministic battle simulation: orders, AI, damage, casualties |
 | `src/sim/campaign` | Days, command time, patrol legs, sector map, stations, budget cycle, endings |
 | `src/sim/save` | Versioned save files and migrations: what a save holds, making one and putting it back, reading one back (the browser's save slots are in `src/saveSlots.ts`) |
+| `src/sim/contacts` | Who is out there: the ordinary traffic by the clock, bearings, ranges |
 | `src/sim/ship` | Ship layout queries (room at a point, nearest point of interest) and the deck-plan rules checked by `npm run validate` |
 | `src/ship` | The ship as people move through it: places, doorways, stairs, floors and furniture (measured on the finished rooms), ways from anywhere to anywhere, doors, the lift, what can be seen from where |
 | `src/crew` | Who is where, doing what: setting off on time, seats and posts, walking and making way, walk-by dialog, who stands where in a scene |
 | `src/play` | The running game: the frame loop, the captain, scenes and their camera, settings, quality |
-| `src/render` | The picture: streaming rooms with baked light, the crew's bodies and movement, sky, lens |
+| `src/render` | The picture: streaming rooms with baked light, the crew's bodies and movement, sky, lens; the ships outside, and the live displays on the bridge |
 | `src/sound` | Everything heard: ambience by room, footsteps, doors, the interface. No speech |
 | `src/render/tactical` *(M5)* | Tactical plot and external battle camera |
 | `src/ui` | Scenes, the captain's tablet, HUD, menus, settings, debug panel |
@@ -83,6 +84,8 @@ content/
   ship/ship.yaml                    the ship as a whole: stairs, lift, start room, title view
   ship/deck1.yaml … deck4.yaml      deck plans: rooms, doors, windows, racks
   ship/sounds.yaml, symbols.yaml    how each room sounds; the little picture that stands for it
+  ship/displays.yaml                the big displays on the bridge and in the combat centre
+  vessels.yaml                      ships from outside, the ordinary traffic, the leg's course
   crew/billets.yaml                 every job aboard: how many, department, watch, station
   crew/characters.yaml              named characters
   crew/names.yaml                   name lists for generated crew

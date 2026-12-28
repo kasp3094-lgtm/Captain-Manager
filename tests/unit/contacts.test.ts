@@ -82,8 +82,7 @@ describe('contacts', () => {
   });
 
   it('are watched when they are the nearest, or when they matter', () => {
-    const contact = (id: string, ahead: number) =>
-      ({ id, ahead, right: 0 }) as unknown as Contact;
+    const contact = (id: string, ahead: number) => ({ id, ahead, right: 0 }) as unknown as Contact;
     const all = [contact('far', 9000), contact('near', -3000), contact('middle', 5000)];
     expect(watched(all, null)!.id).toBe('near');
     expect(watched(all, 'far')!.id).toBe('far');

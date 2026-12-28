@@ -35,6 +35,8 @@ export interface Lettering {
   readonly bold?: boolean;
   /** Extra room between letters, in shares of their size. */
   readonly wide?: number;
+  /** A dark edge around the letters: on a chart, whatever lies behind them stops short. */
+  readonly edge?: boolean;
 }
 
 export type At = readonly [x: number, y: number];
@@ -60,12 +62,17 @@ export class Pen {
   }
 
   text(x: number, y: number, text: string, how: Lettering = {}): void {
-    const { size = 28, colour = INK.plain, align = 'left', bold = false, wide = 0.03 } = how;
+    const { size = 28, colour = INK.plain, align = 'left', bold = false, wide = 0.03, edge } = how;
     const { to } = this;
     to.font = `${bold ? 600 : 500} ${size}px ${LETTERS}`;
     to.letterSpacing = `${size * wide}px`;
     to.textAlign = align;
     to.textBaseline = 'alphabetic';
+    if (edge) {
+      to.strokeStyle = INK.back;
+      to.lineWidth = size * 0.4;
+      to.strokeText(text, x, y);
+    }
     to.fillStyle = colour;
     to.fillText(text, x, y);
   }
@@ -79,9 +86,21 @@ export class Pen {
 
   /** What the picture is, and at the right how it stands, with a line below. */
   head(title: string, right = '', colour: string = INK.plain): void {
-    this.text(26, 48, title.toUpperCase(), { size: 42, colour: INK.bright, bold: true, wide: 0.05 });
+    this.text(26, 48, title.toUpperCase(), {
+      size: 42,
+      colour: INK.bright,
+      bold: true,
+      wide: 0.05,
+    });
     this.text(this.w - 26, 46, right.toUpperCase(), { size: 30, colour, align: 'right' });
-    this.line([[0, 66], [this.w, 66]], INK.faint, 3);
+    this.line(
+      [
+        [0, 66],
+        [this.w, 66],
+      ],
+      INK.faint,
+      3,
+    );
   }
 
   line(points: readonly At[], colour: string, width = 2, dash: readonly number[] = []): void {
@@ -111,7 +130,14 @@ export class Pen {
     }
   }
 
-  ring(x: number, y: number, r: number, colour: string, width = 2, fill: string | null = null): void {
+  ring(
+    x: number,
+    y: number,
+    r: number,
+    colour: string,
+    width = 2,
+    fill: string | null = null,
+  ): void {
     const { to } = this;
     to.beginPath();
     to.arc(x, y, r, 0, Math.PI * 2);
@@ -156,8 +182,22 @@ export class Pen {
       this.shape(square(x, y, r * 1.02, Math.PI / 4), INK.back, INK.hostile, width);
     else if (way === null) {
       const d = r * 0.7;
-      this.line([[x - d, y - d], [x + d, y + d]], INK.plain, width);
-      this.line([[x - d, y + d], [x + d, y - d]], INK.plain, width);
+      this.line(
+        [
+          [x - d, y - d],
+          [x + d, y + d],
+        ],
+        INK.plain,
+        width,
+      );
+      this.line(
+        [
+          [x - d, y + d],
+          [x + d, y - d],
+        ],
+        INK.plain,
+        width,
+      );
     } else {
       const point = (turn: number, far: number): At => [
         x + Math.sin(way + turn) * far,

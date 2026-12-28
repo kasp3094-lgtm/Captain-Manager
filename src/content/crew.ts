@@ -177,6 +177,8 @@ export const RoutineSchema = z.strictObject({
   berthing: GroupRoomLists,
   mess: GroupRooms,
   heads: GroupRooms,
+  /** The groups who salute the captain in passing; the others nod. */
+  salute: z.array(z.enum(GROUPS)),
   leisure: z.strictObject({
     officer: Weights,
     chief: Weights,

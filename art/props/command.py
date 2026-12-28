@@ -302,7 +302,6 @@ def rack(seed=1, w=0.62, d=0.80, h=2.05, tint='#3d4446', door=0, lights=1.0):
 @prop('bench_console', lit='atlas', density=20, spots=[{'x': 0.0, 'y': -0.62, 'turn': 180, 'pose': 'type', 'seat': 0.46}])
 def bench_console(w=2.0, seed=1, pics='comms|trace|status', body='#525c5f', top='#3d4446'):
     """A desk with stacked equipment above it: radio, plotting, damage control."""
-    g = rng(seed)
     names = pics.split('|')
     d = 0.78
     m = slab(-w / 2, -d / 2, 0.715, w / 2, d / 2, 0.75, 0.007).mat('paint_worn', top).worn(1.0)

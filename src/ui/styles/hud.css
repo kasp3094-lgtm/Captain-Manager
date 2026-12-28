@@ -277,6 +277,12 @@
   background: rgb(var(--ink) / 0.84);
   text-align: center;
   animation: rise 0.2s;
+
+  /* While the captain looks closely at a display: in the middle of its header, which is empty. */
+  .hud[data-closer] & {
+    top: 1rem;
+    bottom: auto;
+  }
 }
 
 .marker {

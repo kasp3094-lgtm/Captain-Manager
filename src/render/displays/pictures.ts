@@ -51,7 +51,8 @@ function chance(n: number): number {
 export const plot: Draw = (pen, now, time) => {
   const [cx, cy, r, far] = [330, 362, 252, 40000];
   pen.head('Plot', `Bow up   ${timeOf(now.total)}`, INK.dim);
-  for (let k = 1; k <= 4; k++) pen.ring(cx, cy, (r * k) / 4, k < 4 ? INK.faint : INK.dim, k < 4 ? 2 : 3);
+  for (let k = 1; k <= 4; k++)
+    pen.ring(cx, cy, (r * k) / 4, k < 4 ? INK.faint : INK.dim, k < 4 ? 2 : 3);
   for (let deg = 0; deg < 360; deg += 10) {
     const [up, right] = placeAt(deg, 1);
     const long = deg % 30 ? 8 : 16;
@@ -66,7 +67,14 @@ export const plot: Draw = (pen, now, time) => {
   }
   for (let deg = 0; deg < 360; deg += 90) {
     const [up, right] = placeAt(deg, 1);
-    pen.line([[cx + right * 22, cy - up * 22], [cx + right * (r - 18), cy - up * (r - 18)]], INK.faint, 2);
+    pen.line(
+      [
+        [cx + right * 22, cy - up * 22],
+        [cx + right * (r - 18), cy - up * (r - 18)],
+      ],
+      INK.faint,
+      2,
+    );
     const x = cx + right * (r + 30);
     pen.text(x, cy - up * (r + 20) + 9, String(deg).padStart(3, '0'), {
       size: 25,
@@ -79,7 +87,14 @@ export const plot: Draw = (pen, now, time) => {
 
   const spot = (one: Contact): At => [cx + (one.right / far) * r, cy - (one.ahead / far) * r];
   // Ourselves: where we go is up.
-  pen.line([[cx, cy], [cx, cy - 46]], INK.friendly, 3);
+  pen.line(
+    [
+      [cx, cy],
+      [cx, cy - 46],
+    ],
+    INK.friendly,
+    3,
+  );
   pen.sign(cx, cy, 11, 'friendly', 0);
   pen.dot(cx, cy, 3.5, INK.friendly);
   const near = [...now.contacts].sort((a, b) => rangeOf(a) - rangeOf(b));
@@ -101,7 +116,14 @@ export const plot: Draw = (pen, now, time) => {
     if (one === now.watched) brackets(pen, x, y, 25 + Math.sin(time * 3) * 1.5, 25, INK.note);
   }
 
-  pen.line([[640, 66], [640, pen.h]], INK.faint, 3);
+  pen.line(
+    [
+      [640, 66],
+      [640, pen.h],
+    ],
+    INK.faint,
+    3,
+  );
   pen.text(664, 110, near.length === 1 ? '1 contact' : `${near.length} contacts`, {
     size: 28,
     colour: INK.dim,
@@ -110,15 +132,30 @@ export const plot: Draw = (pen, now, time) => {
     const y = 160 + i * 98;
     pen.sign(680, y - 10, 12, one.side, wayOf(one));
     pen.text(708, y, one.name, { size: 33, colour: INK.bright, bold: true });
-    pen.text(708, y + 34, `${spokenBearing(one)}°   ${thousands(rangeOf(one), 100)} km`, { size: 27 });
+    pen.text(708, y + 34, `${spokenBearing(one)}°   ${thousands(rangeOf(one), 100)} km`, {
+      size: 27,
+    });
     if (one === now.watched) pen.box(650, y - 32, 6, 74, INK.note);
   });
 };
 
 /** Corners round something the sensors hold. */
-export function brackets(pen: Pen, x: number, y: number, w: number, h: number, colour: string, width = 3.5): void {
+export function brackets(
+  pen: Pen,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  colour: string,
+  width = 3.5,
+): void {
   const k = Math.min(w, h) * 0.45;
-  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const)
+  for (const [sx, sy] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ] as const)
     pen.line(
       [
         [x + sx * (w - k), y + sy * h],
@@ -131,7 +168,13 @@ export function brackets(pen: Pen, x: number, y: number, w: number, h: number, c
 }
 
 /** A ship's outline, as large as it goes into a box; bow to the left. */
-function drawShape(pen: Pen, line: Outline, [x, y, w, h]: readonly [number, number, number, number], colour: string, fill: string | null) {
+function drawShape(
+  pen: Pen,
+  line: Outline,
+  [x, y, w, h]: readonly [number, number, number, number],
+  colour: string,
+  fill: string | null,
+) {
   const xs = line.map(([a]) => a);
   const zs = line.map(([, b]) => b);
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
@@ -149,7 +192,11 @@ export const contact: Draw = (pen, now, time, shapes) => {
   const one = now.watched;
   if (!one) {
     pen.head('Contact', timeOf(now.total), INK.dim);
-    pen.text(pen.w / 2, pen.h / 2, 'Nothing within range', { size: 40, colour: INK.dim, align: 'center' });
+    pen.text(pen.w / 2, pen.h / 2, 'Nothing within range', {
+      size: 40,
+      colour: INK.dim,
+      align: 'center',
+    });
     return;
   }
   const ink = inkOf(one.side);
@@ -158,8 +205,9 @@ export const contact: Draw = (pen, now, time, shapes) => {
   pen.text(98, 138, one.name, { size: 56, colour: INK.bright, bold: true });
   pen.text(98, 178, one.kind, { size: 31 });
 
+  // The seam between the plates, halfway down, runs between two lines.
   one.seen.slice(0, 6).forEach(([what, says], i) => {
-    const y = 240 + i * 45;
+    const y = 226 + i * 43;
     pen.text(26, y, what, { size: 26, colour: INK.dim });
     pen.text(204, y, says, { size: 29, colour: INK.bright });
   });
@@ -171,10 +219,25 @@ export const contact: Draw = (pen, now, time, shapes) => {
   if (outline) {
     drawShape(pen, outline, [x + 18, y + 14, w - 36, h - 28], ink, `${ink}22`);
     const sweep = x + ((time * 46) % w);
-    pen.line([[sweep, y], [sweep, y + h]], `${INK.bright}55`, 2);
+    pen.line(
+      [
+        [sweep, y],
+        [sweep, y + h],
+      ],
+      `${INK.bright}55`,
+      2,
+    );
   } else {
-    pen.text(x + w / 2, y + h / 2 + 2, 'Too far off', { size: 28, colour: INK.dim, align: 'center' });
-    pen.text(x + w / 2, y + h / 2 + 32, 'for a shape', { size: 28, colour: INK.dim, align: 'center' });
+    pen.text(x + w / 2, y + h / 2 + 2, 'Too far off', {
+      size: 28,
+      colour: INK.dim,
+      align: 'center',
+    });
+    pen.text(x + w / 2, y + h / 2 + 32, 'for a shape', {
+      size: 28,
+      colour: INK.dim,
+      align: 'center',
+    });
   }
   pen.text(x, y + h + 32, 'Shape', { size: 24, colour: INK.dim });
   const [gy, gh] = [320, 132];
@@ -190,9 +253,19 @@ export const contact: Draw = (pen, now, time, shapes) => {
     line.push([x + u * w, gy + gh - 8 - (peaks * one.loud + noise) * (gh - 18)]);
   }
   pen.line(line, one.loud > 0 ? INK.good : INK.dim, 2.5);
-  pen.text(x, gy + gh + 32, one.loud > 0 ? 'Drive' : 'Drive: silent', { size: 24, colour: INK.dim });
+  pen.text(x, gy + gh + 32, one.loud > 0 ? 'Drive' : 'Drive: silent', {
+    size: 24,
+    colour: INK.dim,
+  });
 
-  pen.line([[0, 520], [pen.w, 520]], INK.faint, 3);
+  pen.line(
+    [
+      [0, 520],
+      [pen.w, 520],
+    ],
+    INK.faint,
+    3,
+  );
   const speed = closing(one);
   const figures = [
     ['Bearing', `${spokenBearing(one)}°`],
@@ -200,7 +273,7 @@ export const contact: Draw = (pen, now, time, shapes) => {
     [speed >= 0 ? 'Closing' : 'Opening', `${Math.abs(speed).toFixed(1)} km/s`],
   ] as const;
   figures.forEach(([what, value], i) => {
-    const at = [26, 270, 660][i]!;
+    const at = [26, 240, 660][i]!;
     pen.text(at, 556, what, { size: 25, colour: INK.dim });
     pen.text(at, 614, value, { size: 54, colour: INK.bright, bold: true });
   });
@@ -218,12 +291,13 @@ function loudness(contacts: readonly Contact[], salt: number): Float32Array {
   for (let i = 0; i < WIDE; i++) {
     const off = Math.abs(i / WIDE - 0.5) * 2;
     // Our own drives drown whatever is right astern.
-    out[i] = 0.10 + 0.16 * chance(salt * 613 + i) + 0.5 * Math.max(0, off - 0.86) * 5;
+    out[i] = 0.1 + 0.16 * chance(salt * 613 + i) + 0.5 * Math.max(0, off - 0.86) * 5;
   }
   for (const one of contacts) {
     if (one.loud <= 0) continue;
     const at = ((bearingOf(one) + 180) % 360) / 360;
-    const loud = one.loud * Math.min(1.3, 21000 / rangeOf(one)) * (0.8 + 0.35 * chance(salt * 31 + at));
+    const loud =
+      one.loud * Math.min(1.3, 21000 / rangeOf(one)) * (0.8 + 0.35 * chance(salt * 31 + at));
     for (let k = -4; k <= 4; k++) {
       const i = Math.round(at * WIDE) + k;
       if (i >= 0 && i < WIDE) out[i]! += loud * Math.exp(-k * k * 0.32);
@@ -281,7 +355,10 @@ export const array: Draw = (pen, now, time) => {
   const loud = loudness(now.contacts, Math.floor(time * 4));
   const line: At[] = [];
   for (let i = 0; i < WIDE; i += 3)
-    line.push([x + (i / WIDE) * w, 188 - 74 * Math.min(1.05, Math.max(loud[i]!, loud[i + 1]!, loud[i + 2]!))]);
+    line.push([
+      x + (i / WIDE) * w,
+      188 - 74 * Math.min(1.05, Math.max(loud[i]!, loud[i + 1]!, loud[i + 2]!)),
+    ]);
   pen.line(line, INK.good, 2.5);
   for (const one of now.contacts) {
     if (one.loud <= 0) continue;
@@ -295,7 +372,14 @@ export const array: Draw = (pen, now, time) => {
   const words = ['Astern', 'Port', 'Ahead', 'Starboard', 'Astern'];
   words.forEach((word, i) => {
     const at = x + (w * i) / 4;
-    pen.line([[at, y + h], [at, y + h + 10]], INK.dim, 3);
+    pen.line(
+      [
+        [at, y + h],
+        [at, y + h + 10],
+      ],
+      INK.dim,
+      3,
+    );
     pen.text(at, y + h + 38, word, {
       size: 26,
       colour: INK.dim,
@@ -336,8 +420,24 @@ export const course: Draw = (pen, now) => {
   to.beginPath();
   to.rect(0, 68, w, h);
   to.clip();
-  for (let k = 1; k < 8; k++) pen.line([[(w * k) / 8, 68], [(w * k) / 8, pen.h]], INK.dark, 2);
-  for (let k = 1; k < 6; k++) pen.line([[0, 68 + (h * k) / 6], [w, 68 + (h * k) / 6]], INK.dark, 2);
+  for (let k = 1; k < 8; k++)
+    pen.line(
+      [
+        [(w * k) / 8, 68],
+        [(w * k) / 8, pen.h],
+      ],
+      INK.dark,
+      2,
+    );
+  for (let k = 1; k < 6; k++)
+    pen.line(
+      [
+        [0, 68 + (h * k) / 6],
+        [w, 68 + (h * k) / 6],
+      ],
+      INK.dark,
+      2,
+    );
   // The Belt: more rocks than anybody counted.
   const { belt, line } = leg;
   for (let k = 0; k < 620; k++) {
@@ -351,8 +451,19 @@ export const course: Draw = (pen, now) => {
   }
   const middle = belt[Math.floor(belt.length / 2)]!;
   const [bx, by] = at(middle[0], middle[1]);
-  pen.text(bx, by + 9, 'THE BELT', { size: 26, colour: '#c2ab84', align: 'center', wide: 0.35 });
-  pen.line(line.map(([x, y]) => at(x, y)), INK.hostile, 3, [16, 12]);
+  pen.text(bx, by + 9, 'THE BELT', {
+    size: 26,
+    colour: '#c2ab84',
+    align: 'center',
+    wide: 0.35,
+    edge: true,
+  });
+  pen.line(
+    line.map(([x, y]) => at(x, y)),
+    INK.hostile,
+    3,
+    [16, 12],
+  );
   const border = at(...line[Math.floor(line.length / 2)]!);
   pen.text(border[0] - 14, border[1] + 4, 'The Line', { size: 25, align: 'right' });
 
@@ -384,17 +495,35 @@ export const course: Draw = (pen, now) => {
     if (named.has(name)) return;
     named.add(name);
     const [x, y] = stops[i]!;
-    pen.shape([[x - 9, y - 9], [x + 9, y - 9], [x + 9, y + 9], [x - 9, y + 9]], INK.back, INK.bright, 3);
-    pen.text(x + 2, y + 42, name, { size: 27, colour: INK.bright, align: 'center' });
+    pen.text(x + 2, y + 42, name, { size: 27, colour: INK.bright, align: 'center', edge: true });
+    pen.shape(
+      [
+        [x - 9, y - 9],
+        [x + 9, y - 9],
+        [x + 9, y + 9],
+        [x - 9, y + 9],
+      ],
+      INK.back,
+      INK.bright,
+      3,
+    );
   });
   pen.line([here, [here[0] + Math.sin(way) * 40, here[1] - Math.cos(way) * 40]], INK.friendly, 3);
   pen.sign(...here, 14, 'friendly', way, 4);
   to.restore();
 
-  pen.line([[w, 66], [w, pen.h]], INK.faint, 3);
+  pen.line(
+    [
+      [w, 66],
+      [w, pen.h],
+    ],
+    INK.faint,
+    3,
+  );
   const next = leg.stops.find(([, day]) => day > days);
   const left = next ? (next[1] - days) * 24 : 0;
-  const span = left >= 24 ? `${Math.floor(left / 24)} d ${Math.round(left % 24)} h` : `${left.toFixed(1)} h`;
+  const span =
+    left >= 24 ? `${Math.floor(left / 24)} d ${Math.round(left % 24)} h` : `${left.toFixed(1)} h`;
   const facts: readonly (readonly [string, string])[] = [
     ['Day of this leg', `${Math.min(last, Math.floor(days) + 1)} of ${last}`],
     [next ? 'Next' : 'Arrived', next?.[0] ?? leg.stops.at(-1)![0]],
@@ -410,7 +539,14 @@ export const course: Draw = (pen, now) => {
 };
 
 /** Writes a text in lines no wider than `wide`. */
-function wrap(pen: Pen, text: string, x: number, y: number, wide: number, how: { size: number; colour: string }) {
+function wrap(
+  pen: Pen,
+  text: string,
+  x: number,
+  y: number,
+  wide: number,
+  how: { size: number; colour: string },
+) {
   let line = '';
   for (const word of text.split(' ')) {
     const longer = line ? `${line} ${word}` : word;
@@ -446,7 +582,14 @@ export const ship: Draw = (pen, now, _, shapes) => {
   COLUMNS.forEach(([group, title], i) => {
     const x = 28 + i * 262;
     pen.text(x, 322, title.toUpperCase(), { size: 23, colour: INK.dim, wide: 0.08 });
-    pen.line([[x, 332], [x + 240, 332]], INK.faint, 3);
+    pen.line(
+      [
+        [x, 332],
+        [x + 240, 332],
+      ],
+      INK.faint,
+      3,
+    );
     ours.parts
       .filter((part) => part.group === group)
       .slice(0, 4)

@@ -1,6 +1,7 @@
-# The big displays on the bridge, in the order of their numbers. The bridge has no windows: whatever the
-# captain wants to know about is on one of these. E near one brings it closer; from the captain's chair its
-# number does. `name` is stencilled on its frame, `title` and `about` stand beside it on a closer look.
+# The big displays on the bridge and in the combat centre, in the order of their numbers. The bridge has no
+# windows: whatever the captain wants to know about is on one of these. E near one brings it closer, and then
+# a number another one in the same room. `name` is stencilled on its frame, `title` and `about` stand below
+# it on a closer look.
 #
 # What each shows is drawn while the game runs (src/render/displays/), from the ship's own state, the time
 # and whoever is out there (vessels.yaml). Where they hang: art/rooms/deck1.py, big_display and display_wall.

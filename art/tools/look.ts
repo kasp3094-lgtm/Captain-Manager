@@ -76,8 +76,7 @@ async function main() {
       scale: 1,
       samples: 4,
     });
-    displays.tell = () =>
-      readingsAt(num('time', 490), { name: ship.name, vessels, readiness: 52 });
+    displays.tell = () => readingsAt(num('time', 490), { name: ship.name, vessels, readiness: 52 });
     await loadLetters();
     while (!outside.prepare([vessels.ours.model, 'belt-rock']))
       await new Promise((next) => setTimeout(next, 50));

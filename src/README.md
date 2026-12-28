@@ -85,7 +85,8 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `ship/lift.ts` | The lift: comes when called, waits, takes the captain to another deck |
 | `ship/check.ts` | Checks that the finished 3D rooms still match the deck plans and the crew |
 | **crew/** | **The crew's life (pure)** |
-| `crew/life.ts` | Everyone going about their day: setting off on time, walking, taking a seat, a post or a bunk, making way |
+| `crew/life.ts` | Everyone going about their day: setting off on time, walking, taking a seat, a post or a bunk, making way for the captain |
+| `crew/courtesy.ts` | The rules of that: who is in the captain's way, where they step to, who salutes and who nods |
 | `crew/spots.ts` | Where people can be in each room and what they do there |
 | `crew/chatter.ts` | Walk-by dialog as it happens: overheard conversations, remarks to the captain, answers when spoken to |
 | `crew/staging.ts` | Who stands where in a scene |

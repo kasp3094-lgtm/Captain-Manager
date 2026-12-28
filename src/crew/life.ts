@@ -4,7 +4,7 @@
  * on time, walk through doors, passages and stairwells, and take a free place when they get
  * there: their post at a console, a seat at a mess table, their own bunk. Patrols and people at
  * leisure move about a room now and then, those standing about find someone to talk to, and
- * everyone makes way for the captain.
+ * everyone makes way for the captain, with a salute or a nod (courtesy.ts has the rules).
  *
  * Plain maths with no 3D library: src/render/crowd.ts draws what this says, and the unit tests
  * run whole days of it in Node.
@@ -14,8 +14,18 @@ import { hash, type CrewMember } from '../sim/crew';
 import { Rng } from '../sim/rng';
 import { DAY, blockAt, dayPlan, type Activity, type Block } from '../sim/schedule';
 import type { Spot3 } from '../ship/grid';
-import type { Gate, ShipMap } from '../ship/map';
+import { onFlight, type Gate, type ShipMap } from '../ship/map';
 import { Routes, type End } from '../ship/routes';
+import {
+  STANDING,
+  asideFrom,
+  fromWay,
+  greetingOf,
+  inTheWay,
+  passing,
+  type Greeting,
+  type Moving,
+} from './courtesy';
 import { Spots, edgeOf, heading, standingAt, type Spot } from './spots';
 
 /** How the crew walk (balance.yaml `crew`) and how fast ship's time runs at normal speed. */
@@ -55,6 +65,8 @@ export interface CrewView {
   readonly stint: number;
   /** Who or what they are turned to, and whether it is they who speak. */
   readonly attention: Attention | null;
+  /** How they greet the captain, while they do. */
+  readonly greeting: Greeting | null;
 }
 
 export interface Attention {
@@ -67,9 +79,15 @@ export interface Attention {
 
 /** The captain, whom the crew make way for. */
 export interface CaptainAt {
+  readonly place: { readonly id: string };
   readonly x: number;
   readonly y: number;
   readonly z: number;
+}
+
+/** The captain as the crew see them come: also how fast, up or down as well. */
+interface Coming extends CaptainAt, Moving {
+  readonly vz: number;
 }
 
 /** Straight-line distance times this is about what a walk comes to. */
@@ -83,10 +101,28 @@ const BUNK = 1.6;
 const STAIRS = 0.42;
 /** How much faster someone an event needs comes while they are out of sight. */
 const CALLED = 3;
-/** How long someone waits for the captain to move before they walk round them. */
+/** How long someone waits for the captain to move where there is no way round them. */
 const PATIENCE = 1.2;
 /** How fast people step aside, metres per second. */
 const SIDEWAYS = 1.2;
+/** From how far off people notice the captain, in metres. */
+const NOTICE = 9;
+/** How long people stand aside at most, also at a door the captain is about to come through, and how
+ * long still when the captain has gone by (seconds). */
+const STAND_ASIDE = 4;
+const HOLD_DOOR = 8;
+const GONE = 0.25;
+/** How far ahead of them people look for the captain in a doorway, and how near to it the captain is. */
+const DOORWAY = 1.9;
+const COMING = 3;
+/** How close the captain comes to someone who greets them: on their feet, or busy (metres). */
+const GREET = 2.3;
+const GLANCE = 1.7;
+/** How long a nod takes, and a salute at least and at most (seconds). */
+const NOD = 0.9;
+const SALUTE = [1.1, 2.6] as const;
+/** Nobody greets the captain again for this long (seconds). */
+const GREETED = 75;
 /** This many people at most plan a walk per update; the rest wait for the next. */
 const PLANS = 1;
 /** People keep this far behind whoever walks in front of them, in metres. */
@@ -130,6 +166,22 @@ class Walker implements CrewView {
   /** Seconds spent waiting for the captain, and how far to the right of their line they step. */
   waited = 0;
   aside = 0;
+  /**
+   * Standing aside for the captain, or still for a salute: how far from where they'd be they go for it,
+   * until when at most (seconds of crew time), and for how long it hasn't been needed (seconds). Null:
+   * nothing of the kind. `door`: the captain is about to come through it.
+   */
+  room: {
+    to: readonly [number, number];
+    until: number;
+    spare: number;
+    door: Gate | null;
+  } | null = null;
+  /** How far they are from where they'd be, on account of that. */
+  off: readonly [number, number] = [0, 0];
+  greeting: Greeting | null = null;
+  /** When the greeting under way began, or the last one (seconds of crew time). */
+  greeted = -Infinity;
   /** Until when (seconds of crew time) they attend to someone who spoke to them. */
   until = 0;
   /** Where an event needs them, whatever their plan says; null to follow the plan. */
@@ -214,6 +266,12 @@ export class CrewLife {
   seconds = 0;
   /** Whether the captain can see someone: those called for hurry while nobody is looking. */
   seen: (id: string) => boolean = () => true;
+  /** Whether a door stands open wide enough to see each other through it. */
+  open: (gate: Gate) => boolean = () => true;
+  /** Whether people greet the captain and stand aside: not in the middle of a scene. */
+  courteous = true;
+  /** The captain as the crew see them. */
+  private captain: Coming | null = null;
   private readonly walkers: readonly Walker[];
   private readonly byId: ReadonlyMap<string, Walker>;
   private readonly claims = new Map<string, Walker>();
@@ -224,7 +282,7 @@ export class CrewLife {
     private readonly map: ShipMap,
     private readonly routes: Routes,
     members: readonly CrewMember[],
-    routine: Routine,
+    private readonly routine: Routine,
     private readonly tuning: LifeTuning,
     /** Ship time to start at, total minutes since day 0. */
     now: number,
@@ -259,6 +317,8 @@ export class CrewLife {
       walker.buddy = null;
       walker.attention = null;
       walker.until = 0;
+      this.relax(walker);
+      walker.greeted = -Infinity;
     }
     const place = (walker: Walker, block: Block) => {
       walker.block = block;
@@ -291,13 +351,17 @@ export class CrewLife {
     this.seconds += seconds;
     this.now = now;
     this.budget = PLANS;
+    this.follow(captain, seconds);
     for (const walker of this.walkers) {
       if (walker.until > 0 && walker.until <= this.seconds) {
         walker.until = 0;
         walker.attention = null;
       }
+      this.courtesy(walker, seconds);
       if (walker.shift) this.shift(walker, seconds);
-      else if (walker.points.length > 0) this.walk(walker, seconds, captain);
+      else if (this.stepsAside(walker, seconds))
+        walker.speed = walker.pose === 'walk' ? SIDEWAYS : 0;
+      else if (walker.points.length > 0) this.walk(walker, seconds);
       else this.stay(walker);
       this.company(walker, seconds);
     }
@@ -335,6 +399,7 @@ export class CrewLife {
     if (!walker || !place) return;
     this.release(walker);
     this.part(walker);
+    this.relax(walker);
     walker.override = walker.block = waiting(room);
     walker.activity = 'duty';
     walker.spot = standingAt(place, id, at, yaw);
@@ -354,6 +419,7 @@ export class CrewLife {
     if (!walker) return;
     this.release(walker);
     this.part(walker);
+    this.relax(walker);
     walker.override = null;
     walker.attention = null;
     walker.until = 0;
@@ -448,6 +514,8 @@ export class CrewLife {
     walker.settled = false;
     walker.attention = null;
     walker.until = 0;
+    walker.room = null;
+    walker.greeting = null;
     if (!route) {
       // No way there (it shouldn't happen: the tests walk to every spot).
       this.settle(walker);
@@ -457,6 +525,7 @@ export class CrewLife {
     walker.gates = route.gates;
     walker.next = 1;
     walker.aside = 0;
+    walker.off = [0, 0];
     walker.onLine = [start[0], start[1]];
     if (sat) this.begin(walker, -1, up(from, start));
     else if (!rising) walker.shift = null;
@@ -635,6 +704,7 @@ export class CrewLife {
     walker.settled = true;
     walker.speed = 0;
     walker.aside = 0;
+    walker.off = [0, 0];
     walker.nextLook = now + 1 + walker.rng.next() * 2;
     walker.restless = now + this.fidget(walker, walker.block!);
     if (spot) {
@@ -676,20 +746,19 @@ export class CrewLife {
 
   // ---- Walking ------------------------------------------------------------------------------
 
-  private walk(walker: Walker, seconds: number, captain: CaptainAt | null): void {
-    // Stop for whoever talks to them, for the captain in their way, for a while, and for whoever
-    // is before them at their bunk.
+  private walk(walker: Walker, seconds: number): void {
+    // Stop for whoever talks to them, for the captain where there is no way round, for a while, and
+    // for whoever is before them at their bunk.
+    const { captain } = this;
     const talking = walker.until > this.seconds;
     const blocked = captain !== null && this.meets(walker, captain);
     if (blocked) walker.waited += seconds;
     if (talking || (blocked && walker.waited < PATIENCE) || this.queues(walker)) {
-      if (walker.pose !== 'stand') walker.stint++;
-      walker.pose = 'stand';
+      this.poses(walker, 'stand');
       walker.speed = 0;
       return;
     }
-    if (walker.pose !== 'walk') walker.stint++;
-    walker.pose = 'walk';
+    this.poses(walker, 'walk');
     const { points } = walker;
     let far = points[walker.next]!;
     const steep = Math.abs(far[2] - walker.z) > 0.3;
@@ -725,15 +794,15 @@ export class CrewLife {
     if (Math.hypot(tx - x, ty - y) > 0.03)
       walker.yaw = turn(walker.yaw, heading(x, y, tx, ty), TURN * seconds);
     // Step round whoever is in the way until they are past, then back to their own line.
-    const passing = blocked || (captain !== null && this.beside(walker, captain));
-    const side = this.around(walker, passing ? captain : null);
+    const side = this.around(walker, captain && this.nears(walker, captain) ? captain : null);
     const most = SIDEWAYS * seconds;
     const change = (side - walker.aside) * (1 - Math.exp(-(side === 0 ? 2.2 : 4.5) * seconds));
     walker.aside += Math.max(-most, Math.min(most, change));
+    walker.off = towards(walker.off, [0, 0], most * 0.7);
     const a = (walker.yaw * Math.PI) / 180;
     walker.onLine = [x, y];
-    walker.x = x + Math.cos(a) * walker.aside;
-    walker.y = y + Math.sin(a) * walker.aside;
+    walker.x = x + Math.cos(a) * walker.aside + walker.off[0];
+    walker.y = y + Math.sin(a) * walker.aside + walker.off[1];
     walker.z = z;
     walker.deck = this.map.deckAt(z);
     this.openDoors(walker);
@@ -790,7 +859,7 @@ export class CrewLife {
     const [fx, fy] = [Math.sin(a), -Math.cos(a)];
     // Someone they are already stepping round counts until they are past them.
     const past = Math.abs(walker.aside) > 0.05 ? -0.4 : 0.5;
-    let who: CaptainAt | null = captain;
+    let who: { readonly x: number; readonly y: number } | null = captain;
     let least = 1.3;
     if (!who)
       for (const other of this.walkers) {
@@ -812,9 +881,10 @@ export class CrewLife {
     const grid = this.routes.grid(place);
     const near = right > 0 ? 1 : -1;
     // The shorter way round if there is floor, else the other; where it's narrow, a tight squeeze.
-    for (const room of captain ? [0.62, 0.48] : [0.46, 0.34])
+    const widest = captain ? 1 : 0.75;
+    for (const room of captain ? [0.85, 0.7, 0.55, 0.45, 0.3, 0.2] : [0.46, 0.34])
       for (const side of [right - near * room, right + near * room]) {
-        const step = Math.max(-0.75, Math.min(0.75, side));
+        const step = Math.max(-widest, Math.min(widest, side));
         if (grid.node(lx - fy * step, ly + fx * step, walker.z) >= 0) return step;
       }
     return 0;
@@ -865,26 +935,288 @@ export class CrewLife {
     } else this.settle(walker);
   }
 
-  /** True when the captain stands just ahead of someone on their way. */
+  /** True when someone on their way is about to walk into the captain. */
   private meets(walker: Walker, captain: CaptainAt): boolean {
     const dx = captain.x - walker.x;
     const dy = captain.y - walker.y;
     const gap = Math.hypot(dx, dy);
-    if (gap > 0.95 || Math.abs(captain.z - walker.z) > 1) {
+    if (gap > 0.62 || Math.abs(captain.z - walker.z) > 1) {
       if (gap > 1.6) walker.waited = 0;
       return false;
     }
     const a = (walker.yaw * Math.PI) / 180;
-    return (Math.sin(a) * dx - Math.cos(a) * dy) / Math.max(gap, 1e-6) > 0.45;
+    return (Math.sin(a) * dx - Math.cos(a) * dy) / Math.max(gap, 1e-6) > 0.6;
   }
 
-  /** True while the captain, whom someone is stepping round, is still next to them. */
-  private beside(walker: Walker, captain: CaptainAt): boolean {
-    if (Math.abs(walker.aside) < 0.05 || Math.abs(captain.z - walker.z) > 1) return false;
-    const dx = captain.x - walker.x;
-    const dy = captain.y - walker.y;
+  /** True while the captain is in front of someone on their way, or still next to them. */
+  private nears(walker: Walker, captain: CaptainAt): boolean {
+    if (Math.abs(captain.z - walker.z) > 1) return false;
+    const [lx, ly] = walker.onLine;
+    const [dx, dy] = [captain.x - lx, captain.y - ly];
+    if (Math.hypot(dx, dy) > 2.6) return false;
     const a = (walker.yaw * Math.PI) / 180;
-    return Math.hypot(dx, dy) < 0.95 && Math.sin(a) * dx - Math.cos(a) * dy > -0.35;
+    const ahead = Math.sin(a) * dx - Math.cos(a) * dy;
+    const right = Math.cos(a) * dx + Math.sin(a) * dy;
+    return ahead > -0.35 && Math.abs(right) < 0.85 && this.sees(walker, captain);
+  }
+
+  // ---- Courtesy ---------------------------------------------------------------------------
+
+  /** Works out which way the captain goes from where they were a moment ago. */
+  private follow(at: CaptainAt | null, seconds: number): void {
+    const was = this.captain;
+    if (!at) {
+      this.captain = null;
+      return;
+    }
+    let [vx, vy, vz] = [0, 0, 0];
+    if (was && seconds > 0) {
+      const [dx, dy, dz] = [at.x - was.x, at.y - was.y, at.z - was.z];
+      // A jump isn't walking: a game loaded, or the picture was dark for a moment.
+      if (Math.hypot(dx, dy, dz) < 1.2) {
+        const k = 1 - Math.exp(-seconds / 0.12);
+        vx = was.vx + (dx / seconds - was.vx) * k;
+        vy = was.vy + (dy / seconds - was.vy) * k;
+        // On a landing between two flights they still go up, or down.
+        vz = dz === 0 && dx + dy !== 0 && at.place.id === was.place.id ? was.vz : dz / seconds;
+      }
+    }
+    this.captain = { place: at.place, x: at.x, y: at.y, z: at.z, vx, vy, vz };
+  }
+
+  /** What the captain coming by makes someone do: step aside, stop to salute, nod, or nothing at all. */
+  private courtesy(walker: Walker, seconds: number): void {
+    const { captain } = this;
+    if (!captain || !this.notices(walker, captain)) {
+      if (walker.room || walker.greeting) this.done(walker);
+      return;
+    }
+    const goes = walker.pose === 'walk' && !walker.room && walker.points.length > 0;
+    const a = (walker.yaw * Math.PI) / 180;
+    const me: Moving = {
+      x: walker.x,
+      y: walker.y,
+      vx: goes ? Math.sin(a) * walker.speed : 0,
+      vy: goes ? -Math.cos(a) * walker.speed : 0,
+    };
+    // On their feet with nothing in their hands, on a floor they can step aside on.
+    const place = this.map.places.get(walker.space);
+    const stairs = place?.kind === 'stairs';
+    const free =
+      !walker.shift &&
+      (walker.settled ? walker.spot?.kind === 'floor' : walker.points.length > 0) &&
+      !(stairs && onFlight(place, walker.x, walker.y, walker.z));
+    if (free) this.makeRoom(walker, captain, me, seconds);
+    else walker.room = null;
+    this.greet(walker, captain, me, free && !stairs);
+    // Eyes on the captain meanwhile, unless they are talking to someone.
+    if ((walker.room || walker.greeting) && walker.until <= this.seconds)
+      walker.attention = { x: captain.x, y: captain.y, speaking: false };
+  }
+
+  /** Whether someone could take notice of the captain: near, awake, and with nothing between them. */
+  private notices(walker: Walker, captain: Coming): boolean {
+    if (!this.courteous || walker.pose === 'lie' || walker.pose === 'run') return false;
+    if (Math.hypot(captain.x - walker.x, captain.y - walker.y) > NOTICE) return false;
+    if (walker.room?.door || this.doorTo(walker, captain)) return true;
+    return Math.abs(captain.z - walker.z) < 0.9 && this.sees(walker, captain);
+  }
+
+  /**
+   * The doorway someone is about to go through and the captain to come out of. Two can't pass there, let
+   * alone on the stairs behind it.
+   */
+  private doorTo(walker: Walker, captain: Coming): Gate | null {
+    if (walker.settled || walker.shift || captain.place.id === walker.space) return null;
+    let far = 0;
+    let [x, y] = [walker.x, walker.y];
+    for (let i = walker.next; i < walker.points.length && far < DOORWAY; i++) {
+      const [px, py] = walker.points[i]!;
+      far += Math.hypot(px - x, py - y);
+      [x, y] = [px, py];
+      const gate = walker.gates.get(i);
+      if (!gate) continue;
+      const beyond = gate.a === walker.space ? gate.b : gate.a;
+      if (far > DOORWAY || beyond !== captain.place.id) return null;
+      const [dx, dy, dz] = [gate.x - captain.x, gate.y - captain.y, gate.z - captain.z];
+      const near = Math.hypot(dx, dy);
+      // On the stairs, whichever way the flight goes: within a deck of here, and coming nearer.
+      if (this.map.places.get(beyond)?.kind === 'stairs')
+        return Math.abs(dz) < this.map.storey + 0.2 && dz * captain.vz >= 0 ? gate : null;
+      return near < COMING && dx * captain.vx + dy * captain.vy > near * STANDING ? gate : null;
+    }
+    return null;
+  }
+
+  /** In the same room as the captain, or with an open doorway between the two. */
+  private sees(walker: Walker, captain: CaptainAt): boolean {
+    const there = captain.place.id;
+    if (walker.space === there) return true;
+    const [dx, dy] = [captain.x - walker.x, captain.y - walker.y];
+    const length = Math.hypot(dx, dy) || 1;
+    const gates = this.map.places.get(walker.space)?.gates ?? [];
+    return gates.some((gate) => {
+      if ((gate.a === walker.space ? gate.b : gate.a) !== there || gate.kind === 'pane')
+        return false;
+      const near = Math.hypot(gate.x - captain.x, gate.y - captain.y);
+      // A door is only open when somebody is at it, and takes a moment to swing.
+      if (gate.kind !== 'arch' && (near > 1.7 || !this.open(gate))) return false;
+      const beside = Math.abs((gate.x - walker.x) * dy - (gate.y - walker.y) * dx) / length;
+      return beside < gate.width / 2;
+    });
+  }
+
+  /** Gets someone out of the captain's way, and keeps them there until the captain has gone by. */
+  private makeRoom(walker: Walker, captain: Coming, me: Moving, seconds: number): void {
+    const { room } = walker;
+    const [ahead] = fromWay(captain, me.x, me.y);
+    const stands = Math.hypot(captain.vx, captain.vy) < STANDING;
+    if (room) {
+      const far = Math.hypot(me.x - captain.x, me.y - captain.y);
+      // Through the door: from now on it is as if they had met here.
+      if (room.door && captain.place.id === walker.space) room.door = null;
+      const wanted =
+        this.seconds < room.until &&
+        (room.door
+          ? this.doorTo(walker, captain) !== null
+          : stands
+            ? far < 1.6
+            : ahead > -0.35 && far < 6);
+      room.spare = wanted || walker.greeting ? 0 : room.spare + seconds;
+      if (room.spare > (stands ? GONE * 2 : GONE)) this.done(walker);
+      else if (room.door) return;
+    }
+    const door = room ? null : this.doorTo(walker, captain);
+    // The way the captain goes may change: then it's another step.
+    const [tx, ty] = room ? this.standsAt(walker, room.to) : [me.x, me.y];
+    const out = door && comingOut(door, walker.space);
+    if (!out && !inTheWay(captain, room ? { x: tx, y: ty, vx: 0, vy: 0 } : me)) return;
+    const floor = (x: number, y: number) => this.canStand(walker, x, y);
+    const step = asideFrom(out ?? captain, { x: tx, y: ty }, floor);
+    if (!step || (room && Math.hypot(...step) < 0.1)) return;
+    const [bx, by] = this.standsAt(walker, [0, 0]);
+    const to = [tx + step[0] - bx, ty + step[1] - by] as const;
+    if (walker.room) walker.room.to = to;
+    else this.halt(walker, to, door);
+  }
+
+  /** Stops someone on their way, or takes them a step from where they stand. */
+  private halt(
+    walker: Walker,
+    to: readonly [number, number] | null,
+    door: Gate | null = null,
+  ): void {
+    const [bx, by] = this.standsAt(walker, [0, 0]);
+    walker.off = [walker.x - bx, walker.y - by];
+    walker.aside = 0;
+    const until = this.seconds + (door ? HOLD_DOOR : STAND_ASIDE);
+    walker.room = { to: to ?? walker.off, until, spare: 0, door };
+  }
+
+  /** So far from where someone would be if it weren't for the captain: on their line, or at their spot. */
+  private standsAt(walker: Walker, off: readonly [number, number]): readonly [number, number] {
+    const { spot, onLine } = walker;
+    const [x, y] = walker.settled && spot ? [spot.x, spot.y] : onLine;
+    return [x + off[0], y + off[1]];
+  }
+
+  private poses(walker: Walker, pose: Posture): void {
+    if (walker.pose !== pose) walker.stint++;
+    walker.pose = pose;
+  }
+
+  /** Whether there is floor somewhere in the room someone is in, and nobody on it. */
+  private canStand(walker: Walker, x: number, y: number): boolean {
+    const place = this.map.places.get(walker.space);
+    if (!place || this.routes.grid(place).node(x, y, walker.z) < 0) return false;
+    return !this.walkers.some(
+      (other) =>
+        other !== walker &&
+        other.space === walker.space &&
+        Math.hypot(other.x - x, other.y - y) < 0.42 &&
+        Math.abs(other.z - walker.z) < 0.8,
+    );
+  }
+
+  /** Salutes or nods to the captain once they are near; and ends it when they are past. */
+  private greet(walker: Walker, captain: Coming, me: Moving, free: boolean): void {
+    const [dx, dy] = [captain.x - me.x, captain.y - me.y];
+    const far = Math.hypot(dx, dy);
+    const long = this.seconds - walker.greeted;
+    if (walker.greeting) {
+      const [least, most] = walker.greeting === 'nod' ? [NOD, NOD] : SALUTE;
+      const past = fromWay(captain, me.x, me.y)[0] < -0.3 || far > GREET * 1.6;
+      if (long > most || (long > least && past)) walker.greeting = null;
+      return;
+    }
+    if (long < GREETED || walker.until > this.seconds || walker.shift) return;
+    // Whoever waits behind a door for the captain to go by doesn't greet it.
+    if (!this.sees(walker, captain)) return;
+    const pass = passing(captain, me);
+    if (!walker.room && (!pass || pass.when < -0.2)) return;
+    const kind = greetingOf(walker.member, this.routine, free);
+    const a = (walker.yaw * Math.PI) / 180;
+    const faces = (Math.sin(a) * dx - Math.cos(a) * dy) / Math.max(far, 1e-6);
+    if (kind === 'nod') {
+      const near = far < (free ? GREET : GLANCE) || (walker.room !== null && far < GREET * 1.4);
+      if (near && faces > (free ? 0.3 : 0.1)) this.begins(walker, 'nod');
+      return;
+    }
+    if (!walker.room) {
+      if (pass!.when < 0.15 || pass!.when > 1.3 || pass!.gap > GREET || far > GREET * 2) return;
+      this.halt(walker, null);
+      return;
+    }
+    // Once they stand still and have turned to the captain.
+    const [gx, gy] = [walker.room.to[0] - walker.off[0], walker.room.to[1] - walker.off[1]];
+    if (Math.hypot(gx, gy) < 0.15 && far < GREET * 2 && faces > 0.55) this.begins(walker, 'salute');
+  }
+
+  private begins(walker: Walker, greeting: Greeting): void {
+    walker.greeting = greeting;
+    walker.greeted = this.seconds;
+  }
+
+  /** Back to what they were at: the captain has gone by. */
+  private done(walker: Walker): void {
+    walker.room = null;
+    walker.greeting = null;
+    if (walker.until <= this.seconds) walker.attention = null;
+  }
+
+  /** Where they'd be if there were no captain, at once: they are put somewhere else. */
+  private relax(walker: Walker): void {
+    walker.room = null;
+    walker.greeting = null;
+    walker.off = [0, 0];
+  }
+
+  /**
+   * A step aside for the captain, standing there, and the step back: true while that is all someone does.
+   * (Whoever is on their way gets back to their line as they walk on.)
+   */
+  private stepsAside(walker: Walker, seconds: number): boolean {
+    const { room, off } = walker;
+    if (!room && !walker.settled) return false;
+    if (!room && off[0] === 0 && off[1] === 0) {
+      if (walker.pose === 'walk') this.poses(walker, 'stand');
+      return false;
+    }
+    // Not back to where the captain now stands.
+    const [x, y] = this.standsAt(walker, [0, 0]);
+    const { captain } = this;
+    const taken = captain !== null && Math.hypot(captain.x - x, captain.y - y) < 0.9;
+    const to = room ? room.to : taken ? off : ([0, 0] as const);
+    const gap = Math.hypot(to[0] - off[0], to[1] - off[1]);
+    const goes = gap > (walker.pose === 'walk' ? 0.02 : 0.08);
+    this.poses(walker, goes ? 'walk' : 'stand');
+    if (goes) {
+      const way = heading(off[0], off[1], to[0], to[1]);
+      walker.yaw = turn(walker.yaw, way, TURN * 1.4 * seconds);
+      walker.off = towards(off, to, SIDEWAYS * seconds);
+    } else if (!room && !taken) walker.off = [0, 0];
+    [walker.x, walker.y] = this.standsAt(walker, walker.off);
+    return true;
   }
 
   // ---- Company ----------------------------------------------------------------------------
@@ -924,7 +1256,8 @@ export class CrewLife {
   /** People who talk face each other and take turns; whoever stands turns to who they attend. */
   private company(walker: Walker, seconds: number): void {
     const { buddy } = walker;
-    if (buddy && walker.until === 0 && walker.settled) {
+    const busy = walker.room !== null || walker.greeting !== null;
+    if (buddy && walker.until === 0 && walker.settled && !busy) {
       const lead = walker.leads ? walker : buddy;
       const wave = Math.sin(this.seconds * 0.5 + lead.rhythm) + Math.sin(this.seconds * 0.23) * 0.4;
       const speaking = walker.leads ? wave > 0.25 : wave < -0.25;
@@ -939,11 +1272,12 @@ export class CrewLife {
     }
     const { attention } = walker;
     if (walker.pose !== 'stand' || walker.shift) return;
-    if (attention)
+    // Whoever is at something only turns their head for a nod.
+    if (attention && !(walker.greeting === 'nod' && walker.settled && walker.spot?.use))
       walker.yaw = turn(
         walker.yaw,
         heading(walker.x, walker.y, attention.x, attention.y),
-        TURN * 0.6 * seconds,
+        TURN * (busy ? 1.2 : 0.6) * seconds,
       );
     else if (walker.settled && walker.spot?.use)
       walker.yaw = turn(walker.yaw, walker.spot.yaw, TURN * 0.6 * seconds);
@@ -956,6 +1290,23 @@ function talks(walker: Walker): boolean {
     return false;
   const pose = walker.spot?.use?.pose;
   return pose === undefined || pose === 'sit' || pose === 'relax' || pose === 'stand';
+}
+
+/** The captain as if they came out of a doorway into a room. */
+function comingOut(gate: Gate, into: string): Moving {
+  const way = gate.b === into ? 3 : -3;
+  return { x: gate.x, y: gate.y, vx: gate.nx * way, vy: gate.ny * way };
+}
+
+/** From one point some way to another, or all the way if it isn't further. */
+function towards(
+  from: readonly [number, number],
+  to: readonly [number, number],
+  most: number,
+): readonly [number, number] {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const gap = Math.hypot(dx, dy);
+  return gap <= most ? to : [from[0] + (dx / gap) * most, from[1] + (dy / gap) * most];
 }
 
 function seated(spot: Spot): boolean {

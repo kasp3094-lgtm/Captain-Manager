@@ -229,6 +229,7 @@ export class Game implements GameControls {
     );
     this.world.view.scene.add(this.crowd.group);
     this.life.seen = (id) => this.crowd.shows(id);
+    this.life.open = (gate) => this.world.doors.share(gate) > 0.5;
     this.chatter = new Chatter(
       content.dialog,
       this.life,
@@ -347,6 +348,8 @@ export class Game implements GameControls {
     const alive = still ? 0 : dt * this.params.timeScale;
     if (!still) this.time += dt;
     if (walking) this.clock.advance(dt);
+    // Nobody salutes a captain who is in the middle of a scene or reads a display.
+    life.courteous = walking && !this.closer.on;
     if (alive > 0) life.update(alive, this.clock.total, mode === 'title' ? null : captain.at);
     world.others = life.people
       .filter(
@@ -1143,18 +1146,19 @@ export class Game implements GameControls {
       mode: () => gameUi.get().mode,
       time: () => this.clock.time,
       crew: () =>
-        life.people.map(({ member, deck, x, y, z, yaw, pose, activity, space, settled }) => ({
+        life.people.map(({ member, ...one }) => ({
           id: member.id,
           name: callSign(member),
-          deck,
-          x,
-          y,
-          z,
-          yaw,
-          pose,
-          activity,
-          space,
-          settled,
+          deck: one.deck,
+          x: one.x,
+          y: one.y,
+          z: one.z,
+          yaw: one.yaw,
+          pose: one.pose,
+          activity: one.activity,
+          space: one.space,
+          settled: one.settled,
+          greeting: one.greeting,
         })),
       speech: () => {
         const { bubble } = speech.get();

@@ -17,7 +17,7 @@ Every file here must match a schema registered in `src/content/registry.ts` (REA
 | `crew/characters.yaml` | The named characters: name, rank, job, watch section, berth, looks | M3 |
 | `crew/names.yaml` | Given and family names for the generated crew | M3 |
 | `crew/uniforms.yaml` | What people wear, by department, rank and what they are doing | M3 |
-| `crew/routine.yaml` | How the day runs: the watch bill, day work, mealtimes, where each group sleeps, eats, washes and relaxes | M3 |
+| `crew/routine.yaml` | How the day runs: the watch bill, day work, mealtimes, where each group sleeps, eats, washes and relaxes, and who salutes the captain | M3 |
 | `dialog/*.yaml` | Walk-by dialog: what the crew say among themselves and to the captain. How to write it: [`dialog/README.md`](dialog/README.md) | M3 |
 | `events/<leg>/*.yaml` + `.ink` | Events: when and where each starts and who takes part, and its scene in Ink. How to write them: [`events/README.md`](events/README.md) | M2 (the first, early) |
 | `battles/` | Battle scenarios, ship and weapon stats | M5 |

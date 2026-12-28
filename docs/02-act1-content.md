@@ -52,8 +52,8 @@ The plans add a few support spaces not listed below: officers' stores, a berthin
 
 | Room | Gameplay |
 |---|---|
-| Bridge | Helm, navigation, sensors, comms, captain's chair, forward viewport. Battles are fought from here. |
-| Combat information centre (CIC) | The plot table, with the range plot and the contact board on the walls; sensor events; alternative battle station. |
+| Bridge | Helm, navigation, sensors, comms, captain's chair. No windows: three big displays across the bow show the live picture from the cameras outside, the plot and the contact, others the array, the course and the ship. Battles are fought from here. |
+| Combat information centre (CIC) | The plotting table, a display with everything in range, seen from above; the array, the contact and our own ship on the walls; sensor events; alternative battle station. |
 | Captain's quarters | Sleeping cabin, day cabin with desk (tablet, logbook, High Command terminal), private head. Every day starts and ends here. Vance's hidden log is somewhere in it. |
 | XO's cabin | Private. |
 | Officers' staterooms ×4 | Two racks each. |
