@@ -118,6 +118,20 @@ others:
     hull: rock
     name: Rock
     kind: Drifting, 90 m
+  - id: hegemony-cruiser
+    hull: blade
+    name: Hegemony cruiser
+    kind: Warship, 230 m
+    side: hostile
+  - id: corrigan # placeholder
+    hull: hulk
+    name: Wreck of the Corrigan
+    kind: What is left of a cruiser
+  - id: fort-marrow # placeholder
+    hull: fort # Her name stands on her in steel letters.
+    name: Fort Marrow
+    kind: Naval station
+    side: friendly
 
 # Ordinary traffic, as the bridge's displays show it, the same day after day.
 #   track: where it is at two times of the day: [time, degrees off our bow (clockwise: 90 is to starboard),

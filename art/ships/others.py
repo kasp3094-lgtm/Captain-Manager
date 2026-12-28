@@ -1,6 +1,6 @@
 """Everyone else out here: a hauler that has been mended too often, a smuggler's runner, our own
-boarding cutter under way, and the rocks of the Belt. Which of them the game needs, and the names
-painted on them, are in content/vessels.yaml.
+boarding cutter under way, and the rocks of the Belt. The big things are in frontier.py. Which of them
+the game needs, and the names painted on them, are in content/vessels.yaml.
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from kit.graphics import decal
 from kit.mesh import Mesh, bar, circle, cyl, extrude, lathe, pipe, rrect, slab, sphere, sweep
 from kit.parts import rng
 from props.hangar import cutter as boat
+from ships.frontier import HULLS as FRONTIER
 from ships.hull import (
     HULL_DARK, Hull, bell, finish, flood, dish, hatch, lens, mark, mix, nav_light, on, plate, plates, radiator, rungs, shade, thruster, trench, vent, windows,
 )
@@ -234,8 +235,8 @@ def noise(p, seed, size):
     return out * 2 - 1
 
 
-def rock(name, painted=False, long=90.0, seed=3, n=72):
-    """A rock of the Belt: lumps, dents and old craters."""
+def boulder(long, seed, n=72, shape=None) -> Mesh:
+    """Lumps, dents and old craters, its middle at the origin. `shape` may still move its points."""
     g = rng(seed)
     u = np.tan(np.linspace(-1, 1, n + 1) * math.pi / 4)
     a, b = np.meshgrid(u, u, indexing='ij')
@@ -257,6 +258,8 @@ def rock(name, painted=False, long=90.0, seed=3, n=72):
         x = np.linalg.norm(d - c, axis=1) / w
         r += w * 0.36 * np.where(x < 1, x * x - 1, 0) + w * 0.11 * np.exp(-((x - 1.08) / 0.20) ** 2)
     p = d * r[:, None] * [long / 2, long * 0.36, long * 0.30]
+    if shape:
+        p = shape(p)
     m = Mesh(p, None, None, t)
     fn = np.cross(m.p[t[:, 1]] - m.p[t[:, 0]], m.p[t[:, 2]] - m.p[t[:, 0]])
     if (fn * m.p[t].mean(1)).sum() < 0:
@@ -264,9 +267,15 @@ def rock(name, painted=False, long=90.0, seed=3, n=72):
     m = m.smooth(55).boxmap().mat('nonskid', '#5c554c')
     m.c = m.c * (0.80 + 0.34 * noise(m.p, seed + 9, long * 0.16) + 0.22 * noise(m.p, seed + 10, long * 0.04))[:, None].clip(0.3, 1.4)
     m.uv = m.uv * 0.5
-    lo, hi = m.bounds()
+    return m
+
+
+def rock(name, painted=False, long=90.0, seed=3, n=72):
+    """A rock of the Belt."""
+    m = boulder(long, seed, n)
+    lo, _ = m.bounds()
     m.at(-lo[0], 0, -lo[2])
     return finish(name, 'A rock', [m], (), [])
 
 
-HULLS = {'hauler': hauler, 'runner': runner, 'cutter': cutter, 'rock': rock}
+HULLS = {'hauler': hauler, 'runner': runner, 'cutter': cutter, 'rock': rock, **FRONTIER}
