@@ -14,7 +14,7 @@ rooms:
     rect: [8, 1.5, 14, 14]
     height: 3.6
     doors: [[22, 8.5]]
-    has: [Helm and navigation, Captain's chair, Sensor consoles, Comms consoles]
+    has: [Captain's chair, Main displays, Helm and navigation, Sensor consoles]
 
   - id: passage-1
     name: Main passageway
@@ -67,7 +67,7 @@ rooms:
     rect: [60, 1.5, 4, 5.5]
     doors: [[62, 7]]
     windows: [[60.5, 63.5]]
-    has: [The big window, Binoculars]
+    has: [The big window, Lens directors]
 
   # Port side
   - id: ready-room

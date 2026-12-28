@@ -1,10 +1,11 @@
-"""The bridge's big displays: sensors where another ship would have windows. Armoured glass over lit plates
-in bolted frames, and banks of equipment under them to work them from. What they show is drawn while the
-game runs (src/render/displays/); content/ship/displays.yaml lists them."""
+"""The big displays on the bridge and in the combat centre: sensors where another ship would have windows.
+Armoured glass over lit plates in bolted frames, and banks of equipment under them to work them from. What
+they show is drawn while the game runs (src/render/displays/); content/ship/displays.yaml lists them. And
+the directors the lookouts aim the lenses on the mast with."""
 import math
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, cyl, extrude, pipe, rrect, slab
+from kit.mesh import Mesh, bar, cyl, extrude, lathe, pipe, rrect, slab
 from kit.parts import cable, crt, front, gauge, keyboard, knob, led, rng, switches
 from kit.scene import lamp, prop, screen
 from props.command import cheek
@@ -20,16 +21,16 @@ GLOW = {
 
 def bolts(m: Mesh, points, y=0.0, r=0.0105) -> None:
     for x, z in points:
-        m += cyl(r, 0.009, 6, 0.002).rx(90).at(x, y, z).mat('steel')
+        m += cyl(r, 0.009, 6, 0, r * 0.86).rx(90).at(x, y, z).mat('steel')
 
 
 def louvre(w, h, tint, n=None) -> Mesh:
     """A vent in a plate, `w` by `h`, its lower left corner at the origin, facing -Y."""
-    n = n or max(3, int(h / 0.035))
+    n = n or max(3, int(h / 0.042))
     m = slab(0, -0.004, 0, w, 0.0, h, 0.002).mat('steel_dark')
     for i in range(n):
         z = h * (i + 0.5) / n
-        m += slab(0.012, -0.016, -0.007, w - 0.012, -0.002, 0.007, 0.002).rx(-28).at(0, 0, z).mat('paint_worn', tint)
+        m += slab(0.012, -0.016, -0.007, w - 0.012, -0.002, 0.007, 0).rx(-28).at(0, 0, z).mat('paint_worn', tint)
     for a in (slab(-0.012, -0.014, -0.012, w + 0.012, 0, 0.006, 0.003), slab(-0.012, -0.014, h - 0.006, w + 0.012, 0, h + 0.012, 0.003), slab(-0.012, -0.014, 0, 0.006, 0, h, 0.003), slab(w - 0.006, -0.014, 0, w + 0.012, 0, h, 0.003)):
         m += a.mat('paint_worn', tint).worn(1.0)
     return m
@@ -125,8 +126,8 @@ def bank(w, seed=1, pics='optics|heat', body='#4d5759', top='#3b4346'):
         # On the slope.
         if i in tubes:
             m += on(x - k * 0.14, 0.13, crt(tubes[i], k * 0.62, 0.30, 1.5, '#23282a', 0.05).at(0, -0.026, 0))
-            m += on(x + k * 0.34, 0.15, switches(3, 6, 0.13, 0.27, seed * 7 + i, 0.3).at(0, -0.002, 0))
-            m += on(x - k * 0.14, 0.035, switches(10, 1, k * 0.56, 0.05, seed * 3 + i, 0.2).at(0, -0.002, 0))
+            m += on(x + k * 0.34, 0.15, switches(3, 6, 0.13, 0.27, seed * 7 + i, 0.3, plain=True).at(0, -0.002, 0))
+            m += on(x - k * 0.14, 0.035, switches(10, 1, k * 0.56, 0.05, seed * 3 + i, 0.2, plain=True).at(0, -0.002, 0))
         elif i % 3 == 0:
             m += on(x, 0.17, slab(-k * 0.42, -0.006, 0, k * 0.42, 0, 0.27, 0.003).mat('paint_worn', '#454d50'))
             for j in range(3):
@@ -135,8 +136,8 @@ def bank(w, seed=1, pics='optics|heat', body='#4d5759', top='#3b4346'):
             q = keyboard(0.36, 0.11).rx(slope).at(x, -BANK + 0.088, LOW + 0.040)
             m += q
         else:
-            m += on(x, 0.20, switches(9, 5, k * 0.80, 0.24, seed * 11 + i, 0.28).at(0, -0.002, 0))
-            m += on(x, 0.055, switches(7, 2, k * 0.62, 0.085, seed * 13 + i, 0.15, ('#ffb040',)).at(0, -0.002, 0))
+            m += on(x, 0.20, switches(9, 5, k * 0.80, 0.24, seed * 11 + i, 0.28, plain=True).at(0, -0.002, 0))
+            m += on(x, 0.055, switches(7, 2, k * 0.62, 0.085, seed * 13 + i, 0.15, ('#ffb040',), plain=True).at(0, -0.002, 0))
         if i:
             m += on(-w / 2 + k * i, 0.02, slab(-0.003, -0.004, 0, 0.003, 0, long - 0.04, 0).mat('steel_dark'))
         # Below: doors, louvres and drawers.
@@ -272,3 +273,45 @@ def display_bank(w=3.4, seed=1, pics='sensors|trace', body='#4d5759'):
         m += bar([(x, off, 0.955), (x, -BANK / 2, 0.885)], 0.030, 0.012).mat('steel_dark')
     m += slab(-w / 2, BANK / 2 - 0.02, HIGH - 0.02, w / 2, BANK / 2, HIGH + 0.012, 0.004).mat('steel_dark')
     return m, {'solid': [[-w / 2, -BANK / 2 - 0.05, 0, w / 2, BANK / 2, HIGH]]}
+
+
+@prop('optic_director', solid=[[-0.32, -0.26, 0, 0.32, 0.20, 1.5]], spots=[{'x': 0.0, 'y': -0.62, 'turn': 180, 'pose': 'stand'}])
+def optic_director(pic='optics', seed=1, tilt=20.0, tint='#4a5356'):
+    """Where a lookout works one of the lenses on the mast: a hooded display in a yoke on a post, turned
+    with two grips, and the switches for lens, filter and heat under it."""
+    post = [(0, 0), (0.21, 0), (0.21, 0.014), (0.085, 0.034), (0.066, 0.06), (0.058, 0.80), (0.082, 0.82), (0.082, 0.88), (0, 0.88)]
+    m = lathe(post, 20, 40).mat('paint_worn', tint).worn(0.9)
+    for i in range(6):
+        a = math.radians(60 * i + 15)
+        m += cyl(0.012, 0.012, 6, 0).at(0.172 * math.cos(a), 0.172 * math.sin(a), 0.014).mat('steel')
+    m += cyl(0.100, 0.026, 20, 0.004).at(0, 0, 0.88).mat('steel').worn(1.0)
+    # What holds the head: a cross piece on the bearing and an arm either side.
+    m += slab(-0.335, -0.055, 0.906, 0.335, 0.055, 0.945, 0.008).mat('paint_worn', '#3a4245').worn(1.0)
+    for s in (-1, 1):
+        m += cheek([(-0.052, 0.945), (0.052, 0.945), (0.040, 1.300), (-0.040, 1.300)], 0.030, 0.006).at(s * 0.320, 0, 0).mat('paint_worn', '#3a4245').worn(1.0)
+        m += cyl(0.030, 0.022, 14, 0.004).ry(90 * s).at(s * 0.335, 0, 1.245).mat('steel')
+    # The head: a picture tube deep in its hood, its works behind.
+    w, h = 0.585, 0.420
+    q = crt(pic, w, h, 1.5, '#2e3638', 0.10).at(0, -0.05, -h / 2)
+    q += slab(-w / 2 + 0.05, 0.05, -h / 2 + 0.05, w / 2 - 0.05, 0.155, h / 2 - 0.04, 0.02).mat('paint_worn', tint).worn(0.9)
+    for s in (-1, 1):
+        q += cheek([(-0.05, -h / 2 + 0.03), (-0.05, h / 2), (-0.190, h / 2 + 0.006), (-0.165, h / 2 - 0.10)], 0.010, 0.002).at(s * (w / 2 - 0.005), 0, 0).mat('paint_worn', '#2e3638').worn(0.8)
+    q += slab(-w / 2, -0.190, h / 2 - 0.004, w / 2, -0.04, h / 2 + 0.008, 0.003).mat('paint_worn', '#2e3638').worn(1.0)
+    q += slab(-w / 2 + 0.004, -0.196, h / 2 - 0.010, w / 2 - 0.004, -0.184, h / 2 + 0.013, 0.004).mat('rubber_flat')
+    m += q.rx(-tilt).at(0, 0, 1.245)
+    # Under it a plate of switches, leaning towards whoever works it, and the grips to turn it with.
+    m += slab(-0.275, -0.012, 0, 0.275, 0.012, 0.125, 0.004).rx(-38).at(0, -0.150, 0.935).mat('paint_worn', '#3a4245').worn(1.0)
+    k = switches(9, 2, 0.30, 0.075, seed + 20, 0.35, plain=True).at(-0.09, -0.014, 0.026) + led(0.100, -0.013, 0.094, '#59e38a') + led(0.125, -0.013, 0.094, '#ffb040')
+    for i in range(3):
+        k += knob(0.015, 0.020).at(0.110 + 0.060 * i, -0.012, 0.052)
+    m += k.rx(-38).at(0, -0.150, 0.935)
+    for s in (-1, 1):
+        m += bar([(s * 0.12, -0.04, 0.925), (s * 0.12, -0.225, 0.965), (s * 0.14, -0.225, 1.000)], 0.030, 0.012).mat('steel_dark')
+        m += pipe([(s * 0.12, -0.222, 1.000), (s * 0.335, -0.222, 1.010)], 0.0125, 0, 8).mat('steel')
+        m += pipe([(s * 0.165, -0.222, 1.002), (s * 0.330, -0.222, 1.0095)], 0.0185, 0, 10).mat('rubber_flat')
+        m += slab(s * 0.145 - 0.012, -0.240, 1.004, s * 0.145 + 0.012, -0.205, 1.030, 0.005).mat('plastic', '#1d1f21')
+        m += cable([(s * 0.10, 0.10, 1.20), (s * 0.11, 0.17, 1.04), (s * 0.05, 0.10, 0.80), (s * 0.03, 0.068, 0.55), (s * 0.03, 0.074, 0.06), (s * 0.06, 0.20, 0.012)], 0.0075, '#17191a', 0.05)
+    a = math.radians(tilt)
+    face = (0, -0.13 * math.cos(a), 1.245 + 0.13 * math.sin(a))
+    light = lamp(face, (w * 0.42, 0, 0), (0, h * 0.36 * math.sin(a), h * 0.36 * math.cos(a)), '#a8d8c2', 0.55, way='front')
+    return m, {'lamps': [light]}

@@ -59,6 +59,8 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `play/captain.ts` | The captain seen from inside: walking, looking, eye height |
 | `play/input.ts` | Keyboard and mouse state while walking |
 | `play/target.ts` | Whom the captain is looking at, close enough to talk to |
+| `play/closer.ts` | A closer look at a big display: the camera goes up to it until it fills the picture, and back |
+| `play/readings.ts` | What the big displays are told, from the time, the traffic, the orders and whom an event has brought |
 | `play/bubble.ts` | Where on the page a line of walk-by dialog shows: over the speaker's head, or as a subtitle |
 | `play/eventPlayer.ts` | Plays events: the ship-wide call, where the captain is wanted, the crew walking there, the scene line by line, the outcome |
 | `play/scene.ts` | A scene as it is shown: everyone put in place in the dark, looking at whoever speaks |
@@ -77,6 +79,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `ship/grid.ts` | Where a person can stand in one place, and paths across it (A*, straightened) |
 | `ship/routes.ts` | The crew's way from anywhere to anywhere: doorways, stairs, keeping to the right |
 | `ship/wayfinding.ts` | The captain's way to a room: how far, the next doorway, a word on changing decks |
+| `ship/screens.ts` | The big displays as things to look at: which one is before the captain's eyes, and from where it fills the view |
 | `ship/sight.ts` | Which places show from where the captain stands, through doors, arches, windows and stairwells |
 | `ship/doors.ts` | The hatches: the wheel spins and they slide open for whoever walks up, and shut behind them |
 | `ship/lift.ts` | The lift: comes when called, waits, takes the captain to another deck |
@@ -97,6 +100,10 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/clocks.ts` | The hands of the clocks on the walls, which show the ship's time |
 | `render/doors.ts` | The hatches as they are drawn: the leaf, its wheel, and the lift's plain leaves |
 | `render/machines.ts` | Machines that move by themselves in a room (the railgun's loader), and the light that falls on moving parts |
+| `render/displays/displays.ts` | The big displays on the bridge and in the combat centre: which of them is drawn anew when |
+| `render/displays/pictures.ts` | What they show: the plot, the contact, the listening array, the course, our own ship |
+| `render/displays/view.ts` | What is outside, as the camera on the mast and the long lens see it |
+| `render/displays/pen.ts`, `readings.ts` | Their letters, lines, signs and colours; and what they have to be told |
 | `render/sky.ts` | Outside the windows: planet, sun, stars, the Belt |
 | `render/post.ts` | From the 3D scene to the screen: contact shadows, glow, depth of field, exposure, the look of film (muted colour, contrast, grain), smooth edges |
 | `render/assets.ts` | Loads the shared textures and the prop library |
@@ -127,6 +134,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `content/gameContent.ts` | Loads content at build time and checks it at startup |
 | `content/ship.ts` | Deck plans and the ship as a whole (`content/ship/`) |
 | `content/vessels.ts` | Ships from outside: their models, what they carry and what to say about it (`content/vessels.yaml`) |
+| `content/displays.ts` | The big displays: their numbers, names and what they are about (`content/ship/displays.yaml`); checks that each hangs somewhere |
 | `content/sounds.ts` | How loud each kind of sound is in each room (`content/ship/sounds.yaml`) |
 | `content/crew.ts` | Billets, named characters, name lists, uniforms, the daily routine (`content/crew/`) |
 | `content/dialog.ts` | Walk-by dialog (`content/dialog/`) |
@@ -140,6 +148,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `sim/schedule.ts` | Everyone's day from the watch bill and the routine; the schedule rules |
 | `sim/outfit.ts` | What someone has on: the first rule in `uniforms.yaml` that fits, and the check that everyone always wears an issued uniform |
 | `sim/clock.ts` | Ship's time: day and minute |
+| `sim/contacts.ts` | Who is out there and where: the ordinary traffic by the clock, bearings, ranges, who comes closer |
 | `sim/dialog.ts` | Walk-by dialog: reads and checks scripts, matches entries to people, places and times |
 | `sim/command.ts` | The command meters and flags: effects, a log of every change and why, requirements |
 | `sim/events.ts` | When events happen, whom they need, `#goto`, and restoring them between scenes |

@@ -218,8 +218,9 @@ def led(x, y, z, color='#59e38a', r=0.004, strength=2.5) -> Mesh:
     return cyl(r, 0.003, 8, 0).rx(90).at(x, y, z).glow(color, strength, 'always')
 
 
-def switches(nx, ny, w, h, seed=0, lit=0.25, colours=('#59e38a', '#ffb040', '#ff5a3c', '#7fc8ff')) -> Mesh:
-    """A field of small switches, buttons and lamps on a panel facing -Y, centred on X, from Z = 0."""
+def switches(nx, ny, w, h, seed=0, lit=0.25, colours=('#59e38a', '#ffb040', '#ff5a3c', '#7fc8ff'), plain=False) -> Mesh:
+    """A field of small switches, buttons and lamps on a panel facing -Y, centred on X, from Z = 0. `plain`:
+    without rounded edges, where there are a great many of them."""
     g = rng(seed)
     m = Mesh()
     for j in range(ny):
@@ -232,12 +233,12 @@ def switches(nx, ny, w, h, seed=0, lit=0.25, colours=('#59e38a', '#ffb040', '#ff
             if g.random() < lit:
                 m += slab(x - s * 0.26, -0.004, z - s * 0.18, x + s * 0.26, 0, z + s * 0.18, 0).glow(colours[int(g.integers(len(colours)))], 1.8, 'always')
             elif kind == 0:
-                m += slab(x - s * 0.27, -0.006, z - s * 0.27, x + s * 0.27, 0, z + s * 0.27, 0.0015).mat('plastic', ['#2a2d30', '#d9d6cc', '#5f666b'][int(g.integers(3))])
+                m += slab(x - s * 0.27, -0.006, z - s * 0.27, x + s * 0.27, 0, z + s * 0.27, 0 if plain else 0.0015).mat('plastic', ['#2a2d30', '#d9d6cc', '#5f666b'][int(g.integers(3))])
             elif kind == 1:
-                m += cyl(s * 0.16, 0.004, 8, 0).rx(90).at(x, 0, z).mat('steel')
-                m += pipe([(x, 0, z), (x, -0.018, z + (0.006 if g.random() < 0.6 else -0.006))], s * 0.06, 0, 5).mat('steel')
+                m += cyl(s * 0.16, 0.004, 6 if plain else 8, 0).rx(90).at(x, 0, z).mat('steel')
+                m += pipe([(x, 0, z), (x, -0.018, z + (0.006 if g.random() < 0.6 else -0.006))], s * 0.06, 0, 4 if plain else 5).mat('steel')
             else:
-                m += cyl(s * 0.28, 0.012, 10, 0.002, s * 0.22).rx(90).at(x, 0, z).mat('plastic', '#1d1f21')
+                m += cyl(s * 0.28, 0.012, 8 if plain else 10, 0 if plain else 0.002, s * 0.22).rx(90).at(x, 0, z).mat('plastic', '#1d1f21')
     return m
 
 

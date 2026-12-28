@@ -1,14 +1,13 @@
-"""What the service issues, stows and pins up: foot lockers, field kit, stretchers and shoring, clear
-plotting boards, the lookout's glasses, the wall of photographs; and the plates and paint that say
-where aboard you are."""
+"""What the service issues, stows and pins up: foot lockers, field kit, stretchers and shoring, the wall of
+photographs; and the plates and paint that say where aboard you are."""
 import math
 
 import numpy as np
 
 from kit.graphics import decal
 from kit.mesh import Mesh, bar, box, cushion, cyl, extrude, lathe, pipe, rrect, sheet, slab, sweep, torus
-from kit.parts import CLOTHES, OLIVE, coil, folded, front, grid, led, loft, oval, rivets, rng, stack, upright_handle, valve, wire, wobble
-from kit.scene import lamp, prop
+from kit.parts import CLOTHES, OLIVE, coil, folded, front, grid, led, loft, oval, rivets, rng, stack, upright_handle, wire, wobble
+from kit.scene import prop
 
 STEEL = '#5d6666'
 
@@ -270,67 +269,6 @@ def field_kit(n=3, seed=1, tint='#545643|#5a5c47', pack=1):
     return m
 
 
-# ---- For looking and for plotting ----------------------------------------------------------------
-
-
-@prop('plot_board', solid=[[-0.74, -0.24, 0, 0.74, 0.24, 1.95]], spots=[{'x': -0.25, 'y': -0.66, 'turn': 180, 'pose': 'stand', 'item': 'pen'}, {'x': 0.35, 'y': 0.66, 'turn': 0, 'pose': 'stand', 'item': 'pen'}])
-def plot_board(pic='plot:range', w=1.36, light='#cfe8dc', back=1):
-    """A clear plate in a steel frame, written on from both sides and lit along its foot. `back=0`: it
-    stands too close to something for anybody to get behind it."""
-    h = w * 800 / 1300
-    z0, t = 1.92 - h, 0.045
-    m = Mesh()
-    for s in (-1, 1):
-        x = s * (w / 2 + t / 2)
-        m += slab(x - t / 2, -t / 2, 0.075, x + t / 2, t / 2, 1.92 + t, 0.005).mat('paint_worn', '#3d4447').worn(0.8)
-        m += slab(x - t / 2, -0.24, 0.055, x + t / 2, 0.24, 0.095, 0.005).mat('paint_worn', '#3d4447').worn(0.8)
-        for y in (-0.21, 0.21):
-            m += cyl(0.030, 0.026, 12, 0.004).ry(90).at(x - 0.013, y, 0.030).mat('rubber_flat')
-    for z in (z0 - t, 1.92):
-        m += slab(-w / 2, -t / 2, z, w / 2, t / 2, z + t, 0.004).mat('paint_worn', '#3d4447').worn(0.8)
-    m += slab(-w / 2, -0.10, z0 - t - 0.012, w / 2, 0.10, z0 - t, 0.002).mat('steel_dark')
-    q = decal(pic, w=w, lit=0.42)
-    m += q.copy().at(0, -0.0060, z0)
-    rear = q.copy().at(0, 0.0060, z0)
-    rear.t, rear.n = rear.t[:, ::-1], -rear.n
-    m += rear
-    pane = sheet(w, h).at(0, -0.0035, z0).mat('glass', '#a9bcb6')
-    m += pane
-    m += slab(-w / 2 + 0.01, -0.012, z0 - 0.002, w / 2 - 0.01, 0.012, z0 + 0.006, 0).glow(light, 2.4, 'always')
-    # Grease pencils, a rag, and tape on the shelf.
-    for i, c in enumerate(('#c9a84a', '#cfccbd', '#a8503a', '#cfccbd')):
-        m += cyl(0.0055, 0.13, 8, 0.001).ry(90).rz(8 * (i - 1.5)).at(-w * 0.3 + 0.16 * i, -0.062 - 0.008 * (i % 2), z0 - t + 0.006).mat('plastic', c)
-    m += grid(lambda u, v: (w * 0.28 + (u - 0.5) * 0.20, -0.085 + 0.02 * np.sin(u * 7), z0 - t + 0.004 - 0.13 * v), 10, 5).mat('cloth', '#8d8a7c')
-    spots = [{'x': -0.25, 'y': -0.66, 'turn': 180, 'pose': 'stand', 'item': 'pen'}, {'x': 0.35, 'y': 0.66, 'turn': 0, 'pose': 'stand', 'item': 'pen'}]
-    return m, {'spots': spots[: 1 + bool(back)], 'lamps': [lamp((0, s * 0.02, z0 + 0.03), (w / 2 - 0.05, 0, 0), (0, 0.012, 0), light, 4.0, 2, way='up') for s in (-1, 1)]}
-
-
-@prop('big_eyes', solid=[[-0.26, -0.26, 0, 0.26, 0.26, 1.5]], spots=[{'x': 0.0, 'y': 0.62, 'turn': 0, 'pose': 'stand'}])
-def big_eyes(tilt=4.0, tint='#4a5356'):
-    """The lookout's glasses: big binoculars in a yoke on a post. They look out along -Y."""
-    m = lathe([(0, 0), (0.19, 0), (0.19, 0.014), (0.075, 0.030), (0.062, 0.05), (0.055, 0.98), (0.075, 1.00), (0.075, 1.05), (0, 1.05)], 22, 40).mat('paint_worn', tint).worn(0.9)
-    for i in range(6):
-        a = math.radians(60 * i + 15)
-        m += cyl(0.012, 0.012, 6, 0.002).at(0.155 * math.cos(a), 0.155 * math.sin(a), 0.014).mat('steel')
-    m += cyl(0.095, 0.022, 22, 0.004).at(0, 0, 1.05).mat('steel')
-    m += valve(0.045, 3, '#23282a', 0.05).rz(90).at(0.070, 0, 0.92)
-    for s in (-1, 1):  # yoke
-        m += bar([(s * 0.03, 0, 1.075), (s * 0.19, 0, 1.09), (s * 0.19, 0, 1.28)], 0.045, 0.014, 0.03).mat('paint_worn', tint).worn(0.9)
-        m += cyl(0.028, 0.030, 14, 0.004).ry(90).at(s * 0.19 - 0.015 + s * 0.012, 0, 1.27).mat('steel_dark')
-    q = Mesh()
-    for s in (-1, 1):
-        tube = lathe([(0, -0.24), (0.026, -0.24), (0.030, -0.20), (0.030, -0.16), (0.046, -0.13), (0.050, 0.02), (0.052, 0.10), (0.075, 0.26), (0.080, 0.28), (0.080, 0.40), (0.074, 0.40), (0.072, 0.36), (0, 0.36)], 22, 38)
-        q += tube.mat('paint_worn', '#3d4446').rx(90).at(s * 0.092, 0, 0)
-        q += lathe([(0, 0), (0.072, 0), (0.0, 0.010)], 22).rx(90).at(s * 0.092, -0.352, 0).mat('screen', '#1a2430')
-        q += lathe([(0.024, 0), (0.037, 0.004), (0.039, 0.030), (0.030, 0.034)], 16).rx(-90).at(s * 0.092, 0.225, 0).mat('rubber_flat')
-        q += torus(0.066, 0.004, 20, 5).rx(90).at(s * 0.092, -0.20, 0).mat('steel')
-    q += slab(-0.165, -0.07, -0.020, 0.165, 0.05, 0.020, 0.008).mat('paint_worn', '#3d4446')
-    q += slab(-0.02, -0.30, 0.052, 0.02, 0.06, 0.062, 0.002).mat('steel_dark')
-    for s in (-1, 1):  # hand grips
-        q += pipe([(s * 0.12, 0.16, -0.03), (s * 0.20, 0.17, -0.07), (s * 0.21, 0.17, -0.17)], 0.014, 0.03, 8).mat('rubber_flat')
-    return m + q.rx(-tilt).at(0, 0, 1.275)
-
-
 # ---- On the bulkheads ----------------------------------------------------------------------------
 
 
@@ -342,24 +280,6 @@ def horn(tint='#8b918f', seed=1):
     q = lathe([(0, 0), (0.040, 0), (0.044, 0.05), (0.030, 0.07), (0.034, 0.12), (0.055, 0.17), (0.100, 0.215), (0.104, 0.215), (0.104, 0.206), (0.098, 0.206), (0.05, 0.165), (0.0, 0.10)], 22, 45).mat('paint_worn', tint).worn(0.6)
     m += q.rx(90 + 14).at(0, -0.055, 0.01)
     m += pipe([(0.0, -0.05, 0.05), (0.05, -0.03, 0.12), (0.05, -0.012, 0.42)], 0.006, 0.05, 6).mat('rubber_flat')
-    return m
-
-
-@prop('ship_bell', solid=None)
-def ship_bell(R=0.13):
-    """The ship's bell on its bracket, the one thing aboard that is always polished. Put it at z = 1.45."""
-    m = slab(-0.06, -0.016, 0.02, 0.06, 0, 0.42, 0.004).mat('steel_dark')
-    m += pipe([(0, -0.01, 0.38), (0, -R - 0.075, 0.38), (0, -R - 0.075, 0.33)], 0.013, 0.05, 8).mat('steel_dark')
-    m += pipe([(0, -0.01, 0.16), (0, -R * 0.6, 0.37)], 0.008, 0, 6).mat('steel_dark')
-    b = lathe([(0.0, 0.225), (0.045, 0.222), (0.066, 0.205), (0.078, 0.16), (0.088, 0.10), (0.104, 0.045), (R, 0.0), (R + 0.002, -0.008), (R - 0.008, -0.010), (0.090, 0.06), (0.0, 0.18)][::-1], 30, 40).mat('brass')
-    m += b.at(0, -R - 0.075, 0.085) + torus(0.020, 0.006, 14, 6).rx(90).at(0, -R - 0.075, 0.325).mat('brass')
-    # The clapper's rope, worked by somebody with time on their hands.
-    x, y = 0, -R - 0.075
-    m += cyl(0.017, 0.05, 10, 0.006).at(x, y, 0.055).mat('steel_dark')
-    m += pipe([(x, y, 0.06), (x, y, -0.02), (x + 0.004, y, -0.20)], 0.010, 0.02, 8).mat('canvas', '#c4b894')
-    for z in (-0.04, -0.09, -0.14, -0.19):
-        m += torus(0.012, 0.007, 10, 5).at(x + 0.002, y, z).mat('canvas', '#8a8064')
-    m += lathe([(0, -0.045), (0.016, -0.035), (0.020, -0.010), (0.012, 0.006), (0, 0.008)], 10, 60).at(x + 0.004, y, -0.21).mat('canvas', '#c4b894')
     return m
 
 

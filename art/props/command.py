@@ -143,15 +143,16 @@ def helm(body='#525c5f', accent='#8a7432'):
 
 @prop('plot_table', solid=[[-1.0, -1.0, 0, 1.0, 1.0, 0.95]], lit='atlas', density=22,
       spots=[{'x': x, 'y': y, 'turn': t, 'pose': 'lean'} for x, y, t in ((0, -1.32, 180), (0, 1.32, 0), (-1.32, 0, 90), (1.32, 0, -90))])
-def plot_table(R=0.98, body='#525c5f', pic='plot'):
-    """The combat centre's plotting table: eight sides of plate round a chart lit from below, an elbow
-    rail worn bright, a handset and switches at every other side, grease pencils, markers of steel."""
+def plot_table(R=0.98, body='#525c5f', pic='live:plot', crop=(0.0719, 0.6156, 0.0326, 0.8432)):
+    """The combat centre's plotting table: eight sides of plate round a display lying flat, an elbow rail
+    worn bright, a handset and switches at every other side. The top of its picture is at +Y. `crop`: the
+    circle of the plot, without what stands round it (src/render/displays/pictures.ts)."""
     eight = lambda r, z: [(r * math.cos(math.pi * (i + 0.5) / 4), r * math.sin(math.pi * (i + 0.5) / 4), z) for i in range(9)]  # noqa: E731
     flat = lambda r: [p[:2] for p in eight(r, 0)[:8]]  # noqa: E731
     m = lathe([(0, 0), (R * 0.70, 0), (R * 0.70, 0.10), (R * 0.62, 0.12), (R * 0.62, 0.62), (R * 0.98, 0.80), (R * 1.02, 0.82), (R * 1.02, 0.895), (0, 0.895)], 8, 20).rz(22.5).mat('paint_worn', body).worn(1.0)
     m += extrude(flat(R * 1.0), 0.016, 0.005, holes=[flat(R * 0.845)]).at(0, 0, 0.892).mat('steel').worn(1.0)
     w = 2 * R * 0.845 * math.cos(math.pi / 8)
-    m += display(pic, w, w, 0.85, shape=[(x, y + w / 2) for x, y in flat(R * 0.845)]).rx(-90).at(0, -w / 2, 0.8985)
+    m += display(pic, w, w, 0.95, shape=[(x, y + w / 2) for x, y in flat(R * 0.845)], crop=crop).rx(-90).at(0, -w / 2, 0.8985)
     m += sweep(eight(R * 1.075, 0.862), circle(0.017, 8), caps=False, up=(0, 0, 1), angle=60).mat('steel').worn(1.0)
     for i in range(8):
         a = math.pi * (i + 0.5) / 4
@@ -172,15 +173,7 @@ def plot_table(R=0.98, body='#525c5f', pic='plot'):
         q = q.rz(90).rx(54).at(0.10, 0, 0).mat('plastic', '#17181a')
         q += pipe([(0.18, 0.0, -0.01), (0.22, 0.03, -0.12), (0.10, 0.08, -0.16), (0.0, 0.10, -0.06)], 0.0052, 0.05, 6).mat('rubber_flat')
         m += q.at(0, -R * 0.84, 0.700).rz(45 * i)
-    # On the glass: markers for ships, two pencils, a parallel rule.
-    g = rng(7)
-    for i in range(9):
-        r, a = g.uniform(0.15, 0.62) * R, g.uniform(0, 6.28)
-        m += lathe([(0, 0), (0.017, 0), (0.017, 0.010), (0.006, 0.014), (0.004, 0.040), (0, 0.042)], 6 if i % 3 else 3, 20).at(r * math.cos(a), r * math.sin(a), 0.8995).mat('steel' if i % 3 else 'paint_worn', None if i % 3 else '#7a6a34')
-    for a, r in ((24, 0.60), (207, 0.55)):
-        m += cyl(0.0045, 0.15, 6, 0.001).rx(90).rz(a + 70).at(R * r * math.cos(math.radians(a)), R * r * math.sin(math.radians(a)), 0.904).mat('plastic', '#8a7432')
-    m += bar([(-0.10, 0.46, 0.902), (0.34, 0.52, 0.902)], 0.045, 0.004).mat('steel')
-    return m, {'lamps': [lamp((0, 0, 0.93), (R * 0.55, 0, 0), (0, R * 0.55, 0), '#cfe6da', 2.6, way='up')]}
+    return m, {'lamps': [lamp((0, 0, 0.93), (R * 0.55, 0, 0), (0, R * 0.55, 0), '#a5cfe0', 1.1, way='up')]}
 
 
 @prop('scopes', solid=None, lit='atlas', density=20)

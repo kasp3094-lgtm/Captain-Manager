@@ -89,7 +89,7 @@ def bridge():
     d.at(20.0, 5.4, 'fwd').put('chart_table', w=1.98, d=1.13, pic='live:course')
     d.at(20.0, 5.4, 'fwd').put('mug', 0.80, 0.42, 0.905)
     # Four columns carry the deck plate overhead; whatever has to be in reach hangs on them.
-    for i, (x, y, f, kit) in enumerate(((14.05, 5.45, 'aft', 'panel|phone'), (14.05, 11.55, 'aft', 'meter|lamp'), (18.95, 5.45, 'aft', 'breaker|phone'), (18.95, 10.85, 'aft', 'lamp|panel'))):
+    for i, (x, y, f, kit) in enumerate(((14.05, 5.45, 'aft', 'panel|phone'), (14.05, 11.55, 'aft', 'phone|lamp'), (18.95, 5.45, 'aft', 'breaker|phone'), (18.95, 10.85, 'aft', 'lamp|panel'))):
         d.put('stanchion', x, y, f, h=r.h - 0.02, kit=kit, seed=3 + i, tint=COMMAND.rib)
     d.services(2.55, 14.0, None, seed=8)
     d.services(14.3, 14.0, None, seed=9, tints=(COMMAND.rib, COMMAND.high))
@@ -100,26 +100,25 @@ def bridge():
 
 @room('cic')
 def cic():
-    """The ship's heart in a fight. Dark, so the tubes can be read: the plotting table under its ring of
-    scopes, clear boards to write on, and everybody who feeds them."""
+    """The ship's heart in a fight. Dark, so the displays can be read: the plotting table under its ring
+    of scopes, the contact and our own ship on the bulkhead before it, and everybody who feeds them."""
     r = plan('cic')
     style = replace(COMMAND, low='#363e45', high='#545e66', rib='#485158', ceiling='#2f363b', light='#dfe9f2')
     lights = [(x, y, True, 0.8) for x in (24.0, 30.0) for y in (2.5, 5.9)]
     shell(r, style, 31, lights=lights, strength=7.5, night=0.3)
     r.mood = 0.68
     d = Dress(r)
-    d.put('plot_table', 27.0, 4.62, 'fwd')
+    d.put('plot_table', 27.0, 4.62, 'aft')  # its plot has the bow where the bow is
     r.put('scopes', 27.0, 4.62, 'fwd', z=r.h, drop=0.98)
     for x, pics in ((23.45, 'sensors|trace|scope'), (25.85, 'tactical|sensors|trace'), (28.25, 'weapons|turrets|status'), (30.6, 'comms|text|damage')):
         a = d.against('stbd', x, 'bench_console', w=2.15, seed=int(x * 3), pics=pics)
         d.crew(a, seed=int(x))
-    d.hang('fwd', 3.75, 1.02, 'wall_screen', w=2.1, pic='scope', ratio=0.6)
-    d.put('plot_board', 31.22, 4.62, 'fwd', pic='plot:tote', back=0)
-    d.put('plot_board', 23.35, 5.72, 125, pic='plot:range', w=1.3, back=0, use=False)
+    d.hang('fwd', 3.75, 1.10, 'big_display', shows='array', w=2.12, h=1.124, cols=2, rows=1)
+    d.hang('aft', 4.72, 1.10, 'big_display', shows='contact', w=1.84, h=1.234, cols=2, rows=2)
+    d.hang('aft', 2.70, 1.22, 'big_display', shows='ship', w=1.66, h=0.880, cols=2, rows=1)
     for i, x in enumerate((28.55, 29.22, 29.89, 30.56)):
         d.against('port', x, 'rack', seed=40 + i, w=0.62, d=0.66)
     r.put('overhead', 24.7, 4.75, 'aft', z=r.h, w=1.5, pics='sensors|trace', seed=7)
-    d.hang('aft', 2.75, 1.45, 'whiteboard', w=1.0, h=0.7, pic='board:guns')
     d.hang('port', 27.05, 1.56, 'field_kit', n=2, seed=8)
     d.hang('port', 24.45, 1.42, 'readiness', state=2)
     d.label('port', 23.75, 1.55, 'sign:restricted', w=0.36)
@@ -280,14 +279,14 @@ def wardroom():
 
 @room('observation')
 def observation():
-    """The lookout: glasses on their posts, a hard bench, a log to fill in. People come here off watch
-    all the same, because it has the biggest window aboard."""
+    """The lookout: two directors that aim the lenses on the mast, a hard bench, a log to fill in. People
+    come here off watch all the same, because it has the biggest window aboard."""
     r = plan('observation')
     shell(r, COMMAND, 71, lights=[(61.2, 5.5, True, 1.0), (62.9, 5.5, True, 1.0)], strength=6.5, dead=(1,))
     r.mood = 0.8
     d = Dress(r)
-    for x, t in ((60.95, -3), (63.05, 5)):
-        d.put('big_eyes', x, 2.28, 'stbd', tilt=4.0 + t)
+    for i, (x, pic) in enumerate(((60.95, 'optics'), (63.05, 'heat'))):
+        d.put('optic_director', x, 2.24, 'port', pic=pic, seed=i, tilt=18.0 + 5 * i)
     d.put('bench', 61.98, 3.75, 'stbd', w=1.9, d=0.36, pad='#2f3331')
     d.put('bench', 61.98, 4.75, 'stbd', w=1.9, d=0.36, pad='#2f3331')
     a = d.against('fwd', 4.1, 'cabinet', w=1.1, d=0.42, h=1.02, doors=2, drawers=1, tint=COMMAND.rib, top='#2c3432', top_mat='rubber')

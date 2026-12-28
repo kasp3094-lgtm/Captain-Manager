@@ -66,9 +66,16 @@ export class CloserLook {
     this.shots.still(eye, look, VIEW);
     this.screen = screen;
     const { title, about } = this.about(screen);
+    const here = new Set(captain.at.place.screens.map(({ id }) => id));
+    const numbers = this.displays.map(({ id }, i) => ({ id, number: i + 1 }));
     gameUi.set({
       target: null,
-      display: { number: this.displays.findIndex(({ id }) => id === screen.id) + 1, title, about },
+      display: {
+        number: numbers.find(({ id }) => id === screen.id)!.number,
+        title,
+        about,
+        keys: numbers.filter(({ id }) => here.has(id)).map(({ number }) => number),
+      },
     });
   }
 

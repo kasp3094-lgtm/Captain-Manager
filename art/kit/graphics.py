@@ -68,10 +68,11 @@ def decal(name: str, w: float | None = None, h: float | None = None, tint='#ffff
     return m
 
 
-def display(name: str, w: float, h: float, strength=1.0, group='always', tint='#ffffff', bulge=0.0, shape=None) -> Mesh:
+def display(name: str, w: float, h: float, strength=1.0, group='always', tint='#ffffff', bulge=0.0, shape=None, crop=None) -> Mesh:
     """A lit display picture, standing in the XZ plane, facing -Y, bottom centre at the origin. `bulge`:
     how far its middle stands out, as the glass of a picture tube does. `shape`: an outline [(x, z), …]
-    to cut it to, within the same `w` by `h`. 'live:…' is one the game draws itself."""
+    to cut it to, within the same `w` by `h`. `crop`: the part of the picture to show, (left, right,
+    bottom, top) in shares of it. 'live:…' is one the game draws itself."""
     cells = regions()['screens']
     cell = SHEET + live().index(name[5:]) if name.startswith('live:') else cells.get(name)
     if cell is None:
@@ -92,7 +93,8 @@ def display(name: str, w: float, h: float, strength=1.0, group='always', tint='#
     m.glow(tint, strength, group)
     m.m[:] = MATERIALS['screen']['index']
     a, b = m.p[:, 0] / w + 0.5, m.p[:, 2] / h
-    m.uv = np.stack([cell + np.clip(a, 0.0, 0.999), b], 1)
+    left, right, low, high = crop or (0.0, 1.0, 0.0, 1.0)
+    m.uv = np.stack([cell + np.clip(left + a * (right - left), 0.0, 0.999), low + b * (high - low)], 1)
     if bulge:
         m.p[:, 1] -= bulge * 16 * a * (1 - a) * b * (1 - b)
     return m

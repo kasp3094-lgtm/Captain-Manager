@@ -24,7 +24,7 @@ billets:
     count: 1
     watch: day
     station: bridge
-    post: rail
+    post: displays
     ranks: [Lt. Cmdr.]
 
   - id: master-chief

@@ -22,6 +22,25 @@ describe('the ship from outside', () => {
     expect(checkVessels(wrong, ship)).toHaveLength(1);
   });
 
+  it('knows the model of every ship that passes by, and when she does', () => {
+    const wrong = structuredClone(vessels);
+    const [first, second, third] = wrong.traffic;
+    first!.id = second!.id;
+    second!.model = 'a-ship-nobody-made';
+    third!.track[1][0] = third!.track[0][0];
+    expect(checkVessels(wrong, ship)).toHaveLength(3);
+  });
+
+  it('has a course that starts today and goes on from stop to stop', () => {
+    const { stops } = vessels.orders.leg;
+    const late = structuredClone(vessels);
+    late.orders.leg.stops[0]![1] = 0.5;
+    expect(checkVessels(late, ship)).toHaveLength(1);
+    const back = structuredClone(vessels);
+    back.orders.leg.stops[stops.length - 1]![1] = 0.1;
+    expect(checkVessels(back, ship)).toHaveLength(1);
+  });
+
   it.each([vessels.ours.model, ...vessels.others.map((one) => one.id)])(
     'has a finished model of %s, with its light',
     (model) => {

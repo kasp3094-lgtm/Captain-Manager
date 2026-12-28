@@ -4,7 +4,6 @@
  * about that they take a closer look at.
  */
 import { useEffect, useState, type CSSProperties } from 'react';
-import { displays } from '../content/gameContent';
 import type { Ship } from '../content/ship';
 import { settings } from '../play/settings';
 import { Icon, Key } from './icons';
@@ -163,9 +162,14 @@ function DisplayCaption({ display }: { display: DisplayView }) {
         <p>{display.about}</p>
       </div>
       <ul aria-label="Keys">
-        <li>
-          Another display <Key>1</Key>–<Key>{displays.length}</Key>
-        </li>
+        {display.keys.length > 1 && (
+          <li>
+            Another display{' '}
+            {display.keys.map((key) => (
+              <Key key={key}>{key}</Key>
+            ))}
+          </li>
+        )}
         <li>
           Step back <Key>E</Key>
         </li>

@@ -40,6 +40,8 @@ export interface DisplayView {
   readonly number: number;
   readonly title: string;
   readonly about: string;
+  /** The keys of all that hang in the captain's room. */
+  readonly keys: readonly number[];
 }
 
 /** Where the captain is wanted. */
