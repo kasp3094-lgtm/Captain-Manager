@@ -1,7 +1,8 @@
 /**
  * The game's content as the running game sees it. Files in content/ become plain data at build
  * time (the YAML and Ink plugins in vite.config.ts) and are checked against their schemas at
- * startup: balance, the ship, its displays, the vessels, the crew, the walk-by dialog and the events.
+ * startup: balance, the ship, its displays, the vessels, the crew, the opening film, the walk-by dialog
+ * and the events.
  */
 import balanceData from '../../content/balance.yaml';
 import billetsData from '../../content/crew/billets.yaml';
@@ -10,6 +11,7 @@ import charactersData from '../../content/crew/characters.yaml';
 import namesData from '../../content/crew/names.yaml';
 import routineData from '../../content/crew/routine.yaml';
 import uniformsData from '../../content/crew/uniforms.yaml';
+import filmData from '../../content/film.yaml';
 import displaysData from '../../content/ship/displays.yaml';
 import shipData from '../../content/ship/ship.yaml';
 import soundsData from '../../content/ship/sounds.yaml';
@@ -30,6 +32,7 @@ import {
 import { DialogFileSchema } from './dialog';
 import { DisplaysSchema, type Displays } from './displays';
 import { EventSchema } from './events';
+import { FilmSchema, type Film } from './film';
 import { DeckSchema, ShipInfoSchema, assembleShip, type Ship } from './ship';
 import { SoundsSchema, type Sounds } from './sounds';
 import { SymbolsSchema, type RoomSymbol } from './symbols';
@@ -86,6 +89,9 @@ export const crew: CrewContent = {
   uniforms: UniformsSchema.parse(uniformsData),
   captain: CaptainSchema.parse(captainData),
 };
+
+/** What a new game opens with (content/film.yaml). */
+export const film: Film = FilmSchema.parse(filmData);
 
 /**
  * Walk-by dialog (content/dialog/). Entries with problems are left out and reported here;

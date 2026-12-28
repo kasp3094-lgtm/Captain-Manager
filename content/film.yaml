@@ -1,0 +1,317 @@
+# The film a new game opens with. Nobody speaks: what is written over the pictures tells it all.
+#
+# time:    ship's time while it lasts. It decides who is where in the rooms it shows.
+# shots:   one after the other. Each has:
+#   id:      its name; `?film=<id>` in the address starts the game at it.
+#   seconds: how long it is.
+#   say:     what is written, `from` and `to` so many seconds into the shot. {ship} is our ship's name,
+#            {captain} the captain's rank and name, {past} the line of the captain's background (`film` in
+#            crew/captain.yaml; a captain without one gets none).
+#   fade:    seconds to come up out of the dark and to go back; [0, 0] cuts hard.
+#   gentle:  the camera starts and stops softly.
+#   music:   what it sounds like from here on: dawn, wide, cold, pulse, still, orders or away.
+#   hit:     it begins with a stroke.
+# and one of these to be seen:
+#   outside: ships in space. Metres aft, up and to port of the middle of the picture. The camera goes from
+#            `from` to `to`, round the point `at`: yaw 0 looks from port, 90 from ahead, 180 from starboard,
+#            270 from astern. `planet` is where a camera at that yaw and pitch would look; it goes on to
+#            `planetTo`. `drift` is metres a second, `spin` degrees a second of yaw, pitch and roll.
+#   inside:  a room. Metres from the bow, from starboard and above the floor: where the camera is and what
+#            it looks at.
+#   chart:   the Republic's worlds, then our corner of it as in vessels.yaml (`orders`).
+#   orders:  typed line by line.
+#
+# How it all works is in README.md here. `npm run validate` says when a line is gone before it can be read.
+time: '12:30'
+
+shots:
+  - id: republic
+    seconds: 9.5
+    music: dawn
+    fade: [2, 0.6]
+    say:
+      - {
+          from: 2.2,
+          to: 8.8,
+          text: 'The Republic. Forty worlds, one law, and one navy to keep it.',
+        }
+    outside:
+      # Its warships in line ahead, over the night side of a world, as the sun comes up.
+      ships:
+        - {
+            model: patrol,
+            at: [128, -38, -36],
+            yaw: -20,
+            pitch: 6,
+            drift: [-13.1, 1.5, 4.8],
+            burn: 1,
+          }
+        - {
+            model: patrol,
+            at: [-87, -14, 42],
+            yaw: -20,
+            pitch: 6,
+            drift: [-13.1, 1.5, 4.8],
+            burn: 1,
+          }
+        - {
+            model: patrol,
+            at: [-302, 10, 120],
+            yaw: -20,
+            pitch: 6,
+            drift: [-13.1, 1.5, 4.8],
+            burn: 1,
+            far: true,
+          }
+        - {
+            model: patrol,
+            at: [-517, 34, 198],
+            yaw: -20,
+            pitch: 6,
+            drift: [-13.1, 1.5, 4.8],
+            burn: 1,
+            far: true,
+          }
+        - {
+            model: patrol,
+            at: [-732, 58, 277],
+            yaw: -20,
+            pitch: 6,
+            drift: [-13.1, 1.5, 4.8],
+            burn: 1,
+            far: true,
+          }
+        - {
+            model: patrol,
+            at: [-947, 82, 355],
+            yaw: -20,
+            pitch: 6,
+            drift: [-13.1, 1.5, 4.8],
+            burn: 1,
+            far: true,
+          }
+      planet: { yaw: 209.3, pitch: 23.6, far: 1.34 }
+      planetTo: { yaw: 209.3, pitch: 27, far: 1.34 }
+      from: { yaw: 206, pitch: -17, far: 330, view: 38 }
+      to: { yaw: 211, pitch: -18, far: 380, view: 38 }
+      fill: 0.2
+
+  - id: reach
+    seconds: 14
+    music: wide
+    fade: [0.5, 0.5]
+    say:
+      - { from: 5.6, to: 9.2, text: 'This is its edge. The Marrow Reach.' }
+      - { from: 9.8, to: 13.4, text: 'Beyond the line lies the Hegemony.' }
+    chart:
+      names: { all: The Republic, ours: The Marrow Reach, theirs: The Hegemony }
+      worlds: 40
+      closer: 5
+
+  - id: wreck
+    seconds: 9
+    music: cold
+    say:
+      - { from: 1.2, to: 5, text: 'Thirty-eight years ago we fought them for it.' }
+      - { from: 5.6, to: 8.2, text: 'Nobody won.' }
+    outside:
+      ships:
+        - { model: corrigan, yaw: 28, pitch: 9, roll: 14, spin: [0.5, 0, 0.9] }
+        - {
+            model: corrigan,
+            at: [700, 150, 230],
+            yaw: 130,
+            pitch: 20,
+            roll: 70,
+            spin: [0.3, 0, 0.4],
+            far: true,
+          }
+        - {
+            model: corrigan,
+            at: [1500, 420, -60],
+            yaw: 250,
+            pitch: -30,
+            roll: 160,
+            spin: [-0.3, 0, 0.4],
+            far: true,
+          }
+      from: { yaw: 82, pitch: -8, far: 250, at: [0, -14, 0], view: 34 }
+      to: { yaw: 72, pitch: -5, far: 215, at: [0, -14, 0], view: 34 }
+
+  - id: hegemony
+    seconds: 7.5
+    fade: [0.4, 0.4]
+    say:
+      - { from: 0.8, to: 3.5, text: The wrecks are still out there. }
+      - { from: 4, to: 6.9, text: So are they. }
+    outside:
+      # It slides across the sun and puts it out.
+      ships:
+        - { model: hegemony-cruiser, at: [148, 0, 0], drift: [-24, 0, 0], burn: 1 }
+      from: { yaw: 214, pitch: -19, far: 130, at: [0, 10, 0], view: 44 }
+      to: { yaw: 215, pitch: -19, far: 130, at: [0, 10, 0], view: 44 }
+      fill: 0.25
+
+  - id: miners
+    seconds: 11.5
+    music: wide
+    say:
+      - { from: 1, to: 5.4, text: 'Between the two: ice, ore, and ninety thousand miners.' }
+      - {
+          from: 5.9,
+          to: 11,
+          text: "They pay the Republic's taxes. They see its ships twice a year.",
+        }
+    outside:
+      ships:
+        - { model: belt-rock, at: [-90, -40, -60], scale: 0.9, spin: [1.2, 0, 0.6] }
+        - {
+            model: belt-rock,
+            at: [240, 90, -420],
+            yaw: 120,
+            roll: 40,
+            scale: 2.4,
+            spin: [-0.5, 0, 0.4],
+            far: true,
+          }
+        - {
+            model: belt-rock,
+            at: [-420, 40, -760],
+            yaw: 200,
+            roll: 80,
+            scale: 3,
+            spin: [0.4, 0, 0.3],
+            far: true,
+          }
+        - {
+            model: belt-rock,
+            at: [120, -130, -300],
+            yaw: 60,
+            roll: 150,
+            scale: 1.1,
+            spin: [0.9, 0, -0.8],
+            far: true,
+          }
+        - { model: sable-wren, at: [60, 14, 20], yaw: -20, drift: [-7, 0, 1], burn: 0.7 }
+      from: { yaw: 10, pitch: 6, far: 260, view: 36 }
+      to: { yaw: 2, pitch: 4, far: 235, view: 36 }
+
+  - id: kestrel
+    seconds: 7.5
+    music: pulse
+    hit: true
+    fade: [0, 0]
+    say:
+      - { from: 1.4, to: 6.6, text: 'This is one of those ships. {ship}.' }
+    outside:
+      ships: [{ model: patrol, burn: 0.5 }]
+      from: { yaw: 62, pitch: 4, far: 46, at: [-48, 3, 0], view: 42 }
+      to: { yaw: 22, pitch: 10, far: 58, at: [22, 5, 0], view: 42 }
+
+  - id: old
+    seconds: 6.5
+    fade: [0, 0.3]
+    say:
+      - { from: 0.8, to: 6.1, text: She was built for that war. Nobody expected her to last. }
+    outside:
+      ships: [{ model: patrol, burn: 1 }]
+      from: { yaw: 296, pitch: -4, far: 78, at: [30, -4, 0], view: 34 }
+      to: { yaw: 306, pitch: -2, far: 140, at: [8, -4, 0], view: 34 }
+
+  - id: railgun
+    seconds: 4
+    fade: [0, 0]
+    hit: true
+    say:
+      - { from: 0.5, to: 3.5, text: 'One railgun.' }
+    inside:
+      room: railgun-room
+      from: { eye: [20.6, 5.7, 1.75], look: [13, 2.6, 1.2], view: 50 }
+      to: { eye: [19.8, 5.6, 1.7], look: [13, 2.6, 1.2], view: 50 }
+
+  - id: missiles
+    seconds: 3.5
+    fade: [0, 0]
+    hit: true
+    say:
+      - { from: 0.5, to: 3, text: 'Eight missiles.' }
+    inside:
+      room: missile-magazine
+      from: { eye: [43.2, 6.1, 1.3], look: [46.6, 1.6, 1.4], view: 50 }
+      to: { eye: [43.8, 6.1, 1.35], look: [46.8, 1.6, 1.4], view: 50 }
+
+  - id: people
+    seconds: 5
+    fade: [0, 0]
+    hit: true
+    say:
+      - { from: 0.5, to: 4.4, text: A hundred people. }
+    inside:
+      room: crew-mess
+      from: { eye: [44, 4.1, 1.45], look: [37, 2.6, 0.85], view: 46 }
+      to: { eye: [43.2, 3.95, 1.45], look: [36.6, 2.6, 0.85], view: 46 }
+
+  - id: drives
+    seconds: 6.5
+    fade: [0, 0.4]
+    say:
+      - { from: 0.6, to: 6, text: 'She leaks, she groans, and she has always brought them home.' }
+    inside:
+      room: drive-room
+      from: { eye: [70.6, 13.2, 1.5], look: [76.6, 9.4, 1.4], view: 50 }
+      to: { eye: [71.4, 12.6, 1.5], look: [76.6, 9.6, 1.4], view: 50 }
+
+  - id: chair
+    seconds: 14
+    music: still
+    fade: [0.8, 1]
+    gentle: true
+    say:
+      - { from: 1, to: 5, text: 'Three weeks ago her captain was taken off this ship.' }
+      - { from: 5.4, to: 8.2, text: 'Nobody aboard will tell you why.' }
+      - { from: 8.6, to: 13.6, text: '{past}' }
+    inside:
+      room: bridge
+      people:
+        - { who: okafor, at: [15.2, 10.2], yaw: 330 }
+      from: { eye: [21.2, 8.5, 2.0], look: [15.6, 8.5, 1.1], view: 48 }
+      to: { eye: [18.4, 8.5, 1.55], look: [15.6, 8.5, 1.15], view: 48 }
+
+  - id: orders
+    seconds: 15.5
+    music: orders
+    fade: [0.4, 0.6]
+    orders:
+      - 'From: Commodore A. Hale, Fort Marrow'
+      - 'To: {captain}, {ship}'
+      - ''
+      - Patrol the Marrow Reach.
+      - Show the flag. Inspect traffic. Keep the miners quiet.
+      - Do not provoke the Hegemony.
+      - ''
+      - You will be on your own.
+
+  - id: leaving
+    seconds: 7
+    music: away
+    fade: [0.6, 0]
+    say:
+      - { from: 1.4, to: 6.6, text: The next warship is nine days away. }
+    outside:
+      ships:
+        - { model: fort-marrow, at: [340, -20, -60], yaw: 60 }
+        - { model: patrol, at: [46, 2, 0], drift: [-9, 0, 0], burn: 0.7 }
+      from: { yaw: 53, pitch: 9, far: 235, at: [30, 4, 0], view: 40 }
+      to: { yaw: 47, pitch: 8, far: 235, at: [8, 4, 0], view: 40 }
+
+  - id: alone
+    seconds: 8
+    fade: [0, 1.6]
+    say:
+      - { from: 0.9, to: 6.2, text: 'Out here, the Republic is you.' }
+    outside:
+      # One ship where the first picture had many, and a small cold sun.
+      ships:
+        - { model: patrol, yaw: -55, pitch: 14, drift: [-15, 6.5, 21.5], burn: 1 }
+      from: { yaw: 206, pitch: -16, far: 150, view: 40 }
+      to: { yaw: 209, pitch: -17, far: 170, view: 40 }

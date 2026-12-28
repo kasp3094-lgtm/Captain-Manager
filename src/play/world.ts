@@ -75,7 +75,9 @@ export class World {
   post: Post;
   /** Set by the player: 1 is as intended. */
   brightness = 1;
-  /** How much wider than the room asks the eye opens: more than 1 behind the title only. */
+  /** The captain isn't really there: doors don't open for them. The film's camera goes its own way. */
+  ghost = false;
+  /** How much wider than the room asks the eye opens: other than 1 behind the title and in the film. */
   open = 1;
   noises: Noises = {};
   /** Round things in the captain's way: the people near them. */
@@ -159,7 +161,8 @@ export class World {
     if (input) captain.update(dt, input, this.others);
     else captain.speed = 0;
     const { place, x, y, z } = captain.at;
-    doors.approach(place.gates, { x, y, z, yaw: captain.yaw, speed: captain.speed });
+    if (!this.ghost)
+      doors.approach(place.gates, { x, y, z, yaw: captain.yaw, speed: captain.speed });
     doors.update(dt);
     if (lift) {
       const inside = place.kind === 'lift';
@@ -184,8 +187,9 @@ export class World {
     this.see(dt, hurry);
   }
 
-  /** Decides what shows from wherever the camera is, near the captain. */
-  see(dt: number, hurry = false): void {
+  /** Decides what shows from wherever the camera is, near the captain; `screens`: whether the displays
+   * aboard may be drawn, which takes the outside view for a moment. */
+  see(dt: number, hurry = false, screens = true): void {
     const { camera, view, lift } = this;
     const eye = { x: camera.position.x, y: camera.position.z, z: camera.position.y };
     const place = this.map.at(eye.x, eye.y, this.captain.at.z) ?? this.captain.at.place;
@@ -201,7 +205,7 @@ export class World {
       dt,
       hurry,
     );
-    if ([...view.seen.keys()].some((id) => this.map.place(id).screens.length > 0))
+    if (screens && [...view.seen.keys()].some((id) => this.map.place(id).screens.length > 0))
       this.displays.update(dt, hurry);
   }
 
@@ -214,17 +218,25 @@ export class World {
     post.render(view.scene, this.camera, time);
   }
 
-  /** The ships outside instead of the inside of ours: for the tablet. */
-  drawOutside(time: number): void {
+  /** The ships outside instead of the inside of ours: for the tablet and the film; `light`: how wide the
+   * eye opens. */
+  drawOutside(time: number, light = 1): void {
     const { view, post } = this;
     const { outside, materials } = view;
     materials.shared.uTime.value = time;
     outside.sky.update(time);
-    post.exposure = this.brightness;
+    post.exposure = this.brightness * light;
     post.blur = 0;
     materials.shared.uGlint.value = GLINT / post.exposure;
     outside.cast();
     post.render(outside.scene, outside.camera, time);
+  }
+
+  /** No picture at all: black. */
+  blank(): void {
+    this.renderer.setRenderTarget(null);
+    this.renderer.setClearColor(0x000000, 1);
+    this.renderer.clear();
   }
 
   /** Fits the picture to the window, `scale` pixels to each of the page's. */

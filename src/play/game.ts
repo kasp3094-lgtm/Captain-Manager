@@ -1,6 +1,6 @@
 /**
- * The game: runs the frame loop and switches between the title screen, walking the ship, the
- * captain's tablet, scenes, the decision screen and the pause menu. Each frame it moves the captain,
+ * The game: runs the frame loop and switches between the title screen, the opening film, walking the
+ * ship, the captain's tablet, scenes, the decision screen and the pause menu. Each frame it moves the captain,
  * runs ship's time and the crew's day, finds whom the captain could talk to, plays the crew's walk-by
  * dialog, aims the camera, draws, and tells the interface what to show.
  *
@@ -13,6 +13,7 @@ import { Vector3 } from 'three';
 import type { Balance } from '../content/balance';
 import { minutes, type CrewContent } from '../content/crew';
 import type { Displays } from '../content/displays';
+import type { Film } from '../content/film';
 import type { Ship } from '../content/ship';
 import type { Sounds } from '../content/sounds';
 import type { Vessels } from '../content/vessels';
@@ -21,7 +22,7 @@ import { CrewLife } from '../crew/life';
 import { Crowd, loadCrew, type CrewFiles } from '../render/crowd';
 import type { Readings } from '../render/displays/readings';
 import { Scope } from '../render/displays/scope';
-import { listSlots, readSlot, slotName, writeSlot, type SlotId } from '../saveSlots';
+import { latestSave, listSlots, readSlot, slotName, writeSlot, type SlotId } from '../saveSlots';
 import { canTake, chairIn, type Chair } from '../ship/chair';
 import { Routes } from '../ship/routes';
 import type { Screen } from '../ship/screens';
@@ -40,6 +41,7 @@ import { findRoom, spokenName } from '../sim/ship';
 import { Sound } from '../sound/sound';
 import {
   eventUi,
+  filmUi,
   gameUi,
   marker,
   padUi,
@@ -58,6 +60,7 @@ import { bubbleFor } from './bubble';
 import { CloserLook } from './closer';
 import { EventPlayer } from './eventPlayer';
 import { cardOf } from './file';
+import { FilmPlayer } from './film';
 import { Governor } from './governor';
 import type { TestHook } from './hook';
 import { Input } from './input';
@@ -80,6 +83,7 @@ export interface GameContent {
   readonly vessels: Vessels;
   readonly displays: Displays;
   readonly crew: CrewContent;
+  readonly film: Film;
   readonly dialog: readonly DialogEntry[];
   readonly events: readonly GameEvent[];
 }
@@ -91,6 +95,10 @@ const DIP = 0.32;
 const SETTLE = 0.9;
 const TURNED = 0.55;
 const CROSS = 0.9;
+/** A new game begins a step behind the captain, up in the air, and comes into their eyes in so long. */
+const INTO = { seconds: 2.8, back: 1.15, up: 0.32, view: 46, blur: 0.5 };
+/** A frame never moves the film on by more seconds than this. */
+const FILM_STEP = 1;
 /** The ship within this many metres on foot is there before the picture opens. */
 const REACH = 11;
 /** How long a ship-wide call and a short word stay on screen, in milliseconds. */
@@ -122,6 +130,9 @@ export class Game implements GameControls {
   private readonly scene: Scene;
   private readonly closer: CloserLook;
   private readonly showcase: Showcase;
+  private readonly film: FilmPlayer;
+  /** What comes after the film: a new game, or the title screen it was called from. */
+  private afterFilm: 'game' | 'title' = 'game';
   private readonly input: Input;
   private readonly seed: number;
   /** Who the captain is. */
@@ -322,6 +333,13 @@ export class Game implements GameControls {
     );
 
     this.showcase = new Showcase(this.world.view.outside);
+    this.film = new FilmPlayer(
+      content.film,
+      content.vessels.orders.leg,
+      this.world,
+      this.crowd,
+      this.life,
+    );
     this.input = new Input(canvas);
     this.autosaveAt = minutes(balance.time.autosave);
     this.mornings = this.morningsBy(this.clock.total);
@@ -344,14 +362,19 @@ export class Game implements GameControls {
     requestAnimationFrame(this.frame);
   }
 
-  /** The first picture: the title screen, or straight into the game. */
+  /** The first picture: the title screen, or straight into the game or the film. */
   private async open(): Promise<void> {
     const { params } = this;
     if (!params.autostart) this.standForTitle();
-    await this.blink(() => {
-      if (params.autostart) this.begin('playing');
-      else this.setMode('title');
-    });
+    if (params.film !== null) {
+      const cue = this.film.cues.find(({ shot }) => shot.id === params.film);
+      if (params.film && !cue) console.warn(`?film=${params.film}: there is no such shot`);
+      await this.showFilm(this.who.file, params.autostart ? 'game' : 'title', cue?.from);
+    } else
+      await this.blink(() => {
+        if (params.autostart) this.begin('playing');
+        else this.setMode('title');
+      });
     gameUi.set({ loading: 1 });
     document.body.dataset['ready'] = 'true';
     if (params.event && !this.events.force(params.event, this.clock.day, this.clock.minute))
@@ -369,11 +392,15 @@ export class Game implements GameControls {
     this.watch(ms);
     // Clamped, so a stalled frame slows the game down instead of throwing the captain about.
     const dt = Math.min(ms / 1000, 0.1);
+    // The film keeps time, however few pictures there are of it.
+    if (gameUi.get().mode === 'film') this.film.update(Math.min(ms / 1000, FILM_STEP));
     this.step(dt);
+    const { mode } = gameUi.get();
     if (this.deciding) this.drawScope();
     else if (this.outside) this.showOutside(dt);
+    else if (mode === 'film') this.drawFilm();
     // Nothing of the ship shows behind the captain's file.
-    else if (gameUi.get().mode !== 'file') this.world.draw(this.time);
+    else if (mode !== 'file') this.world.draw(this.time);
     this.frames++;
     for (const wait of [...this.waiting]) {
       if (!wait.test()) continue;
@@ -393,8 +420,9 @@ export class Game implements GameControls {
     if (walking) this.clock.advance(dt);
     // Nobody salutes a captain who is in the middle of a scene, reads a display or sits in their chair.
     life.courteous = walking && !this.closer.on && !captain.chair;
-    if (alive > 0)
-      life.update(alive, this.clock.total, mode === 'title' || captain.chair ? null : captain.at);
+    // Nobody minds a captain who isn't there yet, or who sits.
+    const away = mode === 'title' || mode === 'film' || captain.chair !== null;
+    if (alive > 0) life.update(alive, this.clock.total, away ? null : captain.at);
     world.others = life.people
       .filter(
         (one) => one.pose !== 'lie' && Math.hypot(one.x - captain.at.x, one.y - captain.at.y) < 2,
@@ -403,6 +431,7 @@ export class Game implements GameControls {
     world.update(still ? 0 : dt, walking && !this.closer.on ? this.input : null);
     if (alive > 0) world.work(dt);
     if (mode === 'event') this.scene.update(dt);
+    if (mode === 'film' && this.film.over) this.skipFilm();
     if (walking) this.play(dt);
     const { x, y } = captain.at;
     this.sound.update(alive, {
@@ -415,10 +444,21 @@ export class Game implements GameControls {
     this.light(dt);
     this.aim(dt, mode);
     if (!this.outside && !this.deciding) {
-      world.see(dt, this.hurry);
+      world.see(dt, this.hurry, mode !== 'film' || this.film.shows === 'inside');
       this.crowd.update(alive, world.camera, captain.eye, this.canvas.height, this.hurry);
     }
     this.report(walking);
+  }
+
+  /** The film's picture: of ships outside, of a room, or a chart or orders on their own canvas. */
+  private drawFilm(): void {
+    const { film, world } = this;
+    if (film.shows === 'outside') world.drawOutside(this.time, film.cue!.shot.outside!.light);
+    else if (film.shows === 'inside') world.draw(this.time);
+    else {
+      world.blank();
+      film.draw();
+    }
   }
 
   /** The picture is of our ship from outside rather than of what is in front of the captain. */
@@ -532,12 +572,18 @@ export class Game implements GameControls {
     view.minute = this.clock.minute;
     this.dark = Math.min(1, Math.max(0, this.dark + ((this.darken ? 1 : -1) * dt) / DIP));
     post.fade = 1 - this.dark * this.dark * (3 - 2 * this.dark);
+    if (gameUi.get().mode === 'film') post.fade *= this.film.light;
   }
 
   private aim(dt: number, mode: GameMode): void {
     const { captain, camera, post } = this.world;
     if (mode === 'title' || (mode === 'loading' && !this.params.autostart)) {
       this.aimTitle();
+      return;
+    }
+    if (mode === 'film') {
+      this.film.aim(this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight));
+      this.crowd.materials.lamp(camera.position, camera.position, 0);
       return;
     }
     captain.aim(camera);
@@ -682,28 +728,114 @@ export class Game implements GameControls {
     if (mode !== 'playing') {
       this.target = null;
       gameUi.set({ target: null });
-      if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+      // The mouse stays with the game through the film: afterwards nobody would click to hand it over.
+      if (mode !== 'film' && document.pointerLockElement === this.canvas)
+        document.exitPointerLock();
     }
   }
 
   readonly newGame = (): void => {
-    if (gameUi.get().mode === 'title' && !gameUi.get().fading) this.setMode('file');
+    if (gameUi.get().mode !== 'title' || gameUi.get().fading) return;
+    this.setMode('file');
+    // While the file is filled in there is time to fetch what comes next.
+    this.film.prepare();
   };
 
   readonly closeFile = (): void => {
-    if (gameUi.get().mode === 'file' && !gameUi.get().fading) this.setMode('title');
+    if (gameUi.get().mode !== 'file' || gameUi.get().fading) return;
+    this.film.stop();
+    this.setMode('title');
   };
 
   readonly takeCommand = (file: CaptainFile): void => {
     if (gameUi.get().mode !== 'file' || gameUi.get().fading) return;
-    void this.blink(() => {
-      this.restore({ ...this.fresh, who: file }, true);
-      // Everything stands as it does for a new captain, not as it did for nobody in particular.
-      this.command.begin(this.who.nature);
-      this.begin('playing');
-    });
     this.lockPointer();
+    void this.showFilm(file, 'game');
   };
+
+  readonly watchFilm = (): void => {
+    if (gameUi.get().mode !== 'title' || gameUi.get().fading) return;
+    // It is about whoever was in command last.
+    const latest = latestSave(savesUi.get().slots);
+    const who = latest && readSlot(latest.slot).save?.who;
+    void this.showFilm(who ?? unnamed(this.content.crew.captain), 'title');
+  };
+
+  /** The opening film as this captain sees it, from so many seconds into it. */
+  private async showFilm(file: CaptainFile, after: 'game' | 'title', from = 0): Promise<void> {
+    const { film, clock: time, world } = this;
+    const { crew, ship } = this.content;
+    const turn = ++this.turn;
+    this.darken = true;
+    gameUi.set({ fading: true, target: null });
+    this.input.enable(false);
+    await this.until(() => this.dark >= 1);
+    if (turn !== this.turn) return;
+    this.who = captainOf(crew.captain, file);
+    this.afterFilm = after;
+    time.day = 0;
+    time.minute = minutes(this.content.film.time);
+    this.life.restart(time.total);
+    world.ghost = true;
+    this.crowd.glances = false;
+    const { rank, given, family } = this.who.words;
+    film.start(
+      {
+        ship: ship.name,
+        captain: `${rank} ${given} ${family}`,
+        past: backgroundOf(crew.captain, file.background)?.film ?? '',
+      },
+      from,
+    );
+    this.setMode('film');
+    this.darken = false;
+    gameUi.set({ fading: false });
+    await this.until(() => film.cue !== null);
+  }
+
+  readonly skipFilm = (): void => {
+    if (gameUi.get().mode === 'film' && !gameUi.get().fading) void this.endFilm();
+  };
+
+  /** From the film into the game, or back to the title screen. */
+  private async endFilm(): Promise<void> {
+    const { file } = this.who;
+    const game = this.afterFilm === 'game';
+    const open = await this.blink(() => {
+      this.film.stop();
+      this.world.ghost = false;
+      this.crowd.glances = true;
+      this.restore(game ? { ...this.fresh, who: file } : this.fresh, true);
+      if (game) {
+        // Everything stands as it does for a new captain, not as it did for nobody in particular.
+        this.command.begin(this.who.nature);
+        this.begin('playing');
+      } else {
+        this.standForTitle();
+        this.setMode('title');
+      }
+    });
+    if (open && game) this.comeIn();
+  }
+
+  /** The picture opens a step behind the captain and comes into their eyes. */
+  private comeIn(): void {
+    const { captain, camera } = this.world;
+    const { eye, yaw } = captain;
+    const [x0, y0, , x1, y1] = captain.at.place.box;
+    const a = (yaw * Math.PI) / 180;
+    const inside = (at: number, from: number, to: number) =>
+      Math.min(to - 0.35, Math.max(from + 0.35, at));
+    camera.position.set(
+      inside(eye.x - Math.sin(a) * INTO.back, x0, x1),
+      eye.z + INTO.up,
+      inside(eye.y + Math.cos(a) * INTO.back, y0, y1),
+    );
+    camera.fov = INTO.view;
+    this.scene.shots.ease(camera, INTO.seconds, INTO.blur);
+  }
+
+  showSheet = (canvas: HTMLCanvasElement | null): void => this.film.show(canvas);
 
   backgrounds(): BackgroundCard[] {
     const { captain } = this.content.crew;
@@ -963,7 +1095,7 @@ export class Game implements GameControls {
   /** There's a game to save, and not in the middle of a scene. */
   private canSave(): boolean {
     const { started, mode, fading } = gameUi.get();
-    if (!started || mode === 'title' || mode === 'file') return false;
+    if (!started || mode === 'title' || mode === 'file' || mode === 'film') return false;
     if (fading && mode !== 'event') return false;
     return !this.events.director.inScene && eventUi.get().outcome === null;
   }
@@ -1183,6 +1315,8 @@ export class Game implements GameControls {
   private readonly onPointerLock = (): void => {
     const locked = document.pointerLockElement === this.canvas;
     gameUi.set({ locked });
+    // With the mouse in the game, the browser keeps the Esc that lets go of it to itself.
+    if (!locked && gameUi.get().mode === 'film' && document.hasFocus()) this.skipFilm();
     if (locked || gameUi.get().mode !== 'playing' || gameUi.get().fading) return;
     // Esc only means "enough" to someone who is looking at a display.
     if (this.closer.on) this.lookAway();
@@ -1199,6 +1333,12 @@ export class Game implements GameControls {
       return;
     }
     if (repeat || fading) return;
+    if (mode === 'film') {
+      if (code !== 'Space' && code !== 'Escape') return;
+      event.preventDefault();
+      this.skipFilm();
+      return;
+    }
     if (mode === 'pad') {
       // An m typed into the crew list's search is a letter, not a key.
       const typing = event.target instanceof HTMLInputElement;
@@ -1339,7 +1479,7 @@ export class Game implements GameControls {
   }
 
   private testHook(): TestHook {
-    const { world, life, events, command } = this;
+    const { world, life, events, command, film } = this;
     const { captain, map } = world;
     const jump = (mark: Mark) => {
       this.stand(mark);
@@ -1424,6 +1564,22 @@ export class Game implements GameControls {
         return active && { id: active.event.id, status: active.status, room: active.room };
       },
       eventsDone: () => [...events.director.finished],
+      film: () =>
+        gameUi.get().mode === 'film'
+          ? {
+              shot: film.cue?.shot.id ?? null,
+              time: film.time,
+              length: film.length,
+              line: filmUi.get().line?.text ?? null,
+              waiting: filmUi.get().waiting,
+            }
+          : null,
+      toShot: (id, seconds = 0, stay = false) => {
+        const cue = film.cues.find(({ shot }) => shot.id === id);
+        if (cue) film.jump(cue.from + seconds, stay);
+        return cue !== undefined;
+      },
+      shots: () => film.cues.map(({ shot }) => [shot.id, shot.seconds]),
       door: (a, b) => {
         const gate = map.gates.find(
           (one) => (one.a === a && one.b === b) || (one.a === b && one.b === a),

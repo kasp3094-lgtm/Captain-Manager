@@ -395,7 +395,7 @@ export const array: Draw = (pen, now, time) => {
 };
 
 /** The way along the stops at a share between stop `i` and the next, bending gently. */
-function along(stops: readonly At[], i: number, t: number): At {
+export function along(stops: readonly At[], i: number, t: number): At {
   const p = (k: number) => stops[Math.min(stops.length - 1, Math.max(0, k))]!;
   const [a, b, c, d] = [p(i - 1), p(i), p(i + 1), p(i + 2)];
   const mix = (k: 0 | 1) =>

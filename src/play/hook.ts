@@ -69,6 +69,20 @@ export interface TestHook {
   /** The event under way, if any, and every event already done. */
   event(): { id: string; status: string; room: string } | null;
   eventsDone(): string[];
+  /** The opening film while it is on: its shot, the seconds since it began, how long it is altogether, what
+   * is written over it, and whether it waits for something. */
+  film(): {
+    shot: string | null;
+    time: number;
+    length: number;
+    line: string | null;
+    waiting: boolean;
+  } | null;
+  /** Goes to a shot of the film, so many seconds into it; `stay`: and stops there, for a picture. False if
+   * there is none of that name. */
+  toShot(id: string, seconds?: number, stay?: boolean): boolean;
+  /** Every shot of the film: its name and how long it is. */
+  shots(): (readonly [string, number])[];
   /** How far a door or the lift's doors are open, by the ids of the rooms on either side. */
   door(a: string, b: string): number | null;
   lift(): { deck: number; z: number; moving: boolean } | null;

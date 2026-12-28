@@ -11,6 +11,7 @@ import {
   dialog,
   displays,
   events,
+  film,
   ship,
   sounds,
   vessels,
@@ -39,6 +40,7 @@ try {
     vessels,
     displays,
     crew,
+    film,
     dialog,
     events,
   });

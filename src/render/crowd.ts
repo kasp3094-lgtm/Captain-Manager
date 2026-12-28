@@ -76,6 +76,8 @@ interface Body {
 const SPARE = 10;
 /** Bodies made at the same time. */
 const AT_ONCE = 2;
+/** People at the next of the places to be seen count as this much farther away, metres. */
+const LATER = 2;
 const MIDDLE = 0.9;
 /** Someone all in, wherever their arms are. */
 const RADIUS = 1.05;
@@ -94,6 +96,10 @@ export class Crowd {
   readonly materials: CrewMaterials;
   /** Whoever isn't to be drawn, though they'd show: they stand in the way of a closer look at a display. */
   hidden: ((view: CrewView) => boolean) | null = null;
+  /** Whether they look up now and then when the captain passes by. */
+  glances = true;
+  /** From where people will be seen next, the soonest first: those near there are made ready too. */
+  also: readonly Eye[] = [];
   private readonly average: Float32Array;
   private next = 0;
   private look = 0;
@@ -135,6 +141,13 @@ export class Crowd {
     const wanted = this.near.slice(0, this.quality.people);
     if (wanted.length === 0) return 1;
     return wanted.filter((view) => this.bodies.has(view.member.id)).length / wanted.length;
+  }
+
+  /** Whether those in a room who are to be seen soon are ready. */
+  ready(room: string): boolean {
+    const wanted = this.near.slice(0, this.quality.people).filter((view) => view.space === room);
+    const some = wanted.length > 0 || !this.people.some((view) => view.space === room);
+    return some && wanted.every((view) => this.bodies.has(view.member.id));
   }
 
   /** The picture for someone's file, in their working clothes. One is taken at a time. */
@@ -241,8 +254,16 @@ export class Crowd {
 
   /** The people worth having ready: nearest first, those on other decks last. */
   private choose(from: Eye): void {
+    const eyes = [from, ...this.also];
     const far = (view: CrewView) =>
-      Math.hypot(view.x - from.x, view.y - from.y) + Math.abs(view.z + 1.65 - from.z) * 6;
+      Math.min(
+        ...eyes.map(
+          (eye, i) =>
+            Math.hypot(view.x - eye.x, view.y - eye.y) +
+            Math.abs(view.z + 1.65 - eye.z) * 6 +
+            i * LATER,
+        ),
+      );
     this.near = this.people
       .filter((view) => this.ship.ready(view.space))
       .map((view) => [far(view), view] as const)
@@ -434,7 +455,7 @@ export class Crowd {
       return;
     }
     actor.speak(0);
-    if (body.glance <= 0 && body.rest <= 0 && view.pose !== 'lie') {
+    if (this.glances && body.glance <= 0 && body.rest <= 0 && view.pose !== 'lie') {
       const dx = captain.x - view.x;
       const dy = captain.y - view.y;
       const far = Math.hypot(dx, dy);

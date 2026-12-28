@@ -153,11 +153,12 @@ ${SURFACE}
 uniform highp sampler2DShadow uShade; // how far the sun's light gets
 uniform mat4 uShadeFrom;
 uniform vec3 uSunWay, uSunLight, uFill;
+uniform float uShadeStep; // how wide a pixel of the shadows is
 /** How much of the sun reaches a point: looked up a little off the surface, or it would shade itself. */
 float sunAt(vec3 p, vec3 g) {
   vec2 texel = 1.0 / vec2(textureSize(uShade, 0));
   float slope = 1.0 - clamp(dot(g, uSunWay), 0.0, 1.0);
-  vec4 q = uShadeFrom * vec4(p + g * (0.006 + 0.012 * slope), 1.0);
+  vec4 q = uShadeFrom * vec4(p + g * uShadeStep * (0.85 + 1.7 * slope), 1.0);
   vec3 at = q.xyz * 0.5 + 0.5;
   if (at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0) return 1.0;
   float sum = 0.0;
@@ -439,6 +440,7 @@ export interface SunUniforms {
   readonly uShadeFrom: { value: Matrix4 };
   readonly uSunWay: { value: Vector3 };
   readonly uSunLight: { value: Vector3 };
+  readonly uShadeStep: { value: number };
   readonly uFill: { value: Vector3 };
 }
 

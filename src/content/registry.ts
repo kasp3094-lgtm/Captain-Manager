@@ -3,10 +3,11 @@
  * Used by `npm run validate` (tools/validate-content.ts) and the unit tests.
  */
 import { z, type ZodType } from 'zod';
-import { checkCaptain } from '../sim/captain';
+import { LONGEST_NAME, checkCaptain } from '../sim/captain';
 import { buildRoster } from '../sim/crew';
 import { neverHappen, readDialog } from '../sim/dialog';
 import { checkEventScript } from '../sim/events';
+import { checkFilm } from '../sim/film';
 import { checkUniforms } from '../sim/outfit';
 import { checkSchedules } from '../sim/schedule';
 import { checkShip } from '../sim/ship';
@@ -26,6 +27,7 @@ import {
 import { DialogFileSchema, type DialogFile } from './dialog';
 import { DisplaysSchema, checkDisplays } from './displays';
 import { EventSchema, type EventData } from './events';
+import { FilmSchema, type Film } from './film';
 import { compileInk } from './ink';
 import {
   DeckSchema,
@@ -63,6 +65,7 @@ export const CONTENT_KINDS: readonly ContentKind[] = [
   { name: 'symbols', pattern: /^ship\/symbols\.yaml$/, schema: SymbolsSchema },
   { name: 'displays', pattern: /^ship\/displays\.yaml$/, schema: DisplaysSchema },
   { name: 'vessels', pattern: /^vessels\.yaml$/, schema: VesselsSchema },
+  { name: 'film', pattern: /^film\.yaml$/, schema: FilmSchema },
   { name: 'billets', pattern: /^crew\/billets\.yaml$/, schema: BilletsSchema },
   { name: 'characters', pattern: /^crew\/characters\.yaml$/, schema: CharactersSchema },
   { name: 'names', pattern: /^crew\/names\.yaml$/, schema: NamesSchema },
@@ -186,6 +189,30 @@ export const CONTENT_CHECKS: readonly ContentCheck[] = [
       return checkCaptain(crew.captain, characters, buildRoster(crew, ship).members).map(
         (problem) => `crew/captain.yaml: ${problem}`,
       );
+    },
+  },
+  {
+    name: 'film',
+    files: 'film.yaml',
+    run(data, plan) {
+      const ship = shipFrom(data);
+      const crew = crewFrom(data);
+      const vessels = data.get('vessels.yaml') as Vessels | undefined;
+      const film = data.get('film.yaml') as Film | undefined;
+      if (!ship || !crew || !vessels || !film)
+        return ['film.yaml, vessels.yaml and the ship and crew files are all needed'];
+      const { captain } = crew;
+      const name = 'M'.repeat(LONGEST_NAME);
+      return checkFilm(film, {
+        models: new Set([vessels.ours.model, ...vessels.others.map(({ id }) => id)]),
+        characters: new Set(crew.characters.characters.map(({ id }) => id)),
+        plan,
+        words: {
+          ship: [ship.name],
+          captain: [`${captain.rank} ${name} ${name}`],
+          past: captain.backgrounds.map((background) => background.film),
+        },
+      }).map((problem) => `film.yaml: ${problem}`);
     },
   },
   {

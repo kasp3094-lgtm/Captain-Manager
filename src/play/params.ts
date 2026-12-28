@@ -13,6 +13,8 @@
  *                it needs are on the captain's deck, and again after every pause: for writers.
  * - `background` The captain comes from here (an id from content/crew/captain.yaml), without a file to
  *                fill in: for writers and tests.
+ * - `film`       Start with the opening film, at this shot of it (an id from content/film.yaml), or at
+ *                its first without one: for writers and tests.
  * - `event`      Call this event (an id from content/events/) as soon as the game starts, whatever
  *                the time: for writers and tests.
  * - `quality`    `high`, `medium` or `low`, whatever the player's settings say.
@@ -34,6 +36,8 @@ export interface LaunchParams {
   readonly dialog: string | null;
   readonly background: string | null;
   readonly event: string | null;
+  /** A shot of the film; empty: from the start. */
+  readonly film: string | null;
   readonly quality: QualityName | null;
   readonly scale: number | null;
 }
@@ -92,6 +96,7 @@ export function parseLaunchParams(search: string): LaunchParams {
     dialog: id('dialog'),
     background: id('background'),
     event: id('event'),
+    film: isOn(params, 'film') ? (id('film') ?? '') : null,
     quality,
     scale: scale >= 0.1 && scale <= 3 ? scale : null,
   };

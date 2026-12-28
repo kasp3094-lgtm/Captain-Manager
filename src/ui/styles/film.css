@@ -1,0 +1,87 @@
+/* What lies over the opening film (src/ui/FilmView.tsx). */
+.film {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+/* The chart and the orders hide the ship; the canvas itself comes up out of the black and goes back. */
+.film-sheet {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  background: #000;
+
+  &[data-on] {
+    visibility: visible;
+  }
+  & canvas {
+    width: 100%;
+    height: 100%;
+  }
+}
+/* As wide as in a cinema. */
+.film-band {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: max(0px, calc((100vh - 100vw / 2.2) / 2), 5.5vh);
+  background: #000;
+
+  &:nth-of-type(2) {
+    top: 0;
+  }
+  &:nth-of-type(3) {
+    bottom: 0;
+  }
+}
+.film-line {
+  position: absolute;
+  right: 8vw;
+  bottom: max(calc((100vh - 100vw / 2.2) / 2 + 5vh), 12vh);
+  left: 8vw;
+  margin: 0;
+  color: #f2f7f6;
+  font: 500 max(2.3rem, 4.1vh) / 1.2 var(--condensed);
+  letter-spacing: 0.03em;
+  text-align: center;
+  text-shadow:
+    0 0 1.6rem rgb(0 0 0 / 0.85),
+    0 0 0.4rem rgb(0 0 0 / 0.75),
+    0 0.08rem 0.1rem rgb(0 0 0 / 0.7);
+  text-wrap: balance;
+  animation: film-line linear both;
+}
+/* Up and away again; the ends are shares of how long it stays. */
+@keyframes film-line {
+  0% {
+    opacity: 0;
+  }
+  9%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.film-skip {
+  position: absolute;
+  right: 2rem;
+  bottom: 1rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  background: none;
+  color: rgb(255 255 255 / 0.55);
+  font: 500 1.05rem / 1 var(--condensed);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  animation: appear 0.6s 1s both;
+
+  &:hover,
+  &:focus-visible {
+    color: #fff;
+  }
+}

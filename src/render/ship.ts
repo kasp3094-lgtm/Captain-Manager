@@ -67,6 +67,8 @@ export class ShipView {
   readonly lamps: [number, number] = [1, 0];
   /** The time of day for the clocks on the walls, minutes. */
   minute = 0;
+  /** Places to keep ready before any others, the most urgent first: where the film goes next. */
+  also: readonly string[] = [];
 
   private readonly slots = new Map<string, Slot>();
   private readonly loader: RoomLoader;
@@ -212,11 +214,12 @@ export class ShipView {
     }
   }
 
-  /** The nearest places that fit in what we keep. */
+  /** Where the captain is, `also`, and the nearest places, as many as fit in what we keep. */
   private choose(from: Place, eye: Eye): string[] {
     let left = this.quality.keep * 1e6;
     const out: string[] = [];
-    for (const [id] of byNearness(this.map, from, eye)) {
+    const near = Array.from(byNearness(this.map, from, eye), ([id]) => id);
+    for (const id of new Set([from.id, ...this.also, ...near])) {
       left -= this.map.place(id).plan.texels;
       if (left < 0 && out.length > 3) break;
       out.push(id);

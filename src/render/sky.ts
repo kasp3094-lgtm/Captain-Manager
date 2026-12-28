@@ -1,7 +1,8 @@
 /**
- * What's outside the windows: a planet close by on the starboard bow, the sun off the port bow,
- * stars, a band of distant dust, and ahead the first rocks of the Belt. Drawn behind everything,
- * only where glass lets it show.
+ * What's behind the ships outside, and outside the windows: a planet close by on the starboard bow, the
+ * sun off the port bow, stars, a band of distant dust, and ahead the first rocks of the Belt. Drawn
+ * behind everything, only where glass lets it show. The opening film puts the planet elsewhere, or
+ * leaves it and the rocks out (`show`).
  */
 import {
   BufferAttribute,
@@ -19,6 +20,12 @@ import {
  * into the rooms comes from the same sides (art/rooms/base.py, `outside`). */
 export const SUN = new Vector3(-0.45, 0.4, 0.8).normalize();
 const PLANET = new Vector3(-0.4, -0.8, -1).normalize();
+/** How far off the planet's middle is, in its radii. */
+const FAR = 1.34;
+/** Half the width of the sun's face, as large as it is drawn below (radians). */
+const SUN_WIDE = Math.acos(0.99992);
+
+const HOME = { way: PLANET, far: FAR };
 
 const fragment = /* glsl */ `
 precision highp float;
@@ -26,6 +33,9 @@ precision highp int;
 uniform sampler2D uNoise;
 uniform vec3 uSun, uPlanet;
 uniform float uTime, uShown;
+uniform float uFar; // to the planet's middle, in its radii; 0: there is none
+uniform float uBelt; // how much there is of the Belt's rocks
+uniform float uRisen; // how much of the sun the planet leaves free
 in vec3 vRay;
 out vec4 outColor;
 
@@ -102,9 +112,9 @@ void main() {
   c += stars(d, 60.0, 0.05) + stars(d.yzx, 110.0, 0.09) * 0.7 + stars(d.zxy, 170.0, 0.08 + 0.22 * band) * 0.55;
 
   // The edge of the Belt, ahead: a few rocks near enough to have a shape, and a drift of small ones.
-  if (d.x < -0.3) {
+  if (uBelt > 0.0 && d.x < -0.3) {
     float drift = exp(-pow((d.y - 0.10 - 0.16 * d.z) * 6.5, 2.0));
-    c += stars(vec3(-d.z, d.x, d.y), 90.0, 0.30 * drift) * drift * vec3(0.55, 0.46, 0.38);
+    c += stars(vec3(-d.z, d.x, d.y), 90.0, 0.30 * drift) * drift * vec3(0.55, 0.46, 0.38) * uBelt;
     rock(d, normalize(vec3(-1.0, 0.085, 0.16)), 0.034, 0.31, c);
     rock(d, normalize(vec3(-1.0, 0.150, 0.33)), 0.013, 0.62, c);
     rock(d, normalize(vec3(-1.0, 0.045, 0.27)), 0.009, 0.17, c);
@@ -115,15 +125,16 @@ void main() {
   }
 
   // The planet: a sphere of radius 1, seen from close by.
-  const float FAR = 1.34;
-  vec3 at = uPlanet * FAR;
+  float hidden = 0.0;
+  vec3 at = uPlanet * uFar;
   float b = dot(d, at);
-  float k = b * b - FAR * FAR + 1.0;
-  float miss = sqrt(max(FAR * FAR - b * b, 0.0));
+  float k = b * b - uFar * uFar + 1.0;
+  float miss = sqrt(max(uFar * uFar - b * b, 0.0));
   float rim = max(miss - 1.0, 0.0);
   float px = fwidth(miss) * 1.2 + 1e-5;
-  if (b > 0.0) {
+  if (uFar > 0.0 && b > 0.0) {
     float cover = smoothstep(px, -px, miss - 1.0);
+    hidden = cover;
     vec3 n = normalize(d * (b - sqrt(max(k, 0.0))) - at);
     float sun = dot(n, uSun);
     float day = smoothstep(-0.12, 0.22, sun);
@@ -155,10 +166,17 @@ void main() {
     float glow = exp(-rim * 34.0) * (1.0 - cover);
     vec3 side = normalize(d * b - at);
     c = mix(c, air * 0.55, glow * smoothstep(-0.25, 0.35, dot(side, uSun)) * 0.95);
+    // Where the sun is about to come up behind it, the air shines through.
+    float near = max(dot(d, uSun), 0.0);
+    float low = 1.0 - smoothstep(0.0, 0.30, abs(dot(side, uSun)));
+    c += (vec3(1.0, 0.46, 0.17) * pow(near, 60.0) * 1.7 + vec3(0.50, 0.40, 0.42) * pow(near, 9.0) * 0.30)
+      * (glow + cover * exp(-(1.0 - miss) * 90.0)) * low;
   }
-  // The sun, off the port bow.
+  // The sun, off the port bow, and the glare round it.
   float s = dot(d, uSun);
-  c += vec3(1.0, 0.86, 0.66) * (smoothstep(0.99985, 0.99992, s) * 60.0 + pow(max(s, 0.0), 900.0) * 1.6 + pow(max(s, 0.0), 60.0) * 0.02);
+  float off = sqrt(max(2.0 - 2.0 * s, 0.0));
+  c += vec3(1.0, 0.86, 0.66) * (smoothstep(0.99985, 0.99992, s) * 60.0 * (1.0 - hidden)
+    + (exp(-off * 40.0) * 2.2 + exp(-off * 9.0) * 0.12) * uRisen);
   outColor = vec4(c * uShown, 1.0);
 }
 `;
@@ -194,7 +212,10 @@ export class Sky {
       uniforms: {
         uNoise: { value: noise },
         uSun: { value: SUN },
-        uPlanet: { value: PLANET },
+        uPlanet: { value: PLANET.clone() },
+        uFar: { value: FAR },
+        uBelt: { value: 1 },
+        uRisen: { value: 1 },
         uBack: { value: this.back },
         uTime: { value: 0 },
         uShown: { value: 1 },
@@ -211,6 +232,25 @@ export class Sky {
   private aim(camera: Camera): void {
     const turn = new Matrix4().extractRotation(camera.matrixWorld);
     this.back.multiplyMatrices(turn, camera.projectionMatrixInverse);
+  }
+
+  /** Puts the planet somewhere else: its middle this way, so many of its radii off; null: there is none.
+   * `belt`: how much there is of the rocks ahead. Without arguments all is as it is where the game plays. */
+  show(planet: { readonly way: Vector3; readonly far: number } | null = HOME, belt = 1): void {
+    const { uPlanet, uFar, uBelt, uRisen } = this.mesh.material.uniforms;
+    if (planet) (uPlanet!.value as Vector3).copy(planet.way).normalize();
+    uFar!.value = planet?.far ?? 0;
+    uBelt!.value = belt;
+    // How far the sun's middle is above the planet's edge, in halves of its width.
+    const above = planet
+      ? ((uPlanet!.value as Vector3).angleTo(SUN) - Math.asin(1 / planet.far)) / SUN_WIDE
+      : 1;
+    uRisen!.value = Math.min(1, Math.max(0, above * 0.5 + 0.5));
+  }
+
+  /** How much of the sun the planet leaves free, 0 to 1. */
+  get risen(): number {
+    return this.mesh.material.uniforms['uRisen']!.value as number;
   }
 
   /** How bright the sky is drawn: the inverse of the exposure keeps it the same from every room. */

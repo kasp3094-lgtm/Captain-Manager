@@ -8,10 +8,11 @@ import type { CaptainFile } from '../sim/captain';
 import { createStore } from './store';
 
 /**
- * loading → title → file (who the captain is) → playing ⇄ paused; playing ⇄ pad (the captain's tablet:
- * map, ship, status, crew, log); playing ⇄ event (a scene, with its choices).
+ * loading → title → file (who the captain is) → film → playing ⇄ paused; playing ⇄ pad (the captain's
+ * tablet: map, ship, status, crew, log); playing ⇄ event (a scene, with its choices).
  */
-export type GameMode = 'loading' | 'title' | 'file' | 'playing' | 'paused' | 'pad' | 'event';
+export type GameMode =
+  'loading' | 'title' | 'file' | 'film' | 'playing' | 'paused' | 'pad' | 'event';
 
 export const PAD_TABS = ['map', 'ship', 'status', 'crew', 'log'] as const;
 export type PadTab = (typeof PAD_TABS)[number];
@@ -367,6 +368,24 @@ export const padUi = createStore<{
   readonly captain: CaptainCard | null;
 }>({ meters: [], crew: [], log: [], events: [], mission: null, captain: null });
 
+/** What the opening film shows over its pictures, or instead of one. */
+export interface FilmUiState {
+  /** What is written: which line of the film, its words, how many seconds it stays and has been there. */
+  readonly line: {
+    readonly key: number;
+    readonly of: object;
+    readonly text: string;
+    readonly seconds: number;
+    readonly since: number;
+  } | null;
+  /** A chart or orders fill the window: what is on them, for those who can't see it. */
+  readonly sheet: { readonly kind: 'chart' | 'orders'; readonly text: string } | null;
+  /** It waits for something that isn't loaded yet. */
+  readonly waiting: boolean;
+}
+
+export const filmUi = createStore<FilmUiState>({ line: null, sheet: null, waiting: false });
+
 /** What's in the save slots, for the save and load lists. */
 export const savesUi = createStore<{ readonly slots: readonly SlotSummary[] }>({ slots: [] });
 
@@ -376,8 +395,14 @@ export interface GameControls {
   newGame(): void;
   /** Where a captain can come from, for the file. */
   backgrounds(): readonly BackgroundCard[];
-  /** The file is filled in: the game begins. */
+  /** The file is filled in: the film, and then the game begins. */
   takeCommand(file: CaptainFile): void;
+  /** The opening film once more, from the title screen. */
+  watchFilm(): void;
+  /** Enough of the film: on to what comes after it. */
+  skipFilm(): void;
+  /** Where the film's chart and orders are drawn; null once that has gone. */
+  showSheet(canvas: HTMLCanvasElement | null): void;
   /** Back to the title screen, without a new game after all. */
   closeFile(): void;
   /** Hand control to the player (locks the mouse pointer where the browser allows it). */
