@@ -186,6 +186,8 @@ class Walker implements CrewView {
   until = 0;
   /** Where an event needs them, whatever their plan says; null to follow the plan. */
   override: Block | null = null;
+  /** The very spot where they wait for it, if it has to be a certain one. */
+  kept: Spot | null = null;
   /** Someone nearby to chat with, without words the captain can hear. */
   buddy: Walker | null = null;
   leads = false;
@@ -312,6 +314,7 @@ export class CrewLife {
     this.claims.clear();
     for (const walker of this.walkers) {
       walker.override = null;
+      walker.kept = null;
       walker.spot = null;
       walker.settled = false;
       walker.buddy = null;
@@ -377,23 +380,25 @@ export class CrewLife {
 
   /**
    * Sends someone to a room to wait there (an event needs them) until released, whatever their
-   * plan says. They set off at once, even from the middle of another walk.
+   * plan says; `spot`: on this very spot. They set off at once, even from the middle of another walk.
    */
-  summon(id: string, room: string): void {
+  summon(id: string, room: string, spot?: { readonly at: Spot3; readonly yaw: number }): void {
     const walker = this.byId.get(id);
-    if (!walker || !this.map.places.has(room)) return;
+    const place = this.map.places.get(room);
+    if (!walker || !place) return;
     walker.override = waiting(room);
+    walker.kept = spot ? standingAt(place, id, spot.at, spot.yaw) : null;
     // Whoever has to wait for their turn to get out of their bunk sets off after that (stay).
     if (walker.settled && walker.spot && this.crowded(walker, walker.spot)) return;
-    if (walker.block?.room !== room || walker.block.activity !== 'duty')
+    if (walker.kept || walker.block?.room !== room || walker.block.activity !== 'duty')
       this.setOff(walker, walker.override);
   }
 
   /**
-   * Puts someone on their feet at a point at once, to wait there until dismissed: for a scene,
-   * while the picture is dark.
+   * Puts someone on their feet at a point at once, for a scene, while the picture is dark. They wait
+   * in the room until dismissed; `keep`: on that very spot.
    */
-  stage(id: string, room: string, at: Spot3, yaw: number): void {
+  stage(id: string, room: string, at: Spot3, yaw: number, keep = false): void {
     const walker = this.byId.get(id);
     const place = this.map.places.get(room);
     if (!walker || !place) return;
@@ -403,6 +408,7 @@ export class CrewLife {
     walker.override = walker.block = waiting(room);
     walker.activity = 'duty';
     walker.spot = standingAt(place, id, at, yaw);
+    walker.kept = keep ? walker.spot : null;
     this.claims.set(walker.spot.id, walker);
     this.settle(walker);
   }
@@ -410,7 +416,7 @@ export class CrewLife {
   /** Lets someone summoned go back to their day. */
   dismiss(id: string): void {
     const walker = this.byId.get(id);
-    if (walker) walker.override = null;
+    if (walker) walker.override = walker.kept = null;
   }
 
   /** Puts someone where their day has them at once: while the picture is dark. */
@@ -420,7 +426,7 @@ export class CrewLife {
     this.release(walker);
     this.part(walker);
     this.relax(walker);
-    walker.override = null;
+    walker.override = walker.kept = null;
     walker.attention = null;
     walker.until = 0;
     const block = (walker.block = walker.blockAt(this.now));
@@ -447,6 +453,7 @@ export class CrewLife {
       this.setOff(walker, wanted);
       return;
     }
+    if (walker.kept) return;
     walker.nextLook = now + 2 + walker.rng.next() * 3;
     // A better spot now free (their own bunk, their post), or time to move about the room.
     if (block.activity === 'sleep' || block.activity === 'duty') {
@@ -601,6 +608,7 @@ export class CrewLife {
 
   /** Where someone goes for a block: some furniture, or a place to stand. */
   private choose(walker: Walker, block: Block): Spot | null {
+    if (walker.kept && block === walker.override) return walker.kept;
     if (block.activity === 'patrol') {
       const found = walker.rng.chance(0.6) ? this.rounds(walker, block.room) : null;
       return found ?? this.stand(walker, block.room);

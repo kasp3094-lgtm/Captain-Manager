@@ -8,6 +8,7 @@ import type { Activity } from '../sim/schedule';
 import type { Spot3 } from '../ship/grid';
 import type { Place, ShipMap, Use } from '../ship/map';
 import type { Routes } from '../ship/routes';
+import { CHAIR } from '../ship/chair';
 
 export interface Spot {
   readonly id: string;
@@ -32,14 +33,7 @@ export interface Spot {
 
 const GAMES = new Set(['dartboard']);
 /** Furniture nobody of the crew uses by themselves: the captain's, and things not modelled in use. */
-const NOBODY = new Set([
-  'captains_chair',
-  'bench_press',
-  'surgery_table',
-  'hospital_bed',
-  'podium',
-  'lift',
-]);
+const NOBODY = new Set([CHAIR, 'bench_press', 'surgery_table', 'hospital_bed', 'podium', 'lift']);
 /** Work that one department does, wherever it turns up. */
 const TRADES: Readonly<Record<string, string>> = { open_hatch: 'engineering' };
 /** Standing people keep this far from each other, and from doorways. */

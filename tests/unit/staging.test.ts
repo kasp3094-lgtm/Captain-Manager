@@ -1,7 +1,8 @@
 /** Where people stand in a scene. */
 import { describe, expect, it } from 'vitest';
 import { events } from '../../src/content/gameContent';
-import { stageFor } from '../../src/crew/staging';
+import { councilFor, stageFor } from '../../src/crew/staging';
+import { chairIn } from '../../src/ship/chair';
 import { Routes } from '../../src/ship/routes';
 import { clearBetween } from '../../src/ship/sight';
 import { map } from './support/ship';
@@ -54,5 +55,43 @@ describe('staging a scene', () => {
     const second = stageFor(place, grid, from, 2, others)!;
     for (const [x, y] of [second.at, ...second.people])
       for (const one of others) expect(Math.hypot(one.x - x, one.y - y)).toBeGreaterThan(0.7);
+  });
+});
+
+describe('a scene led from the captain’s chair', () => {
+  const place = map.place('bridge');
+  const chair = chairIn(place)!;
+  const grid = routes.grid(place);
+  const door = place.gates.find((gate) => gate.kind === 'door')!;
+  const spots = councilFor(chair, grid, routes.inside(door, place));
+  /** Degrees off the captain's line ahead, to starboard or (minus) to port. */
+  const aside = ([x, y]: readonly [number, number, number]) => {
+    const yaw = (Math.atan2(x - chair.eye.x, -(y - chair.eye.y)) * 180) / Math.PI;
+    return ((((yaw - chair.yaw) % 360) + 540) % 360) - 180;
+  };
+
+  it('has room for as many as any event calls there', () => {
+    const most = Math.max(
+      ...events.map(({ trigger, summon }) => (trigger.room === place.id ? summon.length : 0)),
+    );
+    expect(spots.length).toBeGreaterThanOrEqual(Math.max(6, most));
+  });
+
+  it('puts people where the captain sees them from the chair, to port and starboard in turn', () => {
+    spots.forEach((spot, i) => {
+      const [x, y, z] = spot;
+      expect(clearBetween(place, chair.eye, { x, y, z: z + 1.55 }), `spot ${i}`).toBe(true);
+      expect(grid.node(x, y, z)).toBeGreaterThanOrEqual(0);
+      const far = Math.hypot(x - chair.eye.x, y - chair.eye.y);
+      expect(far).toBeGreaterThan(1.6);
+      expect(far).toBeLessThan(3.6);
+      for (const [ox, oy] of spots.slice(i + 1))
+        expect(Math.hypot(x - ox, y - oy)).toBeGreaterThan(0.7);
+    });
+    expect(Math.sign(aside(spots[0]!))).toBe(-Math.sign(aside(spots[1]!)));
+  });
+
+  it('leaves the captain a view of the large display ahead', () => {
+    for (const spot of spots) expect(Math.abs(aside(spot))).toBeGreaterThan(17);
   });
 });

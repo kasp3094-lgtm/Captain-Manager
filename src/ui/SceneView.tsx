@@ -1,26 +1,36 @@
 /**
  * A scene: what is said and by whom, along the bottom of the picture while the camera is on the
- * speaker; the captain's choices, locked ones with the reason and costly ones with the price; short
- * notices of who noticed; and at the end a card with what came of it.
+ * speaker; the captain's choices, locked ones with the reason and costly ones with the price; before a
+ * decision whom to ask (Council.tsx), then the decision screen (DecisionView.tsx); short notices of who
+ * noticed; and at the end a card with what came of it.
  */
 import { useEffect, useRef, useState } from 'react';
+import { Council } from './Council';
+import { DecisionView } from './DecisionView';
 import { Icon, Key } from './icons';
 import { Portrait } from './pad/Portrait';
 import { eventUi, type EventLine, type GameControls } from './state';
 import { useStore } from './store';
 
 export function SceneView({ game }: { game: GameControls }) {
-  const { title, lines, choices, notices, outcome } = useStore(eventUi, (state) => state);
+  const { title, lines, choices, decision, notices, outcome } = useStore(eventUi, (state) => state);
   const [history, setHistory] = useState(false);
   const last = lines.at(-1);
+  const voice = decision && decision.hearing !== null ? decision.voices[decision.hearing] : null;
   // After a choice the captain's own words stand until the next line.
-  const line = last?.captain ? null : last;
+  const line = voice
+    ? { key: -1 - decision!.hearing!, speaker: voice, text: voice.text }
+    : decision || last?.captain
+      ? null
+      : last;
 
   if (outcome) return <Outcome game={game} title={title} />;
+  if (decision?.phase === 'decide')
+    return <DecisionView game={game} title={title} decision={decision} />;
   return (
     <div className="scene" data-testid="event" data-cut={line?.cut ? '' : undefined}>
       <div className="scene-bar" />
-      {line && (
+      {(line || decision) && (
         <header className="scene-title">
           <span>{title}</span>
           <button type="button" onClick={() => setHistory(!history)} aria-expanded={history}>
@@ -37,6 +47,8 @@ export function SceneView({ game }: { game: GameControls }) {
       </ul>
       {history ? (
         <History lines={lines} />
+      ) : decision && !line ? (
+        <Council game={game} decision={decision} />
       ) : (
         <div className="scene-foot" data-choosing={choices ? '' : undefined}>
           {line && <Said key={line.key} line={line} waiting={!choices} game={game} />}

@@ -18,7 +18,7 @@ import type { Command, CommandSnapshot, Target } from './command';
 import type { EventDirector, EventsSnapshot } from './events';
 import { DAY } from './schedule';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** Where the captain stands on the plan (metres) and which way they look (degrees). */
 export interface CaptainPose {
@@ -88,6 +88,9 @@ const SaveSchema: z.ZodType<SaveFile> = z.strictObject({
         summoned: z.array(z.tuple([z.string(), z.string()])),
       })
       .nullable(),
+    standing: z
+      .strictObject({ event: z.string(), situation: z.string(), since: z.number() })
+      .nullable(),
   }),
 });
 
@@ -98,6 +101,8 @@ export type Migration = (save: Record<string, unknown>) => Record<string, unknow
 const MIGRATIONS: Readonly<Record<number, Migration>> = {
   // Version 2 knows how high the captain stands: there are stairs to stand on now.
   1: (save) => ({ ...save, captain: { ...(save['captain'] as object), z: null } }),
+  // Version 3 knows how things stand outside: whom an event has brought within range.
+  2: (save) => ({ ...save, events: { ...(save['events'] as object), standing: null } }),
 };
 
 export type ReadResult = { readonly save: SaveFile } | { readonly error: string };

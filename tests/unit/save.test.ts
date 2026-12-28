@@ -64,6 +64,7 @@ function playScene(game: Game, picks: string[]): string[] {
       game.events.finish();
       return said;
     } else {
+      // A decision, or something small to choose.
       const want = picks.shift();
       const choice = beat.choices.find((offered) => want && offered.text.includes(want));
       if (!choice) throw new Error(`No choice "${want}" in ${beat.choices.map((c) => c.text)}`);
@@ -74,14 +75,26 @@ function playScene(game: Game, picks: string[]): string[] {
   throw new Error('The scene never ended');
 }
 
-/** Called to the bridge, then the first scene up to the walk to the hangar. */
+/** Called to their chair on the bridge, then the first scene up to the walk to the hangar. */
 function toTheHangar(): Game {
   const game = newGame();
   game.events.update(0, minutes('08:10'), 'captains-quarters');
-  game.events.update(0, minutes('08:12'), 'bridge');
-  playScene(game, ['Best speed', 'marine escort']);
+  game.events.update(0, minutes('08:12'), 'bridge', true);
+  playScene(game, ['Best speed', 'marine escort', 'see them off']);
   game.clock.advance(5);
   return game;
+}
+
+/** From there to the end of the mission, by way of the hangar and the chair again. */
+function toTheEnd(game: Game, inHangar: string[], inChair: string[]): string[] {
+  expect(game.events.update(0, minutes('08:40'), 'hangar')).toEqual([
+    { kind: 'resume', event: mission },
+  ]);
+  const said = playScene(game, [...inHangar]);
+  expect(game.events.update(0, minutes('08:50'), 'bridge', true)).toEqual([
+    { kind: 'resume', event: mission },
+  ]);
+  return [...said, ...playScene(game, [...inChair])];
 }
 
 function save(game: Game, place = 'Bridge, deck 1'): SaveFile {
@@ -112,18 +125,28 @@ describe('saving and loading', () => {
   it('plays on from a save exactly as the game would have', () => {
     const original = toTheHangar();
     const loaded = reload(save(original));
-    const picks = ['By the book', 'Seize the cargo, arrest the crew'];
     const ends = [original, loaded].map((game) => {
-      expect(game.events.update(0, minutes('08:40'), 'hangar')).toEqual([
-        { kind: 'resume', event: mission },
-      ]);
-      const said = playScene(game, [...picks]);
-      return { said, command: game.command.snapshot(), done: [...game.events.finished] };
+      const said = toTheEnd(game, ['By the book'], ['Seize the cargo, arrest the crew']);
+      return {
+        said,
+        command: game.command.snapshot(),
+        done: [...game.events.finished],
+        outside: game.events.outside,
+      };
     });
     expect(ends[1]).toEqual(ends[0]);
     expect(ends[0]!.said[0]).toMatch(/Six marines/);
     expect(ends[0]!.done).toEqual(['stranded-trader']);
     expect(ends[0]!.command.flags).toContain('wren_seized');
+  });
+
+  it('keeps how things stand outside', () => {
+    const game = toTheHangar();
+    expect(game.events.standing).toMatchObject({ event: mission.id, situation: 'adrift' });
+    game.events.stand('in-range');
+    const loaded = reload(save(game));
+    expect(loaded.events.standing).toEqual(game.events.standing);
+    expect(loaded.events.outside!.situation).toBe(mission.situations['in-range']);
   });
 
   it('keeps who the event sent where, to send them there again', () => {
@@ -145,13 +168,13 @@ describe('saving and loading', () => {
     const file = save(called);
     expect(file.events.active).toMatchObject({ status: 'called', room: 'bridge', story: null });
     const loaded = reload(file);
-    expect(loaded.events.update(0, minutes('08:11'), 'bridge')).toEqual([
+    expect(loaded.events.update(0, minutes('08:11'), 'bridge')).toEqual([]);
+    expect(loaded.events.update(0, minutes('08:11'), 'bridge', true)).toEqual([
       { kind: 'start', event: mission },
     ]);
 
     const done = toTheHangar();
-    done.events.update(0, minutes('08:40'), 'hangar');
-    playScene(done, ['Weapons out', 'Who were the crates for', 'never saw any crates']);
+    toTheEnd(done, ['Weapons out'], ['who the crates were for', 'never saw any crates']);
     const after = reload(save(done));
     expect(after.events.active).toBeNull();
     expect([...after.events.finished]).toEqual(['stranded-trader']);
@@ -161,7 +184,7 @@ describe('saving and loading', () => {
 
   it("isn't made in the middle of a scene", () => {
     const game = newGame();
-    game.events.update(0, minutes('08:10'), 'bridge');
+    game.events.update(0, minutes('08:10'), 'bridge', true);
     expect(game.events.inScene).toBe(true);
     expect(() => save(game)).toThrow(/middle of a scene/);
   });
@@ -194,13 +217,18 @@ describe('saving and loading', () => {
     const edited: SaveFile = {
       ...file,
       command: { ...file.command, values },
-      events: { done: ['retired-event'], active: { ...file.events.active!, id: 'retired' } },
+      events: {
+        done: ['retired-event'],
+        active: { ...file.events.active!, id: 'retired' },
+        standing: { event: 'retired', situation: 'adrift', since: 0 },
+      },
     };
     const game = newGame();
     applySave(edited, game);
     expect(game.command.knows('rel.nobody')).toBe(false);
     expect(game.command.value('rel.holm')).toBe(balance.command.relations['holm'] ?? 0);
     expect(game.events.active).toBeNull();
+    expect(game.events.standing).toBeNull();
     expect([...game.events.finished]).toEqual(['retired-event']);
   });
 });
@@ -231,8 +259,18 @@ describe('reading a save file', () => {
   it('loads a save from before the ship had stairs: the captain stands on the deck', () => {
     const { z, ...at } = file.captain;
     expect(z).toBe(10.5);
-    const read = readSave({ ...file, version: 1, captain: at });
-    expect(read).toEqual({ save: { ...file, captain: { ...at, z: null } } });
+    const { done, active } = file.events;
+    const read = readSave({ ...file, version: 1, captain: at, events: { done, active } });
+    expect(read).toEqual({
+      save: { ...file, captain: { ...at, z: null }, events: { done, active, standing: null } },
+    });
+  });
+
+  it('loads a save from before anybody knew how things stand outside', () => {
+    const { done, active } = file.events;
+    expect(readSave({ ...file, version: 2, events: { done, active } })).toEqual({
+      save: { ...file, events: { done, active, standing: null } },
+    });
   });
 
   it('brings older saves up to date through migrations, one version at a time', () => {

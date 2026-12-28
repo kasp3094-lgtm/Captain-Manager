@@ -1,8 +1,8 @@
 /**
  * The game: runs the frame loop and switches between the title screen, walking the ship, the
- * captain's tablet, scenes and the pause menu. Each frame it moves the captain, runs ship's time
- * and the crew's day, finds whom the captain could talk to, plays the crew's walk-by dialog, aims
- * the camera, draws, and tells the interface what to show.
+ * captain's tablet, scenes, the decision screen and the pause menu. Each frame it moves the captain,
+ * runs ship's time and the crew's day, finds whom the captain could talk to, plays the crew's walk-by
+ * dialog, aims the camera, draws, and tells the interface what to show.
  *
  * This is the one place where the ship and its people (world.ts, src/crew, src/render), the rules
  * and content (src/sim, src/content) and the interface (src/ui) meet. It also saves the game into
@@ -20,11 +20,13 @@ import { Chatter, type CaptainView } from '../crew/chatter';
 import { CrewLife } from '../crew/life';
 import { Crowd, loadCrew, type CrewFiles } from '../render/crowd';
 import { listSlots, readSlot, slotName, writeSlot, type SlotId } from '../saveSlots';
+import { canTake, chairIn, type Chair } from '../ship/chair';
 import { Routes } from '../ship/routes';
 import type { Screen } from '../ship/screens';
 import { wayTo, type Way } from '../ship/wayfinding';
 import { ShipClock } from '../sim/clock';
 import { Command } from '../sim/command';
+import { heldIn, type Contact } from '../sim/contacts';
 import { buildRoster, callSign } from '../sim/crew';
 import { spokenShipName, type DialogEntry } from '../sim/dialog';
 import type { GameEvent } from '../sim/events';
@@ -45,6 +47,7 @@ import {
   type GameControls,
   type GameMode,
   type PadTab,
+  type TargetView,
 } from '../ui/state';
 import { bubbleFor } from './bubble';
 import { CloserLook } from './closer';
@@ -56,7 +59,7 @@ import { marksOf, type Mark } from './marks';
 import * as pad from './pad';
 import type { LaunchParams } from './params';
 import { QUALITY, isSoftware, type Quality, type QualityName } from './quality';
-import { readingsAt } from './readings';
+import { readingsAt, type Met } from './readings';
 import { Scene } from './scene';
 import { settings } from './settings';
 import { Showcase, viewOf, type View } from './showcase';
@@ -77,6 +80,13 @@ export interface GameContent {
 
 /** Seconds to go dark or light again. */
 const DIP = 0.32;
+/** Seconds to sit down and to get up, to turn from one to the other in the chair, and to go from one view
+ * of the room to a face. */
+const SETTLE = 0.9;
+const TURNED = 0.55;
+const CROSS = 0.9;
+/** The decision screen waits this long in the dark for the models of the ships. */
+const PATIENCE = 4;
 /** The ship within this many metres on foot is there before the picture opens. */
 const REACH = 11;
 /** How long a ship-wide call and a short word stay on screen, in milliseconds. */
@@ -122,7 +132,7 @@ export class Game implements GameControls {
   private frames = 0;
   /** For screenshots: every pixel of the page drawn, and that picture held. */
   private sharp = false;
-  private held = false;
+  private frozen = false;
   /** The picture: 0 clear, 1 black, and which way it is going. */
   private dark = 1;
   private darken = true;
@@ -135,10 +145,19 @@ export class Game implements GameControls {
   private turn = 0;
   /** What was on before the pause. */
   private before: GameMode = 'playing';
-  /** What E does: talk to somebody, or look closer at a display. */
-  private target: { readonly who: string } | { readonly screen: Screen } | null = null;
-  /** Where the captain is wanted, and the way there. */
+  /** What E does: talk to somebody, sit down, or look closer at a display. */
+  private target:
+    { readonly who: string } | { readonly chair: Chair } | { readonly screen: Screen } | null =
+    null;
+  /** The decision screen is up: the picture is of the ships outside. */
+  private deciding = false;
+  /** Whom an event has brought within range, as last worked out. */
+  private held: { readonly since: number; readonly of: object; readonly met: Met } | null = null;
+  /** The captain's chair in each room they have been in, if it has one. */
+  private readonly chairs = new Map<string, Chair | null>();
+  /** Where the captain is wanted, whether in their chair there, and the way there. */
   private goal: string | null = null;
+  private goalChair = false;
   private way: Way | null = null;
   private nextGuide = 0;
   private nextFigures = 0;
@@ -263,18 +282,25 @@ export class Game implements GameControls {
         name: ship.name,
         vessels: content.vessels,
         readiness: this.command.value('readiness'),
+        met: this.met(),
       });
     this.events = new EventPlayer(
       content.events,
       this.command,
       this.life,
       roster.members,
+      content.vessels,
       spokenShipName(ship.name),
       {
         call: (text) => this.call(text),
-        wanted: (room) => this.want(room),
+        wanted: (room, chair) => this.want(room, chair),
+        summon: (who, room, chair) => this.scene.summon(who, room, chair),
+        dismiss: (who) => this.scene.dismiss(who),
         open: (play) => void this.openScene(play),
         line: (who, text) => this.sayLine(who, text),
+        here: (who) => this.life.person(who)?.space === this.world.captain.at.place.id,
+        look: () => this.turnCamera(() => this.scene.look()),
+        screen: (decision, then) => void this.toScreen(decision, then),
         cut: (then) => void this.cutScene(then),
         close: () => this.closeScene(),
         finished: () => this.autosave(),
@@ -313,7 +339,7 @@ export class Game implements GameControls {
     });
     gameUi.set({ loading: 1 });
     document.body.dataset['ready'] = 'true';
-    if (params.event && !this.events.force(params.event))
+    if (params.event && !this.events.force(params.event, this.clock.day, this.clock.minute))
       console.warn(`?event=${params.event}: there is no such event`);
   }
 
@@ -323,7 +349,7 @@ export class Game implements GameControls {
     requestAnimationFrame(this.frame);
     const ms = Math.max(0, now - this.last);
     this.last = now;
-    if (this.held) return;
+    if (this.frozen) return;
     // Before drawing: a change of resolution wipes the picture.
     this.watch(ms);
     // Clamped, so a stalled frame slows the game down instead of throwing the captain about.
@@ -348,9 +374,10 @@ export class Game implements GameControls {
     const alive = still ? 0 : dt * this.params.timeScale;
     if (!still) this.time += dt;
     if (walking) this.clock.advance(dt);
-    // Nobody salutes a captain who is in the middle of a scene or reads a display.
-    life.courteous = walking && !this.closer.on;
-    if (alive > 0) life.update(alive, this.clock.total, mode === 'title' ? null : captain.at);
+    // Nobody salutes a captain who is in the middle of a scene, reads a display or sits in their chair.
+    life.courteous = walking && !this.closer.on && !captain.chair;
+    if (alive > 0)
+      life.update(alive, this.clock.total, mode === 'title' || captain.chair ? null : captain.at);
     world.others = life.people
       .filter(
         (one) => one.pose !== 'lie' && Math.hypot(one.x - captain.at.x, one.y - captain.at.y) < 2,
@@ -380,7 +407,7 @@ export class Game implements GameControls {
   /** The picture is of the ships outside rather than of what is in front of the captain. */
   private get outside(): boolean {
     const { mode, tab } = gameUi.get();
-    return mode === 'pad' && tab === 'ship';
+    return this.deciding || (mode === 'pad' && tab === 'ship');
   }
 
   private showOutside(dt: number): void {
@@ -395,7 +422,8 @@ export class Game implements GameControls {
     const { captain } = this.world;
     this.reportTime();
     this.chatter.update(dt, this.captainView(), this.clock.minute);
-    this.events.update(this.clock.day, this.clock.minute, this.roomEntered());
+    const seated = captain.chair !== null;
+    this.events.update(this.clock.day, this.clock.minute, this.roomEntered(), seated);
     const mornings = this.morningsBy(this.clock.total);
     if (mornings !== this.mornings) {
       this.mornings = mornings;
@@ -405,16 +433,57 @@ export class Game implements GameControls {
       this.autosaveDue = false;
       this.autosave();
     }
-    if (this.closer.on) return;
-    const who = lookedAt(this.life.people, this.world.map, captain.eye, captain.yaw, captain.pitch);
-    const screen = who ? null : this.closer.ahead();
-    this.target = who ? { who: who.member.id } : screen && { screen };
-    const target = who
-      ? { label: `Talk to ${callSign(who.member)}`, note: pad.note(who.member, who) }
-      : screen && { label: 'Look closer', note: this.closer.about(screen).title };
+    if (this.closer.on || gameUi.get().mode !== 'playing') return;
+    const target = this.lookAhead();
     const before = gameUi.get().target;
-    if (target?.label !== before?.label || (screen && target?.note !== before?.note))
+    const { target: now } = this;
+    if (
+      target?.label !== before?.label ||
+      (now && 'screen' in now && target?.note !== before?.note)
+    )
       gameUi.set({ target });
+  }
+
+  /** Finds what E does where the captain looks, and says it. */
+  private lookAhead(): TargetView | null {
+    const { captain, map } = this.world;
+    const { eye, yaw, pitch, at } = captain;
+    const chair = captain.chair ? null : this.chairHere();
+    const near = chair && canTake(chair, eye, yaw) ? chair : null;
+    // Wanted in their chair, the captain sits down before anything else.
+    const wanted = near !== null && this.goalChair && this.goal === at.place.id;
+    const who = wanted ? null : lookedAt(this.life.people, map, eye, yaw, pitch);
+    if (who) {
+      this.target = { who: who.member.id };
+      return { label: `Talk to ${callSign(who.member)}`, note: pad.note(who.member, who) };
+    }
+    if (near) {
+      this.target = { chair: near };
+      return { label: 'Take your chair', note: wanted ? 'They are waiting for you' : null };
+    }
+    const screen = this.closer.ahead();
+    this.target = screen && { screen };
+    return screen && { label: 'Look closer', note: this.closer.about(screen).title };
+  }
+
+  /** The captain's chair in the room they are in. */
+  private chairHere(): Chair | null {
+    const { place } = this.world.captain.at;
+    let chair = this.chairs.get(place.id);
+    if (chair === undefined) this.chairs.set(place.id, (chair = chairIn(place)));
+    return chair;
+  }
+
+  /** Whom an event has brought within range, for the displays on the bridge. */
+  private met(): Met | null {
+    const now = this.events.director.outside;
+    if (!now) return null;
+    const { situation, since } = now;
+    if (this.held?.of !== situation || this.held.since !== since) {
+      const contacts: readonly Contact[] = heldIn(situation, this.content.vessels);
+      this.held = { of: situation, since, met: { contacts, since } };
+    }
+    return this.held.met;
   }
 
   /** Lamps and wall clocks by ship's time, and how dark the picture is. */
@@ -536,6 +605,24 @@ export class Game implements GameControls {
     const { captain, lift } = this.world;
     if (mark.place.kind === 'lift') lift?.put(this.world.map.deckAt(mark.z));
     captain.place(mark.place, mark.x, mark.y, mark.z, mark.yaw, mark.pitch);
+    if (mark.chair) captain.sit(mark.chair, [mark.x, mark.y, mark.z]);
+  }
+
+  /** Sits down in the captain's chair. */
+  private sit(chair: Chair): void {
+    const { captain, camera, post } = this.world;
+    const { place, x, y, z } = captain.at;
+    const beside = this.routes.grid(place).nearest(x, y, z, 1) ?? ([x, y, z] as const);
+    this.scene.shots.ease(camera, SETTLE, post.blur);
+    captain.sit(chair, beside);
+    this.target = null;
+    gameUi.set({ target: null });
+  }
+
+  private rise(): void {
+    const { captain, camera, post } = this.world;
+    this.scene.shots.ease(camera, SETTLE, post.blur);
+    captain.rise();
   }
 
   /** The title view is of the bridge at work; the captain isn't there yet. */
@@ -679,7 +766,12 @@ export class Game implements GameControls {
   private async openScene(play: () => void): Promise<void> {
     this.chatter.hush();
     this.setMode('event');
-    if (await this.blink(() => this.scene.set(this.called()))) play();
+    this.prepareOutside();
+    // Where everybody stands before the captain's chair already, it simply begins.
+    if (this.scene.gathered(this.called())) {
+      this.scene.set(this.called());
+      play();
+    } else if (await this.blink(() => this.scene.set(this.called()))) play();
   }
 
   private sayLine(who: string | null, text: string): boolean {
@@ -687,11 +779,73 @@ export class Game implements GameControls {
       this.darken = false;
       gameUi.set({ fading: false });
     }
-    const wide = this.scene.shots.who === null;
-    const here = this.scene.line(who, text, who !== null && this.called().includes(who));
-    // From one view of the room to a face, and back, the camera moves; between faces it cuts.
-    if (here === wide) this.scene.shots.ease(this.world.camera, 0.9, this.world.post.blur);
-    return here;
+    return this.turnCamera(() =>
+      this.scene.line(who, text, who !== null && this.called().includes(who)),
+    );
+  }
+
+  /** Changes what the camera shows. In their chair the captain turns from one to the other; elsewhere
+   * the camera moves from one view of the room to a face and back, and cuts between faces. */
+  private turnCamera<T>(act: () => T): T {
+    const { shots } = this.scene;
+    const { camera, post, captain } = this.world;
+    const [eye, who] = [shots.eye, shots.who];
+    const done = act();
+    const now = shots.eye;
+    const stays = eye && now && Math.hypot(eye.x - now.x, eye.y - now.y, eye.z - now.z) < 0.02;
+    if (stays) shots.ease(camera, TURNED, post.blur);
+    else if (!captain.chair && (who === null) !== (shots.who === null))
+      shots.ease(camera, CROSS, post.blur);
+    return done;
+  }
+
+  /** The ships an event may show are fetched as it begins. */
+  private prepareOutside(): void {
+    const situations = Object.values(this.events.director.active?.event.situations ?? {});
+    const ships = situations.flatMap((one) => one.ships.map(({ ship }) => this.modelOf(ship)));
+    this.showcase.outside.prepare(new Set(ships));
+  }
+
+  private modelOf(ship: string): string {
+    return ship === 'ours' ? this.content.vessels.ours.model : ship;
+  }
+
+  /** To the decision screen, or back from it to the scene, by way of the dark. */
+  private async toScreen(decision: boolean, then: () => void): Promise<void> {
+    const turn = ++this.turn;
+    this.darken = true;
+    gameUi.set({ fading: true });
+    await this.until(() => this.dark >= 1);
+    if (turn !== this.turn) return;
+    this.deciding = decision;
+    if (decision) {
+      this.showSituation();
+      const late = this.time + PATIENCE;
+      await this.until(() => this.showcase.ready || this.time > late);
+      if (turn !== this.turn) return;
+    }
+    this.darken = false;
+    gameUi.set({ fading: false });
+    then();
+  }
+
+  /** How things stand outside, from where the event's record has it taken. */
+  private showSituation(): void {
+    const situation = this.events.director.outside?.situation;
+    if (!situation) return this.showShip();
+    const { ships, links, view } = situation;
+    const ends = new Set(links.flatMap(({ from, to }) => [from, to]));
+    this.showcase.show(
+      ships.map(({ ship, at, yaw, pitch, roll, size, burn }) => ({
+        ...{ model: this.modelOf(ship), at, yaw, pitch, roll, size, burn },
+      })),
+      view,
+      ships.flatMap(({ ship, note }, i) =>
+        note || ends.has(ship) ? [{ id: ship, ship: i, at: null }] : [],
+      ),
+      { turning: false, fill: 0.55 },
+    );
+    shipUi.set({ ready: this.showcase.ready, part: null, marks: [] });
   }
 
   private async cutScene(then: () => void): Promise<void> {
@@ -703,6 +857,7 @@ export class Game implements GameControls {
   }
 
   private closeScene(): void {
+    this.deciding = false;
     this.darken = false;
     gameUi.set({ fading: false });
     this.scene.end(this.world.camera, this.world.post.blur);
@@ -716,6 +871,18 @@ export class Game implements GameControls {
 
   readonly chooseOption = (index: number): void => {
     if (gameUi.get().mode === 'event') this.events.choose(index);
+  };
+
+  readonly hear = (voice: number): void => {
+    if (gameUi.get().mode === 'event') this.events.hear(voice);
+  };
+
+  readonly decide = (): void => {
+    if (gameUi.get().mode === 'event') this.events.decide();
+  };
+
+  readonly reconsider = (): void => {
+    if (gameUi.get().mode === 'event') this.events.reconsider();
   };
 
   readonly closeOutcome = (): void => {
@@ -772,7 +939,7 @@ export class Game implements GameControls {
 
   private snapshot(): SaveFile {
     const { captain, map } = this.world;
-    const { x, y, z, place } = captain.at;
+    const { x, y, z, place } = captain.footing;
     const deck = map.deckAt(z);
     return takeSave(this.saveParts(), {
       savedAt: new Date(),
@@ -798,8 +965,9 @@ export class Game implements GameControls {
     applySave(save, this.saveParts());
     this.life.restart(this.clock.total, this.events.director.active?.summoned);
     this.chatter.hush();
+    this.deciding = false;
+    this.scene.clear();
     this.events.restored();
-    this.scene.shots.end();
     const { map, captain, lift } = this.world;
     const { deck, x, y, z, yaw, pitch } = save.captain;
     const floor = z ?? map.floorOf(deck);
@@ -851,7 +1019,8 @@ export class Game implements GameControls {
     const { yaw } = captain;
     if (pose.x !== x || pose.y !== y || pose.yaw !== yaw || pose.deck !== deck)
       playerPose.set({ deck, x, y, yaw });
-    const { here, lift: car } = gameUi.get();
+    const { here, lift: car, seated } = gameUi.get();
+    if (seated !== (captain.chair !== null)) gameUi.set({ seated: !seated });
     if (here?.id !== place.id || here.deck !== deck) {
       const plan = this.content.ship.decks.find((one) => one.deck === deck);
       gameUi.set({
@@ -886,8 +1055,9 @@ export class Game implements GameControls {
 
   // ---- The way to go ----------------------------------------------------------------------------
 
-  private want(room: string | null): void {
+  private want(room: string | null, chair: boolean): void {
     this.goal = room;
+    this.goalChair = chair;
     this.way = null;
     this.nextGuide = 0;
     const found = room ? findRoom(this.content.ship, room) : null;
@@ -909,25 +1079,32 @@ export class Game implements GameControls {
       if (marker.get().at) marker.set({ at: null });
       return;
     }
+    const { place, x, y, z } = captain.at;
+    // In the room already, and wanted in the chair there.
+    const chair =
+      this.goalChair && place.id === this.goal && !captain.chair ? this.chairHere() : null;
     if (this.time >= this.nextGuide) {
       this.nextGuide = this.time + GUIDE;
-      const { place, x, y, z } = captain.at;
       this.way = wayTo(map, this.routes, place, [x, y, z], this.goal);
-      const deck = map.place(this.goal).deck;
-      const metres = this.way?.metres;
+      const { deck, room } = map.place(this.goal);
+      const text = chair || !room ? 'Take your chair' : `Go to ${spokenName(room)}`;
+      const metres = chair ? Math.hypot(chair.eye.x - x, chair.eye.y - y) : this.way?.metres;
       const where = metres ? `Deck ${deck} · ${Math.round(metres)} m` : `Deck ${deck}`;
       const hint = this.way?.hint ?? null;
-      if (where !== objective.where || hint !== objective.hint)
-        gameUi.set({ objective: { ...objective, where, hint } });
+      if (text !== objective.text || where !== objective.where || hint !== objective.hint)
+        gameUi.set({ objective: { ...objective, text, where, hint } });
     }
-    const gate = settings.get().marker ? this.way?.next : null;
-    if (!gate) {
+    const gate = this.way?.next;
+    const at = chair
+      ? { x: chair.eye.x, y: chair.eye.y, z: chair.eye.z + 0.3 }
+      : gate && { x: gate.x, y: gate.y, z: gate.z + 1.5 };
+    if (!at || !settings.get().marker) {
       if (marker.get().at) marker.set({ at: null });
       return;
     }
     const { clientWidth: w, clientHeight: h } = this.canvas;
-    AT.set(gate.x, gate.z + 1.5, gate.y);
-    const metres = Math.hypot(gate.x - captain.at.x, gate.y - captain.at.y, gate.z - captain.at.z);
+    AT.set(at.x, at.z, at.y);
+    const metres = Math.hypot(at.x - x, at.y - y, chair ? 0 : at.z - 1.5 - z);
     // In front of the eye, or behind it?
     const ahead = AT.clone().applyMatrix4(camera.matrixWorldInverse).z < -0.05;
     AT.project(camera);
@@ -979,13 +1156,7 @@ export class Game implements GameControls {
     const { code, repeat } = event;
     const digit = Number(/^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1] ?? 0);
     if (mode === 'event') {
-      if (code === 'Space' || code === 'Enter') {
-        event.preventDefault();
-        if (!repeat) this.events.continue();
-      } else if (digit && !repeat) {
-        const choice = eventUi.get().choices?.[digit - 1];
-        if (choice) this.events.choose(choice.index);
-      } else if (code === 'Escape' || code === 'KeyP') this.pause();
+      this.onSceneKey(event, digit);
       return;
     }
     if (repeat || fading) return;
@@ -1007,10 +1178,15 @@ export class Game implements GameControls {
       else if (AWAY.has(code)) this.lookAway();
       if (code !== 'KeyP' && code !== 'KeyM' && code !== 'Tab') return;
     }
+    const seated = this.world.captain.chair !== null;
     if (code === 'KeyE' && this.target) {
       if ('who' in this.target)
         this.chatter.talkTo(this.target.who, this.captainView(), this.clock.minute);
+      else if ('chair' in this.target) this.sit(this.target.chair);
       else this.lookCloser(this.target.screen);
+    } else if (seated && (code === 'KeyE' || STEPS.has(code))) this.rise();
+    else if (seated && digit) {
+      if (this.closer.number(digit)) this.input.enable(false);
     } else if (code === 'KeyM') this.openPad('map');
     else if (code === 'Tab') {
       event.preventDefault();
@@ -1018,6 +1194,31 @@ export class Game implements GameControls {
     } else if (digit) this.chooseDeck(digit);
     else if (code === 'Escape' || code === 'KeyP') this.pause();
   };
+
+  /** Keys in a scene. The numbers are its choices; before a decision whom to ask, then what to ask; on the
+   * decision screen the orders. */
+  private onSceneKey(event: KeyboardEvent, digit: number): void {
+    const { code, repeat } = event;
+    const { choices, decision } = eventUi.get();
+    const deciding = decision?.phase === 'decide';
+    if (code === 'Space' || code === 'Enter') {
+      // On the decision screen these press the button the player has gone to with Tab, if any.
+      if (deciding) return;
+      event.preventDefault();
+      if (!repeat) this.events.continue();
+    } else if (repeat) return;
+    else if (digit) {
+      const n = digit - 1;
+      const voices = decision?.voices.length ?? 0;
+      if (decision && !deciding && n < voices) this.events.hear(n);
+      else {
+        const offered = choices ?? (deciding ? decision.orders : decision?.asks);
+        const choice = offered?.[decision && !deciding ? n - voices : n];
+        if (choice) this.events.choose(choice.index);
+      }
+    } else if (code === 'Escape' && deciding) this.events.reconsider();
+    else if (code === 'Escape' || code === 'KeyP') this.pause();
+  }
 
   private lookCloser(screen: Screen): void {
     this.input.enable(false);
@@ -1132,15 +1333,16 @@ export class Game implements GameControls {
         );
         return route && [...route.points];
       },
+      seated: () => captain.chair !== null,
       prompt: () => gameUi.get().target?.label ?? null,
       ready: () => !this.hurry,
       sharp: async (on) => {
         this.sharp = on;
-        this.held = false;
+        this.frozen = false;
         this.fit();
         const { frames } = this;
         await this.until(() => this.frames > frames);
-        this.held = on;
+        this.frozen = on;
       },
       frames: () => this.frames,
       mode: () => gameUi.get().mode,
@@ -1197,6 +1399,12 @@ const AT = new Vector3();
 /** The keys that take the captain away from a display. */
 const AWAY = new Set([
   ...['KeyE', 'Escape', 'Space', 'Enter', 'KeyW', 'KeyA', 'KeyS', 'KeyD'],
+  ...['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
+]);
+
+/** The keys that get the captain up from their chair. */
+const STEPS = new Set([
+  ...['KeyW', 'KeyA', 'KeyS', 'KeyD'],
   ...['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
 ]);
 

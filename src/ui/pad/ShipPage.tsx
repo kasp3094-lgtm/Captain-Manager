@@ -2,14 +2,15 @@
  * Our ship on the tablet, from outside: a model to turn by hand, with what she carries, how it
  * stands and who is on watch there, and what we are out here to do.
  */
-import { useLayoutEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
+import { useState } from 'react';
 import { vessels } from '../../content/gameContent';
 import type { Ship } from '../../content/ship';
 import { PART_GROUPS, type PartGroup, type ShipPart } from '../../content/vessels';
 import { findRoom } from '../../sim/ship';
 import { padUi, shipUi, type CrewCard, type GameControls } from '../state';
 import { useStore } from '../store';
-import { placeLabels, type Box } from './callouts';
+import { Hand, useFree } from '../outside/Hand';
+import { placeLabels, type Box } from '../outside/callouts';
 
 const NAMES: Readonly<Record<PartGroup, string>> = {
   weapons: 'Weapons',
@@ -17,8 +18,6 @@ const NAMES: Readonly<Record<PartGroup, string>> = {
   drive: 'Power and drive',
   boats: 'Boats',
 };
-/** Degrees the ship turns for each pixel of the hand's way. */
-const TURN = 0.28;
 /** How many of those on watch are named. */
 const NAMED = 3;
 
@@ -27,37 +26,9 @@ export function ShipPage({ game, ship }: { game: GameControls; ship: Ship }) {
   const [group, setGroup] = useState<PartGroup | null>(null);
   const part = useStore(shipUi, (state) => state.part);
   const mission = useStore(padUi, (state) => state.mission);
-  const free = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState<Box | null>(null);
-
   // The ship gets the part of the window between the tabs and the panel.
-  useLayoutEffect(() => {
-    const box = free.current;
-    if (!box) return;
-    const measure = () => {
-      const { left, top, right, bottom } = box.getBoundingClientRect();
-      setRoom({ left, top, right, bottom });
-      game.frameShip(
-        left / innerWidth,
-        top / innerHeight,
-        right / innerWidth,
-        bottom / innerHeight,
-      );
-    };
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(box);
-    addEventListener('resize', measure);
-    return () => {
-      watch.disconnect();
-      removeEventListener('resize', measure);
-    };
-  }, [game]);
+  const [free, room] = useFree(game);
 
-  const drag = (event: PointerEvent) => {
-    if (event.buttons & 1) game.turnShip(event.movementX * TURN, event.movementY * TURN);
-  };
-  const wheel = (event: WheelEvent) => game.zoomShip(Math.exp(-event.deltaY * 0.0012));
   const choose = (id: string) => game.showPart(id === part ? null : id);
   const shown = (one: ShipPart) => group === null || one.group === group;
   const pick = (next: PartGroup | null) => {
@@ -69,13 +40,7 @@ export function ShipPage({ game, ship }: { game: GameControls; ship: Ship }) {
   return (
     <div className="ship-page">
       <div className="ship-free" ref={free}>
-        <div
-          className="ship-hand"
-          onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
-          onPointerMove={drag}
-          onWheel={wheel}
-          onDoubleClick={() => game.showPart(null)}
-        />
+        <Hand game={game} />
         <Loading />
         <div className="ship-tools">
           <div className="ship-groups" role="group" aria-label="Show">

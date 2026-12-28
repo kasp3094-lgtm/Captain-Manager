@@ -1,11 +1,12 @@
 /** Who is out there, and what the bridge's displays are told about them: src/sim/contacts.ts, src/play/readings.ts. */
 import { describe, expect, it } from 'vitest';
 import type { Traffic } from '../../src/content/vessels';
-import { vessels } from '../../src/content/gameContent';
+import { events, vessels } from '../../src/content/gameContent';
 import { readingsAt } from '../../src/play/readings';
 import {
   bearingOf,
   closing,
+  heldIn,
   placeAt,
   placeThen,
   rangeOf,
@@ -91,6 +92,23 @@ describe('contacts', () => {
   });
 });
 
+describe('whom an event brings', () => {
+  it('are where its situation has them, and look like themselves', () => {
+    for (const { situations } of events)
+      for (const situation of Object.values(situations)) {
+        const held = heldIn(situation, vessels);
+        expect(held.map(({ id }) => id)).toEqual(situation.contacts.map(({ ship }) => ship));
+        held.forEach((contact, i) => {
+          const { at, drift } = situation.contacts[i]!;
+          expect(bearingOf(contact)).toBeCloseTo(at[0] % 360);
+          expect(rangeOf(contact)).toBeCloseTo(at[1]);
+          expect(contact.drift).toEqual(drift);
+          expect(contact.model).toBe(contact.id);
+        });
+      }
+  });
+});
+
 describe('what the displays are told', () => {
   const about = { name: 'Ours', vessels, readiness: 50 };
   const wren: Contact = {
@@ -118,10 +136,19 @@ describe('what the displays are told', () => {
   });
 
   it('is first of all whom an event has brought, moving as time goes by', () => {
-    const met = { contact: wren, at: 500 };
+    const met = { contacts: [wren, { ...wren, id: 'other', ahead: 400 }], since: 500 };
     const now = readingsAt(530, { ...about, met });
-    expect(now.watched!.id).toBe('wren');
+    expect(now.watched!.id).toBe('wren'); // not the nearer one: the first is what it is about
     near(now.watched!, 10700, 0); // half an hour closer
     near(now.before(60)[0], 11300, 0);
+  });
+
+  it('forgets them once they are out of range', () => {
+    const away = { ...wren, drift: [12000, 0] as const };
+    const met = { contacts: [away], since: 500 };
+    const ids = (total: number) =>
+      readingsAt(total, { ...about, met }).contacts.map(({ id }) => id);
+    expect(ids(500 + 60)).toContain('wren');
+    expect(ids(500 + 3 * 60)).not.toContain('wren');
   });
 });

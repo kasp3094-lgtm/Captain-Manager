@@ -4,7 +4,8 @@
  * its own.
  */
 import { minutes } from '../content/crew';
-import type { Side, Traffic } from '../content/vessels';
+import type { Situation } from '../content/events';
+import type { Side, Traffic, Vessels } from '../content/vessels';
 import { DAY } from './schedule';
 
 /** Line by line, what the sensors make of something. */
@@ -83,6 +84,18 @@ export function trafficAt(traffic: readonly Traffic[], minute: number): Contact[
     });
   }
   return out;
+}
+
+/** Whom an event has brought within range, as it says itself; the first is the one the sensors watch. */
+export function heldIn(situation: Pick<Situation, 'contacts'>, { others }: Vessels): Contact[] {
+  return situation.contacts.map(({ ship, at, drift, loud, seen }) => {
+    const { name, kind, side } = others.find(({ id }) => id === ship)!;
+    const [ahead, right] = placeAt(...at);
+    return {
+      ...{ id: ship, name, kind, side: side ?? null, model: ship },
+      ...{ ahead, right, drift, loud, seen },
+    };
+  });
 }
 
 /** Where a contact was `hours` ago, or (minus) will be, if it keeps going as it does. */

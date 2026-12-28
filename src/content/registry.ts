@@ -9,6 +9,7 @@ import { checkEventScript } from '../sim/events';
 import { checkUniforms } from '../sim/outfit';
 import { checkSchedules } from '../sim/schedule';
 import { checkShip } from '../sim/ship';
+import { isChair } from '../ship/chair';
 import { checkBuilt } from '../ship/check';
 import type { ShipPlan } from '../ship/map';
 import { BalanceSchema } from './balance';
@@ -192,10 +193,16 @@ export const CONTENT_CHECKS: readonly ContentCheck[] = [
   {
     name: 'events',
     files: 'events/**',
-    run(data) {
+    run(data, plan) {
       const ship = shipFrom(data);
       const crew = crewFrom(data);
-      if (!ship || !crew) return ['the ship and crew files are needed to check the events'];
+      const vessels = data.get('vessels.yaml') as Vessels | undefined;
+      if (!ship || !crew || !vessels)
+        return ['the ship and crew files and vessels.yaml are needed to check the events'];
+      const chairs = new Set(
+        Object.keys(plan.rooms).filter((id) => plan.rooms[id]!.uses?.some(isChair)),
+      );
+      const setting = { ship, crew, vessels, chairs };
       const problems: string[] = [];
       const ids = new Map<string, string>();
       for (const [path, value] of data) {
@@ -212,7 +219,7 @@ export const CONTENT_CHECKS: readonly ContentCheck[] = [
         }
         const { errors } = compileInk(source, scriptPath);
         problems.push(...errors);
-        problems.push(...checkEventScript(event, scriptPath, source, ship, crew));
+        problems.push(...checkEventScript(event, scriptPath, source, setting));
       }
       // Every script belongs to an event.
       for (const path of data.keys()) {

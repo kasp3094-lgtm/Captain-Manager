@@ -1,7 +1,7 @@
 /**
- * What shows while the captain walks the ship: where they are wanted and the way there, the time,
- * whom they could talk to, what the crew say, the lift's decks, and a small map; and what a display is
- * about that they take a closer look at.
+ * What shows while the captain walks the ship or sits in their chair: where they are wanted and the way
+ * there, the time, whom they could talk to, what the crew say, the lift's decks, and a small map; and what
+ * a display is about that they take a closer look at.
  */
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { Ship } from '../content/ship';
@@ -252,8 +252,9 @@ function LiftPanel({ ship, game }: { ship: Ship; game: GameControls }) {
   );
 }
 
-/** The keys, for as long as the player hasn't used them all. */
+/** The keys, for as long as the player hasn't used them all; in the captain's chair always. */
 function Hints() {
+  const seated = useStore(gameUi, (state) => state.seated);
   const [used, setUsed] = useState(hintsUsed);
   useEffect(() => {
     const press = ({ code }: KeyboardEvent) => {
@@ -265,7 +266,7 @@ function Hints() {
     addEventListener('keydown', press);
     return () => removeEventListener('keydown', press);
   }, []);
-  const left = HINTS.filter((hint) => !used.has(hint.key));
+  const left = seated ? IN_CHAIR : HINTS.filter((hint) => !used.has(hint.key));
   if (left.length === 0) return null;
   return (
     <ul className="hints" aria-label="Keys">
@@ -285,6 +286,10 @@ const HINTS = [
   { key: 'Tab', text: 'Your tablet', codes: ['Tab', 'KeyM'] },
 ];
 const hintsUsed = new Set<string>();
+const IN_CHAIR = [
+  { key: '1–6', text: 'Look at a display' },
+  { key: 'E', text: 'Get up' },
+];
 
 function Toast() {
   const toast = useStore(gameUi, (state) => state.toast);

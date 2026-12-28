@@ -6,8 +6,16 @@
  *
  * Tags the game reads (tech plan §3): on a line, `#speaker:<id>` (a named character, a job, or
  * one of the event's cast), `#goto:<room>` (the captain must walk there before the story goes
- * on) and `#cut` (time passes); on a choice, `#req:<requirement>` and `#cost:budget:<credits>`. A choice that needs a flag
- * stays hidden until the flag is set. Pure: tests play every branch headless.
+ * on), `#cut` (time passes) and `#situation:<id>` (how things stand outside from here on); on a
+ * choice, `#req:<requirement>` and `#cost:budget:<credits>`. A choice that needs a flag stays hidden
+ * until the flag is set.
+ *
+ * Before a decision the script says what it is about: lines with `#brief` (the situation, a point at
+ * a time), `#advice` (what somebody aboard thinks, if the captain asks) and one with `#decide` (the
+ * question). They aren't said; they come with the choices, as one beat. There, `#ask` on a choice
+ * makes it something to ask before deciding, and `#for:<ids>` says who is in favour of it.
+ *
+ * Pure: tests play every branch headless.
  */
 import { Story } from 'inkjs';
 import type { Command, Target } from './command';
@@ -29,6 +37,16 @@ export interface ChoiceView {
   readonly cost: string | null;
   /** Why it can't be picked ("Requires: Lt. Holm — Trusted"); null if it can. */
   readonly locked: string | null;
+  /** It only asks something: nothing is decided yet. */
+  readonly ask: boolean;
+  /** Whoever gave advice and is in favour of it, by the ids the script uses. */
+  readonly backers: readonly string[];
+}
+
+/** What somebody aboard thinks of a decision, if the captain asks. */
+export interface Advice {
+  readonly speaker: Speaker;
+  readonly text: string;
 }
 
 export type Beat =
@@ -39,7 +57,17 @@ export type Beat =
       /** Time passes: the line shows on a dark screen, and the scene opens again after it. */
       readonly cut: boolean;
     }
+  /** Something small to choose, in the middle of a conversation. */
   | { readonly kind: 'choices'; readonly choices: readonly ChoiceView[] }
+  | {
+      readonly kind: 'decision';
+      /** What there is to decide: "Do we answer the call?" */
+      readonly question: string;
+      /** What it is about, a point at a time. */
+      readonly brief: readonly string[];
+      readonly advice: readonly Advice[];
+      readonly choices: readonly ChoiceView[];
+    }
   | { readonly kind: 'goto'; readonly room: string }
   | { readonly kind: 'end' };
 
@@ -72,6 +100,10 @@ export class Narrative {
   private pendingGoto: string | null = null;
   /** Choices as last offered, to check a pick against. */
   private offered: ChoiceView[] = [];
+  /** What has been said about the decision to come. */
+  private about: { question: string | null; brief: string[]; advice: Advice[] } = nothing();
+  /** How things stand outside, by the last `#situation:` read; null before the first. */
+  situation: string | null = null;
 
   constructor(
     json: string,
@@ -86,25 +118,44 @@ export class Narrative {
     if (this.pendingGoto) {
       const room = this.pendingGoto;
       this.pendingGoto = null;
+      this.settled();
       return { kind: 'goto', room };
     }
     while (this.story.canContinue) {
       const text = (this.story.Continue() ?? '').trim();
       const tags = parseTags(this.story.currentTags ?? []);
+      if (tags.situation) this.situation = tags.situation;
       if (tags.goto) this.pendingGoto = tags.goto;
       if (text === '') {
         if (this.pendingGoto) return this.next();
         continue;
       }
       const speaker = tags.speaker ? this.host.speaker(tags.speaker) : null;
-      return { kind: 'line', speaker, text, cut: tags.cut };
+      if (tags.part === 'brief') this.about.brief.push(text);
+      else if (tags.part === 'decide') this.about.question = text;
+      else if (tags.part === 'advice') {
+        if (!speaker) throw new Error(`#advice needs a #speaker: "${text}"`);
+        this.about.advice.push({ speaker, text });
+      } else return { kind: 'line', speaker, text, cut: tags.cut };
     }
     const choices = this.story.currentChoices
       .map((choice) => this.view(choice.index, choice.text, parseTags(choice.tags ?? [])))
       .filter((choice): choice is ChoiceView => choice !== null);
     this.offered = choices;
+    const { question, brief, advice } = this.about;
+    if (question !== null && choices.some((choice) => !choice.ask))
+      return { kind: 'decision', question, brief: [...brief], advice: [...advice], choices };
+    this.settled();
     if (choices.length > 0) return { kind: 'choices', choices };
     return { kind: 'end' };
+  }
+
+  /** Whoever writes about a decision has to come to it; the tests play every branch and find out. */
+  private settled(): void {
+    const { question, brief, advice } = this.about;
+    if (question !== null) throw new Error(`Nothing to decide after "${question}"`);
+    const loose = brief[0] ?? advice[0]?.text;
+    if (loose) throw new Error(`No #decide after "${loose}"`);
   }
 
   /** Picks a choice that was offered and isn't locked. */
@@ -113,6 +164,7 @@ export class Narrative {
     if (!choice) throw new Error(`Choice ${index} wasn't offered`);
     if (choice.locked) throw new Error(`Choice ${index} is locked: ${choice.locked}`);
     this.offered = [];
+    this.about = nothing();
     this.story.ChooseChoiceIndex(index);
   }
 
@@ -133,6 +185,7 @@ export class Narrative {
     this.story.state.LoadJson(saved);
     this.pendingGoto = null;
     this.offered = [];
+    this.about = nothing();
     this.notices = [];
   }
 
@@ -152,7 +205,7 @@ export class Narrative {
       if (requirement.includes('flag:')) return null;
       locked ??= this.describe(requirement);
     }
-    return { index, text: text.trim(), cost, locked };
+    return { index, text: text.trim(), cost, locked, ask: tags.ask, backers: tags.for };
   }
 
   /** "Requires: Lt. Holm — Trusted", "Requires: ₡300", "Requires: readiness 60 %". */
@@ -229,26 +282,37 @@ export class Narrative {
   }
 }
 
+const nothing = () => ({ question: null, brief: [], advice: [] });
+
 interface Tags {
   speaker?: string;
   goto?: string;
+  situation?: string;
   cut: boolean;
+  /** The line belongs to the decision to come. */
+  part?: 'brief' | 'advice' | 'decide';
   req: string[];
   cost?: number;
+  ask: boolean;
+  for: string[];
 }
 
-/** Reads `#speaker:okafor`, `#goto:hangar`, `#cut`, `#req:…` and `#cost:budget:300`. */
+/** Reads `#speaker:okafor`, `#goto:hangar`, `#cut`, `#brief`, `#req:…`, `#cost:budget:300` and the rest. */
 function parseTags(tags: readonly string[]): Tags {
-  const out: Tags = { cut: false, req: [] };
+  const out: Tags = { cut: false, req: [], ask: false, for: [] };
   for (const raw of tags) {
     const tag = raw.trim();
     if (tag === 'cut') out.cut = true;
+    else if (tag === 'ask') out.ask = true;
+    else if (tag === 'brief' || tag === 'advice' || tag === 'decide') out.part = tag;
     const colon = tag.indexOf(':');
     if (colon < 0) continue;
     const [name, value] = [tag.slice(0, colon).trim(), tag.slice(colon + 1).trim()];
     if (name === 'speaker') out.speaker = value;
     else if (name === 'goto') out.goto = value;
+    else if (name === 'situation') out.situation = value;
     else if (name === 'req') out.req.push(value);
+    else if (name === 'for') out.for.push(...idsIn(value));
     else if (name === 'cost') {
       const cost = /^budget:(\d+)$/.exec(value);
       if (cost) out.cost = Number(cost[1]);
@@ -256,6 +320,13 @@ function parseTags(tags: readonly string[]): Tags {
   }
   return out;
 }
+
+/** "okafor, moreau" as a list. */
+export const idsIn = (value: string): string[] =>
+  value
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
 
 function capitalise(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);

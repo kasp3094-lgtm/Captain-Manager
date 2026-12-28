@@ -1,7 +1,9 @@
 /**
  * Who stands where in a scene: the captain on open floor with some depth to look into, and those
- * with something to say in an arc in front of them, as people stand when they talk.
+ * with something to say in an arc in front of them, as people stand when they talk. When the captain
+ * leads it from their chair, the others stand to either side of what the captain looks at.
  */
+import type { Chair } from '../ship/chair';
 import type { Grid, Spot3 } from '../ship/grid';
 import type { Place } from '../ship/map';
 import { clearBetween, type Eye } from '../ship/sight';
@@ -23,6 +25,35 @@ const APART = 27;
 const ELBOWS = 0.72;
 const DOORWAY = 0.95;
 const TURN = Math.PI / 180;
+/** Before the captain's chair: degrees off its line to either side, and metres away. The first two frame the
+ * large display ahead without hiding it; the next two show beside them. */
+const COUNCIL = [
+  [26, 2.2],
+  [38, 3.1],
+  [58, 2.35],
+  [84, 2.2],
+] as const;
+/** The nearest floor may be this far from there. */
+const GIVE = 0.45;
+
+/**
+ * Places to stand before the captain's chair, the best first: to port and to starboard in turn, wherever
+ * there is floor and the captain can see whoever stands there.
+ */
+export function councilFor({ place, eye, yaw }: Chair, grid: Grid, from: Spot3): Spot3[] {
+  const reach = grid.reachable(from);
+  const out: Spot3[] = [];
+  for (const [aside, far] of COUNCIL)
+    for (const side of [-1, 1]) {
+      const a = (yaw + side * aside) * TURN;
+      const at = [eye.x + Math.sin(a) * far, eye.y - Math.cos(a) * far] as const;
+      const spot = grid.nearest(at[0], at[1], from[2], GIVE, (x, y) => reach(x, y, from[2]));
+      if (!spot || out.some((one) => Math.hypot(one[0] - spot[0], one[1] - spot[1]) < ELBOWS))
+        continue;
+      if (clearBetween(place, eye, { x: spot[0], y: spot[1], z: spot[2] + 1.55 })) out.push(spot);
+    }
+  return out;
+}
 
 /** Where to put `count` people and the captain, who is at `from`; null if there is no room. */
 export function stageFor(

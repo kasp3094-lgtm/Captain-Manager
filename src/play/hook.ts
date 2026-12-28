@@ -10,7 +10,8 @@ export interface TestHook {
   pose(): { deck: number; x: number; y: number; z: number; yaw: number; pitch: number };
   /** Turns to look at a point on the plan; pitch in degrees, down positive. */
   face(x: number, y: number, pitch?: number): void;
-  /** Jumps to a viewpoint: a room id, `<shaft>-deck<N>` or `spawn`. False if there is none. */
+  /** Jumps to a viewpoint: a room id, `<shaft>-deck<N>`, `chair` (and sits down) or `spawn`. False if there
+   * is none. */
   goTo(mark: string): boolean;
   /** Stands the captain at a point on the plan of a deck, looking along `yaw` (degrees). */
   place(deck: number, x: number, y: number, yaw: number): void;
@@ -18,6 +19,8 @@ export interface TestHook {
   marks(): string[];
   /** The way on foot from where the captain stands to a viewpoint: points [x, y, z] on the plan. */
   way(mark: string): (readonly [number, number, number])[] | null;
+  /** The captain sits in their chair. */
+  seated(): boolean;
   /** What pressing E would do now, if anything. */
   prompt(): string | null;
   /** True once everything near the captain is there (after a jump, too). */

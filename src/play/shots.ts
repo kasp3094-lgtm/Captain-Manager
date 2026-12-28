@@ -1,7 +1,8 @@
 /**
  * The camera in a scene. Whoever speaks is seen close by, from about where the captain stands, as
- * if the captain looked only at them; for the rest it shows what is in front of the captain. It also
- * takes a closer look at the displays on the bridge (closer.ts).
+ * if the captain looked only at them; for the rest it shows what is in front of the captain. From the
+ * captain's chair it turns to whoever speaks instead, if their face shows from there. It also takes a
+ * closer look at the displays on the bridge (closer.ts).
  * It breathes a little, closes in slowly, and glides back to the captain's own eyes at the end.
  */
 import { Quaternion, Vector3, type PerspectiveCamera } from 'three';
@@ -25,6 +26,9 @@ interface Shot {
 const TURN = Math.PI / 180;
 const CLOSE = { far: [1.15, 1.35, 0.98, 1.65], view: 30, blur: 1 };
 const WIDE = { view: 47, blur: 0.25, focus: 4 };
+/** From the chair: whom one turns to at all (metres away, degrees they are turned away), how much of them
+ * shows (metres from top to bottom) and with what fields of view (degrees); and the view of them all. */
+const SEATED = { far: 5, turned: 70, tall: 1.02, view: [14, 30], blur: 0.7, all: 57 } as const;
 /** Degrees off the line to the captain that suit a face best, and how the camera drifts. */
 const ASIDE = 9;
 /** The lamp that brings out a face: how far to its side and above it, degrees. */
@@ -76,15 +80,41 @@ export class Shots {
     return true;
   }
 
-  /** What is in front of the captain. */
-  wide(captain: Eye, yaw: number): void {
+  /** Turns to someone from where the captain sits. False if their face doesn't show from there. */
+  turnTo(id: string, captain: Eye): boolean {
+    const person = this.people.find((one) => one.member.id === id);
+    const place = person && this.map.places.get(person.space);
+    if (!person || !place) return false;
+    const head = this.head(person);
+    const eye = new Vector3(captain.x, captain.z, captain.y);
+    const far = eye.distanceTo(head);
+    const face = { x: head.x, y: head.z, z: head.y };
+    const away = Math.abs(between(person.yaw, heading(face.x, face.y, captain.x, captain.y)));
+    if (far > SEATED.far || away > SEATED.turned || !clearBetween(place, captain, face))
+      return false;
+    if (this.people.some((one) => one !== person && inTheWay(one, captain, face))) return false;
+    const [least, most] = SEATED.view;
+    const view = (2 * Math.atan(SEATED.tall / 2 / far)) / TURN;
+    this.steady.copy(head);
+    this.set({
+      who: id,
+      eye,
+      look: head,
+      view: Math.min(most, Math.max(least, view)),
+      blur: SEATED.blur,
+    });
+    return true;
+  }
+
+  /** What is in front of the captain; from the chair everybody who stands before it. */
+  wide(captain: Eye, yaw: number, seated = false): void {
     const eye = new Vector3(captain.x, captain.z, captain.y);
     const look = new Vector3(
       eye.x + Math.sin(yaw * TURN) * 2,
       eye.y - 0.24,
       eye.z - Math.cos(yaw * TURN) * 2,
     );
-    this.set({ who: null, eye, look, view: WIDE.view, blur: WIDE.blur });
+    this.set({ who: null, eye, look, view: seated ? SEATED.all : WIDE.view, blur: WIDE.blur });
   }
 
   /** A steady look straight at something: a display. */

@@ -5,11 +5,12 @@
  */
 import type { Outside, Placed } from '../render/outside';
 
-/** Something to label: a point on one of the ships, metres aft of its bow, up and to port. */
+/** Something to label: a point on one of the ships, metres aft of its bow, up and to port; null: the ship
+ * as a whole. */
 export interface Point {
   readonly id: string;
   readonly ship: number;
-  readonly at: readonly [number, number, number];
+  readonly at: readonly [number, number, number] | null;
 }
 
 /** From where to look: round `at` (metres), with `wide` metres across the free part of the page. */
@@ -27,11 +28,15 @@ export interface ShownAt {
   readonly y: number;
   /** Behind the hull. */
   readonly hidden: boolean;
+  /** For a whole ship: the part of the window it takes up, left, top, right and bottom. */
+  readonly box: readonly [number, number, number, number] | null;
 }
 
-/** By itself it turns this many degrees a second, and again so many seconds after it was let go. */
+/** By itself it goes round this many degrees a second, and again so many seconds after it was let go; or it
+ * sways so many degrees to either side, once in so many seconds. */
 const TURNING = 2.5;
 const REST = 8;
+const SWAY = { wide: 5, long: 48 };
 /** Vertical field of view, degrees: from far off, so that nothing looks bent. */
 const VIEW = 26;
 const NEAREST = 0.22;
@@ -45,14 +50,15 @@ export class Showcase {
   private zoomed = 1;
   private alone = 0;
   private turning = true;
+  private time = 0;
   /** The free part of the page: its middle and its size, in shares of the window. */
   private readonly free = { x: 0.5, y: 0.5, w: 1, h: 1 };
 
   constructor(readonly outside: Outside) {}
 
   /**
-   * Puts ships in the picture. `turning`: whether the camera goes round them by itself; `fill`: how much
-   * of their dark side shows (outside.ts).
+   * Puts ships in the picture. `turning`: whether the camera goes round them by itself or only sways;
+   * `fill`: how much of their dark side shows (outside.ts).
    */
   show(
     ships: readonly Placed[],
@@ -67,6 +73,7 @@ export class Showcase {
     this.turning = turning;
     this.zoomed = 1;
     this.alone = REST;
+    this.time = 0;
     Object.assign(this.now, { ...home, at: [...home.at] });
   }
 
@@ -112,6 +119,7 @@ export class Showcase {
   update(dt: number, aspect: number): void {
     const { now, outside, free } = this;
     this.alone += dt;
+    this.time += dt;
     if (this.turning && this.alone > REST)
       this.want = { ...this.want, yaw: this.want.yaw + TURNING * dt };
     const { want } = this;
@@ -123,7 +131,8 @@ export class Showcase {
     // Far enough away for it to fit into the free part of the page, however narrow or low that is.
     const half = Math.tan((VIEW / 2) * (Math.PI / 180)) * 2;
     const far = Math.max(now.wide / (half * aspect * free.w), (now.wide * 0.42) / (half * free.h));
-    Object.assign(outside.orbit, { yaw: now.yaw, pitch: now.pitch, far, view: VIEW });
+    const sway = this.turning ? 0 : Math.sin((this.time / SWAY.long) * Math.PI * 2) * SWAY.wide;
+    Object.assign(outside.orbit, { yaw: now.yaw + sway, pitch: now.pitch, far, view: VIEW });
     outside.orbit.at.splice(0, 3, ...now.at);
     outside.shift.set(free.x - 0.5, 0.5 - free.y);
     outside.aim(aspect);
@@ -138,9 +147,12 @@ export class Showcase {
   marks(): ShownAt[] {
     const out: ShownAt[] = [];
     for (const { id, ship, at } of this.points) {
-      const point = this.outside.onShip(ship, at);
+      const on = at ?? this.outside.middleOf(ship);
+      const point = on && this.outside.onShip(ship, on);
       const spot = point && this.outside.project([point.x, point.y, point.z]);
-      if (spot) out.push({ id, x: spot[0], y: spot[1], hidden: this.outside.hides(ship, at) });
+      const hidden = at !== null && this.outside.hides(ship, at);
+      const box = at === null ? this.outside.boundsOf(ship) : null;
+      if (spot) out.push({ id, x: spot[0], y: spot[1], hidden, box });
     }
     return out;
   }

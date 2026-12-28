@@ -4,18 +4,25 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { minutes } from '../../src/content/crew';
 import { EventSchema } from '../../src/content/events';
-import { balance, crew, ship } from '../../src/content/gameContent';
+import { balance, crew, ship, vessels } from '../../src/content/gameContent';
 import { compileInk } from '../../src/content/ink';
-import { Command } from '../../src/sim/command';
+import { Command, type Change } from '../../src/sim/command';
 import { buildRoster, callSign } from '../../src/sim/crew';
-import { EventDirector, type GameEvent } from '../../src/sim/events';
-import { Narrative, type NarrativeHost, type Speaker } from '../../src/sim/narrative';
+import { EventDirector, checkEventScript, type GameEvent } from '../../src/sim/events';
+import {
+  Narrative,
+  type Beat,
+  type ChoiceView,
+  type NarrativeHost,
+  type Speaker,
+} from '../../src/sim/narrative';
 
 const roster = buildRoster(crew, ship);
 const folder = new URL('../../content/events/leg1/', import.meta.url);
-const data = EventSchema.parse(
-  parse(readFileSync(fileURLToPath(new URL('stranded-trader.yaml', folder)), 'utf8')),
-);
+const record = parse(
+  readFileSync(fileURLToPath(new URL('stranded-trader.yaml', folder)), 'utf8'),
+) as Record<string, unknown>;
+const data = EventSchema.parse(record);
 const source = readFileSync(fileURLToPath(new URL(data.script, folder)), 'utf8');
 const compiled = compileInk(source, 'stranded-trader.ink');
 const event: GameEvent = {
@@ -43,34 +50,47 @@ function host(command: Command, summons: string[] = []): NarrativeHost {
   };
 }
 
+type Decision = Extract<Beat, { kind: 'decision' }>;
 interface Played {
   readonly lines: { speaker: string | null; text: string }[];
   readonly gotos: string[];
-  readonly command: Command;
+  readonly flags: ReadonlySet<string>;
+  readonly log: readonly Change[];
   readonly summons: string[];
   readonly notices: string[];
-  /** Choices offered at the first decision the path didn't make yet; null if the story ended. */
-  readonly next: { index: number; text: string; locked: string | null }[] | null;
+  readonly decisions: Decision[];
+  /** Every situation outside, in turn. */
+  readonly outside: string[];
+  /** Choices offered at the first point the path didn't choose at yet; null if the story ended. */
+  readonly next: readonly ChoiceView[] | null;
 }
 
 /** Plays the script making `picks` in order, until it ends or needs another pick. */
-function play(picks: readonly number[]): Played {
+function play(picks: readonly number[], prepare: (command: Command) => void = () => {}): Played {
   const command = new Command(balance.command, characters);
+  prepare(command);
   const summons: string[] = [];
   const narrative = new Narrative(event.story, host(command, summons));
   const lines: Played['lines'] = [];
   const gotos: string[] = [];
   const notices: string[] = [];
+  const decisions: Decision[] = [];
+  const outside: string[] = [];
   let made = 0;
   for (let guard = 0; guard < 500; guard++) {
     const beat = narrative.next();
+    if (narrative.situation && narrative.situation !== outside.at(-1))
+      outside.push(narrative.situation);
     notices.push(...narrative.takeNotices().map((notice) => notice.text));
+    const result = { lines, gotos, summons, notices, decisions, outside };
     if (beat.kind === 'line') lines.push({ speaker: beat.speaker?.name ?? null, text: beat.text });
     else if (beat.kind === 'goto') gotos.push(beat.room);
-    else if (beat.kind === 'end') return { lines, gotos, command, summons, notices, next: null };
+    else if (beat.kind === 'end')
+      return { ...result, flags: command.flags, log: command.log, next: null };
     else {
+      if (beat.kind === 'decision') decisions.push(beat);
       if (made === picks.length)
-        return { lines, gotos, command, summons, notices, next: [...beat.choices] };
+        return { ...result, flags: command.flags, log: command.log, next: beat.choices };
       narrative.choose(picks[made++]!);
       notices.push(...narrative.takeNotices().map((notice) => notice.text));
     }
@@ -78,18 +98,35 @@ function play(picks: readonly number[]): Played {
   throw new Error(`No end after picks ${picks.join(',')}`);
 }
 
-/** Every way through the script, as the picks that make it. */
-function everyPath(): number[][] {
-  const finished: number[][] = [];
+/** Every way through the script. Before a decision everything that can be asked is asked, or nothing. */
+function everyPath(asking: boolean): Played[] {
+  const finished: Played[] = [];
   const open: number[][] = [[]];
   while (open.length > 0) {
     const picks = open.pop()!;
     const played = play(picks);
-    if (!played.next) finished.push(picks);
-    else for (const choice of played.next) if (!choice.locked) open.push([...picks, choice.index]);
-    if (finished.length + open.length > 400) throw new Error('Too many paths');
+    if (!played.next) finished.push(played);
+    else {
+      const free = played.next.filter((choice) => !choice.locked);
+      const ask = free.find((choice) => choice.ask);
+      const next = asking && ask ? [ask] : free.filter((choice) => !choice.ask);
+      for (const choice of next) open.push([...picks, choice.index]);
+    }
+    if (finished.length + open.length > 600) throw new Error('Too many paths');
   }
   return finished;
+}
+
+/** Plays on by the words of the choices. */
+function pick(words: readonly string[], prepare?: (command: Command) => void): Played {
+  const picks: number[] = [];
+  for (const word of words) {
+    const { next } = play(picks, prepare);
+    const choice = next?.find((one) => one.text.includes(word));
+    if (!choice) throw new Error(`No "${word}" in: ${next?.map((one) => one.text).join(' | ')}`);
+    picks.push(choice.index);
+  }
+  return play(picks, prepare);
 }
 
 describe('the stranded-trader mission', () => {
@@ -98,66 +135,190 @@ describe('the stranded-trader mission', () => {
     expect(compiled.warnings).toEqual([]);
   });
 
-  const paths = everyPath();
+  const paths = everyPath(true);
 
   it('ends on every path, with everyone who speaks known', () => {
-    expect(paths.length).toBeGreaterThan(15);
-    for (const picks of paths) {
-      const { lines } = play(picks);
-      expect(lines.length, picks.join(',')).toBeGreaterThan(8);
+    expect(paths.length).toBeGreaterThan(50);
+    for (const { lines } of paths) {
+      expect(lines.length).toBeGreaterThan(8);
       for (const line of lines) expect(line.text).not.toMatch(/[{}]/);
     }
   });
 
-  it('opens with the distress call, and offers four ways to answer it', () => {
+  it('ends on every path when the captain asks nothing, too', () => {
+    expect(everyPath(false).length).toBe(paths.length);
+  });
+
+  it('opens with the captain in their chair and the distress call, to be answered in four ways', () => {
     const start = play([]);
-    expect(start.lines[0]).toEqual({
-      speaker: expect.stringMatching(/ \w+$/),
-      text: 'Captain on the bridge!',
-    });
+    expect(start.lines[0]!.text).toBe('The captain has the conn.');
     expect(start.lines.some((line) => line.speaker === 'Captain Ilse Varga')).toBe(true);
-    expect(start.next).toHaveLength(4);
+    const [decision] = start.decisions;
+    expect(decision!.question).toBe('Do we answer the call?');
+    expect(decision!.choices.filter((choice) => !choice.ask)).toHaveLength(4);
+    expect(decision!.choices.filter((choice) => choice.ask)).toHaveLength(1);
+  });
+
+  it('comes back to the decision after a question, which can be asked once', () => {
+    const asked = pick(['Play me the call again']);
+    expect(asked.lines.at(-1)!.text).toMatch(/heat pump/);
+    expect(asked.decisions).toHaveLength(2);
+    expect(asked.decisions[1]!.question).toBe(asked.decisions[0]!.question);
+    expect(asked.decisions[1]!.brief).toEqual(asked.decisions[0]!.brief);
+    expect(asked.next!.every((choice) => !choice.ask)).toBe(true);
+  });
+
+  it('sums up every decision, with people for and against', () => {
+    const all = new Map(paths.flatMap((path) => path.decisions).map((one) => [one.question, one]));
+    expect(all.size).toBe(5);
+    for (const { question, brief, advice, choices } of all.values()) {
+      expect(brief.length, question).toBeGreaterThanOrEqual(3);
+      expect(advice.length, question).toBeGreaterThanOrEqual(4);
+      const voices = advice.map(({ speaker }) => speaker.id);
+      expect(new Set(voices).size, question).toBe(voices.length);
+      const orders = choices.filter((choice) => !choice.ask);
+      expect(orders.length, question).toBeGreaterThanOrEqual(2);
+      for (const { text, backers } of orders)
+        for (const who of backers) expect(voices, text).toContain(who);
+      // Nobody agrees with everybody: no order has all of them behind it.
+      for (const { backers } of orders) expect(backers.length).toBeLessThan(voices.length);
+    }
   });
 
   it('shows a locked choice greyed with its reason, and keeps it shut', () => {
-    const contact = play([0]);
+    const contact = pick(['Best speed']);
     const locked = contact.next!.find((choice) => choice.locked);
     expect(locked?.locked).toMatch(/^Requires: Lt\. \w+ — Trusted$/);
-    expect(() => play([0, locked!.index])).toThrow(/locked/);
+    const speed = play([]).next!.find((choice) => choice.text.includes('Best speed'))!;
+    expect(() => play([speed.index, locked!.index])).toThrow(/locked/);
   });
 
-  it('sends the captain to the hangar to see the boarding party off', () => {
-    const boarding = paths.filter((picks) => play(picks).gotos.includes('hangar'));
-    expect(boarding.length).toBeGreaterThan(10);
-    const played = play(boarding[0]!);
-    expect(played.summons).toEqual(expect.arrayContaining(['mensah@hangar', 'strand@hangar']));
+  it('opens it for a captain whose chief engineer trusts them', () => {
+    const trusted = (command: Command) => void command.apply('rel.holm', 60, 'before');
+    const talked = pick(['Best speed', 'Chief Engineer talk'], trusted);
+    expect(talked.flags).toContain('wren_lie_caught');
+    expect(talked.lines.some((line) => line.text.includes("There isn't a big one"))).toBe(true);
+  });
+
+  it('has the boarding party seen off from the chair, or in the hangar', () => {
+    const called = paths.filter((path) => path.summons.includes('mensah@hangar'));
+    const there = called.filter((path) => path.gotos.length > 0);
+    expect(there.length).toBeGreaterThan(10);
+    expect(called.length).toBe(there.length * 2);
+    // Down to the hangar and back to the chair, or not away from it at all.
+    for (const { gotos } of there) expect(gotos).toEqual(['hangar', 'bridge']);
+    const [far, near] = ['Put the Lieutenant', 'see them off'].map((how) =>
+      pick(['Best speed', 'marine escort', how, 'By the book']),
+    );
+    for (const { decisions } of [far!, near!])
+      expect(decisions.at(-1)!.question).toBe('What happens to the Sable Wren?');
+    expect(near!.log.some((change) => change.target === 'rel.mensah')).toBe(true);
   });
 
   it('trades meters off on every ending, and says who noticed', () => {
-    for (const picks of paths) {
-      const { command, notices } = play(picks);
-      const moved = new Set(
-        command.log.filter((change) => change.amount !== 0).map((change) => change.target),
-      );
-      expect(moved.size, picks.join(',')).toBeGreaterThanOrEqual(2);
-      const ups = command.log.some((change) => change.amount > 0);
-      const downs = command.log.some((change) => change.amount < 0);
-      expect(ups && downs, `no free wins: ${picks.join(',')}`).toBe(true);
+    for (const { log, notices, lines } of paths) {
+      const how = lines.at(-1)!.text;
+      const moved = new Set(log.filter(({ amount }) => amount !== 0).map(({ target }) => target));
+      expect(moved.size, how).toBeGreaterThanOrEqual(2);
+      const ups = log.some((change) => change.amount > 0);
+      const downs = log.some((change) => change.amount < 0);
+      expect(ups && downs, `no free wins: ${how}`).toBe(true);
       for (const notice of notices) expect(notice).not.toMatch(/rel\.|undefined/);
     }
   });
 
   it('remembers what happened, for later events', () => {
-    const outcomes = new Set(paths.flatMap((picks) => [...play(picks).command.flags]));
+    const outcomes = new Set(paths.flatMap((path) => [...path.flags]));
     for (const flag of [
       'wren_seized',
       'wren_let_go',
       'wren_fined_quietly',
       'wren_ignored',
       'wren_helped',
+      'wren_named_halvard',
     ]) {
       expect(outcomes, flag).toContain(flag);
     }
+  });
+
+  it('says how things stand outside at every decision', () => {
+    for (const { outside } of paths) expect(outside[0]).toBe('adrift');
+    const at = (words: string[]) => pick(words).outside.at(-1);
+    expect(at([])).toBe('adrift');
+    expect(at(['Best speed'])).toBe('in-range');
+    expect(at(['Battle stations'])).toBe('runner-bolts');
+    expect(at(['Go in quiet'])).toBe('tether');
+    expect(at(['Best speed', 'marine escort', 'Put the', 'By the book'])).toBe('boarded');
+  });
+});
+
+/** A story of a few lines, as a script would be compiled. */
+function tell(ink: string): Narrative {
+  const { json, errors } = compileInk(ink, 'test.ink');
+  expect(errors).toEqual([]);
+  return new Narrative(json, host(new Command(balance.command, characters)));
+}
+
+describe('a decision', () => {
+  const story = (rest: string) =>
+    tell(`A line. #speaker:okafor
+First point. #brief
+Second point. #brief
+I am for it. #advice #speaker:holm
+Yes or no? #decide
+${rest}`);
+
+  it('comes as one beat: what it is about, who thinks what, and what can be done', () => {
+    const narrative = story(`* [Ask. #ask]
+* [Yes. #for:holm, sethi #cost:budget:300]
+* [No.]
+- -> END`);
+    expect(narrative.next()).toMatchObject({ kind: 'line', text: 'A line.' });
+    const beat = narrative.next();
+    expect(beat).toMatchObject({
+      kind: 'decision',
+      question: 'Yes or no?',
+      brief: ['First point.', 'Second point.'],
+      advice: [{ speaker: { id: 'holm' }, text: 'I am for it.' }],
+      choices: [
+        { text: 'Ask.', ask: true, backers: [] },
+        { text: 'Yes.', ask: false, backers: ['holm', 'sethi'], cost: '₡300' },
+        { text: 'No.', ask: false, backers: [] },
+      ],
+    });
+    narrative.choose(1);
+    expect(narrative.next()).toEqual({ kind: 'end' });
+  });
+
+  it('is an error when there is nothing to decide, or no question', () => {
+    const nothing = story('-> END');
+    nothing.next();
+    expect(() => nothing.next()).toThrow(/Nothing to decide after "Yes or no\?"/);
+    const asking = story(`* [Only this. #ask]
+- -> END`);
+    asking.next();
+    expect(() => asking.next()).toThrow(/Nothing to decide/);
+    const loose = tell(`A point. #brief
+* [Yes.]
+- -> END`);
+    expect(() => loose.next()).toThrow(/No #decide after "A point\."/);
+    const gone = tell(`A point. #brief
+Go. #goto:hangar
+-> END`);
+    expect(gone.next()).toMatchObject({ kind: 'line', text: 'Go.' });
+    expect(() => gone.next()).toThrow(/No #decide/);
+    const nobody = tell(`I think so. #advice
+-> END`);
+    expect(() => nobody.next()).toThrow(/needs a #speaker/);
+  });
+
+  it('leaves small choices in the middle of a conversation as they are', () => {
+    const narrative = tell(`How? #speaker:mensah
+* [This way.]
+* [That way.]
+- -> END`);
+    narrative.next();
+    expect(narrative.next()).toMatchObject({ kind: 'choices', choices: [{}, {}] });
   });
 });
 
@@ -166,30 +327,142 @@ describe('the event director', () => {
     const command = new Command(balance.command, characters);
     return { command, director: new EventDirector([event], command, () => host(command)) };
   };
+  const at = (time: string, room: string, seated = false) =>
+    [0, minutes(time), room, seated] as const;
 
-  it('calls the captain to the bridge at 0810, starts there, and moves to the hangar', () => {
+  it('calls the captain to the bridge at 0810, and starts when they sit in their chair', () => {
     const { director } = setup();
-    expect(director.update(0, minutes('08:00'), 'bridge')).toEqual([]);
-    const call = director.update(0, minutes('08:10'), 'captains-quarters');
+    expect(director.update(...at('08:00', 'bridge', true))).toEqual([]);
+    const call = director.update(...at('08:10', 'captains-quarters'));
     expect(call).toEqual([{ kind: 'call', event, text: 'Captain to the bridge.' }]);
     expect(director.active?.status).toBe('called');
-    expect(director.update(0, minutes('08:11'), 'passage-1')).toEqual([]);
-    expect(director.update(0, minutes('08:12'), 'bridge')).toEqual([{ kind: 'start', event }]);
+    expect(director.fromChair).toBe(true);
+    expect(director.update(...at('08:11', 'passage-1'))).toEqual([]);
+    expect(director.update(...at('08:12', 'bridge'))).toEqual([]);
+    expect(director.update(...at('08:12', 'bridge', true))).toEqual([{ kind: 'start', event }]);
     expect(director.active?.narrative).not.toBeNull();
+  });
+
+  it('goes on elsewhere on foot, and back in the chair', () => {
+    const { director } = setup();
+    director.update(...at('08:10', 'bridge', true));
     director.away('hangar');
-    expect(director.update(0, minutes('08:20'), 'bridge')).toEqual([]);
-    expect(director.update(0, minutes('08:25'), 'hangar')).toEqual([{ kind: 'resume', event }]);
+    expect(director.fromChair).toBe(false);
+    expect(director.update(...at('08:20', 'bridge', true))).toEqual([]);
+    expect(director.update(...at('08:25', 'hangar'))).toEqual([{ kind: 'resume', event }]);
+    director.away('bridge');
+    expect(director.fromChair).toBe(true);
+    expect(director.update(...at('08:30', 'bridge'))).toEqual([]);
+    expect(director.update(...at('08:31', 'bridge', true))).toEqual([{ kind: 'resume', event }]);
     director.finish();
     expect(director.active).toBeNull();
-    expect(director.update(0, minutes('09:00'), 'bridge')).toEqual([]);
+    expect(director.fromChair).toBe(false);
+    expect(director.update(...at('09:00', 'bridge', true))).toEqual([]);
     expect(director.finished.has(event.id)).toBe(true);
+  });
+
+  it('starts an event that isn’t led from the chair as soon as the captain is in its room', () => {
+    const command = new Command(balance.command, characters);
+    const afoot = { ...event, trigger: { ...event.trigger, chair: false } };
+    const director = new EventDirector([afoot], command, () => host(command));
+    expect(director.update(...at('08:10', 'bridge'))).toMatchObject([
+      { kind: 'call' },
+      { kind: 'start' },
+    ]);
   });
 
   it('starts an event on demand (?event=), and not on another day', () => {
     const { director } = setup();
     expect(director.update(1, minutes('09:00'), 'bridge')).toEqual([]);
-    expect(director.force('stranded-trader')).toMatchObject({ kind: 'call' });
-    expect(director.force('stranded-trader')).toBeNull();
-    expect(director.force('no-such-event')).toBeNull();
+    expect(director.force('stranded-trader', 1, 540)).toMatchObject({ kind: 'call' });
+    expect(director.force('stranded-trader', 1, 540)).toBeNull();
+    expect(director.force('no-such-event', 1, 540)).toBeNull();
+    expect(director.standing!.since).toBe(1440 + 540);
+  });
+
+  it('knows how things stand outside, since when, and still does when the event is over', () => {
+    const { director } = setup();
+    expect(director.outside).toBeNull();
+    director.stand('in-range'); // of no event: nothing
+    expect(director.standing).toBeNull();
+    director.update(...at('08:10', 'passage-1'));
+    expect(director.outside).toEqual({ situation: event.situations['adrift'], since: 490 });
+    director.update(...at('08:30', 'passage-1'));
+    director.stand('adrift'); // as before
+    director.stand(null);
+    expect(director.standing!.since).toBe(490);
+    director.stand('in-range');
+    expect(director.outside).toEqual({ situation: event.situations['in-range'], since: 510 });
+    director.finish();
+    expect(director.standing).toMatchObject({ situation: 'in-range', since: 510 });
+
+    const after = setup().director;
+    after.restore(director.snapshot());
+    expect(after.outside).toEqual(director.outside);
+    // The next version of the event may not have it any more.
+    after.restore({
+      ...director.snapshot(),
+      standing: { event: event.id, situation: 'gone', since: 0 },
+    });
+    expect(after.outside).toBeNull();
+    expect(after.standing).toBeNull();
+  });
+});
+
+describe('checking an event', () => {
+  const setting = { ship, crew, vessels, chairs: new Set(['bridge']) };
+  /** What is wrong with the mission, changed like this. */
+  const check = (changes: object, script = source) =>
+    checkEventScript(EventSchema.parse({ ...record, ...changes }), 'test.yaml', script, setting);
+  const trigger = record['trigger'] as object;
+  const situations = record['situations'] as Record<string, object>;
+
+  it('finds nothing wrong with the mission', () => {
+    expect(check({})).toEqual([]);
+  });
+
+  it('wants a chair to lead it from', () => {
+    expect(check({ trigger: { ...trigger, room: 'galley' } })).toEqual([
+      'test.yaml: trigger.chair: there is no captain\'s chair in "galley"',
+    ]);
+  });
+
+  it('wants every situation to exist and to be used', () => {
+    const { adrift, ...others } = situations;
+    const missing = check({ situations: others }).join('\n');
+    expect(missing).toMatch(/trigger\.situation: there is no situation "adrift"/);
+    expect(missing).toMatch(/#situation:adrift: the event's record has no such situation/);
+    expect(check({ situations: { ...situations, spare: adrift } })).toEqual([
+      'test.yaml: situations: spare: never used; the script sets it with #situation:spare',
+    ]);
+  });
+
+  it('wants the ships of a picture to have models, and lines between ships that are in it', () => {
+    const view = { yaw: 0, pitch: 0, wide: 100 };
+    const ours = { ship: 'ours', at: [0, 0, 0], note: 'Here' };
+    const adrift = {
+      view,
+      ships: [ours, { ...ours, ship: 'nobody' }],
+      links: [{ from: 'ours', to: 'sable-wren', text: 'Far' }],
+      contacts: [{ ship: 'ours', at: [0, 10], seen: [['Length', '1 m']] }],
+    };
+    const found = check({ situations: { ...situations, adrift } }).join('\n');
+    expect(found).toMatch(/adrift: "nobody" is neither "ours" nor one of others/);
+    expect(found).toMatch(/adrift: contacts: we are not our own contact/);
+    expect(found).toMatch(/adrift: links: "sable-wren" must be in the picture once/);
+    const twice = { view, ships: [ours, ours] };
+    expect(check({ situations: { ...situations, adrift: twice } }).join('\n')).toMatch(
+      /adrift: ships: only one "ours" can have a note/,
+    );
+  });
+
+  it('knows every tag, where it may stand and how long its line may be', () => {
+    const wrong = (line: string) => check({}, `${source}\n${line}`).join('\n');
+    expect(wrong('Hello. #speeker:okafor')).toMatch(/#speeker: there is no such tag/);
+    expect(wrong('Hello. #speaker:')).toMatch(/#speaker: something is missing after it/);
+    expect(wrong('Hello. #ask')).toMatch(/#ask: only on a choice/);
+    expect(wrong('* [Hello. #for:nobody]')).toMatch(/#for:nobody: not a character id/);
+    expect(wrong('I say so. #advice')).toMatch(/#advice: who says it\?/);
+    expect(wrong(`${'Long '.repeat(40)} #brief`)).toMatch(/#brief: \d+ letters are too many/);
   });
 });

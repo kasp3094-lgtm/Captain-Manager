@@ -4,16 +4,27 @@
  * Continue, choices, notices of what changed, and an outcome card at the end. A `#goto` in a
  * script ends the scene until the captain walks into the next room.
  *
+ * A decision has two halves: first the captain hears what their people think of it, whom they like and
+ * as often as they like; then, on the decision screen, they give an order.
+ *
  * Glue between the event rules (src/sim/events.ts), the crew (src/crew/life.ts) and the interface
- * (src/ui/Scene.tsx). The game (game.ts) owns it and shows the scene: who stands where, whom the
- * camera is on.
+ * (src/ui/SceneView.tsx, DecisionView.tsx). The game (game.ts) owns it and shows the scene: who stands
+ * where, whom the camera is on.
  */
+import type { Vessels } from '../content/vessels';
 import type { CrewLife } from '../crew/life';
 import type { Change, Command, Target } from '../sim/command';
 import { callSign, type CrewMember } from '../sim/crew';
 import { EventDirector, type EventSignal, type GameEvent } from '../sim/events';
 import type { Beat, NarrativeHost, Notice, Speaker } from '../sim/narrative';
-import { NO_EVENT, eventUi, type EventLine, type EventNotice, type OutcomeLine } from '../ui/state';
+import {
+  NO_EVENT,
+  eventUi,
+  type EventDecision,
+  type EventLine,
+  type EventNotice,
+  type OutcomeLine,
+} from '../ui/state';
 
 /** How long a notice stays, in milliseconds. */
 const NOTICE_MS = 5200;
@@ -22,8 +33,11 @@ const NOTICE_MS = 5200;
 export interface EventHooks {
   /** The ship calls the captain. */
   call(text: string): void;
-  /** The captain is wanted in a room, or nowhere (null). */
-  wanted(room: string | null): void;
+  /** The captain is wanted in a room, or nowhere (null); `chair`: in their chair there. */
+  wanted(room: string | null, chair: boolean): void;
+  /** The event needs someone in a room; `chair`: to stand before the captain's chair there. */
+  summon(who: string, room: string, chair: boolean): void;
+  dismiss(who: string): void;
   /** A scene opens where the captain is: set it up, then call `play` for the first line. */
   open(play: () => void): void;
   /**
@@ -31,6 +45,12 @@ export interface EventHooks {
    * (null). True if whoever says it is there.
    */
   line(who: string | null, text: string): boolean;
+  /** Whether someone is in the room the captain is in. */
+  here(who: string): boolean;
+  /** Nobody speaks: the captain looks at all of them. */
+  look(): void;
+  /** To the decision screen, or back from it: call `then` once it shows. */
+  screen(decision: boolean, then: () => void): void;
   /** Time passes while a line shows on a dark screen: call `then` once it is dark. */
   cut(then: () => void): void;
   /** The scene is over, for now or for good; the captain walks again. */
@@ -44,48 +64,104 @@ export class EventPlayer {
   private key = 0;
   /** Something is being set up: the next line waits for it. */
   private busy = false;
+  /** What the captain has been told of what people think, so that they needn't ask twice. */
+  private readonly heard = new Set<string>();
 
   constructor(
     events: readonly GameEvent[],
     private readonly command: Command,
     private readonly life: CrewLife,
     private readonly roster: readonly CrewMember[],
+    private readonly vessels: Vessels,
     private readonly shipName: string,
     private readonly hooks: EventHooks,
   ) {
     this.director = new EventDirector(events, command, (event) => this.host(event));
   }
 
-  /** Each frame while playing: calls, starts and resumes events. `room` is where the captain is. */
-  update(day: number, minute: number, room: string | null): void {
-    for (const signal of this.director.update(day, minute, room)) this.handle(signal);
+  /** Each frame while playing: calls, starts and resumes events. `room` is where the captain is, `seated`
+   * whether they sit in their chair. */
+  update(day: number, minute: number, room: string | null, seated: boolean): void {
+    for (const signal of this.director.update(day, minute, room, seated)) this.handle(signal);
   }
 
   /** `?event=`: calls an event now. */
-  force(id: string): boolean {
-    const signal = this.director.force(id);
+  force(id: string, day: number, minute: number): boolean {
+    const signal = this.director.force(id, day, minute);
     if (signal) this.handle(signal);
     return signal !== null;
   }
 
-  /** Shows the next line, if one is waiting for Continue. */
+  /** Goes on: to the next line, if one is waiting for it, from someone's opinion back to the others, and
+   * from there to the decision. */
   continue(): void {
-    const ui = eventUi.get();
+    const { outcome, decision, choices } = eventUi.get();
     if (this.busy) return;
-    if (ui.outcome) this.closeOutcome();
-    else if (!ui.choices && this.director.active?.status === 'playing') this.pump();
+    if (outcome) this.closeOutcome();
+    else if (decision?.phase === 'decide') return;
+    else if (decision && decision.hearing !== null) {
+      eventUi.set({ decision: { ...decision, hearing: null } });
+      this.hooks.look();
+    } else if (decision) this.decide();
+    else if (!choices && this.director.active?.status === 'playing') this.pump();
   }
 
-  /** Makes a choice on offer. */
+  /** Makes a choice on offer: a small one, a question before a decision, or an order. */
   choose(index: number): void {
+    const { choices, decision } = eventUi.get();
     const narrative = this.director.active?.narrative;
-    const choice = eventUi.get().choices?.find((candidate) => candidate.index === index);
+    const offered = choices ?? (decision?.phase === 'decide' ? decision.orders : decision?.asks);
+    const choice = offered?.find((candidate) => candidate.index === index);
     if (!narrative || !choice || choice.locked || this.busy) return;
     narrative.choose(index);
     this.append({ speaker: null, text: choice.text, captain: true });
     this.notify(narrative.takeNotices());
-    eventUi.set({ choices: null });
-    this.pump();
+    const onward = () => {
+      this.busy = false;
+      eventUi.set({ choices: null, decision: null });
+      this.pump();
+    };
+    if (decision?.phase !== 'decide') return onward();
+    this.busy = true;
+    this.hooks.screen(false, onward);
+  }
+
+  /** Asks somebody what they think of the decision to make. */
+  hear(n: number): void {
+    const { decision } = eventUi.get();
+    const voice = decision?.voices[n];
+    if (!decision || !voice || this.busy) return;
+    if (!voice.heard) {
+      this.heard.add(opinion(voice));
+      this.append({ speaker: voice, text: voice.text });
+    }
+    const voices = decision.voices.map((one, i) => (i === n ? { ...one, heard: true } : one));
+    // On the decision screen their words simply stand there.
+    const listening = decision.phase === 'listen';
+    if (listening) this.hooks.line(voice.id, voice.text);
+    eventUi.set({ decision: { ...decision, voices, hearing: listening ? n : null } });
+  }
+
+  /** On to the decision screen. */
+  decide(): void {
+    if (this.busy || eventUi.get().decision?.phase !== 'listen') return;
+    this.turnTo('decide');
+  }
+
+  /** Back to those round the chair, to ask some more. */
+  reconsider(): void {
+    if (this.busy || eventUi.get().decision?.phase !== 'decide') return;
+    this.turnTo('listen');
+  }
+
+  private turnTo(phase: EventDecision['phase']): void {
+    this.busy = true;
+    this.hooks.screen(phase === 'decide', () => {
+      this.busy = false;
+      const { decision } = eventUi.get();
+      if (decision) eventUi.set({ decision: { ...decision, phase, hearing: null } });
+      if (phase === 'listen') this.hooks.look();
+    });
   }
 
   closeOutcome(): void {
@@ -101,8 +177,10 @@ export class EventPlayer {
    */
   restored(): void {
     this.busy = false;
+    this.heard.clear();
     eventUi.set(NO_EVENT);
-    this.hooks.wanted(this.director.active?.room ?? null);
+    this.expect();
+    for (const [who, room] of this.director.active?.summoned ?? []) this.summon(who, room);
   }
 
   /** Someone aboard by the id a script uses: a named character, or whoever holds a job. */
@@ -117,12 +195,13 @@ export class EventPlayer {
   private handle(signal: EventSignal): void {
     const { event } = signal;
     if (signal.kind === 'call') {
+      this.heard.clear();
       if (signal.text) this.hooks.call(signal.text);
-      this.hooks.wanted(event.trigger.room);
-      for (const [who, room] of this.director.active?.summoned ?? []) this.life.summon(who, room);
+      this.expect();
+      for (const [who, room] of this.director.active?.summoned ?? []) this.summon(who, room);
       return;
     }
-    this.hooks.wanted(null);
+    this.hooks.wanted(null, false);
     eventUi.set({ ...NO_EVENT, title: event.title });
     this.busy = true;
     this.hooks.open(() => {
@@ -131,11 +210,24 @@ export class EventPlayer {
     });
   }
 
+  /** Says where the captain is wanted for the event under way. */
+  private expect(): void {
+    const { active, fromChair } = this.director;
+    this.hooks.wanted(active?.room ?? null, fromChair);
+  }
+
+  /** Has someone come for the event: before the captain's chair, where it is led from there. */
+  private summon(who: string, room: string): void {
+    const trigger = this.director.active?.event.trigger;
+    this.hooks.summon(who, room, trigger?.chair === true && trigger.room === room);
+  }
+
   /** Plays on until there's something to show: a line, choices, a goto or the end. */
   private pump(): void {
     const narrative = this.director.active?.narrative;
     if (!narrative) return;
     const beat: Beat = narrative.next();
+    this.director.stand(narrative.situation);
     this.notify(narrative.takeNotices());
     switch (beat.kind) {
       case 'line':
@@ -162,20 +254,71 @@ export class EventPlayer {
       case 'choices':
         eventUi.set({ choices: beat.choices });
         break;
+      case 'decision':
+        eventUi.set({ decision: this.decision(beat) });
+        this.hooks.look();
+        break;
       case 'goto':
         this.director.away(beat.room);
         eventUi.set(NO_EVENT);
-        this.hooks.wanted(beat.room);
+        this.expect();
         this.hooks.close();
         break;
       case 'end': {
         const summoned = [...(this.director.active?.summoned.keys() ?? [])];
         const changes = this.director.finish();
-        for (const who of summoned) this.life.dismiss(who);
+        for (const who of summoned) this.hooks.dismiss(who);
         eventUi.set({ choices: null, outcome: this.summarise(changes) });
         break;
       }
     }
+  }
+
+  /** A decision as the interface shows it: at first those who have something to say about it. */
+  private decision({
+    question,
+    brief,
+    advice,
+    choices,
+  }: Extract<Beat, { kind: 'decision' }>): EventDecision {
+    const voices = advice.map(({ speaker, text }) => {
+      const id = this.aboard(speaker.id)?.id ?? speaker.id;
+      const { name, role } = speaker;
+      const voice = { id, name, role, text, away: !this.hooks.here(id) };
+      return { ...voice, heard: this.heard.has(opinion(voice)) };
+    });
+    const { labels, links } = this.picture();
+    return {
+      phase: 'listen',
+      question,
+      brief,
+      voices,
+      hearing: null,
+      asks: choices.filter((choice) => choice.ask),
+      orders: choices
+        .filter((choice) => !choice.ask)
+        .map((choice) => ({
+          ...choice,
+          backers: choice.backers
+            .map((id) => advice.findIndex(({ speaker }) => speaker.id === id))
+            .filter((n) => n >= 0),
+        })),
+      labels,
+      links,
+    };
+  }
+
+  /** What is written over the picture of how things stand outside. */
+  private picture(): Pick<EventDecision, 'labels' | 'links'> {
+    const situation = this.director.outside?.situation;
+    if (!situation) return { labels: [], links: [] };
+    const labels = situation.ships.flatMap(({ ship, note }) => {
+      if (!note) return [];
+      const other = this.vessels.others.find(({ id }) => id === ship);
+      const side = ship === 'ours' ? 'friendly' : (other?.side ?? null);
+      return [{ id: ship, name: other?.name ?? this.shipName, note, side }];
+    });
+    return { labels, links: situation.links };
   }
 
   private append(line: Omit<EventLine, 'key'>): void {
@@ -219,8 +362,8 @@ export class EventPlayer {
       cause: event.title,
       ship: this.shipName,
       speaker: (id) => this.speaker(id, event),
-      summon: (who, room) => this.life.summon(who, room),
-      leave: (who) => this.life.dismiss(who),
+      summon: (who, room) => this.summon(who, room),
+      leave: (who) => this.hooks.dismiss(who),
     };
   }
 
@@ -232,6 +375,10 @@ export class EventPlayer {
     return guest ? { id, name: guest.name, role: guest.role } : null;
   }
 }
+
+/** One opinion, to know it again when the story comes round to the same decision. */
+const opinion = ({ id, text }: { readonly id: string; readonly text: string }): string =>
+  `${id}: ${text}`;
 
 /** "₡8,000", "52 %", "Steady": where a meter or a relation stands. */
 export function standing(command: Command, target: Target): string {

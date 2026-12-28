@@ -1,9 +1,12 @@
 /**
  * The captain, seen from inside: walks on the ship's floors and stairs, turns with the mouse, and
- * carries the camera at eye height with a trace of the sway of walking.
+ * carries the camera at eye height with a trace of the sway of walking. Or sits in the captain's chair,
+ * and only looks about.
  */
 import type { PerspectiveCamera } from 'three';
 import type { PlayerTuning } from '../content/balance';
+import type { Chair } from '../ship/chair';
+import type { Spot3 } from '../ship/grid';
 import type { Ground, Round, Stand } from '../ship/ground';
 import type { Place } from '../ship/map';
 import type { Input, Steps } from './input';
@@ -14,6 +17,8 @@ const MOST = 86;
 /** Steps a second for each metre a second, and how far the head goes with them. */
 const PACE = 0.72;
 const SWAY = { up: 0.011, aside: 0.006 };
+/** How far round, up and down one looks from a chair, degrees. */
+const SEATED = { aside: 115, up: 50, down: 55 };
 
 export class Captain {
   readonly at: Stand;
@@ -32,6 +37,8 @@ export class Captain {
   private height = 0;
   private stride = 0;
   private stepped = 0;
+  /** The chair they sit in, if they do, and the floor beside it. */
+  private seat: { readonly chair: Chair; readonly beside: Stand } | null = null;
 
   constructor(
     private readonly ground: Ground,
@@ -46,11 +53,40 @@ export class Captain {
 
   /** Puts the captain somewhere at once. */
   place(place: Place, x: number, y: number, z: number, yaw: number, pitch = 0): void {
+    this.seat = null;
     Object.assign(this.at, { place, x, y, z: this.ground.floor(place, x, y, z) ?? z });
     this.yaw = yaw;
     this.pitch = pitch;
     this.vx = this.vy = this.speed = 0;
     this.height = this.at.z + this.tuning.eyeHeight;
+  }
+
+  /** The chair they sit in. */
+  get chair(): Chair | null {
+    return this.seat?.chair ?? null;
+  }
+
+  /** Where their feet are, or would be if they got up. */
+  get footing(): Stand {
+    return this.seat?.beside ?? this.at;
+  }
+
+  /** Sits down in a chair; `beside`: the floor to get up to. */
+  sit(chair: Chair, [x, y, z]: Spot3): void {
+    const { place, eye, yaw } = chair;
+    this.seat = { chair, beside: { place, x, y, z } };
+    Object.assign(this.at, { place, x: eye.x, y: eye.y, z: chair.z });
+    this.yaw = yaw;
+    this.pitch = 0;
+    this.vx = this.vy = this.speed = 0;
+    this.height = eye.z;
+  }
+
+  /** Gets up, facing the way they look. */
+  rise(): void {
+    if (!this.seat) return;
+    Object.assign(this.at, this.seat.beside);
+    this.seat = null;
   }
 
   /** Turns towards somewhere on the plan. */
@@ -73,11 +109,16 @@ export class Captain {
     this.yaw = (this.yaw + (dx * k) / TURN + 360) % 360;
     const down = ((this.invert ? -dy : dy) * k) / TURN;
     this.pitch = Math.max(-MOST, Math.min(MOST, this.pitch + down));
+    if (!this.chair) return;
+    const { aside, up, down: low } = SEATED;
+    const off = ((((this.yaw - this.chair.yaw) % 360) + 540) % 360) - 180;
+    this.yaw = this.chair.yaw + Math.max(-aside, Math.min(aside, off));
+    this.pitch = Math.max(-up, Math.min(low, this.pitch));
   }
 
   update(dt: number, input: Input, others: readonly Round[] = []): void {
     this.turn(...input.turn());
-    this.walk(dt, input.steps(), others);
+    if (!this.seat) this.walk(dt, input.steps(), others);
   }
 
   /** One frame of walking. */

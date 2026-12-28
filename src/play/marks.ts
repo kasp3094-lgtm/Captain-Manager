@@ -1,7 +1,9 @@
 /**
  * Places aboard to start from or jump to by name (`?cam=`, tests and screenshots): every room by
- * its id, the stairs and the lift as `<shaft>-deck<N>`, and `spawn`, where a new game begins.
+ * its id, the stairs and the lift as `<shaft>-deck<N>`, `chair`, in the captain's chair, and `spawn`,
+ * where a new game begins.
  */
+import { chairIn, type Chair } from '../ship/chair';
 import type { Place, ShipMap } from '../ship/map';
 import type { Routes } from '../ship/routes';
 import { heading } from '../crew/spots';
@@ -14,6 +16,8 @@ export interface Mark {
   /** Degrees: clockwise on the plan from starboard; and downwards. */
   readonly yaw: number;
   readonly pitch: number;
+  /** To sit in. */
+  readonly chair?: Chair;
 }
 
 export function marksOf(map: ShipMap, routes: Routes): Map<string, Mark> {
@@ -24,6 +28,13 @@ export function marksOf(map: ShipMap, routes: Routes): Map<string, Mark> {
     if (place.kind === 'passage') {
       out.set(place.id, { place, x: x0 + 2, y: middle[1], z: z0, yaw: 90, pitch: 0 });
       continue;
+    }
+    const chair = chairIn(place);
+    if (chair) {
+      const { x, y } = chair.eye;
+      const at = routes.grid(place).nearest(x, y, chair.z, 2) ?? [x, y, chair.z];
+      const [bx, by, z] = at;
+      out.set('chair', { place, x: bx, y: by, z, yaw: chair.yaw, pitch: 0, chair });
     }
     for (const gate of place.gates) {
       if (gate.kind === 'pane') continue;

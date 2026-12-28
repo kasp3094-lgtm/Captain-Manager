@@ -46,7 +46,7 @@ export interface DisplayView {
 
 /** Where the captain is wanted. */
 export interface Objective {
-  /** "Go to the bridge". */
+  /** "Go to the bridge", "Take your chair". */
   readonly text: string;
   readonly room: string;
   /** "Deck 1 · 42 m": filled in as the captain walks. */
@@ -63,6 +63,8 @@ export interface GameUiState {
   readonly here: Here | null;
   readonly target: TargetView | null;
   readonly display: DisplayView | null;
+  /** The captain sits in their chair on the bridge. */
+  readonly seated: boolean;
   /** True while the view fades to black. */
   readonly fading: boolean;
   /** Ship's time, "07:52", and the day aboard (0 is the first). */
@@ -92,6 +94,7 @@ export const gameUi = createStore<GameUiState>({
   here: null,
   target: null,
   display: null,
+  seated: false,
   fading: false,
   time: '',
   day: 0,
@@ -177,6 +180,46 @@ export interface EventChoice {
   readonly locked: string | null;
 }
 
+/** What somebody aboard thinks of a decision. */
+export interface EventVoice extends EventSpeaker {
+  readonly text: string;
+  /** The captain has asked them. */
+  readonly heard: boolean;
+}
+
+/** An order the captain can give. */
+export interface EventOrder extends EventChoice {
+  /** Who is in favour of it, by their numbers among the voices. */
+  readonly backers: readonly number[];
+}
+
+/** A ship, or a thing, on the decision screen. */
+export interface PictureLabel {
+  /** As the marks over the picture have it. */
+  readonly id: string;
+  readonly name: string;
+  readonly note: string;
+  /** How the plot shows it. */
+  readonly side: 'friendly' | 'unknown' | 'hostile' | null;
+}
+
+/** A decision: heard out from the captain's chair first, then made on a screen of its own. */
+export interface EventDecision {
+  readonly phase: 'listen' | 'decide';
+  readonly question: string;
+  /** What it is about, a point at a time. */
+  readonly brief: readonly string[];
+  readonly voices: readonly EventVoice[];
+  /** Whom the captain is listening to: their number among the voices. */
+  readonly hearing: number | null;
+  /** What can be asked before deciding. */
+  readonly asks: readonly EventChoice[];
+  readonly orders: readonly EventOrder[];
+  /** The picture on the decision screen: who is in it, and how far it is between them. */
+  readonly labels: readonly PictureLabel[];
+  readonly links: readonly { readonly from: string; readonly to: string; readonly text: string }[];
+}
+
 /** "−₡300", "Lt. Cmdr. Okafor will remember that." */
 export interface EventNotice {
   readonly key: number;
@@ -200,8 +243,10 @@ export interface OutcomeLine {
 export interface EventUiState {
   readonly title: string;
   readonly lines: readonly EventLine[];
-  /** The choices to make now; null while a line waits for Continue. */
+  /** Something small to choose, in the middle of a conversation; null while a line waits for Continue. */
   readonly choices: readonly EventChoice[] | null;
+  /** The decision the captain is to make. */
+  readonly decision: EventDecision | null;
   readonly notices: readonly EventNotice[];
   /** When it's over: what it changed. */
   readonly outcome: readonly OutcomeLine[] | null;
@@ -211,6 +256,7 @@ export const NO_EVENT: EventUiState = {
   title: '',
   lines: [],
   choices: null,
+  decision: null,
   notices: [],
   outcome: null,
 };
@@ -274,6 +320,8 @@ export interface ShipMark {
   readonly y: number;
   /** What it points at is behind the hull. */
   readonly hidden: boolean;
+  /** For a whole ship: the part of the window it takes up, left, top, right and bottom. */
+  readonly box: readonly [number, number, number, number] | null;
 }
 
 /** The picture of the ships outside, for the labels over it: new every frame. */
@@ -308,13 +356,13 @@ export interface GameControls {
   /** Open the tablet on a page, or close it. */
   openPad(tab?: PadTab): void;
   closePad(): void;
-  /** The tablet's model of the ship: turns it by hand, degrees round and up. */
+  /** The ships outside, on the tablet or the decision screen: turns them by hand, degrees round and up. */
   turnShip(yaw: number, pitch: number): void;
   /** Comes closer (more than 1) or goes farther off. */
   zoomShip(by: number): void;
   /** Looks at a part of it; null: at all of it again. */
   showPart(id: string | null): void;
-  /** Which part of the window it has to itself: the edges, in shares of the window. */
+  /** Which part of the window they have to themselves: the edges, in shares of the window. */
   frameShip(left: number, top: number, right: number, bottom: number): void;
   /** In the lift: go to a deck. */
   chooseDeck(deck: number): void;
@@ -322,6 +370,11 @@ export interface GameControls {
   continueEvent(): void;
   /** In an event: make a choice (its index from EventChoice). */
   chooseOption(index: number): void;
+  /** Before a decision: ask somebody what they think (their number among the voices). */
+  hear(voice: number): void;
+  /** On to the decision screen, and back to those round the chair. */
+  decide(): void;
+  reconsider(): void;
   /** Close an event's outcome card and play on. */
   closeOutcome(): void;
   /** Save into one of the player's slots. Says how it went: "Saved in slot 1." */
