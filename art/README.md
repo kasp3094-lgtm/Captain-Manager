@@ -196,6 +196,9 @@ Every room is lit twice, for the day's lamps and the night's (a lamp's `group`: 
   what people leave on shows: desk lamps, bunk lamps, screens, the strips along the passages
   (`Style.strip`, a colour per deck). Where nobody leaves anything on, `d.night_lamps()` puts a small
   caged lamp over the doors, and `d.strip_by(…)` a low light along the bunks.
+- **Keep things clear of the upright tubes in the passages** (one on every other frame, `frame_lights`):
+  whatever stands within half a metre of one glows, cardboard and pale paint most of all, and at night
+  it glows orange. Look along each passage from both ends, by day and by night.
 - `outside(r)` lets the planet's glow in through a room's windows, and `sun=0.5` adds patches of
   sunlight; windows to other rooms are `panes` in the deck plan.
 - The export works out how far the eye opens in each room, by day and by night (`exposure`): dim

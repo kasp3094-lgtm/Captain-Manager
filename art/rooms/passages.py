@@ -321,10 +321,10 @@ def command(d: Along, r: Room) -> None:
 def living(d: Along, r: Room) -> None:
     """Deck 2: where most of the crew sleep and eat, between watches."""
     # Forward: sickbay's waiting corner, the wall of photographs by the quiet room, the laundry.
-    d.hang('stbd', 11.2, 1.0, 'litter')
-    d.against('stbd', 13.3, 'bench')
-    d.poster('stbd', 12.85, 1.24, 'poster:bleeding')
-    d.poster('stbd', 13.65, 1.22, 'poster:sleep')
+    d.against('stbd', 11.1, 'bench')
+    d.poster('stbd', 10.68, 1.24, 'poster:bleeding')
+    d.poster('stbd', 11.48, 1.22, 'poster:sleep')
+    d.hang('stbd', 13.25, 1.0, 'litter')
     d.hang('stbd', 14.55, 0, 'defib')
     d.label('port', 11.2, 1.30, 'sign:quiet', 0.42)
     d.poster('port', 14.3, 1.24, 'poster:hatch')
@@ -422,7 +422,7 @@ def weapons(d: Along, r: Room) -> None:
     d.against('stbd', 13.7, 'duffel', seed=5)
     d.hang('stbd', 15.45, 0, 'oxygen_mask')
     d.screen('stbd', 16.6, 'weapons', 1.0)
-    d.tall('port', 12.6, 'net_stow', w=2.0, h=1.5, seed=7)
+    d.tall('port', 11.33, 'net_stow', w=2.0, h=1.5, seed=7, paper=0)
     d.shelf('port', 14.2, [['crate', 'crate']], seed=8)
     d.tall('port', 18.65, 'uprights', n=5, seed=2)
     d.label('port', 21.3, 1.16, 'directory:3', 0.42)
@@ -468,7 +468,7 @@ def weapons(d: Along, r: Room) -> None:
     d.against('stbd', 61.5, 'ammo_crate', seed=6)
     d.tall('stbd', 63.95, 'lockers', n=7, w=0.33, d=0.38, h=1.8, tint='#585a4c', seed=8)
     d.shelf('port', 59.5, [['crate', 'big'], ['big', 'big'], ['crate', 'crate']], seed=19)
-    d.shelf('port', 61.55, [['crate', 'crate', 'carton'], ['carton', 'carton']], seed=25)
+    d.shelf('port', 61.55, [['crate', 'crate'], ['carton', 'carton']], seed=25)
     d.label('port', 68.2, 1.16, 'directory:3', 0.42)
     d.hang('port', 69.35, 0, 'oxygen_mask')
     # Damage control: whatever the next bad day needs, by the door.
@@ -494,12 +494,12 @@ def engines(d: Along, r: Room) -> None:
     d.label('port', 16.85, 1.36, 'label:danger-hv', 0.24)
     d.tall('port', 18.55, 'tool_cart', tint='#4a5a66', seed=4)
     d.label('port', 21.3, 1.16, 'directory:4', 0.42)
-    d.tall('stbd', 18.5, 'net_stow', w=1.7, h=1.4, seed=6)
+    d.tall('stbd', 19.05, 'net_stow', w=1.1, h=1.4, seed=6, paper=0)
     d.tall('stbd', 20.9, 'bucket', gap=0.02)
     d.tall('stbd', 21.4, 'broom')
     d.board('stbd', 23.3, 1.16, w=1.3, h=0.8, seed=81)
     d.label('stbd', 25.45, 1.34, 'label:eyes', 0.24)
-    d.tall('stbd', 28.4, 'tool_cart', tint='#4b5658', seed=5)
+    d.tall('stbd', 28.86, 'tool_cart', tint='#4b5658', seed=5)
     d.tall('stbd', 30.6, 'uprights', n=10, kind='pipe', seed=8)
     # Somebody has had this panel off since Tuesday.
     d.hang('port', 33.05, 0.95, 'open_hatch', seed=5)

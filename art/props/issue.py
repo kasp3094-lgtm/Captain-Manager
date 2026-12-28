@@ -427,8 +427,9 @@ def hammock(L=2.0, seed=1, tint='#6a6450'):
 
 
 @prop('net_stow', solid='box')
-def net_stow(w=1.6, h=1.5, d=0.62, seed=1):
-    """Boxes and bags stacked against a bulkhead under a cargo net that is hooked to rings."""
+def net_stow(w=1.6, h=1.5, d=0.62, seed=1, paper=0.4):
+    """Boxes stacked against a bulkhead under a cargo net that is hooked to rings. `paper`: how many of
+    them are cardboard, which glares beside a lamp."""
     from kit.parts import CRATES, carton, crate
 
     g = rng(seed)
@@ -443,7 +444,7 @@ def net_stow(w=1.6, h=1.5, d=0.62, seed=1):
             dd = g.uniform(0.40, d - 0.10)
             k = g.random()
             label = f'box:{int(g.integers(1, 13))}'
-            if k < 0.6:
+            if k < 1 - paper:
                 q = crate(ww - 0.02, dd, hh - 0.01, CRATES[int(g.integers(len(CRATES)))], True, 'paint_worn', label)
             else:
                 q = carton(ww - 0.02, dd, hh - 0.01, int(g.integers(99)), label)
