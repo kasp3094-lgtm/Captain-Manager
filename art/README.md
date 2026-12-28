@@ -36,7 +36,8 @@ submarine, an aircraft carrier's hangar.
 - **No** plants, rugs, sofas, string lights, wooden floors, coloured walls or cheerful posters. The one
   exception is tradition: the captain's cabin and the wardroom have some old dark wood and leather.
 - **No fire extinguishers** anywhere (the owner asked for that), nor red bottles or hose reels that
-  could pass for one.
+  could pass for one. Pale paint turns red under the night lamps too: gas bottles are dark, and none
+  stand in the passages.
 - **People wear a uniform**, whatever they are doing: duty dress, coveralls, fatigues; off duty and asleep
   an issued undershirt. They are always dressed, in previews too: look at a body only through its clothes.
 

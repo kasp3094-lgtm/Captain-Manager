@@ -144,10 +144,10 @@ void main() {
   float on = vGlow.x < 1.5 ? uLamps.x : vGlow.x < 2.5 ? uLamps.y : 1.0;
 #ifndef DECAL
   if (vGlow.x > 0.5) {
-    // At night the day's lamps are turned down to a glimmer, in the colour of the night's light; by
-    // day the glass of the night's lamps is only pale.
-    vec3 rest = vGlow.x < 1.5 ? uDusk * uLamps.y * 0.004 : vGlow.x < 2.5 ? vTint * uLamps.x * 0.006 : vec3(0.0);
-    outColor = vec4(vTint * vGlow.y * on + rest * vGlow.y + vTint * 0.012, 1.0);
+    // A lamp that is off is dull glass: the day's catch a little of the red light at night, the night's
+    // stay dark red by day. Measured against what is white in the picture, so that it never looks lit.
+    vec3 rest = vGlow.x < 1.5 ? uDusk * uLamps.y * 0.12 : vGlow.x < 2.5 ? vTint * uLamps.x * 0.05 : vec3(0.0);
+    outColor = vec4(vTint * vGlow.y * on + rest * uGlint, 1.0);
     return;
   }
 #endif
