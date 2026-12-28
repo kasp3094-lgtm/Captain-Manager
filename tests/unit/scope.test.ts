@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { events, ship, vessels } from '../../src/content/gameContent';
 import { readingsAt } from '../../src/play/readings';
 import {
+  apart,
   placeBlocks,
   ringsFor,
   share,
@@ -17,6 +18,7 @@ import {
 import type { Outline } from '../../src/render/displays/readings';
 import { Scope } from '../../src/render/displays/scope';
 import { heldIn } from '../../src/sim/contacts';
+import { expectClear, paper } from './support/paper';
 
 describe('the rings of a scope', () => {
   it('stand at round figures, with the farthest contact well inside the last', () => {
@@ -43,21 +45,50 @@ describe('signs at the same place', () => {
   });
 });
 
+describe('names in a row', () => {
+  const clear = (at: readonly number[], wide: readonly number[], gap: number) =>
+    [...at.keys()]
+      .sort((a, b) => at[a]! - at[b]!)
+      .every((i, k, order) => {
+        const next = order[k + 1];
+        if (next === undefined) return true;
+        return at[next]! - at[i]! - (wide[i]! + wide[next]!) / 2 >= gap - 1e-9;
+      });
+
+  it('stay where they belong as long as there is room', () => {
+    const words = [
+      { at: 100, wide: 60 },
+      { at: 300, wide: 80 },
+    ];
+    expect(apart(words, [0, 400], 10)).toEqual([100, 300]);
+  });
+
+  it('make room for each other, and never leave the row', () => {
+    const words = [380, 20, 390, 30, 200].map((at) => ({ at, wide: 70 }));
+    const at = apart(words, [0, 400], 10);
+    const wide = words.map((word) => word.wide);
+    expect(clear(at, wide, 10)).toBe(true);
+    expect(Math.min(...at)).toBeGreaterThanOrEqual(35);
+    expect(Math.max(...at)).toBeLessThanOrEqual(365);
+    expect(at[4]).toBe(200);
+  });
+});
+
 describe('what is written beside a sign', () => {
-  const paper: Paper = {
+  const page: Paper = {
     ...{ w: 700, h: 760, round: { x: 350, y: 380, r: 300 } },
     ...{ areas: [], lines: [] },
   };
 
   it('stands to its right, unless something is there or the scope ends', () => {
     const block = { w: 150, h: 60 };
-    const [middle] = placeBlocks([{ ...block, at: [350, 380] }], paper);
+    const [middle] = placeBlocks([{ ...block, at: [350, 380] }], page);
     expect(middle!.side).toBe('right');
     expect(middle!.area[0]).toBeGreaterThan(360);
-    const [edge] = placeBlocks([{ ...block, at: [600, 380] }], paper);
+    const [edge] = placeBlocks([{ ...block, at: [600, 380] }], page);
     expect(edge!.side).toBe('left');
     const areas: Area[] = [[380, 300, 560, 460]];
-    const [other] = placeBlocks([{ ...block, at: [350, 380] }], { ...paper, areas });
+    const [other] = placeBlocks([{ ...block, at: [350, 380] }], { ...page, areas });
     expect(share(other!.area, areas[0]!)).toBe(0);
   });
 
@@ -71,7 +102,7 @@ describe('what is written beside a sign', () => {
     const areas = signs.map(([x, y]): Area => [x - 17, y - 17, x + 17, y + 17]);
     const places = placeBlocks(
       signs.map((at) => ({ ...block, at })),
-      { ...paper, areas },
+      { ...page, areas },
     );
     places.forEach(({ area }, i) => {
       for (const other of [...places.slice(i + 1).map((one) => one.area), ...areas])
@@ -84,35 +115,10 @@ describe('what is written beside a sign', () => {
       [350, 380],
       [600, 380],
     ] as const;
-    const [place] = placeBlocks([{ at: [350, 380], w: 150, h: 60 }], { ...paper, lines: [line] });
+    const [place] = placeBlocks([{ at: [350, 380], w: 150, h: 60 }], { ...page, lines: [line] });
     expect(under(place!.area, line)).toBe(0);
   });
 });
-
-/** A canvas that only notes the letters put on it and the area they take up. */
-function sheet(clientWidth: number, clientHeight: number) {
-  const written: { text: string; area: Area }[] = [];
-  const state: Record<string, unknown> = {};
-  const size = () => Number(/([\d.]+)px/.exec(String(state['font']))![1]);
-  // About as wide as the display's letters are.
-  const wide = (text: string) => text.length * size() * 0.46;
-  const write = (text: string, x: number, y: number) => {
-    const { textAlign } = state;
-    const back = textAlign === 'right' ? 1 : textAlign === 'center' ? 0.5 : 0;
-    const left = x - wide(text) * back;
-    written.push({ text, area: [left, y - size() * 0.72, left + wide(text), y] });
-  };
-  const pen = new Proxy(state, {
-    get: (_, key: string) => {
-      if (key === 'measureText') return (text: string) => ({ width: wide(text) });
-      if (key === 'fillText') return write;
-      if (key.startsWith('create')) return () => ({ addColorStop: () => undefined });
-      return state[key] ?? (() => undefined);
-    },
-  });
-  const canvas = { clientWidth, clientHeight, width: 0, height: 0, getContext: () => pen };
-  return { canvas: canvas as unknown as HTMLCanvasElement, written };
-}
 
 /** As long and as high as the ships are. */
 const SIZES: Readonly<Record<string, readonly [number, number]>> = {
@@ -153,7 +159,7 @@ describe('the scope', () => {
       [640, 720],
       [844, 949],
     ] as const) {
-      const { canvas, written } = sheet(w, h);
+      const { canvas, written } = paper(w, h);
       new Scope(canvas).draw(readingsAt(total, { ...about, met }), situation, 3, shapes);
       const texts = written.map(({ text }) => text);
       expect(texts).toContain(ship.name.toUpperCase());
@@ -165,21 +171,12 @@ describe('the scope', () => {
       for (const { text } of situation.lines) expect(texts).toContain(text.toUpperCase());
       expect(texts).toContain('0812');
 
-      // Everything on the paper, and nothing over anything else.
-      written.forEach(({ text, area }, i) => {
-        const [left, top, right, bottom] = area;
-        expect(left, text).toBeGreaterThanOrEqual(0);
-        expect(top, text).toBeGreaterThanOrEqual(0);
-        expect(right, text).toBeLessThanOrEqual(w);
-        expect(bottom, text).toBeLessThanOrEqual(h);
-        for (const other of written.slice(i + 1))
-          expect(share(area, other.area), `${text} / ${other.text}`).toBeLessThan(0.08);
-      });
+      expectClear(written, w, h);
     }
   });
 
   it('shows the ordinary traffic when nothing is the matter', () => {
-    const { canvas, written } = sheet(640, 720);
+    const { canvas, written } = paper(640, 720);
     const now = readingsAt(total, about);
     new Scope(canvas).draw(now, null, 3, () => null);
     const texts = written.map(({ text }) => text);
@@ -189,7 +186,7 @@ describe('the scope', () => {
   });
 
   it('waits for the page to give it room', () => {
-    const { canvas, written } = sheet(0, 0);
+    const { canvas, written } = paper(0, 0);
     new Scope(canvas).draw(readingsAt(total, about), null, 3, shapes);
     expect(written).toEqual([]);
   });

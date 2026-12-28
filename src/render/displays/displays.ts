@@ -19,7 +19,9 @@ import { View } from './view';
 
 /** The size each is drawn in (in the shape of its display: art/props/displays.py), and how often: every so
  * many seconds. */
-const SHEETS: Readonly<Record<DisplayId, { size: readonly [number, number]; every: number }>> = {
+export const SHEETS: Readonly<
+  Record<DisplayId, { readonly size: readonly [number, number]; readonly every: number }>
+> = {
   view: { size: [1240, 472], every: 0.1 },
   plot: { size: [960, 644], every: 0.5 },
   contact: { size: [960, 644], every: 0.4 },

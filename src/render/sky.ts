@@ -52,6 +52,24 @@ float field(vec3 p) {
 float cloudy(vec3 p) {
   return field(p) * 0.52 + field(p * 2.3 + 1.7) * 0.27 + field(p * 5.1 + 4.1) * 0.14 + field(p * 11.0) * 0.07;
 }
+/** Dust far away, all round: so fine, and from so far along in the noise. How much each of the three sides
+ * counts depends on the way one looks alone, and each layer lies askew on the one before, or the rows
+ * and columns of the noise would show as a weave. */
+float wisps(vec3 d, float size, float along) {
+  const mat2 ASKEW = mat2(0.80, 0.60, -0.60, 0.80) * 2.2;
+  vec3 side = d * d;
+  side *= side;
+  side /= side.x + side.y + side.z;
+  vec2 a = d.yz * size + along, b = d.zx * size + along + 0.37, c = d.xy * size + along + 0.71;
+  float sum = 0.0;
+  for (float part = 0.52; part > 0.05; part *= 0.52) {
+    a = ASKEW * a;
+    b = ASKEW * b;
+    c = ASKEW * c;
+    sum += part * dot(side, vec3(texture(uNoise, a).r, texture(uNoise, b).r, texture(uNoise, c).r));
+  }
+  return sum;
+}
 vec3 stars(vec3 d, float size, float density) {
   float px = max(length(fwidth(d)) * size, 1e-5);
   vec3 a = abs(d);
@@ -104,10 +122,10 @@ void main() {
   // Dust between the stars, thickest along one great circle.
   vec3 pole = normalize(vec3(0.35, 0.82, 0.45));
   float band = exp(-pow(dot(d, pole) * 3.0, 2.0));
-  float dust = cloudy(d * 0.9);
-  float veil = smoothstep(0.42, 0.75, cloudy(d * 1.7 + 3.0));
+  float dust = wisps(d, 0.41, 0.0);
+  float veil = smoothstep(0.42, 0.75, wisps(d, 0.77, 3.0));
   vec3 haze = mix(vec3(0.006, 0.014, 0.026), vec3(0.075, 0.046, 0.050), smoothstep(0.42, 0.68, dust));
-  haze = mix(haze, vec3(0.020, 0.060, 0.066), smoothstep(0.52, 0.72, cloudy(d * 1.2 + 9.0)) * 0.7);
+  haze = mix(haze, vec3(0.020, 0.060, 0.066), smoothstep(0.52, 0.72, wisps(d, 0.55, 9.0)) * 0.7);
   c += band * haze * (0.25 + 1.5 * dust) * (1.0 - 0.85 * veil * band);
   c += stars(d, 60.0, 0.05) + stars(d.yzx, 110.0, 0.09) * 0.7 + stars(d.zxy, 170.0, 0.08 + 0.22 * band) * 0.55;
 

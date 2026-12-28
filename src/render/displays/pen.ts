@@ -84,6 +84,25 @@ export class Pen {
     return this.to.measureText(text).width;
   }
 
+  /** The same lettering, smaller if the text would be wider than so much. */
+  fit(text: string, wide: number, how: Lettering): Lettering {
+    return { ...how, size: (how.size ?? 28) * Math.min(1, wide / this.measure(text, how)) };
+  }
+
+  /** A text in lines no wider than so much; a single word may be. */
+  lines(text: string, wide: number, how: Lettering = {}): string[] {
+    const out: string[] = [];
+    let line = '';
+    for (const word of text.split(' ')) {
+      const longer = line ? `${line} ${word}` : word;
+      if (line && this.measure(longer, how) > wide) {
+        out.push(line);
+        line = word;
+      } else line = longer;
+    }
+    return [...out, line];
+  }
+
   /** What the picture is, and at the right how it stands, with a line below. */
   head(title: string, right = '', colour: string = INK.plain): void {
     this.text(26, 48, title.toUpperCase(), {

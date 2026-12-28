@@ -114,7 +114,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/displays/view.ts` | What is outside, as the camera on the mast and the long lens see it |
 | `render/displays/sheets.ts` | The chart of the Republic and the typed orders in the opening film |
 | `render/displays/scope.ts` | The scope on the decision screen: rings, beam, noise, contacts and what stands beside them |
-| `render/displays/layout.ts` | How far the scope reaches, and where the writing on it goes, clear of everything else (pure) |
+| `render/displays/layout.ts` | How far the scope reaches, and where the writing on it and on the bridge's plot goes, clear of everything else (pure) |
 | `render/displays/pen.ts`, `readings.ts` | Letters, lines, signs and colours of all of them; and what they have to be told |
 | `render/sky.ts` | Outside the windows: planet, sun, stars, the Belt |
 | `render/post.ts` | From the 3D scene to the screen: contact shadows, glow, depth of field, exposure, the look of film (muted colour, contrast, grain), smooth edges |

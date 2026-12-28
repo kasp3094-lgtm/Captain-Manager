@@ -1,6 +1,7 @@
 /**
- * Where things go on the decision screen's scope (scope.ts): how far it reaches, signs that would lie on
- * top of each other, and what is written beside each. Plain sums, without a canvas.
+ * Where things go on the decision screen's scope (scope.ts) and on the bridge's displays (pictures.ts): how
+ * far a scope reaches, signs that would lie on top of each other, what is written beside each, and names
+ * in a row. Plain sums, without a canvas.
  */
 import type { At } from './pen';
 
@@ -46,6 +47,8 @@ export interface Block {
   readonly at: At;
   readonly w: number;
   readonly h: number;
+  /** How far from the middle of its sign it begins. */
+  readonly gap?: number;
 }
 
 export interface Place {
@@ -64,7 +67,7 @@ export interface Paper {
   readonly lines: readonly Line[];
 }
 
-/** From a sign to what is written beside it. */
+/** From a sign to what is written beside it, unless a block says otherwise. */
 const GAP = 22;
 /** How bad it is to cover another block, something else, and a line; to leave the scope, and the paper. */
 const BAD = { block: 6, area: 4, line: 1 / 60, scope: 1 / 40, paper: 9 };
@@ -91,18 +94,23 @@ export function placeBlocks(blocks: readonly Block[], paper: Paper): Place[] {
 }
 
 /** Beside its sign: level with it, in the middle, below, above; to the right rather than the left. */
-function waysFor({ at: [x, y], w, h }: Block, paper: Paper): (Place & { cost: number })[] {
+function waysFor(
+  { at: [x, y], w, h, gap = GAP }: Block,
+  paper: Paper,
+): (Place & { cost: number })[] {
   const tops = [
     [y - 13, 0],
     [y - h / 2, 0.03],
     [y + 9, 0.05],
     [y - h - 6, 0.1],
     [y + 26, 0.12],
+    [y - h - 23, 0.2],
+    [y + 43, 0.22],
   ] as const;
   const out: (Place & { cost: number })[] = [];
   for (const side of ['right', 'left'] as const)
     for (const [top, much] of tops) {
-      const left = side === 'right' ? x + GAP : x - GAP - w;
+      const left = side === 'right' ? x + gap : x - gap - w;
       const area: Area = [left, top, left + w, top + h];
       const cost = much + (side === 'left' ? 0.04 : 0) + badness(area, paper);
       out.push({ area, side, cost });
@@ -120,6 +128,30 @@ function badness(area: Area, { w, h, round, areas, lines }: Paper): number {
   cost += Math.max(0, far - round.r + 6) * BAD.scope;
   if (left < 8 || top < 8 || right > w - 8 || bottom > h - 8) cost += BAD.paper;
   return cost;
+}
+
+/** The middles of words in a row, `gap` between them and none beyond its ends: as near as can be to where
+ * each belongs. */
+export function apart(
+  words: readonly { readonly at: number; readonly wide: number }[],
+  [from, to]: readonly [number, number],
+  gap: number,
+): number[] {
+  const out = words.map(({ at }) => at);
+  const order = out.map((_, i) => i).sort((a, b) => out[a]! - out[b]!);
+  let edge = from - gap;
+  for (const i of order) {
+    const half = words[i]!.wide / 2;
+    out[i] = Math.max(out[i]!, edge + gap + half);
+    edge = out[i]! + half;
+  }
+  edge = to + gap;
+  for (const i of order.reverse()) {
+    const half = words[i]!.wide / 2;
+    out[i] = Math.min(out[i]!, edge - gap - half);
+    edge = out[i]! - half;
+  }
+  return out;
 }
 
 /** How much of the smaller of two areas is covered by the other, 0 to 1. */

@@ -125,7 +125,9 @@ export class View {
   draw(now: Readings, time: number): void {
     const { renderer, outside, shared, pen, scale } = this;
     const held = now.watched;
-    const seen = held?.model && (held.side !== null || time % ROUND > ROUND - GLANCE) ? held : null;
+    const wanted = held?.model && (held.side !== null || time % ROUND > ROUND - GLANCE);
+    // Until the model of somebody is here, the lens would show nothing between its brackets.
+    const seen = wanted && outside.prepare([held.model]) ? held : null;
     pen.start(scale, null);
     if (seen) this.follow(seen, now, time);
     else this.ahead(now, time);
@@ -208,7 +210,11 @@ export class View {
     const ink = inkOf(one.side);
     brackets(pen, w / 2, h / 2 + 6, w * 0.27, h * 0.33, one.side ? ink : INK.bright, 4);
     const x = w / 2 + w * 0.27 + 26;
-    pen.text(x, h / 2 - 60, one.name, { size: 40, colour: INK.bright, bold: true });
+    const name = { size: 40, colour: INK.bright, bold: true };
+    pen
+      .lines(one.name, w - x - 24, name)
+      .reverse()
+      .forEach((line, i) => pen.text(x, h / 2 - 60 - i * 44, line, name));
     pen.text(x, h / 2 - 22, `${thousands(rangeOf(one), 100)} km`, { size: 32 });
     const speed = closing(one);
     pen.text(
