@@ -2,7 +2,7 @@
 
     python art/tools/preview.py prop chair mug --out /tmp/a.png        # props side by side in a plain room
     python art/tools/preview.py room crew-mess --at 31,5.5,1.65,40,5 [--at …] --out /tmp/b.png
-    options: --q draft|good   --night 1   --ev 1.6   --size 1280x720   --fov 62   --sheet (all views in one picture)
+    options: --q draft|good   --night 1   --ev 1.9   --size 1280x720   --fov 62   --sheet (all views in one picture)
 
 `--at` is x,y,height,yaw,pitch: metres on the deck plan, yaw in degrees clockwise from starboard
 (90 looks aft, 180 to port, 270 forward), pitch down; a sixth value of 1 takes that one by night.
@@ -23,7 +23,7 @@ sys.path.insert(0, ART)
 from kit.bake import bake  # noqa: E402
 from kit.export import exposure, write_room  # noqa: E402
 from kit.paths import PUBLIC, ROOT  # noqa: E402
-from kit.scene import PROPS, Room, build_prop  # noqa: E402
+from kit.scene import Room, build_prop  # noqa: E402
 
 
 def load_all():
@@ -40,7 +40,7 @@ def studio(names):
     """A plain, softly lit corner with the props standing in a row."""
     import numpy as np
 
-    from kit.mesh import plane, sheet, slab
+    from kit.mesh import plane, sheet
 
     built = []
     for n in names:
@@ -124,7 +124,7 @@ if __name__ == '__main__':
     a.add_argument('--out', default='/tmp/preview.png')
     a.add_argument('--q', default='draft')
     a.add_argument('--night', default='0')
-    a.add_argument('--ev', default='1.6')
+    a.add_argument('--ev', default='1.9')
     a.add_argument('--fov', default='62')
     a.add_argument('--size', default='1280x720')
     a.add_argument('--sheet', action='store_true')

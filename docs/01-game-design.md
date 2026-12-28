@@ -17,7 +17,7 @@ You play in first person, inside a fully walkable ship rendered in simple, reada
 2. **A ship you can live in.** Every rack, hatch, coffee machine and gun has a reason to be there. Shifts change, junior crew share racks, and the watch bill on the noticeboard is the real one from the simulation.
 3. **Choices with weight and memory.** Few, meaningful decisions that trade off the five command meters. The game remembers them in dialogue, in how people behave, in how the ship looks, and in which options exist later.
 4. **Battles are rare and decisive.** Combat is the exam; ship life is the preparation. Readiness, morale and officer relations decide how well your orders are carried out.
-5. **A ship you believe in.** Grounded, warm and lived in: real construction, soft light, worn edges, and somebody's things in every corner. Always bright and clear enough to read at a glance.
+5. **A ship you believe in.** An old warship, rough but functional: bare frames and riveted plate, pipes and cables where they are needed, grey paint over grey paint, and light only where somebody works. Her crew's few own things stand out against it. Dim, but always clear enough to find your way and read a face.
 
 ### Non-goals (protecting the scope)
 
@@ -198,16 +198,17 @@ In the spirit of naval command games like *Fleet Command*, the captain commands 
 
 ## 11. Art direction
 
-- **Style.** Lived-in, grounded science fiction, a little painterly: rich materials, soft baked light, clean but used. (The first version of this document asked for a low-poly, flat-shaded look; you asked for much better graphics in December 2026.) The guide is [`art/README.md`](../art/README.md).
-- **Colour-coded zones.** Command: navy, walnut and brass. Habitation: warm cream, sage and orange. Weapons: gunmetal with rust red. Engineering: warm grey with orange and yellow. Medical: white and teal. Each deck's main passage has its own wall colour (blue, green, brick red, grey), so you always know where you are.
-- **Day and night.** Lamps are dimmed from 2200 to 0600. By night the light comes from what people leave on: desk lamps, screens, string lights, the strips along the passages.
-- **Realism through detail.** Pipes and cable trays overhead, compartment numbers at every door, handrails, lit signs with a symbol for every room, notices on the walls, personal things in racks. No fire extinguishers (your wish).
-- **Characters.** People with their own build, face, hair and age, in uniforms coloured by department; key characters recognisable by silhouette (hair, build, accessories). They move with recorded human movement, look at whom they talk to, and carry the emotion of a scene themselves, filmed close; no painted portraits.
-- **UI.** Clear first: dark glass, cream text, one amber accent, large type, plain words. Little on the screen while walking; everything else is on the captain's tablet. The tactical plot uses real naval symbol conventions (friendly: blue circle; hostile: red diamond; unknown: yellow square).
+- **Style.** Military and grounded: a hard-used warship, thirty-eight years in service and never pretty. Everything aboard is issue: steel, canvas, rubber, stencilled letters, solid old machines with switches and gauges. (The first version of this document asked for a low-poly look; the second for a warm, lived-in one. You asked for "much more military and grounded", in the spirit of *Battlestar Galactica*: "rough but functional, everyone is some kind of uniform", in December 2026. We take the spirit and draw our own designs.) The guide is [`art/README.md`](../art/README.md).
+- **Zones.** The whole ship is painted in greys; a line of paint along the walls and the tint of the steel tell you where you are. Command: blue-grey, with old wood only in the captain's cabin and the wardroom. Habitation: grey-green. Weapons: gunmetal with dull red. Engineering: warm grey with ochre. Medical: pale, tiled. The number of the deck is painted large at the ends of every main passage.
+- **Day and night.** Guarded tubes over the places where people work, caged lamps at the hatches, warm bulbs only at desks and bunks. From 2200 to 0600 most tubes go off and the red night lamps come on; the rest is desk lamps, screens and the strips along the passages.
+- **Realism through detail.** Frames with lightening holes, stiffened plate, pipes, ducts and cable trays, frame numbers, compartment numbers, readiness lights, pressure hatches with a wheel, shoring timber and repair lockers in the passages, notices and photographs on the walls. No fire extinguishers (your wish), nor anything red that looks like one.
+- **Characters.** People with their own build, face, hair and age, and all of them in uniform: working dress, coveralls, deck gear, a duty tunic for officers, fatigues for the marines, and issued kit off watch, at sport and in the bunk. Rank and department show on the collar, the shoulder and the sleeve. Key characters are recognisable by silhouette (hair, build, what they wear). They move with recorded human movement, look at whom they talk to, and carry the emotion of a scene themselves, filmed close; no painted portraits.
+- **Picture.** Like film: strong contrast, muted colours, a little grain, deep shadows.
+- **UI.** Clear first: dark plates with cut corners, pale text, one amber accent, stencilled headings, large type, plain words. Little on the screen while walking; everything else is on the captain's tablet, a rugged field case. The tactical plot uses real naval symbol conventions (friendly: blue circle; hostile: red diamond; unknown: yellow square).
 
 ## 12. Audio direction
 
-- Layered ambience per area (hum, ventilation, machinery), footsteps on deck plates, hatches, ship-wide announcements, the bosun's call, the general-quarters alarm.
+- Layered ambience per area (a deep hum, ventilation, machinery), boots that ring on steel, hatches, pipes that knock, announcements on the ship's loudspeakers, the bosun's call, the general-quarters alarm.
 - Sparse music: one main theme plus exploration, tension, battle and aftermath cues.
 - No voice acting in Act 1; optional short barks.
 

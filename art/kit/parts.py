@@ -8,8 +8,8 @@ import math
 
 import numpy as np
 
-from .graphics import decal, display, flat_decal
-from .mesh import Mesh, box, circle, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
+from .graphics import decal, display
+from .mesh import Mesh, box, cyl, extrude, lathe, pipe, rounded, rrect, slab, torus
 
 # What the Navy issues: manuals in their covers, clothes and kit, paint for furniture, box colours.
 BOOKS = ('#3a3f42', '#333a36', '#2f3846', '#5b5540', '#403a36', '#4a3530', '#4d5559', '#6f6852', '#23272a', '#8a8470')
@@ -363,7 +363,7 @@ def tin(h=0.11, r=0.04, tint='#b9452f') -> Mesh:
 
 def carton(w=0.4, d=0.3, h=0.28, seed=1, label=None) -> Mesh:
     """A taped cardboard box."""
-    m = box(w, d, h, 0.004).mat('cardboard', '#b5b4ac')
+    m = box(w, d, h, 0.004).mat('cardboard', '#9fabb3')
     m += slab(-0.025, -d / 2 - 0.0008, h * 0.7, 0.025, d / 2 + 0.0008, h + 0.0008, 0).mat('plastic', '#8f8262').thin()
     if label:
         m += decal(label, w=min(0.16, w * 0.45)).at(w * 0.18, -d / 2 - 0.0012, h * 0.25)

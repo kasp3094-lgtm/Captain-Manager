@@ -259,21 +259,6 @@ def towel_hung(tint='#a9a894', w=0.45, seed=1, rail=1):
     return m
 
 
-@prop('jacket_on_chair', solid=None)
-def jacket_on_chair(tint='#39434d', seed=1):
-    """Draped over a chair's back: put it where the chair is, facing the same way."""
-    m = over_rail(0.44, 0.46, 0.42, 0.028, seed, tint, 'cloth').at(0, 0.275, 0.80)
-    for s in (-1, 1):
-        rings = []
-        for i in range(7):
-            f = i / 6
-            q = oval(0.052 * (1 - 0.3 * f), 0.045 * (1 - 0.3 * f), 10)
-            q[:, 2] = 0
-            rings.append(q + [s * (0.215 + 0.03 * math.sin(f * 2)), 0.32, 0.80 - 0.50 * f])
-        m += loft(rings[::-1], True, 80).mat('cloth', tint)
-    return m
-
-
 @prop('toolbox', solid='box')
 def toolbox(tint='#4b5658', seed=1, open=0):
     m = slab(-0.24, -0.11, 0, 0.24, 0.11, 0.17, 0.006).mat('paint_worn', tint).worn(1.0)
@@ -478,19 +463,6 @@ def ship_model(w=0.42):
         m += cyl(1.8 * k, 0.002, 12, 0).ry(90).at(w * 0.55, s * 4.6 * k, 0.105).glow('#8fd0ff', 1.2, 'always')
     m += pipe([(-w * 0.45, 0, 0.105), (-w * 0.56, 0, 0.105)], 1.0 * k, 0, 8).mat('steel')
     m += slab(-0.05, -0.053, 0.006, 0.05, -0.0495, 0.017, 0).mat('brass')
-    return m
-
-
-@prop('telescope', solid=[[-0.3, -0.3, 0, 0.3, 0.3, 1.5]])
-def telescope():
-    m = Mesh()
-    for i in range(3):
-        a = math.radians(120 * i + 30)
-        m += pipe([(0.03 * math.cos(a), 0.03 * math.sin(a), 1.10), (0.36 * math.cos(a), 0.36 * math.sin(a), 0)], 0.014, 0, 6).mat('wood', '#7a4a30')
-    m += cyl(0.05, 0.06, 14).at(0, 0, 1.08).mat('brass')
-    q = lathe([(0, -0.28), (0.032, -0.28), (0.034, 0.0), (0.043, 0.02), (0.045, 0.42), (0.055, 0.43), (0.055, 0.50), (0.046, 0.50), (0.044, 0.45), (0, 0.45)], 18).mat('brass')
-    q += lathe([(0.0465, 0.06), (0.0465, 0.36)], 18).mat('leather', '#3a2418')
-    m += q.rx(74).at(0, 0, 1.22)
     return m
 
 

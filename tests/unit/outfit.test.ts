@@ -68,7 +68,9 @@ describe('the uniforms', () => {
 
   it('are reported when they do not add up', () => {
     const { uniforms } = crew;
-    const { Spacer: _, ...ranks } = uniforms.ranks;
+    const ranks = Object.fromEntries(
+      Object.entries(uniforms.ranks).filter(([rank]) => rank !== 'Spacer'),
+    );
     const broken: CrewContent = {
       ...crew,
       uniforms: {

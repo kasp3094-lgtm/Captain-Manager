@@ -10,31 +10,31 @@
   fill: var(--room);
 
   &[data-type='command'] {
-    --room: #3d6b8c;
+    --room: #41596a;
   }
   &[data-type='habitation'] {
-    --room: #56794f;
+    --room: #55654c;
   }
   &[data-type='berthing'] {
-    --room: #58619a;
+    --room: #525873;
   }
   &[data-type='medical'] {
-    --room: #3f8a86;
+    --room: #40706c;
   }
   &[data-type='weapons'] {
-    --room: #964f45;
+    --room: #744339;
   }
   &[data-type='engineering'] {
-    --room: #94692b;
+    --room: #76592c;
   }
   &[data-type='stores'] {
-    --room: #63686c;
+    --room: #565a59;
   }
   &[data-type='passage'] {
-    --room: #30383d;
+    --room: #2a302e;
   }
   &[data-type='tank'] {
-    --room: #262c30;
+    --room: #202523;
   }
   &[data-here] {
     stroke: var(--paper);
@@ -52,7 +52,7 @@
 }
 
 .map-shaft rect {
-  fill: #1b2125;
+  fill: #171b19;
   stroke: rgb(var(--cream) / 0.4);
   stroke-width: 0.08;
 }
@@ -93,7 +93,7 @@
   pointer-events: none;
 }
 .map-player-cone {
-  fill: rgb(255 174 74 / 0.3);
+  fill: rgb(var(--amber) / 0.3);
 }
 .map-player-arrow {
   fill: var(--accent);

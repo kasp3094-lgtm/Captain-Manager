@@ -19,42 +19,44 @@
 #   water        a tap, a drain
 #   monitor      the sickbay's heartbeat
 #   creak        the hull settling
+#   knocks       pipes knocking as they warm, a hatch shut hard somewhere else
+#   speaker      an announcement on the ship's loudspeakers, meant for somebody else
 # What the crew say and where they step comes from the crew themselves.
 #
 # size: how much a room rings, 0 (a cabin full of cloth) to 1 (the hangar).
-# soft: true where the floor is carpet or matting, so that steps are quiet.
+# soft: true where there is matting on the deck, so that steps are quiet. Everywhere else they ring.
 
 # Everywhere, unless a line below says otherwise.
-everywhere: { hum: 0.4, air: 0.4, creak: 0.3, size: 0.25 }
+everywhere: { hum: 0.5, air: 0.45, creak: 0.4, knocks: 0.35, speaker: 0.2, size: 0.25 }
 
 # By the room's type in the deck plans.
 types:
-  passage: { hum: 0.5, air: 0.55, size: 0.5 }
-  command: { electronics: 0.4 }
-  berthing: { hum: 0.35, air: 0.35, size: 0.12 }
+  passage: { hum: 0.6, air: 0.6, knocks: 0.7, speaker: 0.8, steam: 0.15, size: 0.55 }
+  command: { electronics: 0.45 }
+  berthing: { hum: 0.45, air: 0.4, speaker: 0, size: 0.18 }
   medical: { electronics: 0.3, monitor: 0.4 }
   weapons: { electronics: 0.35, hum: 0.5 }
-  engineering: { hum: 0.8, machines: 0.5, tools: 0.4, steam: 0.3, size: 0.45 }
-  stores: { air: 0.3, size: 0.3 }
+  engineering: { hum: 0.85, machines: 0.55, knocks: 0.6, tools: 0.4, steam: 0.35, size: 0.5 }
+  stores: { air: 0.35, knocks: 0.6, size: 0.35 }
 
 # By room.
 rooms:
   bridge: { consoles: 0.6, radio: 0.35, size: 0.4 }
   cic: { consoles: 0.9, radio: 0.6, electronics: 0.7 }
   comms-room: { consoles: 0.5, radio: 1, electronics: 0.6 }
-  captains-quarters: { electronics: 0, hum: 0.3, air: 0.3, size: 0.1, soft: true }
-  ready-room: { electronics: 0, size: 0.12, soft: true }
-  xo-cabin: { electronics: 0, size: 0.1 }
-  wardroom: { dishes: 0.25, size: 0.2, soft: true }
-  observation: { hum: 0.3, air: 0.25, size: 0.3 }
+  captains-quarters: { electronics: 0, hum: 0.4, air: 0.35, knocks: 0.25, speaker: 0, size: 0.15 }
+  ready-room: { electronics: 0, size: 0.2 }
+  xo-cabin: { electronics: 0, size: 0.15 }
+  wardroom: { dishes: 0.25, size: 0.22 }
+  observation: { hum: 0.4, air: 0.3, radio: 0.2, size: 0.3 }
   officers-head: { water: 0.5, size: 0.4 }
   crew-mess: { dishes: 1, size: 0.4 }
   galley: { dishes: 0.9, hood: 0.7, water: 0.4, size: 0.35 }
   heads-fwd: { water: 0.6, size: 0.4 }
   heads-aft: { water: 0.6, size: 0.4 }
   laundry: { machines: 0.6, water: 0.5, size: 0.3 }
-  gym: { weights: 0.9, size: 0.4 }
-  quiet-room: { hum: 0.25, air: 0.2, creak: 0.15, size: 0.1, soft: true }
+  gym: { weights: 0.9, size: 0.4, soft: true }
+  quiet-room: { hum: 0.35, air: 0.25, creak: 0.3, knocks: 0.15, speaker: 0, size: 0.25 }
   railgun-room: { machines: 0.3, tools: 0.3, whine: 0.25, size: 0.45 }
   pd-control: { consoles: 0.7 }
   missile-magazine: { machines: 0.2, size: 0.45 }

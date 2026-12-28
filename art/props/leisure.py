@@ -3,15 +3,15 @@ import math
 
 import numpy as np
 
-from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
-from kit.parts import bar_handle, cable, front, grid, hung, knob, led, loft, oval, pot, rivets, rng, stack, switches, valve, wire, wobble
-from kit.scene import lamp, prop
+from kit.graphics import decal
+from kit.mesh import Mesh, bar, box, cushion, cyl, extrude, lathe, pipe, rrect, slab
+from kit.parts import grid, rivets, rng, stack, wire
+from kit.scene import prop
 from props.command import cheek, screen
 
 
 @prop('treadmill', solid=[[-0.42, -0.95, 0, 0.42, 1.0, 1.3]], spots=[{'x': 0.0, 'y': 0.25, 'z': 0.20, 'turn': 0, 'pose': 'run'}])
-def treadmill(tint='#2f3437', accent='#b28768'):
+def treadmill(tint='#2f3437', accent='#7d6f3a'):
     """You run towards -Y, where the display is."""
     m = Mesh()
     for s in (-1, 1):
@@ -119,13 +119,8 @@ def kettlebells(n=3):
     return m
 
 
-@prop('gym_ball', solid='box')
-def gym_ball(r=0.32, tint='#778b99'):
-    return sphere(r, 24).scale(1, 1, 0.94).at(0, 0, r * 0.94).mat('rubber', tint)
-
-
 @prop('rower', solid='box', spots=[{'x': 0.0, 'y': 0.25, 'turn': 0, 'pose': 'sit', 'seat': 0.36}])
-def rower(tint='#2f3437', accent='#b29f68'):
+def rower(tint='#2f3437', accent='#7d6f3a'):
     m = bar([(0, -0.95, 0.22), (0, 1.0, 0.30)], 0.06, 0.09).mat('steel')
     m += cyl(0.27, 0.13, 28, 0.02).ry(90).at(-0.065, -0.92, 0.36).mat('perf', '#50585c') + cyl(0.10, 0.14, 18, 0.01).ry(90).at(-0.07, -0.92, 0.36).mat('plastic', accent)
     for y, w in ((-0.95, 0.55), (0.95, 0.42)):
@@ -136,64 +131,6 @@ def rower(tint='#2f3437', accent='#b29f68'):
     m += pipe([(-0.20, -0.55, 0.42), (0.20, -0.55, 0.42)], 0.015, 0, 8).mat('rubber_flat') + bar([(0, -0.80, 0.55), (0, -0.66, 0.82)], 0.03, 0.03).mat('steel_dark')
     m += screen('gym', 0.17, 0.106, 1.3).rz(180).rx(20).at(0, -0.66, 0.80)
     return m
-
-
-@prop('foosball', lit='atlas', density=22, solid='box', spots=[{'x': 0.0, 'y': -0.65, 'turn': 180, 'pose': 'work'}, {'x': 0.0, 'y': 0.65, 'turn': 0, 'pose': 'work'}])
-def foosball(wood='#8a5f42'):
-    """Table football, made in the workshop, players painted by hand."""
-    L, W = 1.36, 0.74
-    m = slab(-L / 2, -W / 2, 0.60, L / 2, W / 2, 0.64, 0.004).mat('wood', wood)
-    m += slab(-L / 2 + 0.05, -W / 2 + 0.03, 0.70, L / 2 - 0.05, W / 2 - 0.03, 0.735, 0).mat('laminate', '#657a69')
-    for s in (-1, 1):
-        m += slab(-L / 2, s * (W / 2 - 0.015) - 0.015, 0.60, L / 2, s * (W / 2 - 0.015) + 0.015, 0.90, 0.005).mat('wood', wood)
-        m += slab(s * (L / 2 - 0.02) - 0.02, -W / 2, 0.60, s * (L / 2 - 0.02) + 0.02, W / 2, 0.90, 0.005).mat('wood', wood)
-        m += slab(s * (L / 2 - 0.042) - 0.004, -0.10, 0.735, s * (L / 2 - 0.042) + 0.004, 0.10, 0.82, 0).mat('plastic', '#141516')
-        for y in (-W / 2 + 0.06, W / 2 - 0.06):
-            m += slab(s * (L / 2 - 0.08) - 0.04, y - 0.04, 0, s * (L / 2 - 0.08) + 0.04, y + 0.04, 0.60, 0.006).mat('wood', wood)
-    for x in (0.0,):
-        m += slab(x - 0.004, -W / 2 + 0.03, 0.7355, x + 0.004, W / 2 - 0.03, 0.7365, 0).mat('paint', '#d0d0ca').thin()
-    m += torus(0.09, 0.004, 26, 4).scale(1, 1, 0.3).at(0, 0, 0.736).mat('paint', '#d0d0ca').thin()
-    g = rng(3)
-    for i in range(8):
-        x = -L / 2 + 0.13 + i * (L - 0.26) / 7
-        team = i in (0, 1, 3, 5)
-        side = -1 if team else 1
-        m += pipe([(x, -W / 2 - (0.20 if side < 0 else 0.06), 0.84), (x, W / 2 + (0.20 if side > 0 else 0.06), 0.84)], 0.008, 0, 7).mat('steel')
-        m += cyl(0.017, 0.11, 10, 0.004).rx(90).at(x, side * (W / 2 + 0.20) + (0.0 if side < 0 else 0.11) - (0 if side < 0 else 0.0), 0.84).mat('rubber_flat')
-        k = (1, 2, 3, 5, 5, 3, 2, 1)[i]
-        a = g.uniform(-30, 30)
-        for j in range(k):
-            y = (j - (k - 1) / 2) * 0.115 + g.uniform(-0.01, 0.01)
-            q = slab(-0.007, -0.014, -0.075, 0.007, 0.014, 0.02, 0.003).mat('plastic', '#5c4035' if team else '#697986') + sphere(0.012, 8).at(0, 0, 0.032).mat('plastic', '#b29476')
-            m += q.ry(a).at(x, y, 0.84)
-    m += sphere(0.017, 10).at(0.12, 0.05, 0.753).mat('plastic', '#d0d0ca')
-    return m
-
-
-@prop('arcade', lit='atlas', density=22, solid='box', spots=[{'x': 0.0, 'y': -0.62, 'turn': 180, 'pose': 'work'}])
-def arcade(tint='#464b5a', accent='#b28768'):
-    """Somebody carried this aboard in pieces eleven years ago."""
-    side = [(-0.32, 0), (0.36, 0), (0.36, 1.78), (-0.10, 1.78), (-0.14, 1.60), (-0.02, 1.50), (-0.10, 1.05), (-0.34, 0.95), (-0.34, 0.84), (-0.28, 0.78)]
-    m = Mesh()
-    for s in (-1, 1):
-        m += cheek(side, 0.024, 0.004).mat('laminate', tint).at(s * 0.31, 0, 0)
-        m += decal('poster:arcade', h=0.9).rz(90 * s).at(s * 0.3235, 0.06, 0.30)
-    w = 0.60
-    m += slab(-w / 2, -0.27, 0.05, w / 2, -0.25, 0.80, 0.003).mat('laminate', '#1d2022') + slab(-w / 2, 0.33, 0.05, w / 2, 0.35, 1.76, 0).mat('laminate', '#1d2022')
-    q = slab(-w / 2, -0.25, 0, w / 2, 0, 0.02, 0.003).mat('laminate', '#1d2022')
-    for s in (-1, 1):
-        q += cyl(0.006, 0.05, 8, 0).at(s * 0.15 - 0.05, -0.13, 0.02).mat('steel') + sphere(0.017, 10).at(s * 0.15 - 0.05, -0.13, 0.078).mat('plastic', '#5c4035')
-        for i in range(3):
-            q += cyl(0.013, 0.010, 12, 0.003).at(s * 0.15 + 0.02 + 0.035 * i, -0.13 + 0.012 * (i % 2), 0.02).mat('plastic', [accent, '#708f8d', '#b29e68'][i])
-    m += q.rx(-14).at(0, -0.09, 1.02 - 0.05)
-    m += slab(-w / 2, 0, 0, w / 2, 0.02, 0.48, 0).rx(-10).at(0, -0.075, 1.055).mat('plastic', '#0f1011')
-    m += display('arcade', 0.50, 0.40, 1.9).rx(-10).at(0, -0.083, 1.085)
-    m += slab(-w / 2, -0.14, 1.60, w / 2, -0.11, 1.76, 0.003).mat('plastic', '#17191b') + display('marquee', w - 0.03, 0.135, 2.2).at(0, -0.1415, 1.612)
-    m += slab(-w / 2, -0.13, 1.76, w / 2, 0.35, 1.78, 0.003).mat('laminate', tint)
-    m += slab(-0.10, -0.275, 0.35, 0.10, -0.268, 0.62, 0.003).mat('steel_dark')
-    for s in (-1, 1):
-        m += slab(s * 0.045 - 0.02, -0.279, 0.50, s * 0.045 + 0.02, -0.274, 0.55, 0.001).glow(accent, 1.8, 'always')
-    return m, {'lamps': [lamp((0, -0.13, 1.28), (0.22, 0, 0), (0, 0, 0.17), '#8fb0ff', 1.6, way='front'), lamp((0, -0.155, 1.68), (0.27, 0, 0), (0, 0, 0.06), '#ffb27a', 2.6, way='front')]}
 
 
 @prop('dartboard', solid=None, spots=[{'x': 0.0, 'y': -2.2, 'z': -1.45, 'turn': 180, 'pose': 'stand'}])
@@ -261,51 +198,6 @@ def memorial(w=2.0, names=24):
     return m
 
 
-@prop('aquarium', lit='atlas', density=20, solid='box')
-def aquarium(w=1.0):
-    """A tank of real plants and one very old fish."""
-    m = slab(-w / 2, -0.20, 0, w / 2, 0.20, 0.70, 0.006).mat('wood', '#7a573b')
-    m += front(w / 2 - 0.01, 0.62, '#7a573b', 'wood', handle='right').at(-w / 2 + 0.005, -0.20, 0.04) + front(w / 2 - 0.01, 0.62, '#7a573b', 'wood', handle='left').at(0.005, -0.20, 0.04)
-    z0, z1 = 0.72, 1.16
-    m += slab(-w / 2, -0.20, 0.70, w / 2, 0.20, z0, 0.003).mat('steel_dark') + slab(-w / 2, -0.20, z1, w / 2, 0.20, z1 + 0.06, 0.006).mat('steel_dark')
-    m += grid(lambda u, v: ((u - 0.5) * (w - 0.03), (v - 0.5) * 0.36, z0 + 0.03 + 0.015 * np.sin(u * 9) + 0.02 * v), 12, 6).mat('cardboard', '#b29d78')
-    m += slab(-w / 2 + 0.01, 0.185, z0, w / 2 - 0.01, 0.19, z1, 0).mat('paint', '#425155')
-    g = rng(5)
-    for i in range(16):
-        x, y, hh = g.uniform(-0.45, 0.45) * w, g.uniform(-0.05, 0.15), g.uniform(0.10, 0.34)
-        m += grid(lambda u, v: (x + (u - 0.5) * 0.02 * (1 - v * 0.7) + 0.02 * np.sin(v * 6 + i), y + 0.01 * np.cos(v * 5 + i), z0 + 0.03 + hh * v), 1, 5).mat('leather', ['#748a72', '#949a75', '#5c4035'][int(g.integers(3))])
-    for x, r in ((-0.2, 0.06), (0.22, 0.085)):
-        m += wobble(sphere(r, 12), int(r * 100), 0.01, 20).at(x * w, 0.05, z0 + 0.04).mat('tile', '#5a5f5c')
-    fish = loft([np.c_[np.full(8, x), oval(0.012 * k, 0.024 * k, 8)[:, :2]] for x, k in ((-0.045, 0.15), (-0.03, 0.8), (0.0, 1.0), (0.03, 0.5), (0.05, 0.1))], True).mat('leather', '#b28768')
-    m += fish.rz(20).at(0.08 * w, -0.05, z0 + 0.26)
-    m += sheet(w, z1 - z0).at(0, -0.20, z0).mat('glass', '#7d9699')
-    m += slab(-w / 2 + 0.05, -0.05, z1 - 0.004, w / 2 - 0.05, 0.02, z1 - 0.001, 0).glow('#d9f2ff', 5, 'always')
-    return m, {'lamps': [lamp((0, -0.02, z1 - 0.01), (w / 2 - 0.05, 0, 0), (0, 0.035, 0), '#cfeeff', 11, way='down')]}
-
-
-@prop('jukebox', solid='box', lit='vertex')
-def record_player(wood='#7a573b'):
-    """A turntable on a cabinet of records."""
-    m = slab(-0.45, -0.22, 0.12, 0.45, 0.22, 0.66, 0.006).mat('wood', wood)
-    for x in (-0.38, 0.38):
-        for y in (-0.16, 0.16):
-            m += cyl(0.016, 0.12, 10, 0, 0.012).at(x, y, 0).mat('wood', wood)
-    m += slab(-0.42, -0.222, 0.15, 0.42, -0.10, 0.63, 0).mat('plastic', '#141210')
-    g = rng(2)
-    x = -0.41
-    while x < 0.40:
-        t = g.uniform(0.004, 0.012)
-        m += slab(x, -0.228, 0.155, x + t, -0.12, 0.155 + g.uniform(0.305, 0.318), 0).mat('paper', ['#5c4035', '#b2a068', '#697986', '#cdc6b6', '#3a2f2a', '#657a68'][int(g.integers(6))])
-        x += t + 0.001
-    m += box(0.44, 0.35, 0.07, 0.01).at(-0.12, 0, 0.66).mat('wood', '#4a3024')
-    m += cyl(0.150, 0.010, 36, 0.002).at(-0.17, 0.0, 0.732).mat('plastic', '#101112') + cyl(0.05, 0.0012, 24, 0).at(-0.17, 0.0, 0.742).mat('paper', '#5c4035')
-    for k in range(6):
-        m += torus(0.06 + 0.014 * k, 0.0008, 32, 3).at(-0.17, 0, 0.7425).mat('steel_dark').thin()
-    m += pipe([(0.04, 0.12, 0.74), (0.04, 0.12, 0.765), (0.02, -0.04, 0.762), (-0.05, -0.08, 0.752)], 0.004, 0.02, 6).mat('steel')
-    m += box(0.20, 0.17, 0.30, 0.008).at(0.32, 0.02, 0.66).mat('wood', wood) + slab(0.235, -0.068, 0.675, 0.405, -0.063, 0.945, 0).mat('wool', '#3a3530')
-    return m
-
-
 @prop('shrine', solid=None)
 def shrine(seed=1):
     """A steel shelf for whoever you pray to, or miss: two candles, a photograph, a cap. Put it at z = 1.2."""
@@ -326,9 +218,3 @@ def shrine(seed=1):
     q = cap()
     m += (q[0] if isinstance(q, tuple) else q).rz(24).at(-0.21, -0.10, 0.006)
     return m, extra
-
-
-@prop('kids_drawing', solid=None)
-def kids_drawing(n=1, w=0.22):
-    m = decal(f'drawing:{int(n)}', w=w)
-    return m.at(0, -0.002, 0) if len(m.p) else slab(-w / 2, -0.001, 0, w / 2, 0, w * 0.7, 0).mat('paper', '#cfcdc2')

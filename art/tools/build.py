@@ -24,7 +24,7 @@ sys.path.insert(0, ART)
 sys.path.insert(0, os.path.join(ART, 'tools'))
 from kit.bake import bake  # noqa: E402
 from kit.export import write_props, write_room  # noqa: E402
-from kit.paths import PUBLIC, WORK  # noqa: E402
+from kit.paths import PUBLIC  # noqa: E402
 from kit.scene import _built  # noqa: E402
 
 

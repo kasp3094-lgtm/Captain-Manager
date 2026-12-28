@@ -183,6 +183,8 @@ void main() {
   vec2 uv = vUv * info.x;
   vec4 c = texture(uSurfC, vec3(uv, float(vLayer)));
   vec4 s = texture(uSurfS, vec3(uv, float(vLayer)));
+  // As smooth as this is only a mirror: all metal, or packing would leave grey blocks on it.
+  if (s.z < 0.14) s.w = step(0.5, s.w);
 #endif
 
 #ifdef PLAIN
@@ -263,6 +265,8 @@ void main() {
   // Dirt gathers in corners and under things, where feet and buckets reach; higher up it is wiped off.
   float dirt = smoothstep(0.45, 1.25, shutIn * 1.55 + shutIn * (spots.g - 0.5) * 0.9 + (fine.r - 0.5) * 0.22 * shutIn) * uGrime;
   dirt *= mix(1.0, 0.3, smoothstep(0.35, 1.5, vPos.y - uBoxMin.y));
+  // Somebody wipes the mirrors.
+  dirt *= 1.0 - smoothstep(0.9, 0.98, s.w) * (1.0 - smoothstep(0.09, 0.14, s.z));
   albedo *= mix(vec3(1.0), vec3(0.56, 0.51, 0.45), dirt);
   rough = mix(rough, 0.85, dirt * 0.6);
   metal *= 1.0 - dirt * 0.4;
@@ -346,6 +350,7 @@ export interface ShipTextures {
 export interface ShipMaterials {
   readonly shared: {
     readonly uLamps: { value: Vector2 };
+    readonly uGlint: { value: number };
     readonly uTime: { value: number };
     readonly uGrime: { value: number };
   };
@@ -366,6 +371,7 @@ export function shipMaterials(from: ShipTextures, options: ShipOptions = {}): Sh
     uSurf: { value: table },
     uGrime: { value: 0.62 },
     uLamps: { value: new Vector2(1, 0) },
+    uGlint: { value: 1 },
     uTime: { value: 0 },
   };
   return {

@@ -42,6 +42,7 @@ function ObjectiveCard() {
     <section className="objective" data-testid="objective" key={objective.room}>
       <Icon name="goal" size="1.5em" />
       <div>
+        <p className="eyebrow">Your orders</p>
         <p className="objective-text">{objective.text}</p>
         <p className="objective-where">{objective.where}</p>
         {objective.hint && (

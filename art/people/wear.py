@@ -20,7 +20,7 @@ from kit.cloth import folds  # noqa: E402
 from people.garments import HEM  # noqa: E402
 from people.paint import box, from_height, line, noise, raster, spread, step  # noqa: E402
 from people.parts import garment, quads_to_tris, rest_joints, tri_normals  # noqa: E402
-from people.pattern import PANELS, WORK, armhole, layout, places, average, pattern, relax, subdivide  # noqa: E402
+from people.pattern import WORK, armhole, layout, places, average, pattern, relax  # noqa: E402
 from people.shapes import average_body  # noqa: E402
 
 SIZE = 1024

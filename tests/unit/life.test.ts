@@ -196,7 +196,8 @@ describe('crew life', () => {
         (person) => person.settled && person.space === 'bridge' && person.activity === 'duty',
       );
     expect(onBridge().some((person) => person.member.watch === 'A')).toBe(true);
-    const later = run(life, now, 80);
+    // An hour on: later, those off watch are between one pastime and the next.
+    const later = run(life, now, 60);
     const watch = onBridge();
     expect(watch.length).toBeGreaterThan(2);
     for (const person of watch)
@@ -205,7 +206,7 @@ describe('crew life', () => {
     const there = life.people.filter(
       (person) => person.settled && person.space === blockOf(person, later).room,
     );
-    expect(there.length / life.people.length).toBeGreaterThan(0.75);
+    expect(there.length / life.people.length).toBeGreaterThan(0.8);
   });
 
   it('walks on clear floor, through doors that were asked to open', () => {

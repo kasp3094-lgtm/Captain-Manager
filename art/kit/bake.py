@@ -15,7 +15,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
-from .materials import MATERIALS, NAMES
+from .materials import MATERIALS
 from .paths import BIN, PUBLIC, WORK
 from .scene import Room
 

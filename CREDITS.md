@@ -7,8 +7,9 @@ Every third-party asset in this repository is listed here with its source and li
 | Base body, its body and face shapes, joint weights | [MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2), © the MakeHuman community | CC0 1.0 | The crew's bodies and faces (`public/assets/crew/`): shaped, dressed and painted by `art/people/` |
 | Recorded movement | [Carnegie Mellon Graphics Lab motion capture database](http://mocap.cs.cmu.edu), in Bruce Hahne's BVH conversion (cgspeed.com) | Free for any use, worldwide | How the crew walk, stand, sit, work and talk (`public/assets/crew/moves.bin`), cut and fitted by `art/people/moves.py` |
 | Barlow, Barlow Condensed | [The Barlow Project Authors](https://github.com/jpt/barlow) | SIL Open Font License 1.1 | The interface; signs, labels and displays aboard |
-| Alfa Slab One, Bebas Neue, Caveat, IBM Plex Mono, Playfair Display, Rubik Mono One | Their project authors, packaged by [Fontsource](https://fontsource.org) | SIL Open Font License 1.1 | Lettering painted on signs, posters, papers and displays (only the finished pictures are in this repository) |
-| Permanent Marker | Font Diner, packaged by [Fontsource](https://fontsource.org) | Apache License 2.0 | Handwriting on whiteboards and notes (as above) |
+| Saira Stencil One | [The Saira Stencil Project Authors](https://github.com/Omnibus-Type/Saira), packaged by [Fontsource](https://fontsource.org) | SIL Open Font License 1.1 | Headings in the interface; everything stencilled aboard |
+| Caveat, IBM Plex Mono, Playfair Display, VT323 | Their project authors, packaged by [Fontsource](https://fontsource.org) | SIL Open Font License 1.1 | Lettering on signs, posters, papers and displays (only the finished pictures are in this repository) |
+| Permanent Marker (Font Diner), Special Elite (Astigmatic) | Packaged by [Fontsource](https://fontsource.org) | Apache License 2.0 | Handwriting on boards and notes; typewritten papers (as above) |
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 

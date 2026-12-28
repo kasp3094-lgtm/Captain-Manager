@@ -37,9 +37,11 @@ export function step(any: Any, soft: boolean, hurry: boolean): Strike {
     };
   return {
     tones: [
-      { freq: between(any, 92, 108), to: 54, level: 0.2 * weight, fall: 0.09 },
-      { freq: between(any, 390, 440), level: 0.018 * weight, fall: 0.11 },
-      { freq: between(any, 980, 1150), level: 0.007 * weight, fall: 0.06 },
+      { freq: between(any, 88, 104), to: 50, level: 0.22 * weight, fall: 0.1 },
+      // The plate it lands on.
+      { freq: between(any, 300, 350), level: 0.026 * weight, fall: 0.16 },
+      { freq: between(any, 720, 840), level: 0.014 * weight, fall: 0.12 },
+      { freq: between(any, 1500, 1750), level: 0.006 * weight, fall: 0.07 },
     ],
     bursts: [
       tick(between(any, 1500, 2100), 0.36 * weight, 0, 0.03),
@@ -94,13 +96,26 @@ export function door(any: Any, opening: boolean): Strike {
   };
 }
 
-/** The lift arriving. */
-export const DING: Strike = {
+/** The lift arriving: the brake bites, and a bell that has been painted over more than once. */
+export const ARRIVED: Strike = {
   tones: [
-    { freq: 1318.5, level: 0.05, fall: 0.7 },
-    { freq: 2637, level: 0.01, fall: 0.4 },
-    { freq: 1046.5, level: 0.04, at: 0.2, fall: 0.9 },
+    { freq: 66, to: 40, level: 0.26, fall: 0.18 },
+    { freq: 183, level: 0.05, fall: 0.4 },
+    { freq: 417, level: 0.03, fall: 0.25 },
+    { freq: 1175, level: 0.045, at: 0.24, attack: 0.001, fall: 0.5 },
+    { freq: 2780, level: 0.02, at: 0.24, attack: 0.001, fall: 0.22 },
+    { freq: 4460, level: 0.01, at: 0.24, attack: 0.001, fall: 0.12 },
   ],
+  bursts: [tick(620, 0.3, 0, 0.06), tick(3200, 0.12, 0.24, 0.01)],
+};
+
+/** Before an announcement: the loudspeakers click on, then two tones. */
+export const SPEAKER: Strike = {
+  tones: [
+    { freq: 622, wave: 'square', cut: 1500, level: 0.05, at: 0.12, attack: 0.01, fall: 0.32 },
+    { freq: 466, wave: 'square', cut: 1500, level: 0.05, at: 0.46, attack: 0.01, fall: 0.42 },
+  ],
+  bursts: [tick(1400, 0.3, 0, 0.03)],
 };
 
 /** The boatswain's pipe before a ship-wide call. */
@@ -119,7 +134,7 @@ export const PIPE: Strike = {
 
 /** What is heard now and then, and seconds between two of them at level 1. */
 export const CHANCES: Readonly<
-  Record<Exclude<ChanceSound, 'radio'>, { every: number; make: (any: Any) => Strike }>
+  Record<Exclude<ChanceSound, 'radio' | 'speaker'>, { every: number; make: (any: Any) => Strike }>
 > = {
   consoles: {
     every: 2.6,
@@ -265,6 +280,32 @@ export const CHANCES: Readonly<
       };
     },
   },
+  knocks: {
+    every: 13,
+    make: (any) => {
+      if (any() < 0.35)
+        // A hatch, two compartments off: only the thump and its ring get through.
+        return {
+          tones: [
+            { freq: 62, to: 34, level: 0.34, fall: 0.3 },
+            { freq: 71, to: 40, level: 0.2, at: 0.16, fall: 0.24 },
+            ...metal(any, between(any, 120, 150), 0.05, 1.2, 3),
+          ],
+          bursts: [{ noise: 'brown', band: 'lowpass', freq: 260, level: 0.4, fall: 0.25 }],
+        };
+      const freq = between(any, 210, 420);
+      const pace = between(any, 0.13, 0.4);
+      const knocks = 2 + Math.floor(any() * 4);
+      return {
+        tones: Array.from({ length: knocks }, (_, i) =>
+          metal(any, freq, 0.05 * between(any, 0.5, 1), 0.3, 3).map((note) => ({
+            ...note,
+            at: i * pace * between(any, 0.95, 1.05),
+          })),
+        ).flat(),
+      };
+    },
+  },
 };
 
 export type Ui =
@@ -281,14 +322,16 @@ const note = (freq: number, at: number, fall: number, level = 0.06): Tone => ({
 
 /** The interface. */
 export const UI: Readonly<Record<Ui, Strike>> = {
-  tap: { tones: [note(740, 0, 0.05, 0.03)], bursts: [tick(2600, 0.05)] },
+  // A switch: down, and up again.
+  tap: { bursts: [tick(1900, 0.2, 0, 0.012), tick(3100, 0.09, 0.045, 0.01)] },
+  // The catches of the tablet's case.
   open: {
-    tones: [note(523.3, 0, 0.12, 0.035), note(784, 0.05, 0.16, 0.035)],
-    bursts: [{ noise: 'pink', band: 'bandpass', freq: 900, to: 2600, level: 0.06, fall: 0.16 }],
+    tones: [note(392, 0.12, 0.14, 0.03)],
+    bursts: [tick(1100, 0.24, 0, 0.02), tick(1500, 0.18, 0.06, 0.02), tick(2600, 0.06, 0.12)],
   },
   shut: {
-    tones: [note(784, 0, 0.1, 0.03), note(523.3, 0.05, 0.14, 0.03)],
-    bursts: [{ noise: 'pink', band: 'bandpass', freq: 2400, to: 800, level: 0.05, fall: 0.14 }],
+    tones: [{ freq: 130, to: 80, level: 0.08, fall: 0.07 }],
+    bursts: [tick(800, 0.3, 0, 0.03), tick(1700, 0.16, 0.07, 0.015)],
   },
   order: { tones: [note(587.3, 0, 0.12), note(880, 0.07, 0.24)], bursts: [tick(1800, 0.08)] },
   saved: { tones: [note(659.3, 0, 0.1, 0.035), note(880, 0.09, 0.2, 0.035)] },

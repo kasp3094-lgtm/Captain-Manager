@@ -14,7 +14,7 @@ import type { PlayerTuning } from '../content/balance';
 import type { Ship } from '../content/ship';
 import { loadProps, loadTextures, type PropLibrary } from '../render/assets';
 import { asset, fetchJson, patiently } from '../render/files';
-import { Post } from '../render/post';
+import { GLINT, Post } from '../render/post';
 import type { ShipTextures } from '../render/shipMaterial';
 import { ShipView } from '../render/ship';
 import { Doors } from '../ship/doors';
@@ -189,6 +189,7 @@ export class World {
     view.materials.shared.uTime.value = time;
     view.sky.update(time);
     post.exposure = view.exposure * this.brightness;
+    view.materials.shared.uGlint.value = GLINT / post.exposure;
     post.render(view.scene, this.camera, time);
   }
 

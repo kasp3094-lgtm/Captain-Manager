@@ -8,13 +8,12 @@ certain way for a hold ("up" on a tablet) take the hold's numbers from src/rende
 """
 from __future__ import annotations
 
-import math
 import os
 import re
 
 import numpy as np
 
-from kit.mesh import Mesh, box, cyl, extrude, lathe, pipe, plane, rrect, slab, sweep, circle
+from kit.mesh import Mesh, box, cyl, extrude, lathe, pipe, rrect, slab, sweep
 
 from .human import base, order
 from .motion import B, REST

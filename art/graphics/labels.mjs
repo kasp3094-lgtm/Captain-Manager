@@ -176,7 +176,7 @@ stencil('water', 'FRESH WATER', 560, 90, INK.white);
 stencil('oxygen', 'OXYGEN', 340, 90, INK.white);
 stencil('reactor', 'KEEP CLEAR OF CASING', 1100, 110, INK.yellow, 500);
 stencil('drive', 'MAIN DRIVE', 780, 130, INK.white, 500);
-stencil('cutter', `${shipName.toUpperCase()} 01`, 1300, 230, '#22282a', 420);
+stencil('cutter', `${shipName.toUpperCase()} 01`, 1300, 230, INK.white, 420);
 stencil('foam', 'COOLANT', 330, 80);
 stencil('port', 'PORT', 280, 100);
 stencil('starboard', 'STARBOARD', 560, 100);

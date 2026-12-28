@@ -1,6 +1,6 @@
 /**
  * What happens to the picture between the 3D scene and the screen: soft contact shadows, glow
- * round bright lights, exposure and film-like colour, a trace of grain, and smooth edges.
+ * round bright lights, exposure, the hard, thin colours and the grain of film, and smooth edges.
  */
 import {
   DepthTexture,
@@ -49,6 +49,9 @@ vec3 film(vec3 x) {
   return mix(per, keep, 0.35);
 }
 `;
+
+/** How much light, at an exposure of 1, FILM shows as good as white: what glints are held to. */
+export const GLINT = 1.6;
 
 const HEAD = /* glsl */ `precision highp float;
 precision highp sampler2D;
@@ -168,6 +171,7 @@ void main() {
 const finish = `${HEAD}
 uniform sampler2D uMap, uAo, uBloom, uDepth, uBehind;
 uniform float uExposure, uBloomAmount, uAoOn, uTime, uVignette, uFade, uFocus, uBlur;
+uniform float uColour, uContrast, uGrain;
 uniform vec3 uShadowTint, uLightTint;
 uniform vec2 uPixel;
 uniform vec4 uProj;
@@ -204,13 +208,19 @@ void main() {
   c *= uExposure * (1.0 - dot(q, q) * uVignette);
   c = film(c);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c *= mix(uShadowTint, uLightTint, smoothstep(0.0, 0.85, l));
-  c = mix(vec3(l), c, 0.92);
+  c *= mix(uShadowTint, uLightTint, smoothstep(0.0, 0.7, l));
+  c = mix(vec3(l), c, uColour);
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
-  c += (hash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) * (0.018 * (1.0 - l) + 0.006);
+  // Darker darks and harder lights: film that was shot in a hurry.
+  c = mix(c, c * c * (3.0 - 2.0 * c), uContrast);
   // The brightness, for smoothing edges; stars are left alone, or they'd turn into crosses.
   float sky = step(1.0, texture(uDepth, vUv).r);
-  outColor = vec4(c * uFade, dot(c, vec3(0.299, 0.587, 0.114)) * (1.0 - sky));
+  float bright = dot(c, vec3(0.299, 0.587, 0.114)) * (1.0 - sky);
+  // Its grain is as coarse on a sharp screen as on any other.
+  vec2 cell = floor(gl_FragCoord.xy / max(1.0, 1.0 / (uPixel.y * 1080.0)));
+  float g = hash(cell + fract(uTime) * 61.0) + hash(cell * 1.7 + 11.0 + fract(uTime) * 37.0) - 1.0;
+  c += g * uGrain * (1.0 - 0.75 * l);
+  outColor = vec4(c * uFade, bright);
 }
 `;
 
@@ -224,11 +234,24 @@ void main() {
   vec4 m = texture(uMap, vUv);
   float lo = min(m.a, min(min(nw, ne), min(sw, se))), hi = max(m.a, max(max(nw, ne), max(sw, se)));
   if (hi - lo < max(0.045, hi * 0.11)) { outColor = vec4(m.rgb, 1.0); return; }
+  // Small lamps are no edges: smoothed, they would become crosses. Beside one: a single bright
+  // corner, and dark again behind it. (Looked for twice: the panel's next lamp may be just there.)
+  float mid = (lo + hi) * 0.5;
+  vec4 lit = step(vec4(mid), vec4(nw, ne, sw, se));
+  float count = dot(lit, vec4(1.0));
+  if (count < 1.5 && m.a < mid) {
+    vec2 way = vec2(lit.y + lit.w - lit.x - lit.z, lit.z + lit.w - lit.x - lit.y) * uPixel;
+    if (min(texture(uMap, vUv + way * 2.0).a, texture(uMap, vUv + way * 4.0).a) < mid) { outColor = vec4(m.rgb, 1.0); return; }
+  }
   vec2 dir = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
   float r = max((nw + ne + sw + se) * 0.03125, 0.0078125);
   dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + r), -8.0, 8.0) * uPixel;
+  vec4 one = texture(uMap, vUv - dir * 0.5), two = texture(uMap, vUv + dir * 0.5);
+  // At its side: an edge that ends both ways within a few pixels.
+  bool on = m.a > mid;
+  if (count > 1.5 && count < 2.5 && on != (one.a > mid) && on != (two.a > mid)) { outColor = vec4(m.rgb, 1.0); return; }
   vec3 a = 0.5 * (texture(uMap, vUv + dir * (1.0 / 3.0 - 0.5)).rgb + texture(uMap, vUv + dir * (2.0 / 3.0 - 0.5)).rgb);
-  vec3 b = a * 0.5 + 0.25 * (texture(uMap, vUv - dir * 0.5).rgb + texture(uMap, vUv + dir * 0.5).rgb);
+  vec3 b = a * 0.5 + 0.25 * (one.rgb + two.rgb);
   float lb = dot(b, vec3(0.299, 0.587, 0.114));
   outColor = vec4(lb < lo || lb > hi ? a : b, 1.0);
 }
@@ -258,13 +281,17 @@ const LEVELS = 6;
 export class Post {
   exposure = 1;
   bloom = 0.055;
-  vignette = 0.55;
+  vignette = 0.75;
   fade = 1;
+  /** How much of the colour stays, how much harder the light is, and how much grain there is. */
+  colour = 0.8;
+  contrast = 0.3;
+  grain = 0.03;
   /** Depth of field for conversations: how strong, and the distance in focus. */
   blur = 0;
   focus = 2;
-  readonly shadowTint = new Vector3(0.96, 0.99, 1.05);
-  readonly lightTint = new Vector3(1.02, 1.0, 0.975);
+  readonly shadowTint = new Vector3(0.94, 1.0, 1.06);
+  readonly lightTint = new Vector3(1.03, 1.0, 0.95);
 
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -305,6 +332,9 @@ export class Post {
     uAoOn: 0,
     uTime: 0,
     uVignette: 0,
+    uColour: 1,
+    uContrast: 0,
+    uGrain: 0,
     uFade: 1,
     uFocus: 2,
     uBlur: 0,
@@ -451,6 +481,9 @@ export class Post {
     u['uAoOn']!.value = settings.occlusion ? 1 : 0;
     u['uExposure']!.value = this.exposure;
     u['uVignette']!.value = this.vignette;
+    u['uColour']!.value = this.colour;
+    u['uContrast']!.value = this.contrast;
+    u['uGrain']!.value = this.grain;
     u['uFade']!.value = this.fade;
     u['uBlur']!.value = this.blur;
     u['uFocus']!.value = this.focus;

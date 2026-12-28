@@ -16,7 +16,7 @@ EDGE = '#85763c'  # worn ochre: every edge you can fall off or walk into
 def aux_machinery():
     """Air and water. If this room stops, everybody aboard has about nine hours."""
     r = plan('aux-machinery')
-    shell(r, ENGINE, 401, lights=[(x, y, True, 1.2) for x in (11.9, 14.7, 17.5, 20.3) for y in (2.3, 5.3)], strength=9, dead=(2, 5))
+    shell(r, ENGINE, 401, lights=[(x, y, True, 1.2) for x in (11.9, 14.7, 17.5, 20.3) for y in (2.3, 5.3)], strength=9.5, dead=(2, 5))
     r.mood = 0.9
     d = Dress(r)
     d.against('stbd', 11.45, 'scrubber', tint='#8a8f86')
@@ -163,7 +163,7 @@ def main_engineering():
     d.hang('port', 38.2, 2.06, 'horn')
     d.switch('port', 44.45)
     # The reactor's own light through the glass.
-    r.lamp((r.x1 - 0.02, 3.5, 1.65), (0, 1.9, 0), (0, 0, 0.62), '#8fd4e6', 1.5, 2)
+    r.lamp((r.x1 - 0.02, 3.5, 1.65), (0, 1.9, 0), (0, 0, 0.62), '#c3d6db', 0.9, 2)
     d.services(6.35, 37.2, 49.8, seed=67)
     r.reflect_at = [(40.0, 3.6, 1.5), (43.5, 3.7, 1.5), (47.4, 3.7, 1.5)]
     d.check()
@@ -233,8 +233,8 @@ def jump_drive():
     """Nobody aboard fully understands it. The people in here are the closest."""
     r = plan('jump-drive')
     style = replace(ENGINE, low='#41464c', high='#666b70', rib='#53585d', ceiling='#363a3e', accent='#4d5a66')
-    shell(r, style, 451, lights=[(63.2, 5.6, True, 1.1), (66.8, 5.6, True, 1.1), (63.0, 1.7, True, 1.1), (67.0, 1.7, False, 1.1)], strength=9.5, floor_mat='rubber', floor_tint='#3d4044', dead=(3,))
-    r.mood = 0.8
+    shell(r, style, 451, lights=[(63.2, 5.6, True, 1.1), (66.8, 5.6, True, 1.1), (63.0, 1.7, True, 1.1), (67.0, 1.7, False, 1.1)], strength=12, floor_mat='rubber', floor_tint='#3d4044', dead=(3,))
+    r.mood = 1.0
     d = Dress(r)
     d.put('jump_core', 65.0, 3.05, 'port')
     for a in range(20):
@@ -262,7 +262,7 @@ def jump_drive():
 def electrical():
     """It hums. If it stops humming, run."""
     r = plan('electrical')
-    shell(r, ENGINE, 461, lights=[(49.9, 11.6, True, 1.2), (54.2, 11.6, True, 1.2), (52.0, 12.6, True, 1.1)], strength=8, floor_mat='rubber', floor_tint='#3f403d')
+    shell(r, ENGINE, 461, lights=[(49.9, 11.6, True, 1.2), (54.2, 11.6, True, 1.2), (52.0, 12.6, True, 1.1)], strength=10.5, floor_mat='rubber', floor_tint='#3f403d')
     r.mood = 0.88
     d = Dress(r)
     d.against('port', 50.35, 'switchboard', seed=1)
@@ -321,8 +321,7 @@ def coolant_pumps():
 def shaft_alley():
     """A long low tunnel past the drive shaft. At the far end: something that isn't on the plans."""
     r = plan('shaft-alley')
-    shell(r, ENGINE, 481, lights=[(x, 15.25, True, 0.9) for x in (51.2, 54.8, 58.4, 62.0, 65.8)], strength=6, dead=(1, 4))
-    r.mood = 0.8
+    shell(r, ENGINE, 481, lights=[(x, 15.25, True, 0.9) for x in (51.2, 54.8, 58.4, 62.0, 65.8)], strength=12, dead=(1,))
     d = Dress(r)
     for i in range(4):
         d.put('shaft_run', 52.6 + i * 4.0, 16.0, 'port')

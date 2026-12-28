@@ -221,7 +221,7 @@ def brig():
 def forward_stores():
     """Rope, rations and spare everything. Behind the last shelf, somebody has slung a hammock."""
     r = plan('forward-stores')
-    shell(r, WEAPONS, 361, lights=[(x, y, True, 1.2) for x in (14.4, 17.4, 20.2) for y in (11.6, 14.6)], strength=9, floor_mat='plate', floor_tint=None, dead=(0, 5))
+    shell(r, WEAPONS, 361, lights=[(x, y, True, 1.2) for x in (14.4, 17.4, 20.2) for y in (11.6, 14.6)], strength=11, floor_mat='plate', floor_tint=None, dead=(5,))
     r.mood = 0.85
     d = Dress(r)
     for i, x in enumerate((14.1, 16.9, 19.7)):

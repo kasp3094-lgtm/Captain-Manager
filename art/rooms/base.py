@@ -7,7 +7,6 @@ its lights, and the deck. Dressing (furniture, clutter, signs) is added on top b
 """
 from __future__ import annotations
 
-import math
 import os
 import sys
 from functools import lru_cache
@@ -16,12 +15,11 @@ import numpy as np
 import yaml
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
-from kit.graphics import decal  # noqa: E402
-from kit.mesh import Mesh, circle, cyl, extrude, pipe, plane, rrect, sheet, slab, sweep  # noqa: E402
+from kit.mesh import Mesh, circle, extrude, plane, rrect, sheet, slab, sweep  # noqa: E402
 from kit.paths import CONTENT  # noqa: E402
 from kit.parts import rivets  # noqa: E402
 from kit.scene import Flat, Room  # noqa: E402
-from rooms.kit import BAND, DOOR_H, DOOR_W, PLATE, WALL, Style, batten, door_frame, door_light, frame_corners, panel, plating, trunk, tray, two_tone  # noqa: E402
+from rooms.kit import BAND, DOOR_H, DOOR_W, PLATE, WALL, Style, batten, door_frame, door_light, frame_corners, panel, trunk, tray, two_tone  # noqa: E402
 
 LOWEST = 4
 

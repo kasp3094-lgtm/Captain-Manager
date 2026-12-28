@@ -191,55 +191,25 @@ uniforms:
   coat:
     pieces: [jacket/utility, trousers-tucked/utility, coat-collar/utility, boots]
     colours:
-      {
-        main: '#c9c6bb',
-        legs: '#2b3331',
-        second: '#bbb7ab',
-        trim: department,
-        boots: '#1d1a19',
-      }
+      { main: '#c9c6bb', legs: '#2b3331', second: '#bbb7ab', trim: department, boots: '#1d1a19' }
   # Off watch: the undershirt over the same trousers, and the tags everyone wears.
   off-duty:
     pieces: [tee/tee, trousers-tucked/utility, rib-collar/tee, arms, tags, boots]
     colours:
-      {
-        main: '#6d7268',
-        legs: '#3b4342',
-        second: '#5b6057',
-        boots: '#211e1c',
-        metal: '#8f9390',
-      }
+      { main: '#6d7268', legs: '#3b4342', second: '#5b6057', boots: '#211e1c', metal: '#8f9390' }
   off-duty-dark:
     pieces: [tee/tee, trousers-tucked/utility, rib-collar/tee, arms, tags, boots]
     colours:
-      {
-        main: '#383f3e',
-        legs: '#3b4342',
-        second: '#2d3332',
-        boots: '#211e1c',
-        metal: '#8f9390',
-      }
+      { main: '#383f3e', legs: '#3b4342', second: '#2d3332', boots: '#211e1c', metal: '#8f9390' }
   off-duty-marine:
     pieces: [tee/tee, trousers-tucked/fatigues, rib-collar/tee, arms, tags, boots]
     colours:
-      {
-        main: '#4b4d3d',
-        legs: '#5a5c48',
-        second: '#3c3e31',
-        boots: '#231f1b',
-        metal: '#8f9390',
-      }
+      { main: '#4b4d3d', legs: '#5a5c48', second: '#3c3e31', boots: '#231f1b', metal: '#8f9390' }
   # For the gym and the rack.
   kit:
     pieces: [tee/kit, shorts/kit, rib-collar/kit, arms, shins, shoes]
     colours:
-      {
-        main: '#7c8178',
-        legs: '#2d3335',
-        second: '#2b3032',
-        boots: '#3a3d3c',
-        white: '#8a877c',
-      }
+      { main: '#7c8178', legs: '#2d3335', second: '#2b3032', boots: '#3a3d3c', white: '#8a877c' }
 
 wear:
   - { doing: [exercise, sleep], put-on: [kit] }
@@ -260,8 +230,7 @@ wear:
   - { departments: [marines], put-on: [fatigues] }
   - { groups: [officer], put-on: [tunic] }
   - {
-      billets:
-        [damage-control-chief, damage-control-supervisor, damage-control-rating, machinist],
+      billets: [damage-control-chief, damage-control-supervisor, damage-control-rating, machinist],
       put-on: [deck-gang],
     }
   - { departments: [engineering], put-on: [engineer] }

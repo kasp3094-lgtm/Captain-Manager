@@ -14,7 +14,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from people.pattern import WORK, average, cut, pattern, places, quad_normals, relax, ring, side_of_ring, subdivide  # noqa: E402
+from people.pattern import WORK, average, cut, pattern, places, quad_normals, relax, side_of_ring, subdivide  # noqa: E402
 
 # How much air there is between body and cloth, in metres: down the trunk (by height), down the
 # sleeve and down the leg (by metres from shoulder and hip). `long` is extra length along trunk,

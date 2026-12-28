@@ -252,7 +252,7 @@
   lines: |
     1: I should tell someone. I should. Just not yet.
 
-# ---- The rec room and the observation lounge -----------------------------------------------
+# ---- The rec room and the lookout ----------------------------------------------------------
 
 - id: rec-match
   where: rec-room
@@ -264,15 +264,15 @@
     1: Who wins?
     2: Shh. Some of us haven't seen it.
 
-- id: rec-arcade
+- id: rec-darts
   where: rec-room
   who: [anyone, anyone]
   doing: leisure
   lines: |
-    1: Who holds the record on Astro? That score isn't human.
-    2: {kowalski}. Can't sleep, so the invaders don't either.
+    1: Who holds the record on the dartboard? That score isn't human.
+    2: {kowalski}. Can't sleep, so the board doesn't either.
 
-- id: rec-foosball
+- id: rec-cards
   where: rec-room
   who: [anyone, anyone]
   doing: leisure
@@ -292,12 +292,12 @@
     1: Cheerful.
     2: It has dancing.
 
-- id: rec-sofa
+- id: rec-five-minutes
   where: rec-room
   who: anyone
   doing: leisure
   lines: |
-    1: Five more minutes. This sofa is the only thing aboard that isn't bolted to my back.
+    1: Five more minutes. It's the only seat aboard with any stuffing left in it.
 
 - id: observation-window
   where: observation

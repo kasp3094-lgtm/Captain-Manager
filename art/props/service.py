@@ -4,10 +4,10 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
-from kit.parts import (bar_handle, bottle, cable, coat, collar, crate, flange, folded, front, gauge, grid, heap, hung, jar, knob, led, loft, monitor, oval, over_rail, rivets, rng, stack, switches, tin, upright_handle, valve, wobble)
+from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rrect, sheet, slab, sphere, sweep, torus
+from kit.parts import (bar_handle, bottle, cable, collar, crate, folded, front, gauge, grid, heap, hung, knob, led, loft, over_rail, rivets, rng, stack, upright_handle, valve, wobble)
 from kit.scene import lamp, prop
-from props.clutter import bowl, dishes, food, fork, glaze, plate
+from props.clutter import bowl, dishes, glaze
 
 
 STEEL = '#eef0f0'
@@ -238,37 +238,6 @@ def mixer(tint='#b9bfc0'):
     return m
 
 
-@prop('coffee_machine', solid=None)
-def coffee_machine(tint='#5c4035'):
-    """The most important machine aboard: twin-group espresso, brass and red enamel."""
-    m = slab(-0.36, -0.24, 0.06, 0.36, 0.24, 0.14, 0.014).mat('steel', STEEL)
-    for x in (-0.31, 0.31):
-        for y in (-0.19, 0.19):
-            m += cyl(0.022, 0.06, 10, 0.004).at(x, y, 0).mat('rubber_flat')
-    m += slab(-0.34, -0.235, 0.14, 0.34, -0.03, 0.146, 0).mat('perf', '#6d7376')
-    m += slab(-0.35, 0.0, 0.14, 0.35, 0.24, 0.50, 0.02, 2).mat('paint', tint)
-    m += slab(-0.37, -0.17, 0.36, 0.37, 0.25, 0.52, 0.035, 3).mat('paint', tint)
-    m += slab(-0.36, -0.172, 0.425, 0.36, -0.166, 0.44, 0).mat('brass')
-    m += slab(-0.30, -0.06, 0.52, 0.30, 0.20, 0.535, 0.004).mat('steel', STEEL)
-    for x in (-0.17, 0.17):
-        m += cyl(0.042, 0.06, 18, 0.006).at(x, -0.115, 0.30).mat('steel')
-        m += cyl(0.036, 0.03, 18, 0.004).at(x, -0.115, 0.275).mat('steel_dark')
-        m += pipe([(x, -0.15, 0.288), (x, -0.27, 0.275)], 0.013, 0, 8).mat('plastic', '#17181a')
-        m += gauge(0.026).at(x, -0.171, 0.475)
-    for s in (-1, 1):
-        m += pipe([(s * 0.31, -0.14, 0.38), (s * 0.31, -0.20, 0.36), (s * 0.29, -0.21, 0.20)], 0.006, 0.05, 7).mat('steel')
-        m += knob(0.018, 0.028, 'plastic', '#17181a').at(s * 0.31, -0.168, 0.47)
-    for i in range(3):
-        m += led(-0.03 + 0.03 * i, -0.170, 0.475, ['#59e38a', '#ffb040', '#59e38a'][i], 0.006)
-    # Cups warming on top, one filling under the spout.
-    for i in range(5):
-        for k in range(2):
-            if (i, k) != (4, 1):
-                m += bowl(0.036, 0.055, '#cecabf').rx(180).at(-0.22 + 0.095 * i, 0.02 + 0.10 * k, 0.590)
-    m += bowl(0.036, 0.055, '#cecabf').at(-0.17, -0.12, 0.146) + lathe([(0, 0), (0.030, 0)], 12).at(-0.17, -0.12, 0.185).mat('leather', '#3a261c')
-    return m
-
-
 @prop('urn', solid=None)
 def urn(tint='#c2c5c1', label='label:tea'):
     m = lathe([(0, 0.0), (0.13, 0), (0.135, 0.03), (0.125, 0.05), (0.13, 0.06), (0.13, 0.36), (0.125, 0.372), (0.10, 0.395), (0.02, 0.41), (0, 0.41)], 24, 40).mat('steel', tint)
@@ -318,7 +287,7 @@ def serving_counter(w=3.0, d=0.8, seed=1):
     wells = [(-w / 2 + w * (i + 0.5) / n) for i in range(n)]
     holes = [[(a + x, b + 0.05) for a, b in rrect(w / n - 0.08, 0.40, 0.02, 2)] for x in wells]
     m += extrude(rrect(w + 0.02, d, 0.02, 2), 0.035, 0.006, holes).at(0, 0, 0.88).mat('steel', STEEL)
-    foods = [('#7a523b', '#b28568'), ('#b2ab97', '#b2a47b'), ('#767a5d', '#969a75'), ('#b29168', '#b29a68'), ('#5c4035', '#b28768'), ('#8a6d42', '#b29368'), ('#b29c68', '#b2a16b')]
+    foods = [('#66452f', '#8d6649'), ('#8f8a78', '#948862'), ('#5c5f46', '#74785a'), ('#8a7048', '#8d7a50'), ('#4e362c', '#8a6448'), ('#6d5533', '#8c7250')]
     for i, x in enumerate(wells):
         a, b = foods[int(g.integers(len(foods)))]
         gw = w / n - 0.09
@@ -348,27 +317,6 @@ def serving_counter(w=3.0, d=0.8, seed=1):
     return m, {'lamps': ls, 'solid': [[-w / 2, -d / 2 - 0.28, 0, w / 2, d / 2, 1.0]]}
 
 
-@prop('counter', lit='atlas', density=20)
-def counter(w=2.0, d=0.65, h=0.92, tint='#8f6a58', top='#b2ab98', seed=1, mat='paint', top_mat='laminate'):
-    """Base cupboards with a worktop."""
-    g = rng(seed)
-    m = slab(-w / 2, -d / 2 + 0.025, 0.10, w / 2, d / 2, h - 0.035, 0.004).mat(mat, tint)
-    m += slab(-w / 2 + 0.02, -d / 2 + 0.08, 0, w / 2 - 0.02, d / 2, 0.10, 0).mat('steel_dark')
-    m += slab(-w / 2 - 0.01, -d / 2 - 0.015, h - 0.035, w / 2 + 0.01, d / 2, h, 0.008).mat(top_mat, top)
-    n = max(1, round(w / 0.5))
-    ww = w / n
-    for i in range(n):
-        x = -w / 2 + i * ww + 0.003
-        if g.random() < 0.3:
-            z = 0.11
-            for hh in (0.26, 0.24, 0.24):
-                m += front(ww - 0.006, hh - 0.006, tint, mat).at(x, -d / 2 + 0.025, z)
-                z += hh
-        else:
-            m += front(ww - 0.006, h - 0.155, tint, mat, handle='right' if i % 2 == 0 else 'left').at(x, -d / 2 + 0.025, 0.11)
-    return m
-
-
 @prop('wall_cupboard', solid=None, lit='atlas', density=20)
 def wall_cupboard(w=1.2, h=0.6, d=0.34, tint='#8f6a58', mat='paint'):
     m = slab(-w / 2, -d + 0.02, 0, w / 2, 0, h, 0.004).mat(mat, tint)
@@ -377,32 +325,6 @@ def wall_cupboard(w=1.2, h=0.6, d=0.34, tint='#8f6a58', mat='paint'):
         m += front(w / n - 0.006, h - 0.01, tint, mat, handle=None).at(-w / 2 + i * w / n + 0.003, -d + 0.02, 0.005)
         m += bar_handle(0.10).at(-w / 2 + (i + 0.5) * w / n, -d + 0.002, 0.05)
     return m
-
-
-@prop('vending', lit='atlas', density=20)
-def vending(seed=1, tint='#53626b', d=0.72):
-    g = rng(seed)
-    w, h = 0.86, 1.86
-    m = slab(-w / 2, -d / 2 + 0.03, 0.08, w / 2, d / 2, h, 0.012).mat('paint', tint).worn(0.5)
-    m += slab(-w / 2 + 0.03, -d / 2 + 0.08, 0, w / 2 - 0.03, d / 2, 0.08, 0).mat('steel_dark')
-    gw = 0.56
-    m += slab(-w / 2 + 0.02, -d / 2, 0.10, -w / 2 + 0.05, -d / 2 + 0.03, h - 0.02, 0.004).mat('steel_dark')
-    m += slab(-w / 2 + 0.05 + gw, -d / 2, 0.10, w / 2 - 0.02, -d / 2 + 0.03, h - 0.02, 0.008).mat('paint', '#25292c')
-    m += slab(-w / 2 + 0.05, -d / 2, 0.10, -w / 2 + 0.05 + gw, -d / 2 + 0.03, 0.44, 0.006).mat('paint', '#25292c')
-    m += slab(-w / 2 + 0.05, -d / 2 + 0.029, 0.44, -w / 2 + 0.05 + gw, -d / 2 + 0.0305, h - 0.05, 0).mat('paint', '#cdcdc7')
-    for r in range(5):
-        z = 0.50 + r * 0.255
-        m += slab(-w / 2 + 0.05, -d / 2 + 0.002, z - 0.022, -w / 2 + 0.05 + gw, -d / 2 + 0.03, z - 0.004, 0).mat('steel')
-        for c in range(5):
-            col = ['#5c4035', '#697986', '#b29e68', '#657a69', '#7a5f7a', '#b28768'][int(g.integers(6))]
-            x = -w / 2 + 0.105 + c * 0.108
-            m += (box(0.075, 0.022, g.uniform(0.10, 0.16), 0.006) if r % 2 else cyl(0.030, 0.125, 12, 0.004).scale(1, 0.4, 1)).at(x, -d / 2 + 0.016, z).mat('plastic', col)
-    m += sheet(gw, h - 0.49).at(-w / 2 + 0.05 + gw / 2, -d / 2 - 0.002, 0.44).mat('glass')
-    m += display('vend', 0.17, 0.106, 1.5).at(w / 2 - 0.13, -d / 2 - 0.002, 1.42)
-    m += switches(3, 4, 0.12, 0.16, 3, 0.0).at(w / 2 - 0.13, -d / 2 - 0.001, 1.18)
-    m += slab(-w / 2 + 0.14, -d / 2 - 0.004, 0.18, -w / 2 + 0.52, -d / 2 + 0.002, 0.34, 0.004).mat('plastic', '#0f1011')
-    m += slab(-w / 2 + 0.05, -d / 2 - 0.001, h - 0.05, -w / 2 + 0.05 + gw, -d / 2 + 0.02, h - 0.03, 0).glow('#eaf4ff', 4, 'always')
-    return m, {'lamps': [lamp((-w / 2 + 0.05 + gw / 2, -d / 2 - 0.02, 1.1), (gw / 2, 0, 0), (0, 0, 0.6), '#e6f0ff', 0.9, way='front')]}
 
 
 # ---- Laundry -------------------------------------------------------------------------------------
@@ -497,37 +419,37 @@ def clothes_line(w=2.2, seed=1):
 
 
 @prop('washbasins', lit='atlas', density=22)
-def washbasins(n=3, tint='#c8ccc9', seed=1, pitch=0.72):
-    """Basins in a counter with a lit mirror over them, and everybody's toothbrush."""
+def washbasins(n=3, tint='#76807c', seed=1, pitch=0.72):
+    """Pressed steel basins in a steel counter, a lit mirror over them, and everybody's toothbrush."""
     g = rng(seed)
     n = int(n)
     w, d = n * pitch, 0.52
     cx = [-w / 2 + pitch * (i + 0.5) for i in range(n)]
     holes = [[(a + c, b - 0.03) for a, b in [(0.205 * math.cos(t), 0.155 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 24, endpoint=False)]] for c in cx]
-    m = extrude(rrect(w, d, 0.03, 3), 0.04, 0.008, holes).at(0, 0, 0.82).mat('laminate', '#c2c5bd')
+    m = extrude(rrect(w, d, 0.03, 3), 0.04, 0.008, holes).at(0, 0, 0.82).mat('steel', '#868b8a')
     for i, c in enumerate(cx):
         q = lathe([(0.0, -0.11), (0.06, -0.108), (0.14, -0.08), (0.185, -0.03), (0.205, 0.006), (0.216, 0.012), (0.222, 0.006), (0.205, 0.0)], 24, 60).scale(1, 0.757, 1).at(c, -0.03, 0.857)
         if q.n[q.p[:, 2] < 0.80][:, 2].mean() < 0:
             q.t = q.t[:, ::-1]
             q.n = -q.n
-        m += glaze(q, '#cfd1cf')
-        m += cyl(0.018, 0.002, 12, 0).at(c, -0.03, 0.7505).mat('steel')
+        m += q.mat('steel', '#8f9392')
+        m += cyl(0.018, 0.002, 12, 0).at(c, -0.03, 0.7505).mat('steel_dark')
         m += pipe([(c, d / 2 - 0.08, 0.86), (c, d / 2 - 0.08, 1.0), (c, 0.02, 0.985)], 0.013, 0.05, 9).mat('steel')
         m += bar([(c, d / 2 - 0.08, 1.005), (c, d / 2 - 0.13, 1.035)], 0.018, 0.009).mat('steel')
         for k in range(int(g.integers(1, 4))):
             x, y = c + g.uniform(0.24, 0.33) * (1 if g.random() < 0.5 else -1), d / 2 - g.uniform(0.07, 0.17)
             r = g.random()
             if r < 0.4:
-                m += bottle(g.uniform(0.12, 0.2), 0.024, ['#708f8d', '#cdcdc7', '#b28768', '#887799'][int(g.integers(4))], '#cdcdcd', neck=0.3).at(x, y, 0.86)
+                m += bottle(g.uniform(0.12, 0.2), 0.024, ['#5d6b62', '#b4b5ac', '#6f7062', '#4d5b66'][int(g.integers(4))], '#8d8f8a', neck=0.3).at(x, y, 0.86)
             elif r < 0.75:
-                m += lathe([(0, 0), (0.032, 0), (0.036, 0.09), (0.033, 0.09), (0.029, 0.006), (0, 0.006)], 12).at(x, y, 0.86).mat('plastic', '#7c9699')
+                m += lathe([(0, 0), (0.032, 0), (0.036, 0.09), (0.033, 0.09), (0.029, 0.006), (0, 0.006)], 12).at(x, y, 0.86).mat('steel')
                 for j in range(2):
                     m += pipe([(x, y, 0.87), (x + g.uniform(-0.03, 0.03), y + g.uniform(-0.03, 0.03), 1.02)], 0.0035, 0, 5).mat('plastic', ['#5c4035', '#697986', '#7f9a8c'][int(g.integers(3))])
             else:
                 m += box(0.075, 0.05, 0.022, 0.009, 2).at(x, y, 0.86).mat('tile', '#b2a794')
-    m += slab(-w / 2 + 0.01, -d / 2 + 0.05, 0.60, w / 2 - 0.01, -d / 2 + 0.07, 0.82, 0.003).mat('paint', tint)
+    m += slab(-w / 2 + 0.01, -d / 2 + 0.05, 0.66, w / 2 - 0.01, -d / 2 + 0.07, 0.82, 0.003).mat('paint_worn', tint).worn(1)
     for x in (-w / 2 + 0.03, w / 2 - 0.03):
-        m += slab(x - 0.02, -d / 2 + 0.04, 0, x + 0.02, d / 2, 0.82, 0.004).mat('paint', tint)
+        m += slab(x - 0.02, -d / 2 + 0.04, 0, x + 0.02, d / 2, 0.82, 0.004).mat('paint_worn', tint).worn(1)
     m += pipe([(-w / 2 + 0.06, d / 2 - 0.08, 0.45), (w / 2 - 0.06, d / 2 - 0.08, 0.45)], 0.025, 0, 9).mat('galv')
     for c in cx:
         m += pipe([(c, -0.03, 0.75), (c, -0.03, 0.55), (c, d / 2 - 0.08, 0.50)], 0.018, 0.06, 8).mat('steel')
@@ -537,7 +459,7 @@ def washbasins(n=3, tint='#c8ccc9', seed=1, pitch=0.72):
     m += slab(-w / 2 + 0.10, d / 2 - 0.10, 1.86, w / 2 - 0.10, d / 2, 1.93, 0.012).mat('steel')
     m += slab(-w / 2 + 0.12, d / 2 - 0.103, 1.868, w / 2 - 0.12, d / 2 - 0.03, 1.875, 0).at(0, 0, -0.009).glow('#fff4e4', 6, 'always')
     spots = [{'x': c, 'y': -0.50, 'turn': 180, 'pose': 'wash'} for c in cx]
-    return m, {'spots': spots, 'lamps': [lamp((0, d / 2 - 0.07, 1.855), (w / 2 - 0.12, 0, 0), (0, 0.035, 0), '#fff4e4', 16, way='down')], 'solid': [[-w / 2, -d / 2, 0, w / 2, d / 2, 1.0]]}
+    return m, {'spots': spots, 'lamps': [lamp((0, d / 2 - 0.07, 1.855), (w / 2 - 0.12, 0, 0), (0, 0.035, 0), '#fff4e4', 12, way='down')], 'solid': [[-w / 2, -d / 2, 0, w / 2, d / 2, 1.0]]}
 
 
 @prop('stalls', lit='atlas', density=18)
@@ -581,7 +503,7 @@ def stalls(n=2, tint='#8fa39b', kind='toilet', seed=1, w=0.95, d=1.35):
             m += lathe([(0, 0.05), (0.02, 0.045), (0.07, 0.01), (0.072, 0.0), (0, 0.002)], 18, 40).rx(16).at(c, d / 2 - 0.23, 1.98).mat('steel')
             m += slab(c - 0.09, d / 2 - 0.06, 1.0, c + 0.09, d / 2, 1.06, 0.012).mat('steel') + knob(0.024, 0.03, 'steel', '#ffffff').at(c - 0.09, d / 2 - 0.05, 1.03) + knob(0.024, 0.03, 'steel', '#ffffff').at(c + 0.09, d / 2 - 0.05, 1.03)
             m += slab(x0 + 0.05, d / 2 - 0.12, 1.30, x0 + 0.30, d / 2, 1.312, 0.002).mat('steel')
-            m += bottle(0.17, 0.026, '#708f8d', '#cdcdcd').at(x0 + 0.12, d / 2 - 0.06, 1.312) + bottle(0.14, 0.024, '#b28768', '#cdcdcd').at(x0 + 0.20, d / 2 - 0.06, 1.312)
+            m += bottle(0.17, 0.026, '#5d6b62', '#8d8f8a').at(x0 + 0.12, d / 2 - 0.06, 1.312) + bottle(0.14, 0.024, '#b4b5ac', '#8d8f8a').at(x0 + 0.20, d / 2 - 0.06, 1.312)
         if g.random() < 0.55:
             m += over_rail(0.4, 0.45, 0.4, 0.016, seed + i, ['#c8c5ba', '#7c8e99', '#5c4035'][int(g.integers(3))]).at(x0 + w - 0.35, -d / 2 + 0.018, 2.0 if i != ajar else -9)
     keep = m.p[m.t][:, :, 2].max(1) > -1

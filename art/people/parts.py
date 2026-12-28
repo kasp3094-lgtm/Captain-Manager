@@ -5,13 +5,12 @@ every body shape and every joint by itself.
 from __future__ import annotations
 
 import json
-import os
 from functools import lru_cache
 
 import numpy as np
 import scipy.sparse as sp
 
-from .human import DATA, base, group, joints, order
+from .human import DATA, base, joints, order
 from .pattern import WORK, layout, pattern, relax, subdivide, subdivide_corners
 from .shapes import average_body, deltas
 

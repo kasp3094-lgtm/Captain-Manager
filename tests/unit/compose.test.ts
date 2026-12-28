@@ -141,7 +141,7 @@ describe('a beard', () => {
 
 describe('hair on clothes', () => {
   const tops = {
-    shirt: ['suit-long', 'shirt-collar'],
+    shirt: ['suit', 'shirt-collar'],
     overall: ['suit', 'stand-collar'],
     coat: ['jacket', 'coat-collar'],
     jacket: ['jacket', 'jacket-collar'],

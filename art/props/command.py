@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, rrect, slab, soft, sphere, sweep, torus
+from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, rrect, slab, sphere, sweep, torus
 from kit.parts import cable, crt, front, gauge, keyboard, knob, led, rng, screwhead, stack, switches
 from kit.scene import lamp, prop
 

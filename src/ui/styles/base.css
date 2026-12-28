@@ -1,8 +1,10 @@
 /*
- * Fonts, colours and the pieces every screen shares. The type is the one on the ship's own signs
- * (Barlow, open licence; the browser only fetches the letters a page needs); panels are dark glass, text is warm white, and orange marks what the
- * player can do or should look at. All sizes are in rem, and --text (the player's setting)
- * scales the root, so everything grows together.
+ * Fonts, colours and the pieces every screen shares. Headings are stencilled like the names on the
+ * ship's doors, the rest is set in Barlow, as her labels are (both open licences; the browser only
+ * fetches the letters a page needs). Panels are dark plates with a corner or two cut off, text is
+ * the colour of old paper, and amber, like the lamps on a console, marks what the player can do or
+ * should look at. All sizes are in rem, and --text (the player's setting) scales the root, so
+ * everything grows together.
  */
 @font-face {
   font-family: Barlow;
@@ -101,19 +103,49 @@
     U+2212;
 }
 
+@font-face {
+  font-family: 'Saira Stencil One';
+  font-weight: 400;
+  src: url('@fontsource/saira-stencil-one/files/saira-stencil-one-latin-ext-400-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20C0;
+}
+@font-face {
+  font-family: 'Saira Stencil One';
+  font-weight: 400;
+  src: url('@fontsource/saira-stencil-one/files/saira-stencil-one-latin-400-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2122,
+    U+2212;
+}
+
 :root {
   --text: 1;
-  --ink: 13 17 20;
-  --cream: 244 240 230;
+  --ink: 14 17 16;
+  --cream: 231 229 216;
+  --amber: 232 166 60;
   --paper: rgb(var(--cream));
   --quiet: rgb(var(--cream) / 0.7);
-  --faint: rgb(var(--cream) / 0.14);
-  --glass: rgb(var(--ink) / 0.74);
-  --accent: #ffae4a;
-  --accent-ink: #1d1204;
-  --good: #93d7a4;
-  --bad: #ff957f;
-  --round: 0.6rem;
+  --faint: rgb(var(--cream) / 0.13);
+  --line: rgb(var(--cream) / 0.26);
+  --glass: rgb(var(--ink) / 0.8);
+  --accent: rgb(var(--amber));
+  --accent-ink: #1a1204;
+  --good: #9ccb9b;
+  --bad: #f58d72;
+  /* A plate with two corners cut off. */
+  --cut: 0.6rem;
+  --plate: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+  --stencil: 'Saira Stencil One', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --condensed: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   color-scheme: dark;
   font:
@@ -170,11 +202,15 @@ fieldset {
 }
 
 h1,
-h2,
+h2 {
+  font: 400 1em / 1.1 var(--stencil);
+  text-transform: uppercase;
+}
+
 h3 {
-  font-family: var(--condensed);
-  font-weight: 600;
-  line-height: 1.1;
+  font: 600 1em / 1.1 var(--condensed);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 button,
@@ -208,6 +244,19 @@ input,
   outline: 0.15rem solid var(--accent);
   outline-offset: 0.12rem;
 }
+/* On a plate the ring goes inside: outside, it would be cut off with the corners. */
+.button,
+.item,
+.slot,
+.event-choices button {
+  &:focus-visible {
+    outline-color: var(--paper);
+    outline-offset: -0.2rem;
+  }
+  &.primary:focus-visible {
+    outline-color: var(--accent-ink);
+  }
+}
 
 .icon {
   flex: none;
@@ -232,10 +281,8 @@ input,
   min-width: 1.7em;
   height: 1.7em;
   padding: 0 0.45em;
-  border: 1px solid rgb(var(--cream) / 0.45);
-  border-bottom-width: 2px;
-  border-radius: 0.35em;
-  background: rgb(var(--ink) / 0.5);
+  border: 1px solid rgb(var(--cream) / 0.5);
+  background: rgb(var(--ink) / 0.6);
   font: 600 0.88em / 1 var(--condensed);
   letter-spacing: 0.02em;
 }
@@ -244,10 +291,12 @@ input,
   display: inline-flex;
   align-items: center;
   gap: 0.7rem;
-  padding: 0.6rem 1.15rem;
-  border-radius: var(--round);
+  padding: 0.6rem 1.3rem;
+  clip-path: var(--plate);
   background: var(--faint);
-  font-weight: 600;
+  font: 600 1.12rem / 1.3 var(--condensed);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 
   &:hover {
     background: rgb(var(--cream) / 0.24);
@@ -258,19 +307,18 @@ input,
     color: var(--accent-ink);
 
     & .key {
-      border-color: rgb(29 18 4 / 0.45);
+      border-color: rgb(26 18 4 / 0.5);
       background: none;
     }
 
     &:hover {
-      background: #ffc071;
+      background: #f7bd62;
     }
   }
 
   &.quiet {
     background: none;
     color: var(--quiet);
-    font-weight: 500;
 
     &:hover {
       color: var(--paper);
@@ -341,7 +389,6 @@ input,
   & span {
     width: 0.55rem;
     height: 0.55rem;
-    rotate: 45deg;
     background: var(--accent);
     animation: beat 1.2s infinite ease-in-out;
   }
@@ -372,7 +419,6 @@ input,
   gap: 1.2rem;
   padding: 0.15rem 0.7rem;
   translate: -50% 0;
-  border-radius: 0.3rem;
   background: var(--glass);
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;

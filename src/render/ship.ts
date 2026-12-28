@@ -44,7 +44,7 @@ interface Slot {
 /** Rooms being fetched at the same time. */
 const AT_ONCE = 3;
 /** Overall brightness of the picture. */
-const EXPOSURE = 1.6;
+const EXPOSURE = 1.9;
 /** Milliseconds a frame may spend on handing over rooms. */
 const SHARE = 3;
 /** Any will do for a picture nobody sees. */

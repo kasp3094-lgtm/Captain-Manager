@@ -11,9 +11,10 @@ from kit.graphics import decal, regions
 from kit.mesh import Mesh, slab
 from kit.parts import CRATES, rng
 from kit.scene import Room, build_prop
+from props.structure import LEG
 from rooms.base import deck_z, on_wall, openings, ship, wall_frame
 from rooms.dress import Dress
-from rooms.kit import COMMAND, DOOR_H, DOOR_W, ENGINE, HAB, LEG, P_HALF, P_TOP, WALL, WEAPONS, door_frame, door_light, frame_corners, passage, stiffener, strap, two_tone
+from rooms.kit import COMMAND, DOOR_H, DOOR_W, ENGINE, HAB, P_HALF, P_TOP, WALL, WEAPONS, door_frame, door_light, frame_corners, passage, stiffener, strap, two_tone
 from rooms.registry import room
 
 # Each deck is painted for the people who work there: command blue-grey, grey, gun-metal, and the dark
@@ -328,7 +329,7 @@ def living(d: Along, r: Room) -> None:
     d.label('port', 11.2, 1.30, 'sign:quiet', 0.42)
     d.poster('port', 14.3, 1.24, 'poster:hatch')
     d.hang('port', 16.18, 0.62, 'photo_wall', w=1.95, h=1.42, seed=3)
-    d.against('port', 17.30, 'sack', seed=1)
+    d.against('port', 17.30, 'sack', tint='#8b8776', seed=1)
     d.against('port', 18.12, 'laundry_cart', seed=9, tint='#a9aca4')
     d.board('stbd', 18.55, 1.14, w=1.8, h=0.86, seed=31)
     d.snaps('stbd', 19.98, 1.40, ['drawing:2', 'photo:4'], 0.31)

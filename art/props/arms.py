@@ -4,10 +4,10 @@ import math
 import numpy as np
 
 from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, circle, cushion, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
-from kit.parts import (bar_handle, boots, cable, coat, crate, flange, front, gauge, grid, hung, knob, led, loft, oval, rng, screwhead, stack, switches, upright_handle, valve, wobble)
+from kit.mesh import Mesh, bar, box, cyl, extrude, lathe, pipe, rrect, sheet, slab, torus
+from kit.parts import (bar_handle, cable, grid, led, loft, oval, rng, stack, valve)
 from kit.scene import lamp, prop
-from props.command import cheek, screen
+from props.command import cheek
 
 
 def rifle(tint='#2c2f31', furniture='#505243'):
@@ -113,7 +113,7 @@ def ammo_crate(tint='#575a44', seed=1, open=0):
 def missile_mesh(L=3.2, r=0.15, tint='#c7c9c4', band='#5c4035'):
     """Lies along +X, nose at +X, centred on the axis."""
     m = lathe([(0, 0), (r * 0.72, 0), (r * 0.80, 0.05), (r, 0.10), (r, L * 0.80), (r * 0.92, L * 0.86), (r * 0.62, L * 0.94), (r * 0.2, L * 0.99), (0, L)], 22, 30).ry(90).mat('paint', tint).worn(0.4)
-    for a, w, c in ((L * 0.76, 0.05, band), (L * 0.30, 0.03, '#2a2d30'), (L * 0.62, 0.02, '#b29e68')):
+    for a, w, c in ((L * 0.76, 0.05, band), (L * 0.30, 0.03, '#2a2d30'), (L * 0.62, 0.02, '#857642')):
         m += lathe([(r + 0.0012, 0), (r + 0.0012, w)], 22).ry(90).at(a, 0, 0).mat('paint', c)
     for k in range(4):
         for x, s, h in ((0.10, 0.36, 0.13), (L * 0.55, 0.22, 0.07)):
@@ -129,11 +129,11 @@ def missile(L=3.2, stand=1):
     m = missile_mesh(L).at(-L / 2, 0, 0.72)
     if stand:
         for x in (-L * 0.28, L * 0.26):
-            m += cheek([(-0.26, 0.14), (0.26, 0.14), (0.20, 0.60), (0.12, 0.60), (0.0, 0.565), (-0.12, 0.60), (-0.20, 0.60)], 0.06, 0.005).mat('paint_worn', '#b29c68').worn(1).at(x, 0, 0)
+            m += cheek([(-0.26, 0.14), (0.26, 0.14), (0.20, 0.60), (0.12, 0.60), (0.0, 0.565), (-0.12, 0.60), (-0.20, 0.60)], 0.06, 0.005).mat('paint_worn', '#7d6f3a').worn(1).at(x, 0, 0)
             for s in (-1, 1):
                 m += cyl(0.07, 0.045, 14, 0.008).rx(90).at(x, s * 0.24 + 0.022, 0.07).mat('rubber_flat')
             m += bar([(x, -0.155, 0.62), (x, -0.15, 0.80), (x, 0, 0.885), (x, 0.15, 0.80), (x, 0.155, 0.62)], 0.045, 0.004, 0.06, 0.001).mat('canvas', '#3a3d34')
-        m += slab(-L * 0.30, -0.05, 0.12, L * 0.28, 0.05, 0.17, 0.006).mat('paint_worn', '#b29c68').worn(1)
+        m += slab(-L * 0.30, -0.05, 0.12, L * 0.28, 0.05, 0.17, 0.006).mat('paint_worn', '#7d6f3a').worn(1)
         m += pipe([(-L * 0.30, 0, 0.15), (-L * 0.42, 0, 0.20), (-L * 0.45, 0, 0.75)], 0.014, 0.08, 8).mat('steel') + pipe([(-L * 0.45, -0.12, 0.75), (-L * 0.45, 0.12, 0.75)], 0.014, 0, 8).mat('rubber_flat')
     return m
 
@@ -161,7 +161,7 @@ def missile_rack(L=3.2, levels=3, seed=1, cols=2):
             if g.random() < 0.12:
                 continue
             m += missile_mesh(L, 0.145, '#c7c9c4', ['#5c4035', '#5c4035', '#697986'][int(g.integers(3))]).rx(g.uniform(0, 90)).at(-L / 2, -D / 2 + D * (c + 0.5) / cols, 0.12 + pitch * k + 0.05 + 0.19)
-    m += slab(-L * 0.39, -D / 2 - 0.03, 0.25 + pitch * levels, L * 0.37, D / 2 + 0.03, 0.29 + pitch * levels, 0.006).mat('paint_worn', '#b29c68').worn(1)
+    m += slab(-L * 0.39, -D / 2 - 0.03, 0.25 + pitch * levels, L * 0.37, D / 2 + 0.03, 0.29 + pitch * levels, 0.006).mat('paint_worn', '#7d6f3a').worn(1)
     return m
 
 
@@ -202,7 +202,7 @@ def launch_cell(n=4, seed=1, h=2.55, tint='#aab0ae'):
         for k in range(3):
             m += slab(x - 0.085 + 0.06 * k, -0.2065, 1.895, x - 0.04 + 0.06 * k, -0.204, 1.945, 0).glow(['#59e38a', '#59e38a', '#ffb040'][k] if i != opened else '#ff5a3c', 2.4, 'always')
         m += pipe([(x + 0.33, -0.02, h - 0.4), (x + 0.42, -0.10, h - 0.5), (x + 0.42, -0.10, 0.35), (x + 0.42, 0.1, 0.25)], 0.022, 0.06, 9).mat('galv')
-    m += slab(-w / 2 - 0.02, -0.21, 0, w / 2 + 0.02, 0.25, 0.10, 0.008).mat('paint_worn', '#b29c68').worn(1)
+    m += slab(-w / 2 - 0.02, -0.21, 0, w / 2 + 0.02, 0.25, 0.10, 0.008).mat('paint_worn', '#7d6f3a').worn(1)
     return m, {'lamps': lamps, 'solid': [[-w / 2, -0.22, 0, w / 2, 0.55, h]]}
 
 
@@ -305,7 +305,7 @@ def capacitors(n=4, rows=2, seed=1, tint='#b9bfbd'):
     m = slab(-w / 2, -0.30, 0, w / 2, 0.30, 0.12, 0.008).mat('paint_worn', '#5a6266').worn(1)
     for s in (-1, 1):
         for y in (-0.27, 0.27):
-            m += slab(s * w / 2 - 0.03, y - 0.03, 0.1, s * w / 2 + 0.03, y + 0.03, 0.15 + rows * 0.98, 0.006).mat('paint_worn', '#b29c68').worn(1)
+            m += slab(s * w / 2 - 0.03, y - 0.03, 0.1, s * w / 2 + 0.03, y + 0.03, 0.15 + rows * 0.98, 0.006).mat('paint_worn', '#7d6f3a').worn(1)
     for r in range(rows):
         z = 0.12 + 0.98 * r
         m += slab(-w / 2, -0.30, z + 0.93, w / 2, 0.30, z + 0.97, 0.005).mat('paint_worn', '#5a6266').worn(1)
@@ -319,13 +319,13 @@ def capacitors(n=4, rows=2, seed=1, tint='#b9bfbd'):
             m += lathe(prof, 20, 30).at(x, 0, z).mat('paint', tint)
             for s in (-1, 1):
                 m += lathe([(0, 0), (0.035, 0), (0.028, 0.02), (0.035, 0.04), (0.022, 0.07), (0.014, 0.09), (0, 0.09)], 10, 40).at(x + s * 0.07, 0, z + 0.755).mat('tile', '#5c4035')
-            m += slab(x - 0.055, -0.187, z + 0.32, x + 0.055, -0.183, z + 0.46, 0).mat('paint', '#b29e68') + slab(x - 0.02, -0.189, z + 0.35, x + 0.02, -0.186, z + 0.43, 0).glow('#7fc8ff', 1.8, 'always')
+            m += slab(x - 0.055, -0.187, z + 0.32, x + 0.055, -0.183, z + 0.46, 0).mat('paint', '#857642') + slab(x - 0.02, -0.189, z + 0.35, x + 0.02, -0.186, z + 0.43, 0).glow('#7fc8ff', 1.8, 'always')
         m += slab(-w / 2 + 0.1, -0.10, z + 0.85, w / 2 - 0.1, -0.05, z + 0.87, 0.003).mat('brass', '#b28368')
     return m
 
 
 @prop('armour', solid='box')
-def armour(tint='#686b56', seed=1, visor=1):
+def armour(tint='#44493b', seed=1, visor=1):
     """Boarding armour on its stand: helmet, chest plate, pads, belt."""
     from props.clutter import helmet
 
@@ -333,7 +333,7 @@ def armour(tint='#686b56', seed=1, visor=1):
     m += pipe([(0, 0.05, 0.03), (0, 0.05, 1.62)], 0.02, 0, 8).mat('steel_dark')
     m += pipe([(-0.21, 0.05, 1.40), (0.21, 0.05, 1.40)], 0.016, 0, 7).mat('steel_dark')
     # Torso: soft suit under hard plates.
-    m += stack([(0.86, 0.165, 0.115, 0, 0, 2.6), (1.0, 0.155, 0.11, 0, 0, 2.6), (1.18, 0.19, 0.13, 0, 0, 2.6), (1.36, 0.215, 0.125, 0, 0.01, 2.6), (1.45, 0.17, 0.095, 0, 0.02, 2.4), (1.50, 0.075, 0.07, 0, 0.02)], 20).mat('canvas', '#383930')
+    m += stack([(0.86, 0.165, 0.115, 0, 0, 2.6), (1.0, 0.155, 0.11, 0, 0, 2.6), (1.18, 0.19, 0.13, 0, 0, 2.6), (1.36, 0.215, 0.125, 0, 0.01, 2.6), (1.45, 0.17, 0.095, 0, 0.02, 2.4), (1.50, 0.075, 0.07, 0, 0.02)], 20).mat('canvas', '#2f312a')
 
     def plate_f(z0, z1, w, bulge, y0, s=1):
         return lambda u, v: ((u - 0.5) * 2 * w * (1 - 0.18 * (1 - v)), s * (y0 - bulge * np.cos((u - 0.5) * 2.6) - 0.012 * np.sin(v * 3.1)), z0 + (z1 - z0) * v)
@@ -344,10 +344,10 @@ def armour(tint='#686b56', seed=1, visor=1):
         q = stack([(0, 0.075, 0.075), (0.05, 0.085, 0.09), (0.12, 0.075, 0.085), (0.16, 0.04, 0.05), (0.165, 0.004, 0.004)], 14).mat('paint_worn', tint)
         m += q.ry(s * 18).at(s * 0.245, 0.02, 1.30)
         arm = [oval(0.055 * (1 - 0.2 * f), 0.055 * (1 - 0.2 * f), 12) * [1, 1, 0] + [s * (0.25 + 0.03 * f), 0.01 - 0.02 * f, 1.36 - 0.56 * f] for f in np.linspace(0, 1, 6)]
-        m += loft(arm[::-1], True, 70).mat('canvas', '#383930')
+        m += loft(arm[::-1], True, 70).mat('canvas', '#2f312a')
         m += slab(s * 0.275 - 0.05, -0.075, 0.90, s * 0.275 + 0.05, -0.03, 1.06, 0.018, 2).mat('paint_worn', tint)
         leg = [oval(0.085 * (1 - 0.25 * f), 0.09 * (1 - 0.25 * f), 12) * [1, 1, 0] + [s * 0.095, 0.0, 0.90 - 0.78 * f] for f in np.linspace(0, 1, 6)]
-        m += loft(leg[::-1], True, 70).mat('canvas', '#383930')
+        m += loft(leg[::-1], True, 70).mat('canvas', '#2f312a')
         m += box(0.12, 0.05, 0.16, 0.02, 2).at(s * 0.095, -0.085, 0.42).mat('paint_worn', tint) + box(0.11, 0.045, 0.24, 0.018, 2).at(s * 0.095, -0.075, 0.13).mat('paint_worn', tint)
         m += box(0.15, 0.055, 0.12, 0.012).at(s * 0.10, -0.135, 0.86).mat('canvas', '#4a4b3e')
     m += torus(0.165, 0.018, 24, 6).scale(1, 0.74, 1.5).at(0, 0, 0.90).mat('canvas', '#2a2d28')
@@ -390,7 +390,7 @@ def cell(w=2.3, h=2.4, closed=1):
 
 
 @prop('hoist', solid=None)
-def hoist(drop=1.0, tint='#b29c68'):
+def hoist(drop=1.0, tint='#7d6f3a'):
     """A chain hoist hanging from the ceiling: z = the ceiling's height."""
     m = slab(-0.10, -0.06, -0.09, 0.10, 0.06, 0, 0.008).mat('steel_dark')
     m += box(0.30, 0.17, 0.20, 0.03, 2).at(0, 0, -0.34).mat('paint_worn', tint).worn(1) + cyl(0.09, 0.10, 16, 0.01).ry(90).at(0.14, 0, -0.24).mat('steel_dark')
@@ -401,14 +401,16 @@ def hoist(drop=1.0, tint='#b29c68'):
     z = -0.38 - drop
     m += box(0.08, 0.05, 0.11, 0.015).at(0, 0, z - 0.05).mat('paint_worn', tint)
     m += pipe([(0, 0, z - 0.05), (0, 0, z - 0.12), (0.05, 0, z - 0.17), (0.0, 0, z - 0.22), (-0.05, 0, z - 0.17), (-0.045, 0, z - 0.14)], 0.012, 0.03, 8).mat('steel')
-    m += cable([(0.1, 0.05, -0.34), (0.14, 0.08, -0.9), (0.14, 0.08, -1.25)], 0.006) + box(0.06, 0.05, 0.17, 0.014).at(0.14, 0.08, -1.42).mat('plastic', '#b29f68')
+    m += cable([(0.1, 0.05, -0.34), (0.14, 0.08, -0.9), (0.14, 0.08, -1.25)], 0.006) + box(0.06, 0.05, 0.17, 0.014).at(0.14, 0.08, -1.42).mat('plastic', '#7d6f3a')
     return m
 
 
 @prop('bomb_cart', solid='box')
-def bomb_cart(tint='#b29c68'):
+def bomb_cart(tint='#4b5150'):
     """A low cart for shells and stores."""
     m = slab(-0.55, -0.32, 0.20, 0.55, 0.32, 0.25, 0.006).mat('paint_worn', tint).worn(1)
+    for x in (-0.555, 0.515):
+        m += slab(x, -0.325, 0.205, x + 0.04, 0.325, 0.255, 0.004).mat('paint_worn', '#7d6f3a').worn(1)
     for x in (-0.42, 0.42):
         for s in (-1, 1):
             m += cyl(0.095, 0.05, 16, 0.01).rx(90).at(x, s * 0.27 + 0.025, 0.095).mat('rubber_flat') + cyl(0.05, 0.055, 12, 0.004).rx(90).at(x, s * 0.27 + 0.0275, 0.095).mat('steel')

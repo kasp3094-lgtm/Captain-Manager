@@ -21,7 +21,7 @@ import { Moves } from '../../src/render/crew/moves';
 import { CrewParts } from '../../src/render/crew/parts';
 import { Person } from '../../src/render/crew/person';
 import { portrait } from '../../src/render/crew/recipe';
-import { Post } from '../../src/render/post';
+import { GLINT, Post } from '../../src/render/post';
 import { LightRefiner } from '../../src/render/refine';
 import { RoomLoader, RoomView } from '../../src/render/room';
 import { shipMaterials } from '../../src/render/shipMaterial';
@@ -79,8 +79,7 @@ async function main() {
       maps,
       textures.surface,
       textures.list,
-      materials.shared.uLamps,
-      materials.shared.uTime,
+      materials.shared,
       num('msaa', 4) > 0,
     );
     const { members } = buildRoster(crew, ship);
@@ -208,7 +207,8 @@ async function main() {
       );
     }
     const open = day + (dark - day) * night;
-    post.exposure = get('ev', 1.6) * open;
+    post.exposure = get('ev', 1.9) * open;
+    materials.shared.uGlint.value = GLINT / post.exposure;
     sky.shown = 1 / open;
     post.render(scene, camera, 0);
     post.render(scene, camera, 0);

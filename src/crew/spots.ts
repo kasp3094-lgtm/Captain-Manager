@@ -30,7 +30,7 @@ export interface Spot {
   readonly trade?: string;
 }
 
-const GAMES = new Set(['foosball', 'arcade', 'dartboard']);
+const GAMES = new Set(['dartboard']);
 /** Furniture nobody of the crew uses by themselves: the captain's, and things not modelled in use. */
 const NOBODY = new Set([
   'captains_chair',

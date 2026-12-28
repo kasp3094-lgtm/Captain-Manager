@@ -19,6 +19,7 @@ uniform int uReflCount;
 uniform vec3 uReflAt[MAX_PROBES];
 uniform vec3 uBoxMin, uBoxMax;
 uniform vec2 uLamps; // how much of the day and night lamps are on
+uniform float uGlint; // the light that is white in the picture, or nearly
 
 vec2 octUv(vec3 d) {
   d /= abs(d.x) + abs(d.y) + abs(d.z);
@@ -126,6 +127,11 @@ vec3 shade(vec3 p, vec3 v, vec3 n, vec3 albedo, float rough, float metal, vec3 l
   vec3 fr = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
   // A looking glass has it in its picture of the room already.
   spec += light * strength * strength * fr * min(d, 12.0) * nl * 0.35 * (1.0 - glass);
+  // White is as bright as a glint gets: one that covers a quarter of a pixel would fill it
+  // otherwise, and thin edges would break up into dots.
+  float glint = lum(spec) / uGlint;
+  glint *= glint;
+  spec /= sqrt(sqrt(1.0 + glint * glint));
   return albedo * (1.0 - metal) * e + spec;
 }
 `;

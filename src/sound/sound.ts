@@ -16,7 +16,7 @@ import { Desk, type Outlet } from './desk';
 import { EARSHOT, hear, mixOf, syllables, type At, type Heard, type Mix } from './mix';
 import { Music } from './music';
 import { Steady } from './steady';
-import { CHANCES, DING, PIPE, UI, door, step, type Ui } from './strikes';
+import { ARRIVED, CHANCES, PIPE, SPEAKER, UI, door, step, type Ui } from './strikes';
 import { chat, murmur, radio, throatOf, type Talk, type Throat } from './voice';
 
 /** The captain's ears. */
@@ -33,6 +33,8 @@ const STRIDE = { walk: 0.74, run: 1.15 };
 /** Voices murmuring in the background at once, and how loud they are next to a line on screen. */
 const CROWD = { most: 3, level: 0.34, reach: 9 };
 const VOICE = 0.7;
+/** Seconds between two voices far off on the radio, and two calls on the loudspeakers, at level 1. */
+const EVERY = { radio: 15, speaker: 55 };
 /** Seconds the title's music goes on for after taking command. */
 const AFTER_TITLE = 34;
 
@@ -102,7 +104,7 @@ export class Sound {
       lift.pitch.frequency.setTargetAtTime(moving ? 71 : 44, desk.now, 0.45);
       if (moving) return;
       const out = desk.outlet({ ...HERE, gain: aboard ? 1 : 0.35 }, 'effects');
-      desk.strike(DING, out.in);
+      desk.strike(ARRIVED, out.in);
     },
   };
 
@@ -173,7 +175,7 @@ export class Sound {
   private pause(name: (typeof CHANCE)[number]): number {
     const level = this.mix?.chance[name] ?? 0;
     if (level === 0) return Infinity;
-    const every = name === 'radio' ? 15 : CHANCES[name].every;
+    const every = name === 'radio' || name === 'speaker' ? EVERY[name] : CHANCES[name].every;
     if (name === 'monitor') return every;
     return (every / level) * (0.35 + 1.3 * Math.random());
   }
@@ -187,15 +189,37 @@ export class Sound {
       if (left > 0) continue;
       this.wait.set(name, this.pause(name));
       const level = 0.45 + 0.55 * mix.chance[name];
-      // The hull creaks all around; everything else is somewhere in the room.
-      const heard = name === 'creak' ? HERE : hear(ear, ear.yaw, this.somewhere(ear.place), true);
+      // Nobody talks over a call to the captain.
+      if (name === 'speaker' && this.said) continue;
+      const heard = this.chanceHeard(name, ear);
       const out = rig.desk.outlet({ ...heard, gain: heard.gain * level }, 'ambience', 0.9);
-      if (name !== 'radio') rig.desk.strike(CHANCES[name].make(Math.random), out.in);
-      else {
-        const throat = { pitch: 105 + Math.random() * 90, small: 1 + Math.random() * 0.15 };
-        murmur(rig.desk, throat, chat(Math.random), radio(rig.desk, out.in), 0.3);
-      }
+      if (name === 'speaker') this.announce(rig.desk, out.in);
+      else if (name === 'radio')
+        murmur(rig.desk, anybody(), chat(Math.random), radio(rig.desk, out.in), 0.3);
+      else rig.desk.strike(CHANCES[name].make(Math.random), out.in);
     }
+  }
+
+  /** The hull creaks all around, pipes and hatches are behind a bulkhead, the rest is in the room. */
+  private chanceHeard(name: (typeof CHANCE)[number], ear: Ear): Heard {
+    if (name === 'creak') return HERE;
+    if (name === 'knocks')
+      return { gain: 0.35 + Math.random() * 0.4, pan: Math.random() * 1.6 - 0.8, cut: 900 };
+    const above = { ...this.somewhere(ear.place), z: ear.place.box[2] + 2.4 };
+    return hear(ear, ear.yaw, name === 'speaker' ? above : this.somewhere(ear.place), true);
+  }
+
+  /** Somebody is wanted somewhere: two tones and a voice, on loudspeakers that have seen better days. */
+  private announce(desk: Desk, out: AudioNode): void {
+    desk.strike(SPEAKER, out);
+    let at = 1.1;
+    const said = Array.from({ length: 2 + Math.floor(Math.random() * 2) }, () => {
+      const words = chat(Math.random).map((one) => ({ ...one, at: one.at + at }));
+      const last = words.at(-1)!;
+      at = last.at + last.long + 0.4;
+      return words;
+    });
+    murmur(desk, anybody(), said.flat(), radio(desk, out), 0.42);
   }
 
   private somewhere({ box: [x0, y0, z0, x1, y1] }: Place): At {
@@ -397,6 +421,12 @@ export class Sound {
 }
 
 const at = ({ x, y, z }: At): At => ({ x, y, z });
+
+/** The voice of someone who isn't on screen. */
+const anybody = (): Throat => ({
+  pitch: 105 + Math.random() * 90,
+  small: 1 + Math.random() * 0.15,
+});
 
 const throats = new Map<string, Throat>();
 

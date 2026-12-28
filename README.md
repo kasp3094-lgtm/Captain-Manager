@@ -11,8 +11,8 @@ A story-driven, first-person command game. You are the new captain of a military
 
 **What's in it now:**
 
-- **The whole ship**, bow to stern: four decks with some fifty rooms you can walk into, from the bridge to the reactor, each furnished, lit by day and by night, and lived in. Doors open as you walk up to them; there are stairs, and a lift for the captain.
-- **A crew of 99** with their own faces, jobs, watches and bunks. They go about their day by the ship's clock: on watch, at the gym, queueing for lunch, asleep in their racks, or hurrying past you in the passage. You overhear their conversations and can talk to them (E). Their lines live in [`content/dialog/`](content/dialog/README.md).
+- **The whole ship**, bow to stern: four decks with some fifty rooms you can walk into, from the bridge to the reactor. She is an old, hard-used warship, rough but functional: bare frames, riveted plate, pipes and stencils, hard light by day and red light by night. Hatches open as you walk up to them; there are stairs, and a lift for the captain.
+- **A crew of 99** with their own faces, jobs, watches and bunks, and all of them in uniform, with their rank on it. They go about their day by the ship's clock: on watch, at the gym, queueing for lunch, asleep in their racks, or hurrying past you in the passage. You overhear their conversations and can talk to them (E). Their lines live in [`content/dialog/`](content/dialog/README.md).
 - **The first mission**: less than a minute after you take command, you're called to the bridge for a mayday from a "stranded" trader. How you answer it moves your budget, the ship's readiness, the crew's trust, High Command's view of you and what each officer thinks. Events live in [`content/events/`](content/events/README.md).
 - **The captain's tablet** (Tab): a map of every deck, how the ship stands, files on the whole crew, and the log.
 - **Saved games**: the game saves itself every morning, after each event, when you pause and when you leave the page, and there are three slots of your own (Esc).

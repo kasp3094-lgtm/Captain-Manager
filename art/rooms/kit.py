@@ -7,14 +7,14 @@ and surfaces of a zone, so every deck has its own character from the same parts.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 
-from kit.mesh import Mesh, bar, box, circle, cyl, extrude, lathe, pipe, plane, rounded, rrect, sheet, slab, sphere, sweep, torus
-from kit.parts import rivets, wire
+from kit.mesh import Mesh, box, circle, cyl, extrude, pipe, plane, rrect, sheet, slab, sweep, torus
+from kit.parts import rivets
 from kit.scene import Flat, Room
-from props.structure import LEG, P_HALF, P_TOP, RED, WHITE
+from props.structure import P_HALF, P_TOP, RED, WHITE
 
 WALL = 0.14  # half the thickness between two rooms: each builds its own side
 DOOR_W, DOOR_H = 1.1, 2.08

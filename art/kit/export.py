@@ -253,11 +253,11 @@ def write_room(room, out, folder=None, meta=None, shared=None):
 
 def exposure(out, group):
     """How far the eye opens in this room: dim rooms are lifted most of the way, not all of it.
-    At night they stay dim, except that the darkest open the eye a little further."""
+    At night they stay dim, but light enough to see where one puts one's feet; the darkest a little more."""
     ok = out['probe_ok'] > 0
     light = np.maximum(out['sh'][ok, group, 0], 0) @ [0.2126, 0.7152, 0.0722]
     key = float(np.median(light)) if len(light) else 0.3
-    most = 11.0 if group == 0 else float(np.clip(7.0 * (0.0055 / max(key, 1e-4)) ** 0.5, 7.0, 10.0))
+    most = 14.0 if group == 0 else float(np.clip(11.2 * (0.0055 / max(key, 1e-4)) ** 0.5, 11.2, 16.0))
     return float(np.clip((0.40 / max(key, 0.004)) ** 0.8, 0.35, most))
 
 

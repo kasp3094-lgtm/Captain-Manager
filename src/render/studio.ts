@@ -1,6 +1,6 @@
 /**
- * Takes the pictures of the crew for their files: head and shoulders before a plain backdrop, in
- * working clothes, with a lamp of their own.
+ * Takes the pictures of the crew for their files: head and shoulders before a grey wall, in what
+ * they wear on duty, with a lamp of their own.
  */
 import {
   GLSL3,
@@ -19,7 +19,7 @@ import type { Colour } from './crew/compose';
 import type { CrewMaterials } from './crew/material';
 import type { Person } from './crew/person';
 import { BONE } from './crew/skeleton';
-import { FILM, quad } from './post';
+import { FILM, GLINT, quad } from './post';
 
 /** Pixels of a picture, each way. */
 const SIZE = 320;
@@ -34,7 +34,7 @@ uniform float uGain;
 void main() {
   float r = length((vUv - vec2(0.42, 0.62)) * vec2(1.0, 0.85));
   // The same behind everyone, however the lens is set.
-  outColor = vec4(mix(vec3(0.25, 0.34, 0.41), vec3(0.044, 0.062, 0.088), smoothstep(0.0, 0.95, r)) / uGain, 1.0);
+  outColor = vec4(mix(vec3(0.2, 0.22, 0.215), vec3(0.028, 0.033, 0.034), smoothstep(0.0, 0.95, r)) / uGain, 1.0);
 }
 `;
 
@@ -46,7 +46,9 @@ in vec2 vUv;
 out vec4 outColor;
 ${FILM}
 void main() {
-  outColor = vec4(pow(clamp(film(texture(uMap, vUv).rgb * uGain), 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+  vec3 c = pow(clamp(film(texture(uMap, vUv).rgb * uGain), 0.0, 1.0), vec3(1.0 / 2.2));
+  // As muted as the rest of the picture is (post.ts).
+  outColor = vec4(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.84), 1.0);
 }
 `;
 
@@ -119,8 +121,14 @@ export class Studio {
     person.group.visible = true;
     scene.add(person.group);
 
-    const { keyAt, keyFrom } = this.materials;
-    const was = { at: keyAt.clone(), from: keyFrom.clone(), target: renderer.getRenderTarget() };
+    const { glint, keyAt, keyFrom } = this.materials;
+    const was = {
+      glint: glint.value,
+      at: keyAt.clone(),
+      from: keyFrom.clone(),
+      target: renderer.getRenderTarget(),
+    };
+    glint.value = GLINT / this.gain.value;
     keyAt.set(head[0]!, head[1]! + 0.035, head[2]!, 1.15);
     keyFrom.set(-Math.sign(side) * 0.62, 0.55, 0.56).normalize();
     renderer.setRenderTarget(this.film);
@@ -129,6 +137,7 @@ export class Studio {
     renderer.setRenderTarget(this.print);
     renderer.render(this.flat, this.still);
     renderer.setRenderTarget(was.target);
+    glint.value = was.glint;
     keyAt.copy(was.at);
     keyFrom.copy(was.from);
     scene.remove(person.group);

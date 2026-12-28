@@ -195,12 +195,12 @@
     2: We counted them yesterday.
     1: They moved.
 
-- id: cic-holotable
+- id: cic-plot-table
   where: cic
   who: sensor-operator
   doing: duty
   lines: |
-    1: Holotable's flickering again. Somebody hit it. Gently. With love.
+    1: Plot table's flickering again. Somebody hit it. Gently. With love.
 
 # ---- Comms and point defence ---------------------------------------------------------------
 

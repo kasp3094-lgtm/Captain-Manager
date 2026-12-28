@@ -2,6 +2,8 @@
 
 > Draft v0.2 · December 2026. These are the build instructions: follow the milestones in order (§7).
 >
+> **What changed since.** You asked for a ship that is "much more military and grounded … rough but functional", with everyone in some kind of uniform. The rooms, props, surfaces, signs, uniforms, picture, interface and sound were redone for that; the engine, the rules and the story stayed as they were, and so did this plan.
+>
 > **What changed in v0.2.** You asked for much better graphics, a ship that feels lived in and a clear interface, with a free choice of engine. The presentation was rebuilt from scratch: Three.js with our own renderer in place of Babylon.js, rooms modelled and lit ahead of time by our own art pipeline in place of boxes generated in the browser, people with motion-captured movement, a new interface and sound. The rules, the story and the crew's data stayed as they were; deck plans lost their furniture fields, because rooms are now dressed in `art/`.
 
 ## 1. Recommended stack

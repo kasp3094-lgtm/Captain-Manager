@@ -114,8 +114,7 @@ export class Crowd {
       files.maps,
       textures.surface,
       textures.list,
-      shared.uLamps,
-      shared.uTime,
+      shared,
       quality.samples > 1,
     );
     this.average = Float32Array.from(files.parts.head.joints.flat());

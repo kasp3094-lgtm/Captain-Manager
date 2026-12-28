@@ -86,7 +86,7 @@ billets:
     count: 1
     watch: day
     station: cic
-    post: holotable
+    post: plot_table
     ranks: [Chief, Senior Chief]
 
   - id: quartermaster
@@ -158,7 +158,7 @@ billets:
     count: 1
     watch: day
     station: cic
-    post: holotable
+    post: plot_table
     ranks: [Lt.]
 
   - id: weapons-chief

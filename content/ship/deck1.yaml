@@ -30,7 +30,7 @@ rooms:
     type: command
     rect: [22, 1.5, 10, 5.5]
     doors: [[25.5, 7]]
-    has: [Holotable]
+    has: [Plot table]
 
   - id: captains-quarters
     name: Captain's quarters
@@ -60,15 +60,14 @@ rooms:
     has: [Officers' table]
 
   - id: observation
-    name: Observation lounge
-    spoken: the observation lounge
-    short: Observation
+    name: Lookout
+    spoken: the lookout
     code: 1-60-1-L
     type: habitation
     rect: [60, 1.5, 4, 5.5]
     doors: [[62, 7]]
     windows: [[60.5, 63.5]]
-    has: [The big window]
+    has: [The big window, Binoculars]
 
   # Port side
   - id: ready-room

@@ -53,7 +53,7 @@ The plans add a few support spaces not listed below: officers' stores, a berthin
 | Room | Gameplay |
 |---|---|
 | Bridge | Helm, navigation, sensors, comms, captain's chair, forward viewport. Battles are fought from here. |
-| Combat information centre (CIC) | Tactical holotable; sensor events; alternative battle station. |
+| Combat information centre (CIC) | The plot table, with the range plot and the contact board on the walls; sensor events; alternative battle station. |
 | Captain's quarters | Sleeping cabin, day cabin with desk (tablet, logbook, High Command terminal), private head. Every day starts and ends here. Vance's hidden log is somewhere in it. |
 | XO's cabin | Private. |
 | Officers' staterooms ×4 | Two racks each. |
@@ -133,7 +133,7 @@ Hot-rack pairs always come from different watch sections (A+B, B+C, A+C; 8 racks
 - One head per ~10 crew; the mess seats one watch section at a time.
 - A damage-control locker every ~20 m along the passageways.
 - Naval-style compartment numbers, deck–frame–position–use: `2-30-2-L` (Junior Berthing A) is deck 2, frame 30, first compartment to port (odd numbers are starboard, even are port), living space.
-- Pipes, cable trays and labels overhead; heavy sliding doors that open by themselves; warning signs at the magazine and reactor.
+- Pipes, cable trays and labels overhead; heavy pressure hatches that open by themselves (the wheel spins, then the leaf slides into the bulkhead); warning signs at the magazine and reactor.
 - Noticeboards with the watch bill, the week's menu, maintenance logs and notes people left. (They are painted, with names from the crew's name list; they don't follow the live schedule.)
 
 ## 4. The crew of 100

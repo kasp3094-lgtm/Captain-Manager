@@ -147,7 +147,7 @@ rooms:
     rect: [68, 10, 12, 6.5]
     doors: [[72, 10, 1.8]]
     windows: [[73, 78]]
-    has: [Sofas and screen]
+    has: [Screen and card tables]
 
   # Aft
   - id: fresh-water-tank

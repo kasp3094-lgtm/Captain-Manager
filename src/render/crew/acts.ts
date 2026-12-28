@@ -125,8 +125,6 @@ export function actAt(use: Use, doing: Doing, pick: Pick): Act {
         if (use.item) {
           return { ...stand, hands: 'bench', item: pick('tool') < 0.6 ? 'driver' : 'spanner' };
         }
-        if (prop === 'arcade') return { ...stand, hands: 'keys', eyes: [0, 1.35, 0.6] };
-        if (prop === 'foosball') return { ...stand, hands: 'rail' };
         if (prop === 'switchboard') return panel(use);
         return { ...stand, hands: 'wash' };
       }
@@ -193,7 +191,10 @@ export function actAt(use: Use, doing: Doing, pick: Pick): Act {
     }
     default: {
       if (use.item === 'tablet') return { body: 'stand', ...idle({ tablet: 1 }, pick) };
-      if (prop === 'memorial') return { body: 'stand', hands: 'behind', eyes: [0, 1.4, 1] };
+      if (prop === 'memorial' || prop === 'photo_wall')
+        return { body: 'stand', hands: 'behind', eyes: [0, 1.4, 1] };
+      if (prop === 'big_eyes')
+        return { body: 'stand', lean: 0.08, hands: 'panel', wall: 0.42, eyes: [0, 1.35, 6] };
       if (prop === 'sentry_post') return { body: 'stand', hands: 'behind', eyes: [0, 1.6, 6] };
       if (prop === 'podium')
         return { body: 'stand', desk: use.desk ?? [0.21, 1.05], hands: 'table', eyes: [0, 1.4, 4] };

@@ -9,7 +9,7 @@ import { z } from 'zod';
 /** Who someone is aboard; decides where they sleep, eat and wash. */
 export const GROUPS = ['officer', 'chief', 'petty-officer', 'junior', 'marine'] as const;
 
-/** Departments; each wears its own uniform colour. */
+/** Departments; what someone wears shows which is theirs (uniforms.yaml). */
 export const DEPARTMENTS = [
   'command',
   'operations',

@@ -188,16 +188,18 @@ def crew_mess():
 Every room is lit twice, for the day's lamps and the night's (a lamp's `group`: 0 day, 1 night,
 2 both), and the game fades between them at 06:00 and 22:00.
 
-- **By day** the ceiling lights do the work. **At night** they are off but for a cool glimmer
-  (`Style.night`), so what people leave on shows: desk lamps, string lights, screens, the strips
-  along the passages (`Style.strip`, a colour per deck). Where nobody leaves anything on,
-  `d.night_lamps()` puts a small caged lamp over the doors, and `d.strip_by(…)` a low light along
-  the bunks.
+- **By day** the tubes overhead do the work: `strength` is how strong they are, `dead=(2, 5)` which of
+  them have given up, so that the room has pools of light and shadow between them. **At night** they go
+  off and the thin red tube beside each comes on (`night=`, against the white; `Style.night`), so that
+  what people leave on shows: desk lamps, bunk lamps, screens, the strips along the passages
+  (`Style.strip`, a colour per deck). Where nobody leaves anything on, `d.night_lamps()` puts a small
+  caged lamp over the doors, and `d.strip_by(…)` a low light along the bunks.
 - `outside(r)` lets the planet's glow in through a room's windows, and `sun=0.5` adds patches of
   sunlight; windows to other rooms are `panes` in the deck plan.
 - The export works out how far the eye opens in each room, by day and by night (`exposure`): dim
-  rooms are lifted most of the way, not all of it, and at night no room as far as by day. Set
-  `r.mood = 0.6` where a room is meant to be dark, like the combat centre.
+  rooms are lifted most of the way, not all of it. At night the ship stays much darker than by day,
+  but light enough to walk about in. Set `r.mood = 0.6` where a room is meant to be dark, like the
+  combat centre.
 - `r.reflect_at` says from where the room's reflections are caught: one point per three to five
   metres, at eye height, clear of furniture.
 - Quality: `draft` for previews, `good` for the game, `final` when a room shows noise at `good`.
@@ -225,7 +227,7 @@ props when none of them changed.
 |---|---|
 | a surface (`textures/`, `kit/materials.py`) | `python art/textures/build.py --pack` |
 | a sign, poster, label or display (`graphics/`) | `node art/graphics/build.mjs --pack`; if pictures moved on their sheets, build the rooms too |
-| a door leaf (`props/doors.py`) | `python art/tools/moving.py` |
+| a hatch or its wheel (`props/doors.py`) | `python art/tools/moving.py`, and `plan.py` if a deck's paint changed |
 | bodies, hats, things in hands (`people/`) | `python art/people/build.py` (`--parts` for shapes, `--sheets` for colours); `skin.py` and `hair.py` paint theirs |
 | clothes | `python art/people/garments.py` drapes them (4 minutes), `python art/people/wear.py` paints folds, seams and pockets, then `python art/people/build.py` |
 | the folds of a garment | `python art/people/garments.py suit`, then `build.py` |
@@ -255,7 +257,7 @@ Mellon's recordings. Neither is needed to build the ship. See `CREDITS.md`.
 | `graphics/*.mjs` | Signs, posters, labels, papers, marks and displays, drawn as web pages; `regions.json` says where each is on its sheet |
 | `textures/build.py` | The seamless surface textures |
 | `people/human.py`, `shapes.py` | The body everyone starts from, and the shapes that blend it into anyone |
-| `people/pattern.py`, `garments.py`, `gear.py`, `wear.py` | Clothes: cut, draped by simulation, boots and belts, and how they look |
+| `people/pattern.py`, `garments.py`, `gear.py`, `wear.py` | Uniforms: cut, draped by simulation; boots, belts, caps, vests and marks of rank; how they all look |
 | `people/skin.py`, `hair.py`, `paint.py` | Skin, hair and beards, and the brushes |
 | `people/items.py`, `lying.py` | What people hold, and people in bed under a blanket |
 | `people/motion.py`, `moves.py` | Recorded movement, and the pieces of it the game uses |

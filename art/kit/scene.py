@@ -231,10 +231,12 @@ class Room:
             yaw = math.degrees(math.atan2(d[0], d[1])) % 360
             self.clocks.append([round(float(v), 4) for v in (c[0], c[2], -c[1], yaw, r * scale, ahead)])
         for s in p.spots if use else []:
-            at = self._pt(q.m, np.array([s['x'], s['y'], s.get('z', 0.0)]))
+            # 'z': None is the deck, however high the thing hangs.
+            up = s.get('z', 0.0)
+            at = self._pt(q.m, np.array([s['x'], s['y'], up or 0.0]))
             t = turn(face)
             # A person's facing on the plan, degrees clockwise from starboard.
-            self.uses.append({**{k: v for k, v in s.items() if k not in 'xyz'}, 'x': at[0], 'y': -at[1], 'z': at[2] - self.z0,
+            self.uses.append({**{k: v for k, v in s.items() if k not in 'xyz'}, 'x': at[0], 'y': -at[1], 'z': 0.0 if up is None else at[2] - self.z0,
                               'yaw': (180 - (t + s.get('turn', 0))) % 360, 'prop': p.name, **({'post': post} if post else {})})
         return q
 

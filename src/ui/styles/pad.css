@@ -1,4 +1,4 @@
-/* The captain's tablet: src/ui/pad/. */
+/* The captain's tablet, in a case that has been dropped before: src/ui/pad/. */
 .pad-back {
   position: absolute;
   inset: 0;
@@ -15,12 +15,21 @@
   width: min(94vw, 92rem);
   height: min(90vh, 56rem);
   overflow: hidden;
-  border: 0.55rem solid #0b0e10;
-  border-radius: 1.6rem;
-  background: #171d21;
+  border: 1.1rem solid transparent;
+  border-radius: 1rem;
+  --screw: #1a1d17 0.17rem, #7d8472 0.19rem 0.26rem, #2a2f26 0.32rem, transparent 0.34rem;
+  background:
+    radial-gradient(circle at 0.6rem 0.6rem, var(--screw)) border-box,
+    radial-gradient(circle at calc(100% - 0.6rem) 0.6rem, var(--screw)) border-box,
+    radial-gradient(circle at 0.6rem calc(100% - 0.6rem), var(--screw)) border-box,
+    radial-gradient(circle at calc(100% - 0.6rem) calc(100% - 0.6rem), var(--screw)) border-box,
+    linear-gradient(var(--glow), var(--glow)) padding-box,
+    linear-gradient(165deg, #555c4b, #3c4236 30%, #2e3329) border-box;
+  --glow: #141917;
   box-shadow:
-    0 0 0 1px rgb(var(--cream) / 0.22),
-    0 2rem 5rem rgb(0 0 0 / 0.55);
+    0 0 0 1px #14170f,
+    inset 0 0 0 0.12rem #0a0c0a,
+    0 2rem 5rem rgb(0 0 0 / 0.6);
   animation: rise 0.22s;
 }
 
@@ -29,12 +38,15 @@
   flex-direction: column;
   gap: 0.25rem;
   padding: 1.4rem 0.8rem 1rem;
-  background: #10151880;
+  border-right: 1px solid var(--line);
+  background: rgb(0 0 0 / 0.25);
 
   & button {
     padding: 0.65rem 0.9rem;
-    border-radius: var(--round);
-    color: rgb(var(--cream) / 0.85);
+    color: rgb(var(--cream) / 0.88);
+    font: 600 1.12rem / 1.3 var(--condensed);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
 
     & > .icon:first-child {
       margin-right: 0.55rem;
@@ -45,7 +57,6 @@
     &[aria-selected='true'] {
       background: var(--accent);
       color: var(--accent-ink);
-      font-weight: 600;
     }
   }
   & .pad-close {
@@ -55,13 +66,15 @@
 }
 .pad-ship {
   padding: 0 0.9rem 1rem;
-  font: 600 1.35rem / 1.15 var(--condensed);
+  font: 400 1.4rem / 1.15 var(--stencil);
+  text-transform: uppercase;
 
   & small {
     display: block;
-    margin-top: 0.2rem;
+    margin-top: 0.3rem;
     color: var(--quiet);
-    font: 400 0.95rem Barlow;
+    font: 600 1rem var(--condensed);
+    letter-spacing: 0.06em;
   }
 }
 .pad-page {
@@ -70,10 +83,12 @@
   min-width: 0;
   min-height: 0;
   padding: 1.4rem 1.8rem;
+  /* The lines of an old tube. */
+  background: repeating-linear-gradient(rgb(var(--cream) / 0.022) 0 1px, transparent 1px 3px);
 
   & h2 {
-    margin-bottom: 0.8rem;
-    font-size: 1.7rem;
+    margin-bottom: 0.9rem;
+    font-size: 1.5rem;
   }
 }
 
@@ -88,7 +103,6 @@
     align-items: center;
     gap: 0.45rem;
     padding: 0.42rem 1rem;
-    border-radius: 2rem;
     background: rgb(var(--cream) / 0.09);
 
     &:hover {
@@ -113,7 +127,7 @@
   background: var(--accent);
 }
 [aria-selected='true'] > .goal-dot {
-  background: #d97706;
+  background: #b8730f;
 }
 .map {
   flex: 1;
@@ -156,9 +170,9 @@
 .tag {
   margin-left: 0.7rem;
   padding: 0.1rem 0.55rem;
-  border-radius: 1rem;
   background: rgb(var(--cream) / 0.16);
-  font: 500 0.88rem Barlow;
+  font: 600 0.92rem var(--condensed);
+  letter-spacing: 0.05em;
   vertical-align: middle;
 
   &.wanted {
@@ -217,16 +231,15 @@
 }
 .meter-bar {
   grid-column: 1 / -1;
-  height: 0.45rem;
-  margin: 0.3rem 0 0.25rem;
-  overflow: hidden;
-  border-radius: 1rem;
-  background: var(--faint);
+  height: 0.7rem;
+  margin: 0.35rem 0 0.3rem;
+  background: rgb(var(--cream) / 0.16);
+  /* A row of lamps. */
+  mask: repeating-linear-gradient(90deg, #000 0 0.5rem, transparent 0.5rem 0.62rem);
 
   & span {
     display: block;
     height: 100%;
-    border-radius: inherit;
     background: var(--tone);
   }
 }
@@ -250,7 +263,6 @@
   width: 3.1rem;
   height: 3.1rem;
   overflow: hidden;
-  border-radius: 0.5rem;
   background: rgb(var(--cream) / 0.1);
   color: rgb(var(--cream) / 0.35);
 
@@ -288,9 +300,8 @@
   & input {
     width: 18rem;
     padding: 0.5rem 0.9rem;
-    border: 1px solid rgb(var(--cream) / 0.25);
-    border-radius: var(--round);
-    background: rgb(var(--ink) / 0.6);
+    border: 1px solid rgb(var(--cream) / 0.3);
+    background: rgb(0 0 0 / 0.35);
     user-select: text;
 
     &::placeholder {
@@ -306,7 +317,7 @@
     top: 0;
     z-index: 1;
     padding: 0.5rem 0 0.35rem;
-    background: #171d21;
+    background: var(--glow);
     color: var(--accent);
     font-size: 1.15rem;
   }
@@ -321,14 +332,13 @@
     gap: 0.9rem;
     width: 100%;
     padding: 0.3rem 0.8rem 0.3rem 0.4rem;
-    border-radius: var(--round);
     line-height: 1.25;
 
     &:hover {
       background: rgb(var(--cream) / 0.08);
     }
     &[aria-pressed='true'] {
-      background: rgb(255 174 74 / 0.18);
+      background: rgb(var(--amber) / 0.18);
     }
     & .portrait {
       width: 2.6rem;
@@ -354,7 +364,6 @@
     height: auto;
     margin-bottom: 1rem;
     aspect-ratio: 1;
-    border-radius: var(--round);
     font-size: 4rem;
   }
   & h2 {

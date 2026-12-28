@@ -4,9 +4,9 @@ import math
 
 import numpy as np
 
-from kit.graphics import decal, display
-from kit.mesh import Mesh, bar, box, cushion, cyl, extrude, lathe, pipe, plane, rrect, sheet, slab, sphere, torus
-from kit.parts import CLOTHES, boots, bottle, cable, grid, led, loft, oval, rng, switches, wobble
+from kit.graphics import decal
+from kit.mesh import Mesh, cyl, extrude, lathe, pipe, slab, sphere, torus
+from kit.parts import boots, cable, grid, led, loft, oval, rng, switches, wobble
 from kit.scene import lamp, prop
 
 
@@ -72,7 +72,7 @@ def barrier(w=1.1, note='label:handsoff'):
             n = round(w / 0.2)
             for i in range(n):
                 a = -w / 2 + w * (i + 0.25) / n
-                f = extrude([(a, 0.0), (a + 0.09, 0.0), (a + 0.05, 0.17), (a - 0.04, 0.17)], 0.0012, 0).rx(90).at(0, -0.0102 + 0.0006, 0).mat('paint', '#b28168')
+                f = extrude([(a, 0.0), (a + 0.09, 0.0), (a + 0.05, 0.17), (a - 0.04, 0.17)], 0.0012, 0).rx(90).at(0, -0.0102 + 0.0006, 0).mat('paint', '#857642')
                 b += f
             m += b.rz(0 if k > 0 else 180).at(0, y, z)
     m += decal(note, h=0.13).at(0, -0.143, 0.485) if note else Mesh()
@@ -88,7 +88,7 @@ def open_hatch(w=0.86, h=0.78, seed=1):
     d = 0.085
     m = slab(-w / 2, -0.012, 0, w / 2, -0.008, h, 0).mat('steel_dark', '#5a6063')
     for a in (slab(-w / 2 - 0.05, -d, -0.05, w / 2 + 0.05, 0, 0.0, 0.006), slab(-w / 2 - 0.05, -d, h, w / 2 + 0.05, 0, h + 0.05, 0.006), slab(-w / 2 - 0.05, -d, 0, -w / 2, 0, h, 0.006), slab(w / 2, -d, 0, w / 2 + 0.05, 0, h, 0.006)):
-        m += a.mat('paint_worn', '#b29768').worn(0.9)
+        m += a.mat('paint_worn', '#7d6f3a').worn(0.9)
     # Pipes across the back, junctions, breakers and a good deal of cable.
     for z, r, c in ((h * 0.18, 0.026, '#c0c4c0'), (h * 0.30, 0.018, '#738f94')):
         m += pipe([(-w / 2, -0.040, z), (w / 2, -0.040, z)], r, 0, 10).mat('paint', c)
@@ -103,7 +103,7 @@ def open_hatch(w=0.86, h=0.78, seed=1):
         a, b = g.uniform(-w * 0.40, w * 0.42), g.uniform(-w * 0.35, w * 0.44)
         z0, z1 = (h - 0.01, 0.01) if g.random() < 0.55 else (g.uniform(0.5, 0.85) * h, g.uniform(0.0, 0.25) * h)
         y = -g.uniform(0.045, 0.072)
-        m += cable([(a, y, z0), (a + g.uniform(-0.05, 0.05), y - 0.008, h * 0.6), (b, y - 0.004, h * 0.35), (b, y, z1)], g.uniform(0.004, 0.0075), ['#1c1e20', '#5c4035', '#b29e68', '#697986', '#c8c5ba'][int(g.integers(5))], 0.08)
+        m += cable([(a, y, z0), (a + g.uniform(-0.05, 0.05), y - 0.008, h * 0.6), (b, y - 0.004, h * 0.35), (b, y, z1)], g.uniform(0.004, 0.0075), ['#1c1e20', '#5c4035', '#857642', '#697986', '#c8c5ba'][int(g.integers(5))], 0.08)
     # Two that hang out, with bare ends.
     for x, l in ((w * 0.30, 0.30), (w * 0.36, 0.22)):
         m += cable([(x, -0.05, h * 0.62), (x + 0.02, -0.13, h * 0.55), (x + 0.01, -0.15, h * 0.55 - l)], 0.0055, '#5c4035' if l > 0.25 else '#1c1e20', 0.08)
@@ -120,19 +120,6 @@ def open_hatch(w=0.86, h=0.78, seed=1):
     for i in range(6):
         m += cyl(0.005, 0.007, 6, 0).at(-0.36 + g.uniform(-0.03, 0.03), -0.20 + g.uniform(-0.03, 0.03), -0.947).mat('brass')
     return m, {'lamps': [lamp((-w / 2 + 0.18, -0.045, h - 0.04), (0.14, 0, 0), (0, 0.012, 0), '#fff0d0', 6.0, way='down')]}
-
-
-@prop('wet_floor', solid='box')
-def wet_floor():
-    """A yellow A-board that says to mind the floor."""
-    m = Mesh()
-    for k in (-1, 1):
-        q = extrude([(-0.145, 0), (0.145, 0), (0.105, 0.60), (-0.105, 0.60)], 0.010, 0.003).rx(90).at(0, 0.005, 0).mat('plastic', '#b2a068')
-        q += extrude([(0, 0.24), (0.075, 0.37), (-0.075, 0.37)][::-1], 0.001, 0).rx(90).at(0, -0.0052, 0.0).mat('plastic', '#1d1f21')
-        q += slab(-0.075, -0.0060, 0.17, 0.075, -0.0050, 0.19, 0).mat('plastic', '#1d1f21') + slab(-0.055, -0.0060, 0.135, 0.055, -0.0050, 0.15, 0).mat('plastic', '#1d1f21')
-        m += q.rx(-13).at(0, -0.145, 0).rz(0 if k < 0 else 180)
-    m += slab(-0.08, -0.016, 0.578, 0.08, 0.016, 0.60, 0.006).mat('plastic', '#1d1f21')
-    return m
 
 
 @prop('banner', solid=None)

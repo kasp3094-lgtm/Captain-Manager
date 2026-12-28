@@ -78,7 +78,7 @@ def mug(color='#c9cac3', full=1):
 def console(left='nav', middle='tactical', right='status', body='#4a5255', accent='#a8873a'):
     """Watch-stander's console: angled desk, three picture tubes behind a hood, banks of switches, knee
     room, and forty years of elbows on its edges."""
-    from kit.parts import crt, gauge, knob, switches
+    from kit.parts import crt, knob, switches
 
     m = Mesh()
     W = 1.5

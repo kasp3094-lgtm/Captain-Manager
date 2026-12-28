@@ -76,7 +76,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `ship/routes.ts` | The crew's way from anywhere to anywhere: doorways, stairs, keeping to the right |
 | `ship/wayfinding.ts` | The captain's way to a room: how far, the next doorway, a word on changing decks |
 | `ship/sight.ts` | Which places show from where the captain stands, through doors, arches, windows and stairwells |
-| `ship/doors.ts` | The sliding doors: open for whoever walks up, shut behind them |
+| `ship/doors.ts` | The hatches: the wheel spins and they slide open for whoever walks up, and shut behind them |
 | `ship/lift.ts` | The lift: comes when called, waits, takes the captain to another deck |
 | `ship/check.ts` | Checks that the finished 3D rooms still match the deck plans and the crew |
 | **crew/** | **The crew's life (pure)** |
@@ -92,9 +92,9 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/shipMaterial.ts`, `glsl.ts` | The one material of structure and furniture, and shader code shared inside the ship |
 | `render/air.ts` | The light in the air of a room, for people and moving things |
 | `render/clocks.ts` | The hands of the clocks on the walls, which show the ship's time |
-| `render/doors.ts` | The door leaves |
+| `render/doors.ts` | The hatches as they are drawn: the leaf, its wheel, and the lift's plain leaves |
 | `render/sky.ts` | Outside the windows: planet, sun, stars, the Belt |
-| `render/post.ts` | From the 3D scene to the screen: contact shadows, glow, depth of field, exposure, film-like colour, smooth edges |
+| `render/post.ts` | From the 3D scene to the screen: contact shadows, glow, depth of field, exposure, the look of film (muted colour, contrast, grain), smooth edges |
 | `render/assets.ts` | Loads the shared textures and the prop library |
 | `render/files.ts` | Addresses of the files in `public/assets/` (with their version), and trying again when one doesn't arrive |
 | `render/crowd.ts` | The crew on screen: who is made ready, who is drawn, and what they act out |
@@ -134,7 +134,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `sim/ship.ts` | Finding rooms and stairs on the deck plans, and the rules every plan must follow |
 | `sim/crew.ts` | The roster: named characters and generated crew, watch sections, racks |
 | `sim/schedule.ts` | Everyone's day from the watch bill and the routine; the schedule rules |
-| `sim/outfit.ts` | What someone has on: the first rule in `uniforms.yaml` that fits |
+| `sim/outfit.ts` | What someone has on: the first rule in `uniforms.yaml` that fits, and the check that everyone always wears an issued uniform |
 | `sim/clock.ts` | Ship's time: day and minute |
 | `sim/dialog.ts` | Walk-by dialog: reads and checks scripts, matches entries to people, places and times |
 | `sim/command.ts` | The command meters and flags: effects, a log of every change and why, requirements |

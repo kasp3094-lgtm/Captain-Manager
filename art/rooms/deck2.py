@@ -163,7 +163,7 @@ def sickbay():
 def ships_office():
     """Leave slips, pay queries, lost property and the post: the yeoman's kingdom, in triplicate."""
     r = plan('ships-office')
-    shell(r, HAB, 141, lights=[(x, y, True, 1.2) for x in (24.7, 27.3) for y in (2.2, 5.0)], strength=8.5, dead=(3,))
+    shell(r, HAB, 141, lights=[(x, y, True, 1.2) for x in (24.7, 27.3) for y in (2.2, 5.0)], strength=9.5, dead=(3,))
     r.mood = 0.9
     d = Dress(r)
     t = d.at(26.0, 3.05, 'stbd')
@@ -244,7 +244,7 @@ def galley():
 def berthing(room_id, seed, stacks, lights, dead=()):
     """The bones of a berthing room: racks three high along the walls. `stacks`: (side, along)."""
     r = plan(room_id)
-    shell(r, HAB, seed, lights=lights, strength=13, dead=dead, night=0.1)
+    shell(r, HAB, seed, lights=lights, strength=14.5, dead=dead, night=0.1)
     r.mood = 0.95
     d = Dress(r)
     for i, (side, along) in enumerate(stacks):
@@ -354,8 +354,8 @@ def quiet_room():
     talking."""
     r = plan('quiet-room')
     style = replace(HAB, low='#464c4e', high='#666e70', rib='#565e60', light='#fff0d8')
-    shell(r, style, 191, lights=[(12.2, 15.2, True, 1.0), (14.6, 15.2, True, 1.0), (12.2, 11.4, True, 1.0), (14.6, 11.4, True, 1.0)], strength=4.0, dead=(1, 2))
-    r.mood = 0.75
+    shell(r, style, 191, lights=[(12.2, 15.2, True, 1.0), (14.6, 15.2, True, 1.0), (12.2, 11.4, True, 1.0), (14.6, 11.4, True, 1.0)], strength=6.5, dead=(2,))
+    r.mood = 0.85
     d = Dress(r)
     d.hang('fwd', 13.2, 0.95, 'memorial', w=2.4, names=36)
     k = d.against('fwd', 13.2, 'cabinet', w=2.2, d=0.34, h=0.62, doors=0, drawers=0)
@@ -490,7 +490,7 @@ def junior_berthing_a():
 def food_stores():
     """Eighty days of dinners for a hundred people, and one locked drawer of chocolate."""
     r = plan('food-stores')
-    shell(r, HAB, 241, lights=[(50.0, 13.2, False, 1.2), (53.4, 13.2, False, 1.2), (51.7, 11.2, True, 1.1)], strength=7, dead=(1,))
+    shell(r, HAB, 241, lights=[(50.0, 13.2, False, 1.2), (53.4, 13.2, False, 1.2), (51.7, 11.2, True, 1.1)], strength=10)
     r.mood = 0.85
     d = Dress(r)
     d.against('fwd', 12.3, 'fridge', w=1.5, seed=14, h=2.1)

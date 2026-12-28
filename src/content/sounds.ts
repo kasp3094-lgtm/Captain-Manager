@@ -22,6 +22,8 @@ export const CHANCE = [
   'water',
   'monitor',
   'creak',
+  'knocks',
+  'speaker',
 ] as const;
 
 export type SteadySound = (typeof STEADY)[number];
@@ -35,7 +37,7 @@ const LevelsSchema = z.strictObject({
   >),
   /** How much the room rings: 0 a cabin, 1 the hangar. */
   size: share.optional(),
-  /** Carpet or matting underfoot. */
+  /** Matting underfoot. */
   soft: z.boolean().optional(),
 });
 

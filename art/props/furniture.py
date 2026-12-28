@@ -354,7 +354,7 @@ def shelving(w=1.6, d=0.48, h=2.0, levels=4, load='mixed', seed=1, tint='#565f61
         room = gap - 0.05
         m += goods(w - 0.10, d - 0.06, room, load, g, full).at(-w / 2 + 0.05, 0, z + 0.025)
         # A retaining bar: things stay put when the ship manoeuvres.
-        m += pipe([(-w / 2, -d / 2 - 0.006, z + 0.11), (w / 2, -d / 2 - 0.006, z + 0.11)], 0.005, 0, 5).mat('steel')
+        m += pipe([(-w / 2, -d / 2 - 0.006, z + 0.11), (w / 2, -d / 2 - 0.006, z + 0.11)], 0.005, 0, 5).mat('steel_dark')
     return m
 
 

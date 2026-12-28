@@ -125,6 +125,37 @@
     2: Even if she is one, Chief?
     1: Especially then. She's our rust bucket.
 
+- id: talk-ship-paint
+  who: [junior, junior]
+  lines: |
+    1: The Chief says it's the paint that holds this bulkhead up.
+    2: How many coats?
+    1: Nobody knows. They stopped counting at twenty.
+
+- id: talk-ship-red-light
+  when: night
+  who: [anyone, anyone]
+  lines: |
+    1: Six years of red light every night. I've forgotten what colour my own blanket is.
+    2: Grey.
+    1: You can't know that.
+    2: They're all grey.
+
+- id: talk-ship-speakers
+  who: [anyone, anyone]
+  lines: |
+    1: Did you get that? On the speakers?
+    2: Somebody to somewhere, at once.
+    1: Was it us?
+    2: If it was us, they'll say it again. Louder.
+
+- id: talk-ship-collar
+  who: [chief, junior]
+  lines: |
+    1: Is that grease on your collar?
+    2: I've just come off watch, Chief.
+    1: Then it's honest grease. Change before the mess.
+
 # ---- The Master Chief on her rounds --------------------------------------------------------
 
 - id: delgado-rounds
@@ -160,12 +191,31 @@
     2: What size?
     1: It says "optimistic".
 
-- id: passage-vending
+- id: passage-photographs
   where: passage-2
   who: [anyone, anyone]
   doing: leisure
   lines: |
-    1: It ate my credit again.
+    1: Third row, next to the pay slip. My first section leader.
+    2: What happened?
+    1: A seal that somebody else was going to check.
+    2: So that's why you check everything twice.
+    1: Three times.
+
+- id: passage-timber
+  where: passage
+  who: [petty-officer, junior]
+  lines: |
+    1: Know why we still carry timber on a spaceship?
+    2: Tradition?
+    1: Because wood complains before it breaks. Steel just goes.
+
+- id: passage-scuttlebutt
+  where: passage-2
+  who: [anyone, anyone]
+  doing: leisure
+  lines: |
+    1: Drinking water's warm again.
     2: You have to hit it.
     1: I hit it yesterday.
     2: Then it remembers you.

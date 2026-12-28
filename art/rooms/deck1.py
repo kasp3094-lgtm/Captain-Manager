@@ -202,7 +202,7 @@ def captains_quarters():
 def xo_cabin():
     """Squared away: bunk made, books by height, boots in line. Nothing here is not issue."""
     r = plan('xo-cabin')
-    shell(r, COMMAND, 51, lights=[(45.25, 2.9, True, 1.2), (45.25, 5.6, True, 1.1)], strength=9, dead=(0,))
+    shell(r, COMMAND, 51, lights=[(45.25, 2.9, True, 1.2), (45.25, 5.6, True, 1.1)], strength=10.5, dead=(0,))
     r.mood = 0.9
     d = Dress(r)
     d.put('bed', 44.30, 2.22, 'port', w=1.0, wood='#5d6666', mat='paint_worn', seed=2)
@@ -290,7 +290,7 @@ def observation():
     """The lookout: glasses on their posts, a hard bench, a log to fill in. People come here off watch
     all the same, because it has the biggest window aboard."""
     r = plan('observation')
-    shell(r, COMMAND, 71, lights=[(61.2, 5.5, True, 1.0), (62.9, 5.5, True, 1.0)], strength=5.5, dead=(1,))
+    shell(r, COMMAND, 71, lights=[(61.2, 5.5, True, 1.0), (62.9, 5.5, True, 1.0)], strength=6.5, dead=(1,))
     r.mood = 0.8
     d = Dress(r)
     for x, t in ((60.95, -3), (63.05, 5)):
@@ -355,7 +355,7 @@ def ready_room():
 def comms_room():
     """Racks, reels, a teleprinter that never stops, and one chair."""
     r = plan('comms-room')
-    shell(r, COMMAND, 91, lights=[(33.9, 12.2, True, 1.1), (36.4, 12.2, True, 1.1)], strength=7)
+    shell(r, COMMAND, 91, lights=[(33.9, 12.2, True, 1.1), (36.4, 12.2, True, 1.1)], strength=8.5)
     r.mood = 0.8
     d = Dress(r)
     for i, x in enumerate((32.95, 33.62, 34.29, 34.96, 35.63, 36.30, 36.97)):
@@ -453,7 +453,7 @@ def officers_head():
 @room('officers-stores')
 def officers_stores():
     r = plan('officers-stores')
-    shell(r, HAB, 121, lights=[(62.1, 11.8, True, 1.1), (62.1, 13.9, True, 1.0)], strength=7, dead=(1,))
+    shell(r, HAB, 121, lights=[(62.1, 11.8, True, 1.1), (62.1, 13.9, True, 1.0)], strength=9, dead=(1,))
     r.mood = 0.85
     d = Dress(r)
     d.against('fwd', 12.9, 'shelving', w=2.0, load='food', seed=3)

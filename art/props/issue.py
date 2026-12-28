@@ -7,7 +7,7 @@ import numpy as np
 
 from kit.graphics import decal
 from kit.mesh import Mesh, bar, box, cushion, cyl, extrude, lathe, pipe, rrect, sheet, slab, sweep, torus
-from kit.parts import CLOTHES, OLIVE, coil, folded, front, grid, hung, led, loft, oval, rivets, rng, stack, upright_handle, valve, wire, wobble
+from kit.parts import CLOTHES, OLIVE, coil, folded, front, grid, led, loft, oval, rivets, rng, stack, upright_handle, valve, wire, wobble
 from kit.scene import lamp, prop
 
 STEEL = '#5d6666'
@@ -58,7 +58,7 @@ def readiness(state=2):
     return m
 
 
-@prop('photo_wall', solid=None, spots=[{'x': 0.0, 'y': -0.75, 'turn': 180, 'pose': 'stand'}])
+@prop('photo_wall', solid=None, spots=[{'x': 0.0, 'y': -0.75, 'z': None, 'turn': 180, 'pose': 'stand'}])
 def photo_wall(w=1.8, h=1.2, seed=1, gaps=0.08):
     """The faces of everyone who is not here: photographs, notes and names taped to bare steel, edge to
     edge. It began with one."""

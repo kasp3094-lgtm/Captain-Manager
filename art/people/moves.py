@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 from kit.export import Pack  # noqa: E402
 from kit.paths import PUBLIC  # noqa: E402
 from people.lying import poses  # noqa: E402
-from people.motion import B, BONES, FINGERS, FPS, LEGS, REST, about, bvh, follow, local, reach, retarget, sheet, to_matrix, to_quat, turn, unit  # noqa: E402
+from people.motion import B, BONES, FPS, LEGS, REST, about, bvh, follow, local, reach, retarget, sheet, to_matrix, to_quat, turn, unit  # noqa: E402
 
 # family: kind, pieces (recording, first frame, last frame). Standing and sitting pieces go round and
 # round, so none may hold anything that is only done once, such as a bow or a reach for the floor.

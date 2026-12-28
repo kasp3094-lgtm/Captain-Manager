@@ -14,7 +14,7 @@ import {
   type Texture,
 } from 'three';
 import { REFLECTION, SURFACE } from '../glsl';
-import type { SurfaceInfo } from '../shipMaterial';
+import type { ShipMaterials, SurfaceInfo } from '../shipMaterial';
 import { MATERIAL } from './parts';
 import { ROLLS, SIDES } from './skeleton';
 
@@ -413,6 +413,8 @@ function personUniforms() {
 
 export class CrewMaterials {
   private readonly shared: Record<string, { value: unknown }>;
+  /** How bright a glint on them may be; shared with the ship. */
+  readonly glint: { value: number };
   /** A lamp for the face a scene is about (x, height, y and how strong), and the way to it. */
   readonly keyAt = new Vector4(0, 0, 0, 0);
   readonly keyFrom = new Vector3(0, 1, 0);
@@ -421,14 +423,14 @@ export class CrewMaterials {
     maps: CrewTextures,
     surface: CompressedArrayTexture,
     list: readonly SurfaceInfo[],
-    lamps: { value: Vector2 },
-    time: { value: number },
+    { uLamps, uGlint, uTime }: ShipMaterials['shared'],
     /** Smooth hair edges need a picture with several samples per pixel. */
     private readonly smooth: boolean,
   ) {
     const pages = ['cloth', 'leather', 'rubber', 'wool'].map((name) =>
       list.find((row) => row.name === name),
     );
+    this.glint = uGlint;
     this.shared = {
       uWearN: { value: maps.wearN },
       uWearM: { value: maps.wearM },
@@ -438,8 +440,9 @@ export class CrewMaterials {
       uSurfS: { value: surface },
       uDetail: { value: new Vector4(...pages.map((row) => row?.layer ?? 0)) },
       uRelief: { value: new Vector4(...pages.map((row) => row?.relief ?? 0)) },
-      uLamps: lamps,
-      uTime: time,
+      uLamps,
+      uGlint,
+      uTime,
       uKeyAt: { value: this.keyAt },
       uKeyFrom: { value: this.keyFrom },
     };
