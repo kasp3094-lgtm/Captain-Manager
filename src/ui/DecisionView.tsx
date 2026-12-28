@@ -47,8 +47,10 @@ export function DecisionView({
         <section aria-labelledby="decision-brief">
           <h2 id="decision-brief">Situation</h2>
           <ul className="brief">
-            {brief.map((point) => (
-              <li key={point}>{point}</li>
+            {brief.map(({ text, own }) => (
+              <li key={text} data-own={own ? '' : undefined}>
+                {own && <em>{own}</em>} {text}
+              </li>
             ))}
           </ul>
         </section>
@@ -73,6 +75,7 @@ export function DecisionView({
                   >
                     <b>{order.locked ? '–' : i + 1}</b>
                     <span>
+                      {order.own && <em>{order.own}</em>}
                       {order.text}
                       {order.locked ? (
                         <small>{order.locked}</small>

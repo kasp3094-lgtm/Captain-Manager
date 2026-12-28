@@ -15,9 +15,13 @@
  * question). They aren't said; they come with the choices, as one beat. There, `#ask` on a choice
  * makes it something to ask before deciding, and `#for:<ids>` says who is in favour of it.
  *
+ * `#trait:<id>` on a line or a choice makes it the captain's own: it is only there for a captain with that
+ * trait (src/sim/captain.ts), and goes by the trait's name.
+ *
  * Pure: tests play every branch headless.
  */
 import { Story } from 'inkjs';
+import type { CaptainWords } from './captain';
 import type { Command, Target } from './command';
 
 /** Who says a line, as the dialogue shows it. */
@@ -41,6 +45,15 @@ export interface ChoiceView {
   readonly ask: boolean;
   /** Whoever gave advice and is in favour of it, by the ids the script uses. */
   readonly backers: readonly string[];
+  /** The captain's trait it is there for: "Battle-tested". */
+  readonly own: string | null;
+}
+
+/** A point of the situation, before a decision. */
+export interface Point {
+  readonly text: string;
+  /** The captain's trait that makes them notice: "Engine-room ears". */
+  readonly own: string | null;
 }
 
 /** What somebody aboard thinks of a decision, if the captain asks. */
@@ -56,6 +69,8 @@ export type Beat =
       readonly text: string;
       /** Time passes: the line shows on a dark screen, and the scene opens again after it. */
       readonly cut: boolean;
+      /** The captain's trait that tells them this: "Ear for a lie". */
+      readonly own: string | null;
     }
   /** Something small to choose, in the middle of a conversation. */
   | { readonly kind: 'choices'; readonly choices: readonly ChoiceView[] }
@@ -64,7 +79,7 @@ export type Beat =
       /** What there is to decide: "Do we answer the call?" */
       readonly question: string;
       /** What it is about, a point at a time. */
-      readonly brief: readonly string[];
+      readonly brief: readonly Point[];
       readonly advice: readonly Advice[];
       readonly choices: readonly ChoiceView[];
     }
@@ -87,6 +102,10 @@ export interface NarrativeHost {
   speaker(id: string): Speaker | null;
   /** The ship's name as the crew say it. */
   readonly ship: string;
+  /** What the crew call the captain. */
+  readonly captain: CaptainWords;
+  /** The name of a trait, by its id. */
+  trait(id: string): string;
   /** Sends a crew member to a room, to wait there until the event ends. */
   summon(who: string, room: string): void;
   /** Lets a crew member who was called go before the event ends. */
@@ -101,7 +120,7 @@ export class Narrative {
   /** Choices as last offered, to check a pick against. */
   private offered: ChoiceView[] = [];
   /** What has been said about the decision to come. */
-  private about: { question: string | null; brief: string[]; advice: Advice[] } = nothing();
+  private about: { question: string | null; brief: Point[]; advice: Advice[] } = nothing();
   /** How things stand outside, by the last `#situation:` read; null before the first. */
   situation: string | null = null;
 
@@ -124,6 +143,8 @@ export class Narrative {
     while (this.story.canContinue) {
       const text = (this.story.Continue() ?? '').trim();
       const tags = parseTags(this.story.currentTags ?? []);
+      if (!this.theirs(tags)) continue;
+      const own = this.own(tags);
       if (tags.situation) this.situation = tags.situation;
       if (tags.goto) this.pendingGoto = tags.goto;
       if (text === '') {
@@ -131,12 +152,12 @@ export class Narrative {
         continue;
       }
       const speaker = tags.speaker ? this.host.speaker(tags.speaker) : null;
-      if (tags.part === 'brief') this.about.brief.push(text);
+      if (tags.part === 'brief') this.about.brief.push({ text, own });
       else if (tags.part === 'decide') this.about.question = text;
       else if (tags.part === 'advice') {
         if (!speaker) throw new Error(`#advice needs a #speaker: "${text}"`);
         this.about.advice.push({ speaker, text });
-      } else return { kind: 'line', speaker, text, cut: tags.cut };
+      } else return { kind: 'line', speaker, text, cut: tags.cut, own };
     }
     const choices = this.story.currentChoices
       .map((choice) => this.view(choice.index, choice.text, parseTags(choice.tags ?? [])))
@@ -154,7 +175,7 @@ export class Narrative {
   private settled(): void {
     const { question, brief, advice } = this.about;
     if (question !== null) throw new Error(`Nothing to decide after "${question}"`);
-    const loose = brief[0] ?? advice[0]?.text;
+    const loose = brief[0]?.text ?? advice[0]?.text;
     if (loose) throw new Error(`No #decide after "${loose}"`);
   }
 
@@ -189,13 +210,25 @@ export class Narrative {
     this.notices = [];
   }
 
+  /** Whether this captain gets to see it: it may be there for a trait they don't have. */
+  private theirs({ trait }: Tags): boolean {
+    return trait === undefined || this.host.command.is(trait);
+  }
+
+  private own({ trait }: Tags): string | null {
+    return trait === undefined ? null : this.host.trait(trait);
+  }
+
   private view(index: number, text: string, tags: Tags): ChoiceView | null {
     const command = this.host.command;
+    if (!this.theirs(tags)) return null;
     const requirements = [...tags.req];
     let cost: string | null = null;
     if (tags.cost) {
-      cost = `₡${tags.cost.toLocaleString('en-GB')}`;
-      requirements.push(`budget>=${tags.cost}`);
+      // What this captain pays.
+      const price = -command.bent('budget', -tags.cost).amount;
+      cost = `₡${price.toLocaleString('en-GB')}`;
+      requirements.push(`budget>=${price}`);
     }
     let locked: string | null = null;
     for (const requirement of requirements) {
@@ -205,7 +238,8 @@ export class Narrative {
       if (requirement.includes('flag:')) return null;
       locked ??= this.describe(requirement);
     }
-    return { index, text: text.trim(), cost, locked, ask: tags.ask, backers: tags.for };
+    const { ask, for: backers } = tags;
+    return { index, text: text.trim(), cost, locked, ask, backers, own: this.own(tags) };
   }
 
   /** "Requires: Lt. Holm — Trusted", "Requires: ₡300", "Requires: readiness 60 %". */
@@ -249,6 +283,16 @@ export class Narrative {
       true,
     );
     story.BindExternalFunction('ship', () => host.ship, true);
+    story.BindExternalFunction('trait', (id: string) => command.is(id), true);
+    story.BindExternalFunction('sir', () => host.captain.sir, true);
+    story.BindExternalFunction(
+      'captain',
+      (part: string) => {
+        if (!isPart(part)) throw new Error(`captain: "${part}" is not ${PARTS.join(', ')}`);
+        return host.captain[part];
+      },
+      true,
+    );
   }
 
   private notice(target: Target, amount: number): Notice {
@@ -282,6 +326,11 @@ export class Narrative {
   }
 }
 
+/** What a script can put in a line about the captain: `{captain("family")}`. */
+export const PARTS = ['given', 'family', 'rank', 'they', 'them', 'their'] as const;
+export const isPart = (part: string): part is (typeof PARTS)[number] =>
+  (PARTS as readonly string[]).includes(part);
+
 const nothing = () => ({ question: null, brief: [], advice: [] });
 
 interface Tags {
@@ -295,6 +344,7 @@ interface Tags {
   cost?: number;
   ask: boolean;
   for: string[];
+  trait?: string;
 }
 
 /** Reads `#speaker:okafor`, `#goto:hangar`, `#cut`, `#brief`, `#req:…`, `#cost:budget:300` and the rest. */
@@ -312,6 +362,7 @@ function parseTags(tags: readonly string[]): Tags {
     else if (name === 'goto') out.goto = value;
     else if (name === 'situation') out.situation = value;
     else if (name === 'req') out.req.push(value);
+    else if (name === 'trait') out.trait = value;
     else if (name === 'for') out.for.push(...idsIn(value));
     else if (name === 'cost') {
       const cost = /^budget:(\d+)$/.exec(value);

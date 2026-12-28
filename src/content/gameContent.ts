@@ -5,6 +5,7 @@
  */
 import balanceData from '../../content/balance.yaml';
 import billetsData from '../../content/crew/billets.yaml';
+import captainData from '../../content/crew/captain.yaml';
 import charactersData from '../../content/crew/characters.yaml';
 import namesData from '../../content/crew/names.yaml';
 import routineData from '../../content/crew/routine.yaml';
@@ -17,6 +18,7 @@ import vesselsData from '../../content/vessels.yaml';
 import { readDialog, type DialogEntry } from '../sim/dialog';
 import type { GameEvent } from '../sim/events';
 import { BalanceSchema, type Balance } from './balance';
+import { CaptainSchema } from './captain';
 import {
   BilletsSchema,
   CharactersSchema,
@@ -75,13 +77,14 @@ export const vessels: Vessels = VesselsSchema.parse(vesselsData);
 /** The bridge's big displays (content/ship/displays.yaml). */
 export const displays: Displays = DisplaysSchema.parse(displaysData);
 
-/** Who is aboard and how their day runs (content/crew/). */
+/** Who is aboard, how their day runs, and who the captain can be (content/crew/). */
 export const crew: CrewContent = {
   billets: BilletsSchema.parse(billetsData),
   characters: CharactersSchema.parse(charactersData),
   names: NamesSchema.parse(namesData),
   routine: RoutineSchema.parse(routineData),
   uniforms: UniformsSchema.parse(uniformsData),
+  captain: CaptainSchema.parse(captainData),
 };
 
 /**

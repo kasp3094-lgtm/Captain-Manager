@@ -3,11 +3,12 @@
  * word, room, time and placeholder must mean something), and answers the questions the game asks
  * while it runs: does this person fit speaker 2 of this entry, does this entry fit here and now,
  * and what does a line say once the names are filled in. Pure, so `npm run validate` and the unit
- * tests use it too; the game's runner is src/world/crew/chatter.ts.
+ * tests use it too; the game's runner is src/crew/chatter.ts.
  */
 import { TIMES_OF_DAY, type DialogEntryData } from '../content/dialog';
 import { DEPARTMENTS, GROUPS, minutes, type CrewContent } from '../content/crew';
 import type { Ship } from '../content/ship';
+import type { CaptainWords } from './captain';
 import { callSign, type CrewMember, type Roster } from './crew';
 import { blockAt, dayPlan, type Activity, type Block } from './schedule';
 import { findRoom } from './ship';
@@ -36,6 +37,8 @@ export interface DialogEntry {
   /** What speaker 1 must be doing; null for anything but sleep. Everyone else is awake. */
   readonly doing: readonly Activity[] | null;
   readonly toCaptain: boolean;
+  /** Only for a captain with one of these backgrounds or traits; null: for any. */
+  readonly captain: readonly string[] | null;
   readonly weight: number;
   /** Lines written for a person or a place come up more often than lines for anyone. */
   readonly specificity: number;
@@ -45,8 +48,7 @@ export interface DialogEntry {
 
 /** Names that lines can mention through placeholders. */
 export interface DialogNames {
-  /** How the crew address the captain. */
-  readonly captain: string;
+  readonly captain: CaptainWords;
   /** The ship's name as the crew say it. */
   readonly ship: string;
   /** Named characters by id, for {delgado} and the like. */
@@ -56,8 +58,15 @@ export interface DialogNames {
 /** Longest line that still reads well in a speech bubble. */
 export const MAX_LINE = 160;
 
-const PLACEHOLDER = /\{([a-z0-9-]+)(?:\.([a-z]+))?\}/g;
+const PLACEHOLDER = /\{([A-Za-z0-9-]+)(?:\.([a-z]+))?\}/g;
 const PARTS = ['first', 'last', 'rank'] as const;
+/** What the crew call the captain, to their face and behind their back; {They} starts a sentence. */
+const CALLED = ['sir', 'they', 'them', 'their'] as const;
+const calledBy = (name: string): (typeof CALLED)[number] | undefined =>
+  CALLED.find((word) => word === name || capital(word) === name);
+/** "They" takes another verb than "she" and "he" do, but not in the past, nor after can and will. */
+const PRESENT =
+  /\{they\}(?:['’]s\b|\s+(?:is|was|has|does|(?!always|sometimes|perhaps|pass|miss|guess)[a-z]*[^s\W]s)(?:n['’]t)?\b)/i;
 const SPAN = /^(\d\d:\d\d)-(\d\d:\d\d)$/;
 const DECK = /^deck (\d+)$/;
 const SPEAKER_LINE = /^(\d+)\s*:\s*(.*)$/;
@@ -74,6 +83,8 @@ export function readDialog(
   const words = vocabulary(crew);
   const characters = new Set(crew.characters.characters.map((character) => character.id));
   const billets = new Set(crew.billets.billets.map((billet) => billet.id));
+  const { backgrounds, traits } = crew.captain;
+  const past = new Set([...backgrounds, ...traits].map(({ id }) => id));
   const rooms = new Map(ship.decks.flatMap((deck) => deck.rooms.map((room) => [room.id, room])));
   const types = new Set([...rooms.values()].map((room) => room.type));
   const decks = new Set(ship.decks.map((deck) => deck.deck));
@@ -118,6 +129,11 @@ export function readDialog(
         return null;
       });
 
+      const captain = raw.captain === undefined ? null : list(raw.captain);
+      for (const id of captain ?? [])
+        if (!past.has(id))
+          problem(`captain: "${id}" is not a background or a trait (content/crew/captain.yaml)`);
+
       const lines = scriptLines(raw.lines, who.length, problem);
       for (const line of lines) {
         if (line.text.length > MAX_LINE) {
@@ -125,17 +141,22 @@ export function readDialog(
             `a line is ${line.text.length} characters; keep lines under ${MAX_LINE} (split it in two)`,
           );
         }
+        const present = PRESENT.exec(line.text)?.[0];
+        if (present)
+          problem(
+            `"${present}": that is wrong for a captain called "they"; use the past, or can, will or would`,
+          );
         for (const [, name, part] of line.text.matchAll(PLACEHOLDER)) {
           if (part && !PARTS.includes(part as (typeof PARTS)[number])) {
             problem(`{${name}.${part}}: use .first, .last or .rank`);
           }
-          if (name === 'captain' || name === 'ship') continue;
+          if (name === 'captain' || name === 'ship' || calledBy(name!)) continue;
           if (/^\d+$/.test(name!)) {
             if (Number(name) < 1 || Number(name) > who.length)
               problem(`{${name}}: there is no speaker ${name}`);
           } else if (!characters.has(name!)) {
             problem(
-              `{${name}}: not a placeholder ({captain}, {ship}, {1}, {2}…) or a character id`,
+              `{${name}}: not a placeholder ({captain}, {sir}, {they}, {them}, {their}, {ship}, {1}, {2}…) or a character id`,
             );
           }
         }
@@ -153,6 +174,7 @@ export function readDialog(
       }
       if (raw.where !== undefined) specificity *= 1.5;
       if (raw.when !== undefined) specificity *= 1.2;
+      if (captain) specificity *= 3;
       entries.push({
         id: raw.id,
         file,
@@ -161,6 +183,7 @@ export function readDialog(
         when: raw.when === undefined ? null : (when as [number, number][]),
         doing: raw.doing === undefined ? null : list(raw.doing),
         toCaptain: raw.to === 'captain',
+        captain,
         weight: raw.weight ?? 1,
         specificity,
         once: raw.once ?? false,
@@ -178,11 +201,12 @@ export function readDialog(
         entry.who[0]!.every((word) => word === 'anyone') &&
         entry.where === null &&
         entry.when === null &&
+        entry.captain === null &&
         (doing === null ? entry.doing === null : (entry.doing?.includes(doing) ?? false)),
     );
   if (!answers(null)) {
     problems.push(
-      'dialog: add a `to: captain` entry with `who: anyone` and no where, when or doing, so anyone can answer the captain',
+      'dialog: add a `to: captain` entry with `who: anyone` and no where, when, doing or captain, so anyone can answer the captain',
     );
   }
   if (!answers('sleep')) {
@@ -365,11 +389,22 @@ export function fitsTime(entry: DialogEntry, minute: number): boolean {
   );
 }
 
-/** Fills in {captain}, {ship}, {1}, {2.first}, {delgado.last}… */
+/** Fills in {captain}, {sir}, {their}, {captain.last}, {ship}, {1}, {2.first}, {delgado.last}… */
 export function fillIn(text: string, speakers: readonly CrewMember[], names: DialogNames): string {
   return text.replace(PLACEHOLDER, (whole, name: string, part?: string) => {
-    if (name === 'captain') return names.captain;
+    if (name === 'captain') {
+      const { given, family, rank } = names.captain;
+      return part === 'first'
+        ? given
+        : part === 'last'
+          ? family
+          : part === 'rank'
+            ? rank
+            : 'Captain';
+    }
     if (name === 'ship') return names.ship;
+    const called = calledBy(name);
+    if (called) return called === name ? names.captain[called] : capital(names.captain[called]);
     const member = /^\d+$/.test(name) ? speakers[Number(name) - 1] : names.characters.get(name);
     if (!member) return whole;
     switch (part) {
@@ -388,6 +423,10 @@ export function fillIn(text: string, speakers: readonly CrewMember[], names: Dia
 /** The ship's name as the crew say it: "Kestrel" for "CNS Kestrel". */
 export function spokenShipName(name: string): string {
   return name.replace(/^[A-Z]{2,4}\s+/, '');
+}
+
+function capital(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 function list<T>(value: T | readonly T[] | undefined): T[] {

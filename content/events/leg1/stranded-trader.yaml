@@ -83,6 +83,29 @@ situations:
     rocks:
       - { at: [34, 205], wide: 120 }
 
+  # A shot across her bow has stopped her.
+  runner-stopped:
+    ours: At battle stations
+    contacts:
+      - ship: runner
+        note: Drive off, lying still
+        at: [40, 170]
+        seen:
+          - [Transponder, None]
+          - [Length, 29 m]
+          - [Drive, Shut down at once]
+          - [Heat, Two people aboard]
+          - [Missed by, '300 m, as ordered']
+      - ship: sable-wren
+        note: Not going anywhere
+        at: [12, 40]
+        seen:
+          - [Transponder, 'Sable Wren, Tamsin']
+          - [Length, 74 m]
+          - [Drive, 'Silent, and stone cold']
+    rocks:
+      - { at: [34, 205], wide: 120 }
+
   # The two of them, seen from the dark.
   tether:
     ours: Silent running
@@ -129,6 +152,30 @@ situations:
           - [Transponder, Ours]
           - [Length, 8 m]
           - [Aboard, One marine at the lock]
+    rocks:
+      - { at: [20, 1.6], wide: 1 }
+
+  # They are aboard both ships.
+  both-boarded:
+    ours: Standing by
+    contacts:
+      - ship: sable-wren
+        note: Sixty crates, three people
+        at: [350, 1]
+        seen:
+          - [Transponder, 'Sable Wren, Tamsin']
+          - [Length, 74 m]
+          - [Drive, Worn coupling]
+          - [Cargo, '60 crates, serials ground off']
+          - [Aboard, '3, and our boarding party']
+      - ship: runner
+        note: Ours now, two men, no cargo
+        at: [40, 1]
+        seen:
+          - [Transponder, None]
+          - [Length, 29 m]
+          - [Drive, Off]
+          - [Aboard, '2, and two of our marines']
     rocks:
       - { at: [20, 1.6], wide: 1 }
 

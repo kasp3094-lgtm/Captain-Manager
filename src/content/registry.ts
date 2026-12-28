@@ -3,6 +3,7 @@
  * Used by `npm run validate` (tools/validate-content.ts) and the unit tests.
  */
 import { z, type ZodType } from 'zod';
+import { checkCaptain } from '../sim/captain';
 import { buildRoster } from '../sim/crew';
 import { neverHappen, readDialog } from '../sim/dialog';
 import { checkEventScript } from '../sim/events';
@@ -13,6 +14,7 @@ import { isChair } from '../ship/chair';
 import { checkBuilt } from '../ship/check';
 import type { ShipPlan } from '../ship/map';
 import { BalanceSchema } from './balance';
+import { CaptainSchema } from './captain';
 import {
   BilletsSchema,
   CharactersSchema,
@@ -66,6 +68,7 @@ export const CONTENT_KINDS: readonly ContentKind[] = [
   { name: 'names', pattern: /^crew\/names\.yaml$/, schema: NamesSchema },
   { name: 'routine', pattern: /^crew\/routine\.yaml$/, schema: RoutineSchema },
   { name: 'uniforms', pattern: /^crew\/uniforms\.yaml$/, schema: UniformsSchema },
+  { name: 'captain', pattern: /^crew\/captain\.yaml$/, schema: CaptainSchema },
   { name: 'dialog', pattern: DIALOG_FILE, schema: DialogFileSchema },
   { name: 'event', pattern: EVENT_FILE, schema: EventSchema },
   { name: 'event script', pattern: SCRIPT_FILE, schema: z.string(), text: true },
@@ -99,8 +102,9 @@ export function crewFrom(data: ReadonlyMap<string, unknown>): CrewContent | null
   const names = data.get('crew/names.yaml');
   const routine = data.get('crew/routine.yaml');
   const uniforms = data.get('crew/uniforms.yaml');
-  if (!billets || !characters || !names || !routine || !uniforms) return null;
-  return { billets, characters, names, routine, uniforms } as CrewContent;
+  const captain = data.get('crew/captain.yaml');
+  if (!billets || !characters || !names || !routine || !uniforms || !captain) return null;
+  return { billets, characters, names, routine, uniforms, captain } as CrewContent;
 }
 
 export const CONTENT_CHECKS: readonly ContentCheck[] = [
@@ -163,12 +167,25 @@ export const CONTENT_CHECKS: readonly ContentCheck[] = [
       if (!ship) return ['ship/ship.yaml is missing'];
       if (!crew)
         return [
-          'crew/billets.yaml, characters.yaml, names.yaml, routine.yaml and uniforms.yaml are all needed',
+          'crew/billets.yaml, characters.yaml, names.yaml, routine.yaml, uniforms.yaml and captain.yaml are all needed',
         ];
       const clothes = checkUniforms(crew);
       const roster = buildRoster(crew, ship);
       if (roster.problems.length + clothes.length > 0) return [...roster.problems, ...clothes];
       return checkSchedules(roster, crew.routine);
+    },
+  },
+  {
+    name: 'captain',
+    files: 'crew/captain.yaml',
+    run(data) {
+      const ship = shipFrom(data);
+      const crew = crewFrom(data);
+      if (!ship || !crew) return ['the ship and crew files are needed to check the captain'];
+      const characters = new Set(crew.characters.characters.map(({ id }) => id));
+      return checkCaptain(crew.captain, characters, buildRoster(crew, ship).members).map(
+        (problem) => `crew/captain.yaml: ${problem}`,
+      );
     },
   },
   {

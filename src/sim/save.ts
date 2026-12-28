@@ -1,9 +1,9 @@
 /**
  * Saved games: what a save file holds, how one is made from the game's state and put back, and
- * how a save file read back is checked and brought up to date. A save holds ship's time, where
- * the captain stands, the command state (meters, relations, flags and the change log) and the
- * events (those done, and the one under way with where its script had got to). The crew aren't
- * in it: where everyone is follows from ship's time and their plan of the day, plus whoever an
+ * how a save file read back is checked and brought up to date. A save holds who the captain is,
+ * ship's time, where the captain stands, the command state (meters, relations, flags and the change
+ * log) and the events (those done, and the one under way with where its script had got to). The crew
+ * aren't in it: where everyone is follows from ship's time and their plan of the day, plus whoever an
  * event has sent somewhere.
  *
  * Saves are made between an event's scenes, never in the middle of one. Pure: the browser's
@@ -13,12 +13,13 @@
  * MIGRATIONS so that older saves still load.
  */
 import { z } from 'zod';
+import type { CaptainFile } from './captain';
 import type { ShipClock } from './clock';
-import type { Command, CommandSnapshot, Target } from './command';
+import type { Command, CommandSnapshot, Nature, Target } from './command';
 import type { EventDirector, EventsSnapshot } from './events';
 import { DAY } from './schedule';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** Where the captain stands on the plan (metres) and which way they look (degrees). */
 export interface CaptainPose {
@@ -39,6 +40,8 @@ export interface SaveFile {
   readonly place: string;
   /** The run's random seed. */
   readonly seed: number;
+  /** Who the captain is; null in a game from before there was a file to fill in. */
+  readonly who: CaptainFile | null;
   readonly clock: { readonly day: number; readonly minute: number };
   readonly captain: CaptainPose;
   readonly command: CommandSnapshot;
@@ -50,6 +53,14 @@ const SaveSchema: z.ZodType<SaveFile> = z.strictObject({
   savedAt: z.iso.datetime(),
   place: z.string(),
   seed: z.number().int(),
+  who: z
+    .strictObject({
+      given: z.string().min(1),
+      family: z.string().min(1),
+      gender: z.string(),
+      background: z.string().nullable(),
+    })
+    .nullable(),
   clock: z.strictObject({
     day: z.number().int().min(0),
     minute: z.number().min(0).lt(DAY),
@@ -72,6 +83,7 @@ const SaveSchema: z.ZodType<SaveFile> = z.strictObject({
         before: z.number(),
         after: z.number(),
         cause: z.string(),
+        trait: z.string().nullable(),
       }),
     ),
   }),
@@ -103,6 +115,12 @@ const MIGRATIONS: Readonly<Record<number, Migration>> = {
   1: (save) => ({ ...save, captain: { ...(save['captain'] as object), z: null } }),
   // Version 3 knows how things stand outside: whom an event has brought within range.
   2: (save) => ({ ...save, events: { ...(save['events'] as object), standing: null } }),
+  // Version 4 knows who the captain is, and which of their traits had a hand in a change.
+  3: (save) => {
+    const command = save['command'] as { log: object[] };
+    const log = command.log.map((change) => ({ ...change, trait: null }));
+    return { ...save, who: null, command: { ...command, log } };
+  },
 };
 
 export type ReadResult = { readonly save: SaveFile } | { readonly error: string };
@@ -162,6 +180,7 @@ export function takeSave(
     readonly savedAt: Date;
     readonly place: string;
     readonly seed: number;
+    readonly who: CaptainFile;
     readonly captain: CaptainPose;
   },
 ): SaveFile {
@@ -170,6 +189,7 @@ export function takeSave(
     savedAt: about.savedAt.toISOString(),
     place: about.place,
     seed: about.seed,
+    who: { ...about.who },
     clock: { day: parts.clock.day, minute: parts.clock.minute },
     captain: { ...about.captain },
     command: parts.command.snapshot(),
@@ -179,11 +199,12 @@ export function takeSave(
 
 /**
  * Puts a save back: ship's time, the command state and the events. The game puts the captain
- * where the save says and the crew where ship's time does.
+ * where the save says and the crew where ship's time does. `nature` is what the past of the captain in
+ * the save does to the command (src/sim/captain.ts).
  */
-export function applySave(save: SaveFile, parts: SaveParts): void {
+export function applySave(save: SaveFile, parts: SaveParts, nature: Nature): void {
   parts.clock.day = save.clock.day;
   parts.clock.minute = save.clock.minute;
-  parts.command.restore(save.command);
+  parts.command.restore(save.command, nature);
   parts.events.restore(save.events);
 }

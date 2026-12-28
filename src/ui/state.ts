@@ -159,6 +159,8 @@ export interface EventLine {
   readonly text: string;
   /** The captain's own choice, repeated in the transcript. */
   readonly captain?: boolean;
+  /** The captain's trait that tells them this: "Ear for a lie". */
+  readonly own?: string | null;
   /** Time passes: shown on a dark screen. */
   readonly cut?: boolean;
 }
@@ -178,6 +180,8 @@ export interface EventChoice {
   readonly cost: string | null;
   /** Why it can't be picked, if it can't. */
   readonly locked: string | null;
+  /** The captain's trait it is there for: "Battle-tested". */
+  readonly own: string | null;
 }
 
 /** What somebody aboard thinks of a decision. */
@@ -197,8 +201,8 @@ export interface EventOrder extends EventChoice {
 export interface EventDecision {
   readonly phase: 'listen' | 'decide';
   readonly question: string;
-  /** What it is about, a point at a time. */
-  readonly brief: readonly string[];
+  /** What it is about, a point at a time; `own`: the captain's trait that makes them notice. */
+  readonly brief: readonly { readonly text: string; readonly own: string | null }[];
   readonly voices: readonly EventVoice[];
   /** Whom the captain is listening to: their number among the voices. */
   readonly hearing: number | null;
@@ -225,6 +229,8 @@ export interface OutcomeLine {
   readonly change: string;
   /** Where it stands now: "₡8,000", "Steady". */
   readonly now: string;
+  /** The captain's trait that made it more or less than it would have been: "Hard driver". */
+  readonly own: string | null;
   readonly tone: 'up' | 'down' | 'even';
 }
 
@@ -286,10 +292,38 @@ export interface CrewCard {
   readonly relation: string | null;
 }
 
+/** One of the captain's traits, and what it does: good for them, or the price of it. */
+export interface TraitCard {
+  readonly id: string;
+  readonly name: string;
+  readonly text: string;
+  readonly effects: readonly { readonly text: string; readonly good: boolean }[];
+}
+
+/** Where a captain can come from. */
+export interface BackgroundCard {
+  readonly id: string;
+  readonly name: string;
+  /** "Destroyers, twelve years". */
+  readonly service: string;
+  readonly text: string;
+  readonly traits: readonly TraitCard[];
+}
+
+/** The captain's own file. */
+export interface CaptainCard {
+  /** "Commander Robin Marlowe". */
+  readonly name: string;
+  /** Null in a game that began without one. */
+  readonly background: BackgroundCard | null;
+}
+
 export interface LogLine {
   readonly key: number;
   readonly text: string;
   readonly cause: string;
+  /** The captain's trait that had a hand in it: "Hard driver". */
+  readonly own: string | null;
   readonly tone: 'up' | 'down' | 'even';
 }
 
@@ -327,7 +361,8 @@ export const padUi = createStore<{
   readonly log: readonly LogLine[];
   readonly events: readonly { readonly title: string; readonly done: boolean }[];
   readonly mission: MissionView | null;
-}>({ meters: [], crew: [], log: [], events: [], mission: null });
+  readonly captain: CaptainCard | null;
+}>({ meters: [], crew: [], log: [], events: [], mission: null, captain: null });
 
 /** What's in the save slots, for the save and load lists. */
 export const savesUi = createStore<{ readonly slots: readonly SlotSummary[] }>({ slots: [] });

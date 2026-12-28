@@ -21,7 +21,7 @@ import {
   type Target,
 } from './command';
 import { hash } from './crew';
-import { Narrative, idsIn, type NarrativeHost } from './narrative';
+import { Narrative, PARTS, idsIn, isPart, type NarrativeHost } from './narrative';
 import { DAY } from './schedule';
 
 /** An event as the game runs it: its record, its compiled script and the file it came from. */
@@ -310,14 +310,16 @@ const TAGS: Readonly<Record<string, boolean>> = {
   cost: true,
   ask: false,
   for: true,
+  trait: true,
 };
 /** The longest line there is room for: a point of the situation takes one line of the decision screen. */
 const LONGEST: Readonly<Record<string, number>> = { brief: 70, advice: 230, decide: 56 };
 
 /**
  * Checks an event's record and script against the rest of the content, as sentences: every speaker,
- * room, meter, requirement, situation, ship and summoned crew member must exist. The script must also
- * compile (src/content/ink.ts); the unit tests play every branch.
+ * room, meter, requirement, situation, ship, trait and summoned crew member must exist, and a dilemma led
+ * from the captain's chair has something in it for every background a captain can have. The script must
+ * also compile (src/content/ink.ts); the unit tests play every branch.
  */
 export function checkEventScript(
   event: EventData,
@@ -332,6 +334,11 @@ export function checkEventScript(
   const rooms = new Set(ship.decks.flatMap((deck) => deck.rooms.map((room) => room.id)));
   const speakers = new Set([...characters, ...billets, ...Object.keys(event.cast)]);
   const targets = new Set<string>([...METERS, ...[...characters].map((id) => `rel.${id}`)]);
+  const { backgrounds, traits } = crew.captain;
+  const names = new Map(traits.map(({ id, name }) => [id, name]));
+  const past = new Set([...names.keys(), ...backgrounds.map(({ id }) => id)]);
+  /** The traits and backgrounds that make a difference in it. */
+  const counts = new Set<string>();
 
   const { room, chair, situation } = event.trigger;
   if (!rooms.has(room)) say(`trigger.room: there is no room "${room}"`);
@@ -362,8 +369,16 @@ export function checkEventScript(
       if ((name === 'ask' || name === 'for' || name === 'req' || name === 'cost') && !choice)
         at(`#${name}: only on a choice`);
       const words = code.slice(0, code.indexOf('#')).trim();
-      if (name in LONGEST && words.length > LONGEST[name]!)
-        at(`#${name}: ${words.length} letters are too many, ${LONGEST[name]} fit`);
+      // The name of a trait stands on the same line as what it tells the captain.
+      const label = names.get(tags.get('trait') ?? '');
+      const room = LONGEST[name]! - (label ? label.length + 2 : 0);
+      if (name in LONGEST && words.length > room)
+        at(`#${name}: ${words.length} letters are too many, ${room} fit`);
+    }
+    const trait = tags.get('trait');
+    if (trait) {
+      if (!names.has(trait)) at(`#trait:${trait}: not a trait (content/crew/captain.yaml)`);
+      counts.add(trait);
     }
     const speaker = tags.get('speaker');
     if (speaker && !speakers.has(speaker))
@@ -397,7 +412,19 @@ export function checkEventScript(
     for (const [, who] of code.matchAll(/\b(?:name|last)\(\s*"([^"]*)"/g)) {
       if (!speakers.has(who!)) at(`name("${who}"): not a character id, a job or one of the cast`);
     }
+    for (const [, id] of code.matchAll(/\btrait\(\s*"([^"]*)"/g)) {
+      if (!past.has(id!)) at(`trait("${id}"): not a trait or a background`);
+      counts.add(id!);
+    }
+    for (const [, part] of code.matchAll(/\bcaptain\(\s*"([^"]*)"/g)) {
+      if (!isPart(part!)) at(`captain("${part}"): write ${PARTS.join(', ')}`);
+    }
   });
+
+  if (chair)
+    for (const { id, name, traits: own } of backgrounds)
+      if (![id, ...own].some((one) => counts.has(one)))
+        say(`nothing in it for a captain from "${name}": use #trait: with ${own.join(' or ')}`);
 
   function checkRequirement(tag: string, at: (message: string) => void): void {
     const requirement = parseRequirement(tag);

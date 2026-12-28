@@ -1,0 +1,331 @@
+# What the crew make of their captain: what they say to you, and about you when they think you can't
+# hear. `captain:` names the background, or the trait, that an entry is for (ids from
+# content/crew/captain.yaml); an entry without it is for any captain. How to write entries:
+# content/dialog/README.md.
+
+# ---- Any captain ---------------------------------------------------------------------------
+
+- id: captain-any-asked
+  who: [anyone, anyone]
+  lines: |
+    1: What do we know about {captain.last}?
+    2: {They} asked for this ship. Or got told to take her. It depends who you ask.
+    1: Who did you ask?
+    2: Everyone.
+
+- id: captain-any-morning
+  who: [anyone, anyone]
+  doing: [eat, leisure]
+  lines: |
+    1: The captain said good morning to me. By name.
+    2: It's on your chest.
+    1: {They} still had to read it.
+
+- id: captain-any-what-to-say
+  who: [junior, petty-officer]
+  lines: |
+    1: What do I say if I run into the captain?
+    2: "{Sir}." Then you stand against the bulkhead and breathe in.
+    1: And if there's no room?
+    2: Breathe in more.
+
+- id: captain-any-chair
+  who: [petty-officer, junior]
+  lines: |
+    1: Three weeks that chair was empty. Now there's somebody in it who looks at you when you report.
+    2: Is that good?
+    1: It's new.
+
+# ---- The gun line --------------------------------------------------------------------------
+
+- id: captain-gun-line-record
+  captain: gun-line
+  who: [anyone, anyone]
+  lines: |
+    1: You heard where {captain.last} comes from? Twelve years on the gun line.
+    2: Then we'll be drilling until our teeth fall out.
+    1: Better than learning it on the day.
+
+- id: captain-gun-line-fired
+  captain: battle-tested
+  who: [weapons, weapons]
+  lines: |
+    1: They say {they} gave the order to fire. Twice. At people, I mean.
+    2: Did you ask?
+    1: Would you?
+
+- id: captain-gun-line-stopwatch
+  captain: hard-driver
+  who: junior
+  lines: |
+    1: Four minutes to battle stations. Then three and a half. Then three. These boots are never coming off again.
+
+- id: captain-gun-line-tired
+  captain: hard-driver
+  who: [petty-officer, petty-officer]
+  lines: |
+    1: My section can load, lock and report in their sleep now.
+    2: Good.
+    1: I mean that they are asleep when they do it.
+
+- id: captain-gun-line-to-weapons
+  to: captain
+  captain: battle-tested
+  who: weapons
+  lines: |
+    1: Good to have somebody aboard who knows which end the noise comes out of, {sir}.
+
+- id: captain-gun-line-to-sethi
+  to: captain
+  captain: battle-tested
+  who: sethi
+  lines: |
+    1: I've read both of your action reports, {sir}. Twice. When you have an evening, I have questions.
+
+- id: captain-gun-line-to-strand
+  to: captain
+  captain: gun-line
+  who: strand
+  lines: |
+    1: You walk like somebody who has been shot at, {sir}. It's a good walk.
+
+# ---- Up from the lower deck ----------------------------------------------------------------
+
+- id: captain-lower-deck-rack
+  captain: lower-deck
+  who: [junior, junior]
+  lines: |
+    1: The captain slept in a rack like ours. Nine years. Top one, by the pump.
+    2: Who says?
+    1: {They} did. Asked me if ours still drips.
+
+- id: captain-lower-deck-pump
+  captain: engine-room-ears
+  who: [engineering, engineering]
+  lines: |
+    1: {captain.last} walked in, stood still for a bit and said "number two bearing".
+    2: And?
+    1: It was the number two bearing.
+
+- id: captain-lower-deck-officers
+  captain: one-of-them
+  who: [officer, officer]
+  where: wardroom
+  lines: |
+    1: I hear the captain ate in the crew mess again.
+    2: Some people never leave home.
+    1: Careful. Some people hear that sort of thing.
+
+- id: captain-lower-deck-to-engineer
+  to: captain
+  captain: engine-room-ears
+  who: engineering
+  lines: |
+    1: You hear it too, {sir}? Third pump, half a tone low. The gauges say we're both wrong.
+
+- id: captain-lower-deck-to-ost
+  to: captain
+  captain: engine-room-ears
+  who: ost
+  lines: |
+    1: An officer who wipes the ladder after them. I may have to sit down, {captain}.
+
+- id: captain-lower-deck-to-holm
+  to: captain
+  captain: engine-room-ears
+  who: holm
+  lines: |
+    1: If you ever get tired of the bridge, {captain}, I have a spare set of overalls. I mean it.
+
+- id: captain-lower-deck-to-junior
+  to: captain
+  captain: one-of-them
+  who: junior
+  lines: |
+    1: My mum cried when I told her where our captain started, {sir}. The good kind.
+
+# ---- Child of the Reach --------------------------------------------------------------------
+
+- id: captain-reach-born-accent
+  captain: reach-born
+  who: [anyone, anyone]
+  lines: |
+    1: Did you hear it? On the word "water".
+    2: Hear what?
+    1: Tamsin. You can put a uniform on it, but they all say "water" as if somebody was charging for it.
+
+- id: captain-reach-born-side
+  captain: watched
+  who: [anyone, anyone]
+  lines: |
+    1: If it ever comes to the miners or the Navy, which way does {captain.last} go?
+    2: Somebody at High Command is asking the same thing. In writing.
+
+- id: captain-reach-born-prices
+  captain: knows-the-reach
+  who: [supply, supply]
+  lines: |
+    1: The captain looked at one invoice and knew what the man paid for it himself.
+    2: And?
+    1: And then {they} called him by his mother's name, and we got a quarter off.
+
+- id: captain-reach-born-to-haas
+  to: captain
+  captain: knows-the-reach
+  who: haas
+  lines: |
+    1: You really do know what everything costs out here, {captain}. Everything. It's… it's very impressive.
+
+- id: captain-reach-born-to-junior
+  to: captain
+  captain: reach-born
+  who: junior
+  lines: |
+    1: My cousins dig at Tamsin, {sir}. They wouldn't believe me if I told them who I work for.
+
+- id: captain-reach-born-to-raman
+  to: captain
+  captain: watched
+  who: raman
+  lines: |
+    1: High Command wants a copy of your copy of the report, {captain}. No other ship gets that one. I checked.
+
+# ---- Naval Intelligence --------------------------------------------------------------------
+
+- id: captain-intelligence-quiet
+  captain: intelligence
+  who: [anyone, anyone]
+  lines: |
+    1: Naval Intelligence. Ten years. That's what the ship's office says.
+    2: So why send {them} here?
+    1: That's what everybody has stopped asking out loud.
+
+- id: captain-intelligence-poker
+  captain: ear-for-a-lie
+  who: [anyone, anyone]
+  doing: [eat, leisure]
+  lines: |
+    1: I told the captain the heads were clean.
+    2: And?
+    1: {They} looked at me. Just looked. I've been scrubbing since breakfast.
+
+- id: captain-intelligence-notebook
+  captain: closed-book
+  who: [officer, officer]
+  lines: |
+    1: Does {captain.last} write things down after you talk?
+    2: No. That's what worries me.
+
+- id: captain-intelligence-to-raman
+  to: captain
+  captain: intelligence
+  who: raman
+  lines: |
+    1: Your file came with half of it blacked out, {captain}. I put it away without reading the other half. Mostly.
+
+- id: captain-intelligence-to-reyes
+  to: captain
+  captain: ear-for-a-lie
+  who: reyes
+  lines: |
+    1: {captain}! Nothing in the crate, {sir}. I mean, what crate. I mean, good morning.
+
+- id: captain-intelligence-to-okafor
+  to: captain
+  captain: closed-book
+  who: okafor
+  lines: |
+    1: I'd rather you asked me straight out, {captain}. Whatever it is that you're working out.
+
+# ---- The cutter service --------------------------------------------------------------------
+
+- id: captain-cutter-service-hatch
+  captain: first-across
+  who: [marine, marine]
+  lines: |
+    1: The captain checked my seals before the drill. Did it right, too. Left hand, then right.
+    2: Cutter service. Fifteen years of it.
+    1: First officer I ever saw look at the hatch before looking at me.
+
+- id: captain-cutter-service-story
+  captain: cutter-service
+  who: [anyone, anyone]
+  doing: [eat, leisure]
+  lines: |
+    1: Forty people out of a dead liner with six suits. That was {captain.last}'s boat.
+    2: How do you do that with six suits?
+    1: Seven trips.
+
+- id: captain-cutter-service-behind
+  captain: nobody-left-behind
+  who: [junior, petty-officer]
+  lines: |
+    1: If I went out of a lock, would this captain come back for me?
+    2: This one? You'd be told off for the paperwork before you were warm again.
+
+- id: captain-cutter-service-to-mensah
+  to: captain
+  captain: first-across
+  who: mensah
+  lines: |
+    1: There's a suit in your size in the hangar, {captain}. I'm not saying that you should use it. I'm saying it's there.
+
+- id: captain-cutter-service-to-marine
+  to: captain
+  captain: first-across
+  who: marine
+  lines: |
+    1: We've a bet on, {sir}. How many hatches you've been first through. I said two hundred.
+
+- id: captain-cutter-service-to-moreau
+  to: captain
+  captain: nobody-left-behind
+  who: moreau
+  lines: |
+    1: I've read about your rescues, {captain}. I'd like to hear about the ones that aren't in there. When you want to.
+
+# ---- An old Navy family --------------------------------------------------------------------
+
+- id: captain-navy-family-portrait
+  captain: navy-family
+  who: [anyone, anyone]
+  lines: |
+    1: There's a {captain.last} on the wall at the Academy. In oils. Same chin.
+    2: Let me guess. An admiral.
+    1: Three of them.
+
+- id: captain-navy-family-spoon
+  captain: silver-spoon
+  who: [junior, petty-officer]
+  lines: |
+    1: First command, and {they} got a whole ship. I got a mop.
+    2: You got the mop on merit.
+
+- id: captain-navy-family-bearings
+  captain: friends-in-high-places
+  who: [supply, supply]
+  lines: |
+    1: Eight months I've been asking for those bearings. The captain wrote one letter.
+    2: And?
+    1: They came with a ribbon on.
+
+- id: captain-navy-family-to-chief
+  to: captain
+  captain: silver-spoon
+  who: chief
+  lines: |
+    1: I served under a {captain.last} once, {sir}. No, I won't say how it was. Ask me when we're home.
+
+- id: captain-navy-family-to-ashford
+  to: captain
+  captain: navy-family
+  who: ashford
+  lines: |
+    1: My mother says hello, {captain}. She says you'll know which dinner. …I'm sorry. I said I wouldn't say it.
+
+- id: captain-navy-family-to-delgado
+  to: captain
+  captain: silver-spoon
+  who: delgado
+  lines: |
+    1: The name got you the ship, {captain}. The crew you'll have to get by yourself. You've started well enough.

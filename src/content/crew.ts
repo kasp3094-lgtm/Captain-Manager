@@ -2,9 +2,11 @@
  * Schemas and types for the crew files in content/crew/: billets.yaml (every job aboard and how
  * many people hold it), characters.yaml (the named crew), names.yaml (names for everyone else),
  * uniforms.yaml (what they wear) and routine.yaml (how the day is spent: watches, meals, where
- * each group sleeps, eats and relaxes). src/sim/crew.ts builds the roster from them and src/sim/schedule.ts the day.
+ * each group sleeps, eats and relaxes). The captain's own file has its schema in captain.ts.
+ * src/sim/crew.ts builds the roster from them and src/sim/schedule.ts the day.
  */
 import { z } from 'zod';
+import type { CaptainContent } from './captain';
 
 /** Who someone is aboard; decides where they sleep, eat and wash. */
 export const GROUPS = ['officer', 'chief', 'petty-officer', 'junior', 'marine'] as const;
@@ -210,6 +212,7 @@ export interface CrewContent {
   readonly names: Names;
   readonly routine: Routine;
   readonly uniforms: Uniforms;
+  readonly captain: CaptainContent;
 }
 
 /** "08:30" → minutes after midnight. */

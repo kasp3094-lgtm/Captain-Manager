@@ -473,7 +473,34 @@
   display: grid;
   grid-template-columns: 1.25fr 1fr;
   align-items: start;
-  gap: 2.6rem;
+  gap: 2.2rem 2.6rem;
+}
+.status-captain {
+  grid-column: 1 / -1;
+
+  & h2 {
+    margin-bottom: 0.2rem;
+  }
+}
+.traits {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 1.6rem;
+  margin-top: 0.7rem;
+  line-height: 1.35;
+
+  & > li {
+    padding-left: 0.9rem;
+    border-left: 0.2rem solid var(--accent);
+  }
+  & h3 {
+    margin-bottom: 0.15rem;
+    font-size: 1.15rem;
+  }
+  & li li {
+    color: var(--tone);
+  }
 }
 .meters {
   display: grid;

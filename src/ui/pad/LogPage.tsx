@@ -26,7 +26,9 @@ export function LogPage() {
         <ul className="log-lines">
           {log.map((line) => (
             <li key={line.key} data-tone={line.tone}>
-              <span>{line.text}</span>
+              <span>
+                {line.text} {line.own && <em>{line.own}</em>}
+              </span>
               <span className="muted">{line.cause}</span>
             </li>
           ))}

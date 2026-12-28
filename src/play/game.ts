@@ -26,6 +26,7 @@ import { canTake, chairIn, type Chair } from '../ship/chair';
 import { Routes } from '../ship/routes';
 import type { Screen } from '../ship/screens';
 import { wayTo, type Way } from '../ship/wayfinding';
+import { backgroundOf, captainOf, unnamed, type Captain } from '../sim/captain';
 import { ShipClock } from '../sim/clock';
 import { Command } from '../sim/command';
 import { heldIn, type Contact } from '../sim/contacts';
@@ -46,6 +47,7 @@ import {
   savesUi,
   shipUi,
   speech,
+  type CaptainCard,
   type GameControls,
   type GameMode,
   type PadTab,
@@ -54,6 +56,7 @@ import {
 import { bubbleFor } from './bubble';
 import { CloserLook } from './closer';
 import { EventPlayer } from './eventPlayer';
+import { cardOf } from './file';
 import { Governor } from './governor';
 import type { TestHook } from './hook';
 import { Input } from './input';
@@ -120,6 +123,8 @@ export class Game implements GameControls {
   private readonly showcase: Showcase;
   private readonly input: Input;
   private readonly seed: number;
+  /** Who the captain is. */
+  private who: Captain;
   /** A new game, to go back to. */
   private readonly fresh: SaveFile;
   /** What `auto` in the settings stands for on this computer: easier when it proves too slow. */
@@ -222,6 +227,11 @@ export class Game implements GameControls {
     gameUi.set({ seed });
 
     // Ship's time, and the crew going about their day.
+    const about = crew.captain;
+    const background = backgroundOf(about, params.background)?.id ?? null;
+    if (params.background && !background)
+      console.warn(`?background=${params.background}: there is no such background`);
+    this.who = captainOf(about, { ...unnamed(about), background });
     this.clock = new ShipClock(
       { day: 0, minute: params.time ?? minutes(balance.time.start) },
       balance.time.minutesPerSecond * params.timeScale,
@@ -256,7 +266,7 @@ export class Game implements GameControls {
       content.dialog,
       this.life,
       {
-        captain: 'Captain',
+        captain: this.who.words,
         ship: spokenShipName(ship.name),
         characters: new Map(
           roster.members.filter((member) => member.named).map((member) => [member.id, member]),
@@ -274,7 +284,9 @@ export class Game implements GameControls {
     this.command = new Command(
       balance.command,
       crew.characters.characters.map((character) => character.id),
+      this.who.nature,
     );
+    this.chatter.serve(this.who.words, this.captainIs);
     this.scene = new Scene(this.routes, this.life, this.world.captain, (id, out) =>
       this.crowd.mouth(id, out),
     );
@@ -287,7 +299,11 @@ export class Game implements GameControls {
       this.life,
       roster.members,
       content.vessels,
-      spokenShipName(ship.name),
+      {
+        ship: spokenShipName(ship.name),
+        captain: () => this.who.words,
+        trait: this.traitName,
+      },
       {
         call: (text) => this.call(text),
         wanted: (room, chair) => this.want(room, chair),
@@ -755,7 +771,7 @@ export class Game implements GameControls {
     padUi.set({
       meters: pad.meters(command),
       crew: pad.cards(life, command, world.map),
-      log: pad.logLines(command, nameOf),
+      log: pad.logLines(command, nameOf, this.traitName),
       events: [
         ...(events.director.active
           ? [{ title: events.director.active.event.title, done: false }]
@@ -765,8 +781,25 @@ export class Game implements GameControls {
           .map((event) => ({ title: event.title, done: true })),
       ],
       mission: pad.mission(events.director, this.content.events, this.content.ship),
+      captain: this.captainCard(nameOf),
     });
   }
+
+  private captainCard(nameOf: (id: string) => string): CaptainCard {
+    const { crew, balance } = this.content;
+    const { file, words } = this.who;
+    const background = backgroundOf(crew.captain, file.background);
+    return {
+      name: `${words.rank} ${words.given} ${words.family}`,
+      background: background && cardOf(crew.captain, background, balance.command, nameOf),
+    };
+  }
+
+  private readonly traitName = (id: string): string =>
+    this.content.crew.captain.traits.find((trait) => trait.id === id)?.name ?? id;
+
+  /** Whether a background or a trait is the captain's. */
+  private readonly captainIs = (id: string): boolean => this.command.is(id);
 
   readonly chooseDeck = (deck: number): void => {
     const { lift, captain } = this.world;
@@ -926,6 +959,7 @@ export class Game implements GameControls {
       savedAt: new Date(),
       place: `${place.name}, deck ${deck}`,
       seed: this.seed,
+      who: this.who.file,
       captain: { deck, x, y, z, yaw: captain.yaw, pitch: captain.pitch },
     });
   }
@@ -943,9 +977,11 @@ export class Game implements GameControls {
    * they stood, or at the start if the ship has changed so that's no longer on board.
    */
   private restore(save: SaveFile, atStart = false): void {
-    applySave(save, this.saveParts());
+    const about = this.content.crew.captain;
+    this.who = captainOf(about, save.who ?? unnamed(about));
+    applySave(save, this.saveParts(), this.who.nature);
     this.life.restart(this.clock.total, this.events.director.active?.summoned);
-    this.chatter.hush();
+    this.chatter.serve(this.who.words, this.captainIs);
     this.deciding = false;
     this.scene.clear();
     this.events.restored();

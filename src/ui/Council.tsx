@@ -56,6 +56,7 @@ export function Council({ game, decision }: { game: GameControls; decision: Even
               >
                 <b>{ask.locked ? '–' : voices.length + i + 1}</b>
                 <span>
+                  {ask.own && <em>{ask.own}</em>}
                   {ask.text}
                   {ask.locked && <small>{ask.locked}</small>}
                 </span>

@@ -226,7 +226,8 @@
         border-color: rgb(26 18 4 / 0.55);
         background: none;
       }
-      & .choice-cost {
+      & .choice-cost,
+      & em {
         color: inherit;
       }
     }
@@ -243,6 +244,9 @@
     display: block;
     color: var(--bad);
     font-size: 0.92rem;
+  }
+  & em {
+    display: block;
   }
 }
 .choice-cost {
@@ -300,6 +304,9 @@
 
     & strong {
       color: var(--tone);
+    }
+    & em {
+      margin-left: 0.7rem;
     }
     & .muted {
       text-align: right;

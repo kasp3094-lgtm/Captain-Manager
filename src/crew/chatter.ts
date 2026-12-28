@@ -7,6 +7,7 @@
  *
  * Plain logic with no 3D library: the game shows `current` (src/ui/Hud.tsx).
  */
+import type { CaptainWords } from '../sim/captain';
 import type { CrewMember } from '../sim/crew';
 import { callSign } from '../sim/crew';
 import {
@@ -91,17 +92,29 @@ export class Chatter {
   private readonly lastUsed = new Map<string, number>();
   private readonly spokeAt = new Map<string, number>();
   private readonly rng: Rng;
+  /** Those that suit the captain. */
+  private entries: readonly DialogEntry[];
 
   constructor(
-    private readonly entries: readonly DialogEntry[],
+    private readonly all: readonly DialogEntry[],
     private readonly life: CrewLife,
-    private readonly names: DialogNames,
+    private names: DialogNames,
     private readonly roomType: (id: string) => string | null,
     seed: number,
     /** An entry to play as soon as it can be cast and again after each pause (`?dialog=`). */
     private readonly force: string | null = null,
   ) {
     this.rng = Rng.fromSeed(seed);
+    this.entries = all.filter(({ captain }) => captain === null);
+  }
+
+  /** Another captain is aboard: what to call them, and whether a background or a trait is theirs. */
+  serve(captain: CaptainWords, is: (id: string) => boolean): void {
+    this.stop();
+    this.names = { ...this.names, captain };
+    this.entries = this.all.filter((entry) => entry.captain?.some(is) ?? true);
+    this.lastUsed.clear();
+    this.spokeAt.clear();
   }
 
   /** Moves time on by `seconds` (real time), with the clock at `minute` of the day. */
@@ -215,7 +228,7 @@ export class Chatter {
 
   /** `?dialog=<id>`: the entry with whoever fits, anywhere on the deck, at any time. */
   private startForced(captain: CaptainView): boolean {
-    const entry = this.entries.find((candidate) => candidate.id === this.force);
+    const entry = this.all.find((candidate) => candidate.id === this.force);
     if (!entry) return false;
     const onDeck = this.life.people
       .filter((person) => person.deck === captain.deck)
@@ -360,7 +373,7 @@ export class Chatter {
     });
   }
 
-  /** Breaks off whatever is being said (a saved game was loaded). */
+  /** Breaks off whatever is being said (a scene begins). */
   hush(): void {
     this.stop();
   }

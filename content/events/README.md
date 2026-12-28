@@ -129,8 +129,8 @@ situation, and beside it the question (`#decide`), what it is about point by poi
 orders; below an order stands whoever the captain has heard speak for it (`#for`). They can go back
 and forth between the two as often as they like.
 
-A decision needs its `#decide` line, two to five `#brief` lines, and at least one order besides
-what can be asked. Write a `#brief` like a signal, one short line for one thing: "Drive section stone
+A decision needs its `#decide` line, two to five `#brief` lines (six with one of the captain's own),
+and at least one order besides what can be asked. Write a `#brief` like a signal, one short line for one thing: "Drive section stone
 cold.", not "Her drive section is stone cold, as we can see from here." A few `#advice` lines make it
 a dilemma: let people disagree, each for a reason of their own, and let nobody be simply right. Put it
 all in a knot or stitch of its own, so that an `#ask` can lead back to it. Use `+` for the orders
@@ -138,6 +138,35 @@ there: a `*` is gone once it has been picked.
 
 Choices without a `#decide` before them are small ones in the middle of a conversation; they show
 right under what was said.
+
+### Something for every captain
+
+The player chose a background when the game began, and with it two traits
+([`content/crew/captain.yaml`](../crew/captain.yaml)). They count in every mission: **whatever is led
+from the captain's chair has something in it for each background**, and `npm run validate` says for which
+it hasn't. `#trait:<id>` makes a line or a choice the captain's own: only a captain with that trait gets
+it, with the trait's name on it.
+
+```ink
+Rocks on three sides of her. You would hide there too. #brief #trait:battle-tested
+She looked at the recorder before she said it. She knows the name. #trait:ear-for-a-lie
+
+* [One slug across her bow. You know how close it has to be. #trait:battle-tested]
+    ~ fx("rel.sethi", 5)
+    ~ fx("rel.okafor", -2)
+    -> warning_shot
+```
+
+- On a `#brief` it is something they notice and others don't; two or three orders in a mission, and a
+  point or two for everyone, are plenty.
+- On a line of its own it is a thought of theirs.
+- On a choice it is an order nobody else could give. It has its price like any other: a trait opens
+  another way, not a better one.
+- `{trait("ear-for-a-lie"): …}` asks for a trait, or for a background (`trait("reach-born")`), where the
+  story needs to know: to set a flag, or to let somebody speak to the captain as one of their own.
+
+What the traits do to the meters (a captain who knows the Reach pays less) happens by itself: write
+effects and costs as for anybody.
 
 ### Tags
 
@@ -150,6 +179,7 @@ right under what was said.
 | `#decide` | a line | The question the captain decides (up to 56 letters) |
 | `#ask` | a choice | It only asks something before a decision: it is offered with the people to hear, not among the orders |
 | `#for:<ids>` | a choice | Who is in favour of this order, of those with an `#advice` line: `#for:moreau,haas` |
+| `#trait:<id>` | a line or a choice | Only for a captain with this trait, and shown under its name (see above) |
 | `#cut` | a line of narration | Time passes: the picture goes dark, the line stands alone, and the scene goes on when the next one comes. People the script has sent for or sent away meanwhile have come or gone |
 | `#goto:<room>` | a line | After this line the panel closes and the captain must walk to the room (an objective says where); the scene goes on there |
 | `#req:<requirement>` | a choice | The choice is locked, and shown greyed out with the reason, unless the requirement is met |
@@ -171,6 +201,9 @@ stays hidden until the flag is set: a secret that earlier decisions open up.
 | `~ leave("mensah")` | Lets them go about their day again; after the next `#cut` they are gone, and speak over the radio |
 | `{name("okafor")}`, `{last("okafor")}` | A person's rank and name, or surname: names are placeholders, so use these |
 | `{ship()}` | The ship's name as the crew say it |
+| `{trait("knows-the-reach")}` | True if the captain has this trait, or comes from this background |
+| `{sir()}` | What the crew call the captain to their face: "ma'am", "sir" or "Captain". "Captain" itself is always right, too |
+| `{captain("family")}` | The captain's own `given` or `family` name or `rank`; or `they`, `them` or `their`, as people speak of them |
 
 ### Writing rules
 
@@ -188,6 +221,7 @@ over from its call when the save is loaded.
 ## Trying an event out
 
 Open the game with `?event=<id>`: the event is called at once, whatever the time. Add
-`&cam=chair` to start in the captain's chair, or `&cam=<room>` in any room. In the scene, Space or
+`&cam=chair` to start in the captain's chair, or `&cam=<room>` in any room, and
+`&background=reach-born` to be a captain from there. In the scene, Space or
 Enter goes on and 1–9 pick whom to hear, or a choice; on the decision screen Esc goes back to the
 chair.

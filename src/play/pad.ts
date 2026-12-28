@@ -166,13 +166,18 @@ export function note(member: CrewMember, view: CrewView): string {
   return `${member.title} · ${now.charAt(0).toLowerCase()}${now.slice(1)}`;
 }
 
-export function logLines(command: Command, nameOf: (id: string) => string): LogLine[] {
+export function logLines(
+  command: Command,
+  nameOf: (id: string) => string,
+  traitName: (id: string) => string,
+): LogLine[] {
   return command.log
     .map((change, key) => ({ change, key }))
     .filter(({ change }) => change.amount !== 0)
     .map(({ change, key }) => {
       const { label, change: much, tone } = changeOf(command, change.target, change.amount, nameOf);
-      return { key, text: `${label} ${much}`, cause: change.cause, tone };
+      const own = change.trait && traitName(change.trait);
+      return { key, text: `${label} ${much}`, cause: change.cause, own, tone };
     })
     .reverse();
 }

@@ -20,6 +20,9 @@ const INK_FUNCTIONS = [
   'EXTERNAL name(who)',
   'EXTERNAL last(who)',
   'EXTERNAL ship()',
+  'EXTERNAL trait(id)',
+  'EXTERNAL sir()',
+  'EXTERNAL captain(part)',
 ];
 
 export interface CompiledInk {

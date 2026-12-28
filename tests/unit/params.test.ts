@@ -13,6 +13,7 @@ describe('parseLaunchParams', () => {
       time: null,
       timeScale: 1,
       dialog: null,
+      background: null,
       event: null,
       quality: null,
       scale: null,
@@ -37,6 +38,11 @@ describe('parseLaunchParams', () => {
   it('reads an event id', () => {
     expect(parseLaunchParams('?event=stranded-trader').event).toBe('stranded-trader');
     expect(parseLaunchParams('?event=../x').event).toBeNull();
+  });
+
+  it('reads where the captain comes from', () => {
+    expect(parseLaunchParams('?background=reach-born').background).toBe('reach-born');
+    expect(parseLaunchParams('?background=').background).toBeNull();
   });
 
   it('reads a dialog entry id', () => {

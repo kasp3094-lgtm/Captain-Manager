@@ -12,6 +12,7 @@ happen because the people they need are never together then and there.
 | File | What's in it |
 |---|---|
 | `greetings.yaml` | What people say **to the captain**, by time of day, group, place and character |
+| `captain.yaml` | What the crew make of their captain, by the background the player chose: to their face and behind their back |
 | `mess.yaml` | The crew mess and the galley: food, cards, rumours |
 | `bridge.yaml` | The bridge, CIC, comms and point-defence control: the watch at work |
 | `engineering.yaml` | Deck 4's machinery spaces and damage-control central |
@@ -97,8 +98,25 @@ way (one-speaker entries only), or when you look at someone and press E. Without
 people talking among themselves, or one person muttering (who may be walking past).
 
 `greetings.yaml` must keep a fallback that anyone can say anywhere (`who: anyone` and no where,
-when or doing) and one for waking a sleeper (`doing: sleep`), so talking to anyone always gets an
-answer. `npm run validate` checks.
+when, doing or captain) and one for waking a sleeper (`doing: sleep`), so talking to anyone always
+gets an answer. `npm run validate` checks.
+
+## About this captain: `captain`
+
+```yaml
+- id: captain-lower-deck-pump
+  captain: engine-room-ears
+  who: [engineering, engineering]
+  lines: |
+    1: {captain.last} walked in, stood still for a bit and said "number two bearing".
+    2: And?
+    1: It was the number two bearing.
+```
+
+The player chooses a background when a new game begins, and with it comes a pair of traits.
+`captain:` takes the id of a background or a trait from `content/crew/captain.yaml` (or a list of
+them): the entry then only comes up for a captain who has it, and more often than others. Without
+`captain:` it is for any captain. To hear such lines, add `&background=lower-deck` to the address.
 
 ## Names: placeholders
 
@@ -107,10 +125,17 @@ Names are placeholders and will change, so don't write them into lines. Write th
 | Placeholder | Becomes |
 |---|---|
 | `{captain}` | how the crew address the captain: "Captain" |
+| `{sir}` | the other way to address them: "ma'am", "sir" or, for a non-binary captain, "Captain" |
+| `{they}`, `{them}`, `{their}` | the captain, spoken of: "she", "he" or "they", and so on |
+| `{captain.first}`, `{captain.last}`, `{captain.rank}` | the captain's own first name, surname and rank |
 | `{ship}` | the ship's name as the crew say it: "Kestrel" |
 | `{1}`, `{2}` | a speaker's rank and surname: "PO2 Barros" |
 | `{1.first}`, `{1.last}`, `{1.rank}` | a speaker's first name, surname or rank |
 | `{delgado}`, `{holm.last}`, `{ost.first}`… | the same for any named character, by id |
+
+`{They}`, `{Their}` and `{Sir}` begin a sentence. "They" takes another verb than "she" and "he" do
+("she is", "they are"), so after `{they}` write in the past, or with can, will or would: "{they} asked
+me", "{they} would know". `npm run validate` points out the ones that go wrong.
 
 Place and story names from the design docs (Vance, Fort Marrow, the Reach, the Hegemony) are
 written out as they are.
@@ -131,5 +156,5 @@ doing, and plays again after each pause. Add `&cam=crew-mess` to start in the ri
 ## Later
 
 Story state (meters, flags, decisions) arrives in M2; entries will then be able to react to what
-you've done, through conditions alongside `where` and `when`. Story events themselves are
+you've done, through conditions alongside `where`, `when` and `captain`. Story events themselves are
 written in Ink, under `content/events/`.

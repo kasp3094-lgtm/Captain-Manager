@@ -10,6 +10,7 @@ import { EventPlayer } from '../../src/play/eventPlayer';
 import { Command } from '../../src/sim/command';
 import { buildRoster } from '../../src/sim/crew';
 import { eventUi, type EventDecision } from '../../src/ui/state';
+import { captainFrom, traitName } from './support/captain';
 
 const event = events.find(({ trigger }) => trigger.chair)!;
 const roster = buildRoster(crew, ship).members;
@@ -30,7 +31,7 @@ function begin() {
     { person: () => undefined } as unknown as CrewLife,
     roster,
     vessels,
-    'Kestrel',
+    { ship: 'Kestrel', captain: () => captainFrom(null).words, trait: traitName },
     {
       call: (text) => log.push(`call: ${text}`),
       wanted: (room, chair) => log.push(`wanted: ${room}${chair ? ', chair' : ''}`),

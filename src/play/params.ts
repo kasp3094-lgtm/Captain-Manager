@@ -11,6 +11,8 @@
  * - `timescale`  Run ship's time and the crew this many times faster; 0 freezes them (screenshots).
  * - `dialog`     Play this walk-by dialog entry (an id from content/dialog/) as soon as the people
  *                it needs are on the captain's deck, and again after every pause: for writers.
+ * - `background` The captain comes from here (an id from content/crew/captain.yaml), without a file to
+ *                fill in: for writers and tests.
  * - `event`      Call this event (an id from content/events/) as soon as the game starts, whatever
  *                the time: for writers and tests.
  * - `quality`    `high`, `medium` or `low`, whatever the player's settings say.
@@ -30,6 +32,7 @@ export interface LaunchParams {
   readonly time: number | null;
   readonly timeScale: number;
   readonly dialog: string | null;
+  readonly background: string | null;
   readonly event: string | null;
   readonly quality: QualityName | null;
   readonly scale: number | null;
@@ -73,11 +76,10 @@ export function parseLaunchParams(search: string): LaunchParams {
   const qualityValue = value(params, 'quality') ?? '';
   const quality = Object.hasOwn(QUALITY, qualityValue) ? (qualityValue as QualityName) : null;
 
-  const dialogValue = params.get('dialog')?.trim() ?? '';
-  const dialog = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(dialogValue) ? dialogValue : null;
-
-  const eventValue = params.get('event')?.trim() ?? '';
-  const event = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(eventValue) ? eventValue : null;
+  const id = (name: string) => {
+    const text = params.get(name)?.trim() ?? '';
+    return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(text) ? text : null;
+  };
 
   return {
     debug: isOn(params, 'debug'),
@@ -87,8 +89,9 @@ export function parseLaunchParams(search: string): LaunchParams {
     showUi: !isOn(params, 'noui'),
     time,
     timeScale,
-    dialog,
-    event,
+    dialog: id('dialog'),
+    background: id('background'),
+    event: id('event'),
     quality,
     scale: scale >= 0.1 && scale <= 3 ? scale : null,
   };

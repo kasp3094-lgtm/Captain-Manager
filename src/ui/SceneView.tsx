@@ -68,6 +68,7 @@ function Talk({ game }: { game: GameControls }) {
                   >
                     {choice.locked ? <Icon name="lock" /> : <Key>{i + 1}</Key>}
                     <span className="choice-text">
+                      {choice.own && <em>{choice.own}</em>}
                       {choice.text}
                       {choice.locked && <small>{choice.locked}</small>}
                     </span>
@@ -83,14 +84,14 @@ function Talk({ game }: { game: GameControls }) {
   );
 }
 
-/** One line: who says it, and what. A click anywhere on it goes on. */
+/** One line: who says it, and what; or which of the captain's traits. A click anywhere on it goes on. */
 function Said({ line, waiting, game }: { line: EventLine; waiting: boolean; game: GameControls }) {
-  const { speaker, text } = line;
+  const { speaker, text, own } = line;
   return (
     <button
       type="button"
       className="said"
-      data-narrator={speaker ? undefined : ''}
+      data-narrator={speaker || own ? undefined : ''}
       data-away={speaker?.away ? '' : undefined}
       onClick={game.continueEvent}
       disabled={!waiting}
@@ -109,6 +110,12 @@ function Said({ line, waiting, game }: { line: EventLine; waiting: boolean; game
               </span>
             </span>
           )}
+        </span>
+      )}
+      {own && (
+        <span className="said-who">
+          <span className="said-name">{own}</span>
+          <span className="said-role">You notice</span>
         </span>
       )}
       <span className="said-text">{text}</span>
@@ -132,8 +139,10 @@ function History({ lines }: { lines: readonly EventLine[] }) {
     <ol className="history">
       {lines.map((line) => (
         <li key={line.key} data-captain={line.captain ? '' : undefined}>
-          {(line.speaker || line.captain) && (
-            <span className="speech-name">{line.captain ? 'You' : line.speaker!.name}</span>
+          {(line.speaker || line.captain || line.own) && (
+            <span className="speech-name">
+              {line.captain ? 'You' : (line.speaker?.name ?? line.own)}
+            </span>
           )}
           {line.text}
         </li>
@@ -156,7 +165,10 @@ function Outcome({ game, title }: { game: GameControls; title: string }) {
         <ul>
           {outcome.map((line, i) => (
             <li key={line.key} data-tone={line.tone} style={{ animationDelay: `${i * 0.07}s` }}>
-              <span>{line.label}</span>
+              <span>
+                {line.label}
+                {line.own && <em>{line.own}</em>}
+              </span>
               <strong>{line.change}</strong>
               <span className="muted">{line.now}</span>
             </li>

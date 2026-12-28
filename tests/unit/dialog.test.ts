@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { DialogFileSchema, type DialogEntryData } from '../../src/content/dialog';
 import { balance, crew, ship } from '../../src/content/gameContent';
+import { captainOf } from '../../src/sim/captain';
 import { buildRoster } from '../../src/sim/crew';
 import {
   fillIn,
@@ -20,6 +21,7 @@ import { Chatter } from '../../src/crew/chatter';
 import { CrewLife } from '../../src/crew/life';
 import { Routes } from '../../src/ship/routes';
 import { minutes } from '../../src/content/crew';
+import { captainFrom, file } from './support/captain';
 import { map } from './support/ship';
 
 const dialogDir = fileURLToPath(new URL('../../content/dialog', import.meta.url));
@@ -34,7 +36,8 @@ const realFiles = new Map(
 const roster = buildRoster(crew, ship);
 const member = (id: string) => roster.members.find((m) => m.id === id)!;
 const characters = new Map(roster.members.filter((m) => m.named).map((m) => [m.id, m]));
-const names = { captain: 'Captain', ship: 'Kestrel', characters };
+const called = (gender: string) => captainOf(crew.captain, file({ gender })).words;
+const names = { captain: called('woman'), ship: 'Kestrel', characters };
 
 /** Reads made-up entries, with the fallbacks that every set needs. */
 function read(entries: Partial<DialogEntryData>[]) {
@@ -181,7 +184,39 @@ describe('fitting an entry to people and moments', () => {
     expect(fillIn('Ask {delgado.first}, or {delgado}.', speakers, names)).toMatch(
       /^Ask \w+, or Master Chief \w+\.$/,
     );
-    expect(spokenShipName('CNS Kestrel')).toBe('Kestrel');
+    expect(spokenShipName('RNS Kestrel')).toBe('Kestrel');
+  });
+
+  it('fills in what the captain is called', () => {
+    const say = (gender: string, text: string) =>
+      fillIn(text, [], { ...names, captain: called(gender) });
+    const line = '{They} said {their} name. Aye, {sir}. {Sir}! Ask {them}.';
+    expect(say('woman', line)).toBe("She said her name. Aye, ma'am. Ma'am! Ask her.");
+    expect(say('man', line)).toBe('He said his name. Aye, sir. Sir! Ask him.');
+    expect(say('other', line)).toBe('They said their name. Aye, Captain. Captain! Ask them.');
+    expect(say('man', '{captain.rank} {captain.first} {captain.last}')).toBe('Commander Ada Test');
+  });
+
+  it('knows whom an entry about the captain is for', () => {
+    const { entries, problems } = read([{ captain: ['gun-line', 'watched'] }, { captain: 'rich' }]);
+    expect(entries.find((entry) => entry.id === 'test-0')!.captain).toEqual([
+      'gun-line',
+      'watched',
+    ]);
+    expect(problems.join()).toMatch(/test-1: captain: "rich" is not a background or a trait/);
+  });
+
+  it('points out where "they" would need another verb', () => {
+    const wrong = (text: string) => read([{ lines: `1: ${text}` }]).problems.length;
+    for (const text of ['{They} is late.', "I think {they}'s in.", '{they} knows', '{they} hasn’t'])
+      expect(wrong(text), text).toBe(1);
+    for (const text of [
+      '{They} asked me.',
+      '{they} can tell',
+      '{they} always said so',
+      'If {they} did',
+    ])
+      expect(wrong(text), text).toBe(0);
   });
 });
 
@@ -245,6 +280,40 @@ describe('walk-by dialog in the game', () => {
     // Two different people, facing each other.
     const speakers = new Set(said.map((line) => line.speaker));
     expect(speakers.size).toBe(2);
+  });
+
+  it('says what is meant for another captain to that captain only', () => {
+    const setup = lunch();
+    const own = entries.filter((entry) => entry.captain);
+    const about = (id: string) =>
+      new Set(own.filter(({ captain }) => captain!.some(captainIs(id))).map((entry) => entry.id));
+    const captainIs = (id: string) => (one: string) =>
+      captainFrom(id).nature.background === one || captainFrom(id).nature.traits.includes(one);
+    const words = (id: string) => {
+      const { chatter, life, captain, now } = setup;
+      chatter.serve(captainFrom(id).words, captainIs(id));
+      const heard = new Set<string>();
+      for (let i = 0; i < 400; i++) {
+        const person = life.people[i % life.people.length]!;
+        if (person.activity === 'sleep' || !chatter.talkTo(person.member.id, captain, now % 1440))
+          continue;
+        const { text } = chatter.current!;
+        const entry = own.find(
+          ({ lines }) =>
+            fillIn(lines[0]!.text, [person.member], {
+              ...names,
+              captain: captainFrom(id).words,
+            }) === text,
+        );
+        if (entry) heard.add(entry.id);
+      }
+      return heard;
+    };
+    for (const id of ['gun-line', 'reach-born']) {
+      const heard = words(id);
+      expect(heard.size, id).toBeGreaterThan(0);
+      for (const entry of heard) expect(about(id), id).toContain(entry);
+    }
   });
 
   it('answers when the captain talks to someone, and they turn to face the captain', () => {

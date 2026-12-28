@@ -16,6 +16,7 @@ Every file here must match a schema registered in `src/content/registry.ts` (REA
 | `crew/billets.yaml` | Every job aboard: how many hold it, department, watch, where they work, what they use there, patrols | M3 |
 | `crew/characters.yaml` | The named characters: name, rank, job, watch section, berth, looks | M3 |
 | `crew/names.yaml` | Given and family names for the generated crew | M3 |
+| `crew/captain.yaml` | Who the captain can be: the genders and what the crew call them, names to suggest, the backgrounds, and the traits they leave behind with what each does | M3 |
 | `crew/uniforms.yaml` | What people wear, by department, rank and what they are doing | M3 |
 | `crew/routine.yaml` | How the day runs: the watch bill, day work, mealtimes, where each group sleeps, eats, washes and relaxes, and who salutes the captain | M3 |
 | `dialog/*.yaml` | Walk-by dialog: what the crew say among themselves and to the captain. How to write it: [`dialog/README.md`](dialog/README.md) | M3 |

@@ -268,6 +268,14 @@ input,
   font-weight: 400;
 }
 
+/* What only this captain has: the name of the trait it comes from. */
+em {
+  color: var(--accent);
+  font: 600 0.92rem / 1.2 var(--condensed);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .eyebrow {
   color: var(--accent);
   font: 600 0.95rem / 1.2 var(--condensed);

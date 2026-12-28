@@ -16,6 +16,7 @@ import {
   type NarrativeHost,
   type Speaker,
 } from '../../src/sim/narrative';
+import { backgrounds, captainFrom, traitName, traits } from './support/captain';
 
 const roster = buildRoster(crew, ship);
 const folder = new URL('../../content/events/leg1/', import.meta.url);
@@ -38,6 +39,8 @@ function host(command: Command, summons: string[] = []): NarrativeHost {
     command,
     cause: event.title,
     ship: 'Kestrel',
+    captain: captainFrom(null).words,
+    trait: traitName,
     speaker(id): Speaker | null {
       const member =
         roster.members.find((m) => m.id === id) ?? roster.members.find((m) => m.billet === id);
@@ -52,7 +55,7 @@ function host(command: Command, summons: string[] = []): NarrativeHost {
 
 type Decision = Extract<Beat, { kind: 'decision' }>;
 interface Played {
-  readonly lines: { speaker: string | null; text: string }[];
+  readonly lines: { speaker: string | null; text: string; own: string | null }[];
   readonly gotos: string[];
   readonly flags: ReadonlySet<string>;
   readonly log: readonly Change[];
@@ -65,9 +68,14 @@ interface Played {
   readonly next: readonly ChoiceView[] | null;
 }
 
-/** Plays the script making `picks` in order, until it ends or needs another pick. */
-function play(picks: readonly number[], prepare: (command: Command) => void = () => {}): Played {
-  const command = new Command(balance.command, characters);
+/** Plays the script making `picks` in order, until it ends or needs another pick; as a captain with this
+ * background, if any. */
+function play(
+  picks: readonly number[],
+  prepare: (command: Command) => void = () => {},
+  background: string | null = null,
+): Played {
+  const command = new Command(balance.command, characters, captainFrom(background).nature);
   prepare(command);
   const summons: string[] = [];
   const narrative = new Narrative(event.story, host(command, summons));
@@ -83,8 +91,10 @@ function play(picks: readonly number[], prepare: (command: Command) => void = ()
       outside.push(narrative.situation);
     notices.push(...narrative.takeNotices().map((notice) => notice.text));
     const result = { lines, gotos, summons, notices, decisions, outside };
-    if (beat.kind === 'line') lines.push({ speaker: beat.speaker?.name ?? null, text: beat.text });
-    else if (beat.kind === 'goto') gotos.push(beat.room);
+    if (beat.kind === 'line') {
+      const { speaker, text, own } = beat;
+      lines.push({ speaker: speaker?.name ?? null, text, own });
+    } else if (beat.kind === 'goto') gotos.push(beat.room);
     else if (beat.kind === 'end')
       return { ...result, flags: command.flags, log: command.log, next: null };
     else {
@@ -99,12 +109,12 @@ function play(picks: readonly number[], prepare: (command: Command) => void = ()
 }
 
 /** Every way through the script. Before a decision everything that can be asked is asked, or nothing. */
-function everyPath(asking: boolean): Played[] {
+function everyPath(asking: boolean, background: string | null = null): Played[] {
   const finished: Played[] = [];
   const open: number[][] = [[]];
   while (open.length > 0) {
     const picks = open.pop()!;
-    const played = play(picks);
+    const played = play(picks, undefined, background);
     if (!played.next) finished.push(played);
     else {
       const free = played.next.filter((choice) => !choice.locked);
@@ -118,15 +128,19 @@ function everyPath(asking: boolean): Played[] {
 }
 
 /** Plays on by the words of the choices. */
-function pick(words: readonly string[], prepare?: (command: Command) => void): Played {
+function pick(
+  words: readonly string[],
+  prepare?: (command: Command) => void,
+  background?: string,
+): Played {
   const picks: number[] = [];
   for (const word of words) {
-    const { next } = play(picks, prepare);
+    const { next } = play(picks, prepare, background);
     const choice = next?.find((one) => one.text.includes(word));
     if (!choice) throw new Error(`No "${word}" in: ${next?.map((one) => one.text).join(' | ')}`);
     picks.push(choice.index);
   }
-  return play(picks, prepare);
+  return play(picks, prepare, background);
 }
 
 describe('the stranded-trader mission', () => {
@@ -255,11 +269,106 @@ describe('the stranded-trader mission', () => {
   });
 });
 
-/** A story of a few lines, as a script would be compiled. */
-function tell(ink: string): Narrative {
+describe('the stranded-trader mission for a captain with a past', () => {
+  const mine = new Map(backgrounds.map(({ id }) => [id, everyPath(true, id)]));
+  const traitsOf = (id: string) => backgrounds.find((one) => one.id === id)!.traits;
+  /** What somebody else would never see: lines, points and orders that carry a trait's name. */
+  const ownIn = (paths: readonly Played[]) => ({
+    lines: paths.flatMap(({ lines }) => lines.map(({ own }) => own)).filter((own) => own),
+    points: paths
+      .flatMap(({ decisions }) => decisions.flatMap(({ brief }) => brief.map(({ own }) => own)))
+      .filter((own) => own),
+    orders: paths
+      .flatMap(({ decisions }) => decisions.flatMap(({ choices }) => choices))
+      .filter(({ own }) => own),
+  });
+
+  it('ends on every path, with its own points and orders for each of them', () => {
+    for (const [id, paths] of mine) {
+      for (const { lines, log } of paths) {
+        for (const line of lines) expect(line.text, id).not.toMatch(/[{}]/);
+        expect(
+          log.some(({ amount }) => amount !== 0),
+          id,
+        ).toBe(true);
+      }
+      const { points, orders } = ownIn(paths);
+      expect(new Set(points).size, id).toBeGreaterThanOrEqual(1);
+      expect(new Set(orders.map(({ text }) => text)).size, id).toBeGreaterThanOrEqual(1);
+      const names = new Set(traitsOf(id).map(traitName));
+      for (const own of [...points, ...orders.map((one) => one.own)])
+        expect(names, id).toContain(own);
+    }
+  });
+
+  it('shows nobody what isn’t theirs', () => {
+    const { lines, points, orders } = ownIn(everyPath(true));
+    expect([...lines, ...points, ...orders]).toEqual([]);
+  });
+
+  it('fits on the screen whatever has happened', () => {
+    for (const [id, paths] of mine)
+      for (const { question, brief, choices } of paths.flatMap((path) => path.decisions)) {
+        expect(brief.length, `${id}: ${question}`).toBeLessThanOrEqual(6);
+        const orders = choices.filter((choice) => !choice.ask);
+        expect(orders.length, `${id}: ${question}`).toBeLessThanOrEqual(5);
+      }
+  });
+
+  it('has something of every trait that does anything in missions', () => {
+    const seen = new Set(
+      [...mine.values()].flatMap((paths) => {
+        const { lines, points, orders } = ownIn(paths);
+        return [...lines, ...points, ...orders.map(({ own }) => own)];
+      }),
+    );
+    for (const { id, name, missions } of traits) if (missions) expect(seen, id).toContain(name);
+  });
+
+  it('lets each of them do what the others can’t', () => {
+    const as = (background: string, ...words: string[]) => pick(words, undefined, background);
+    const talk = as('reach-born', 'Best speed', 'one Tamsin voice');
+    expect(talk.flags).toContain('varga_told_us');
+    const { family } = captainFrom(null).words;
+    expect(talk.lines.some(({ text }) => text.includes(`You're a ${family}.`))).toBe(true);
+    const shot = as('gun-line', 'Battle stations', 'One slug');
+    expect(shot.outside.at(-1)).toBe('runner-stopped');
+    expect(shot.flags).toContain('runner_caught');
+    const lie = as('intelligence', 'Go in quiet', 'how the leak is');
+    expect(lie.flags).toContain('varga_lied');
+    const led = as('cutter-service', 'Best speed', 'marine escort', 'Lead them', 'By the book');
+    expect(led.gotos).toEqual(['hangar', 'bridge']);
+    expect(led.lines.some(({ text }) => text.startsWith('Eight minutes in the dark'))).toBe(true);
+    const verdict = ['Best speed', 'marine escort', 'Put the', 'By the book'];
+    const mended = as('lower-deck', ...verdict, 'your own hands');
+    expect(mended.flags).toContain('wren_let_go');
+    expect(mended.next).toBeNull();
+    expect(as('cutter-service', ...verdict, 'The boy goes').flags).toContain('boy_aboard');
+    expect(as('navy-family', ...verdict, 'write to the Admiralty').flags).toContain(
+      'admiralty_knows',
+    );
+  });
+
+  it('charges a captain who knows the Reach less, and says so', () => {
+    const cost = (background?: string) =>
+      pick(['Best speed'], undefined, background).next!.find((choice) => choice.cost)!.cost;
+    expect(cost()).toBe('₡300');
+    expect(cost('reach-born')).toBe('₡225');
+  });
+
+  it('opens the engineer’s own way to a captain from an engine room', () => {
+    const offered = pick(['Best speed'], undefined, 'lower-deck').next!;
+    expect(offered.find(({ text }) => text.includes('Chief Engineer talk'))!.locked).toBeNull();
+  });
+});
+
+/** A story of a few lines, as a script would be compiled; told to a captain with this background. */
+function tell(ink: string, background: string | null = null): Narrative {
   const { json, errors } = compileInk(ink, 'test.ink');
   expect(errors).toEqual([]);
-  return new Narrative(json, host(new Command(balance.command, characters)));
+  const { nature, words } = captainFrom(background);
+  const command = new Command(balance.command, characters, nature);
+  return new Narrative(json, { ...host(command), captain: words });
 }
 
 describe('a decision', () => {
@@ -281,7 +390,10 @@ ${rest}`);
     expect(beat).toMatchObject({
       kind: 'decision',
       question: 'Yes or no?',
-      brief: ['First point.', 'Second point.'],
+      brief: [
+        { text: 'First point.', own: null },
+        { text: 'Second point.', own: null },
+      ],
       advice: [{ speaker: { id: 'holm' }, text: 'I am for it.' }],
       choices: [
         { text: 'Ask.', ask: true, backers: [] },
@@ -313,6 +425,37 @@ Go. #goto:hangar
     const nobody = tell(`I think so. #advice
 -> END`);
     expect(() => nobody.next()).toThrow(/needs a #speaker/);
+  });
+
+  it('shows a captain with a trait what goes with it, under its name', () => {
+    const script = `Hello. #speaker:okafor
+You have seen this before. #trait:battle-tested
+{ trait("gun-line"): Aye, {sir()}. | Yes, {captain("rank")} {captain("family")}. }
+A point. #brief
+A point of your own. #brief #trait:battle-tested
+Now what? #decide
+* [Go.]
+* [Fire. #trait:battle-tested]
+- -> END`;
+    const own = traitName('battle-tested');
+    const gun = tell(script, 'gun-line');
+    expect(gun.next()).toMatchObject({ text: 'Hello.', own: null });
+    expect(gun.next()).toMatchObject({ text: 'You have seen this before.', own, speaker: null });
+    expect(gun.next()).toMatchObject({ text: 'Aye, Captain.' });
+    expect(gun.next()).toMatchObject({
+      brief: [{ own: null }, { text: 'A point of your own.', own }],
+      choices: [
+        { text: 'Go.', own: null },
+        { text: 'Fire.', own },
+      ],
+    });
+    const anybody = tell(script);
+    expect(anybody.next()).toMatchObject({ text: 'Hello.' });
+    expect(anybody.next()).toMatchObject({ text: 'Yes, Commander Marlowe.' });
+    expect(anybody.next()).toMatchObject({
+      brief: [{ text: 'A point.', own: null }],
+      choices: [{ text: 'Go.' }],
+    });
   });
 
   it('leaves small choices in the middle of a conversation as they are', () => {
@@ -467,5 +610,26 @@ describe('checking an event', () => {
     expect(wrong('* [Hello. #for:nobody]')).toMatch(/#for:nobody: not a character id/);
     expect(wrong('I say so. #advice')).toMatch(/#advice: who says it\?/);
     expect(wrong(`${'Long '.repeat(40)} #brief`)).toMatch(/#brief: \d+ letters are too many/);
+    expect(wrong('Hello. #trait:brave')).toMatch(/#trait:brave: not a trait/);
+    expect(wrong('{trait("brave"): Hello.}')).toMatch(
+      /trait\("brave"\): not a trait or a background/,
+    );
+    expect(wrong('Hello, {captain("shoe size")}.')).toMatch(/captain\("shoe size"\): write given/);
+    // The name of the trait stands on the same line.
+    const point = `${'x'.repeat(60)} #brief`;
+    expect(wrong(point)).toBe('');
+    expect(wrong(`${point} #trait:battle-tested`)).toMatch(
+      /#brief: 60 letters are too many, 55 fit/,
+    );
+  });
+
+  it('wants something in it for every captain, when it is led from the chair', () => {
+    const plain = source.replace(/#trait:(battle-tested|hard-driver)/g, '#trait:first-across');
+    expect(check({}, plain)).toEqual([
+      `test.yaml: nothing in it for a captain from "${backgrounds[0]!.name}": use #trait: with battle-tested or hard-driver`,
+    ]);
+    // It is enough to ask for the background itself.
+    expect(check({}, `${plain}\n{trait("gun-line"): Hello.}`)).toEqual([]);
+    expect(check({ trigger: { ...trigger, chair: false } }, plain)).toEqual([]);
   });
 });

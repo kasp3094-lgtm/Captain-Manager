@@ -15,6 +15,7 @@ import type { Vessels } from '../content/vessels';
 import type { CrewLife } from '../crew/life';
 import type { Change, Command, Target } from '../sim/command';
 import { callSign, type CrewMember } from '../sim/crew';
+import type { CaptainWords } from '../sim/captain';
 import { EventDirector, type EventSignal, type GameEvent } from '../sim/events';
 import type { Beat, NarrativeHost, Notice, Speaker } from '../sim/narrative';
 import {
@@ -59,6 +60,16 @@ export interface EventHooks {
   finished(): void;
 }
 
+/** What things and people are called. */
+export interface EventNames {
+  /** The ship, as the crew say it. */
+  readonly ship: string;
+  /** The captain, as things stand. */
+  captain(): CaptainWords;
+  /** One of the captain's traits, by its id. */
+  trait(id: string): string;
+}
+
 export class EventPlayer {
   readonly director: EventDirector;
   private key = 0;
@@ -73,7 +84,7 @@ export class EventPlayer {
     private readonly life: CrewLife,
     private readonly roster: readonly CrewMember[],
     private readonly vessels: Vessels,
-    private readonly shipName: string,
+    private readonly names: EventNames,
     private readonly hooks: EventHooks,
   ) {
     this.director = new EventDirector(events, command, (event) => this.host(event));
@@ -233,7 +244,7 @@ export class EventPlayer {
           this.busy = true;
           this.hooks.cut(() => {
             this.busy = false;
-            this.append({ speaker: null, text: beat.text, cut: true });
+            this.append({ speaker: null, text: beat.text, cut: true, own: beat.own });
           });
         } else {
           const who = beat.speaker && this.aboard(beat.speaker.id);
@@ -246,6 +257,7 @@ export class EventPlayer {
               away: !here,
             },
             text: beat.text,
+            own: beat.own,
           });
         }
         break;
@@ -314,7 +326,7 @@ export class EventPlayer {
       const { name } = this.vessels.others.find(({ id }) => id === ship)!;
       return `${name}: ${note}`;
     });
-    return `${[`${this.shipName}: ${ours}`, ...said, ...lines.map(({ text }) => text)].join('. ')}.`;
+    return `${[`${this.names.ship}: ${ours}`, ...said, ...lines.map(({ text }) => text)].join('. ')}.`;
   }
 
   private append(line: Omit<EventLine, 'key'>): void {
@@ -333,15 +345,18 @@ export class EventPlayer {
 
   /** What an event changed, meter by meter, for the outcome card. */
   private summarise(changes: readonly Change[]): OutcomeLine[] {
-    const totals = new Map<Target, number>();
-    for (const change of changes)
-      totals.set(change.target, (totals.get(change.target) ?? 0) + change.amount);
+    const totals = new Map<Target, { amount: number; trait: string | null }>();
+    for (const { target, amount, trait } of changes) {
+      const so = totals.get(target);
+      totals.set(target, { amount: (so?.amount ?? 0) + amount, trait: trait ?? so?.trait ?? null });
+    }
     const lines: OutcomeLine[] = [];
-    for (const [target, amount] of totals)
+    for (const [target, { amount, trait }] of totals)
       if (amount !== 0)
         lines.push({
           key: ++this.key,
           ...changeOf(this.command, target, amount, (id) => this.nameOf(id)),
+          own: trait && this.names.trait(trait),
         });
     return lines;
   }
@@ -356,7 +371,9 @@ export class EventPlayer {
     return {
       command: this.command,
       cause: event.title,
-      ship: this.shipName,
+      ship: this.names.ship,
+      captain: this.names.captain(),
+      trait: (id) => this.names.trait(id),
       speaker: (id) => this.speaker(id, event),
       summon: (who, room) => this.summon(who, room),
       leave: (who) => this.hooks.dismiss(who),
@@ -399,7 +416,7 @@ export function changeOf(
   target: Target,
   amount: number,
   nameOf: (id: string) => string,
-): Omit<OutcomeLine, 'key'> {
+): Omit<OutcomeLine, 'key' | 'own'> {
   const sign = amount > 0 ? '+' : '−';
   const much = Math.abs(amount);
   return {

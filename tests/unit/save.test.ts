@@ -14,16 +14,19 @@ import {
   takeSave,
   type SaveFile,
 } from '../../src/sim/save';
+import { captainFrom, file as captainFile, traitName } from './support/captain';
 
 const roster = buildRoster(crew, ship);
 const characters = crew.characters.characters.map((character) => character.id);
 const mission = events.find((event) => event.id === 'stranded-trader')!;
 const captain = { deck: 1, x: 17, y: 8, z: 10.5, yaw: -90, pitch: 4 };
+const who = captainFile({ background: 'reach-born' });
+const { nature, words } = captainFrom('reach-born');
 
 /** Ship's time, the command state and the events: what a save holds. */
 function newGame(scripts: readonly GameEvent[] = [mission]) {
   const clock = new ShipClock({ day: 0, minute: minutes('08:00') }, 1);
-  const command = new Command(balance.command, characters);
+  const command = new Command(balance.command, characters, nature);
   const summons: string[] = [];
   const director = new EventDirector(scripts, command, (event) => host(command, event, summons));
   return { clock, command, events: director, summons };
@@ -35,6 +38,8 @@ function host(command: Command, event: GameEvent, summons: string[]): NarrativeH
     command,
     cause: event.title,
     ship: 'Kestrel',
+    captain: words,
+    trait: traitName,
     speaker(id): Speaker | null {
       const member =
         roster.members.find((m) => m.id === id) ?? roster.members.find((m) => m.billet === id);
@@ -98,7 +103,8 @@ function toTheEnd(game: Game, inHangar: string[], inChair: string[]): string[] {
 }
 
 function save(game: Game, place = 'Bridge, deck 1'): SaveFile {
-  return takeSave(game, { savedAt: new Date('2026-10-11T09:00:00Z'), place, seed: 42, captain });
+  const savedAt = new Date('2026-10-11T09:00:00Z');
+  return takeSave(game, { savedAt, place, seed: 42, who, captain });
 }
 
 /** Saved, written out as the browser stores it, read back, and loaded into a fresh game. */
@@ -106,7 +112,7 @@ function reload(file: SaveFile): Game {
   const read = parseSave(JSON.stringify(file));
   if (!('save' in read)) throw new Error(read.error);
   const game = newGame();
-  applySave(read.save, game);
+  applySave(read.save, game, nature);
   return game;
 }
 
@@ -138,6 +144,18 @@ describe('saving and loading', () => {
     expect(ends[0]!.said[0]).toMatch(/Six marines/);
     expect(ends[0]!.done).toEqual(['stranded-trader']);
     expect(ends[0]!.command.flags).toContain('wren_seized');
+  });
+
+  it('keeps who the captain is, and what their past does', () => {
+    const file = save(toTheHangar());
+    expect(file.who).toEqual(who);
+    const game = newGame();
+    applySave(file, game, captainFrom(file.who!.background).nature);
+    expect(game.command.is('knows-the-reach')).toBe(true);
+    // Loaded over a game with another captain: nothing of theirs is left.
+    applySave({ ...file, who: null }, game, captainFrom(null).nature);
+    expect(game.command.is('knows-the-reach')).toBe(false);
+    expect(game.command.bent('budget', -100).trait).toBeNull();
   });
 
   it('keeps how things stand outside', () => {
@@ -193,7 +211,7 @@ describe('saving and loading', () => {
     const file = save(toTheHangar());
     const changed = { ...mission, story: mission.story.replace('Six marines', 'Eight marines') };
     const game = newGame([changed]);
-    applySave(file, game);
+    applySave(file, game, nature);
     expect(game.events.active).toMatchObject({ status: 'called', room: 'bridge' });
     expect(game.events.active!.narrative).toBeNull();
     // Only the crew its call summons: the script will summon the rest again.
@@ -204,7 +222,7 @@ describe('saving and loading', () => {
     const file = save(toTheHangar());
     const active = { ...file.events.active!, story: '{"not": "ink"}' };
     const game = newGame();
-    applySave({ ...file, events: { ...file.events, active } }, game);
+    applySave({ ...file, events: { ...file.events, active } }, game, nature);
     expect(game.events.active).toMatchObject({ status: 'called', room: 'bridge' });
     expect(game.events.active!.narrative).toBeNull();
   });
@@ -224,7 +242,7 @@ describe('saving and loading', () => {
       },
     };
     const game = newGame();
-    applySave(edited, game);
+    applySave(edited, game, nature);
     expect(game.command.knows('rel.nobody')).toBe(false);
     expect(game.command.value('rel.holm')).toBe(balance.command.relations['holm'] ?? 0);
     expect(game.events.active).toBeNull();
@@ -235,6 +253,18 @@ describe('saving and loading', () => {
 
 describe('reading a save file', () => {
   const file = save(toTheHangar());
+  /** The same game, as it was saved before anybody knew who the captain is. */
+  const without = (key: string, from: object) =>
+    Object.fromEntries(Object.entries(from).filter(([name]) => name !== key));
+  const { command } = file;
+  const log = command.log.map((change) => without('trait', change));
+  const old = { ...without('who', file), command: { ...command, log } };
+  /** And what becomes of it. */
+  const now = {
+    ...file,
+    who: null,
+    command: { ...command, log: log.map((change) => ({ ...change, trait: null })) },
+  };
 
   it('reads back what was written', () => {
     expect(parseSave(JSON.stringify(file))).toEqual({ save: file });
@@ -260,17 +290,23 @@ describe('reading a save file', () => {
     const { z, ...at } = file.captain;
     expect(z).toBe(10.5);
     const { done, active } = file.events;
-    const read = readSave({ ...file, version: 1, captain: at, events: { done, active } });
+    const read = readSave({ ...old, version: 1, captain: at, events: { done, active } });
     expect(read).toEqual({
-      save: { ...file, captain: { ...at, z: null }, events: { done, active, standing: null } },
+      save: { ...now, captain: { ...at, z: null }, events: { done, active, standing: null } },
     });
   });
 
   it('loads a save from before anybody knew how things stand outside', () => {
     const { done, active } = file.events;
-    expect(readSave({ ...file, version: 2, events: { done, active } })).toEqual({
-      save: { ...file, events: { done, active, standing: null } },
+    expect(readSave({ ...old, version: 2, events: { done, active } })).toEqual({
+      save: { ...now, events: { done, active, standing: null } },
     });
+  });
+
+  it('loads a save from before the captain had a name', () => {
+    expect(log.length).toBeGreaterThan(0);
+    expect(readSave({ ...old, version: 3 })).toEqual({ save: now });
+    expect(readSave({ ...old, version: 4 })).toHaveProperty('error');
   });
 
   it('brings older saves up to date through migrations, one version at a time', () => {

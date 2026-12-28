@@ -50,6 +50,16 @@
     letter-spacing: inherit;
     text-transform: inherit;
   }
+  /* The captain's own: the name of their trait in a thin frame. */
+  & em {
+    margin-right: 0.45rem;
+    padding: 0 0.4rem;
+    border: 1px solid;
+    color: rgb(var(--green));
+    font-size: 0.98rem;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
 }
 /* One line for each thing to say; the one under the mouse, or that Tab has gone to, stands out. */
 .orders li {
@@ -75,6 +85,7 @@
 
     & b,
     & small,
+    & em,
     & .order-cost {
       color: inherit;
     }

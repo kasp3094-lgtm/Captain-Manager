@@ -40,6 +40,8 @@ export const DialogEntrySchema = z.strictObject({
   doing: oneOrMore(z.enum(ACTIVITIES)).optional(),
   /** `captain`: said to the captain, as they pass close by or talk to the speaker (E). */
   to: z.literal('captain').optional(),
+  /** Only for a captain with one of these backgrounds or traits (ids from content/crew/captain.yaml). */
+  captain: oneOrMore(Word).optional(),
   /** How often it comes up, against the other entries that fit at the time (default 1). */
   weight: z.number().positive().max(100).optional(),
   /** True: said at most once a game. */

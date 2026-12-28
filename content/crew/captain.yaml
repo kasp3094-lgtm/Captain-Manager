@@ -1,0 +1,181 @@
+# Who the captain can be: the file the player fills in when a new game begins.
+#
+#   rank:        how the Navy writes the captain. Aboard, everybody says "Captain".
+#   genders:     what the crew call the captain to their face (`sir`), and the words for them when they
+#                talk about them. Lines use them as {sir}, {they}, {them}, {their}.
+#   names:       what the file suggests: given names by gender, and family names nobody aboard has.
+#   unnamed:     the captain of a game that began without a file.
+#   backgrounds: where the captain has served. Six at most: each has a number key.
+#                `film` is their line in the opening film.
+#   traits:      what that has made of them, for the whole game.
+#     start:     added to where a meter or a relation (rel.<character id>) starts (balance.yaml).
+#     bends:     how much more or less a meter moves from then on, up (`gains`) and down (`losses`):
+#                1.5 is half as much again, 0.75 a quarter less. `relations` are all of them.
+#     missions:  what it does in missions, in a sentence. The orders and the lines themselves are in
+#                the missions, marked #trait:<id> (content/events/README.md); every mission led from the
+#                captain's chair has to have something for every background (npm run validate checks).
+#
+# What the crew say about it is in content/dialog/captain.yaml.
+
+rank: Commander
+
+genders:
+  - { id: woman, name: Woman, sir: "ma'am", they: she, them: her, their: her }
+  - { id: man, name: Man, sir: sir, they: he, them: him, their: his }
+  - { id: other, name: Non-binary, sir: Captain, they: they, them: them, their: their }
+
+names:
+  given:
+    woman: [Mirel, Adaeze, Sanne, Ruth, Ilaria, Noa, Thea, Josune, Meilin, Hedda]
+    man: [Tobias, Idris, Anton, Rafael, Samuel, Marek, Kwame, Haruki, Daniel, Leif]
+    other: [Robin, Sasha, Quinn, Jules, Remy, Ari, Sky, Kim, Devon, Ellis]
+  family:
+    - Castell
+    - Vandermeer
+    - Marlowe
+    - Ishikawa
+    - Voss
+    - Brightwater
+    - Achterberg
+    - Rahimi
+    - Lindgren
+    - Okonkwo
+    - Tamm
+    - Serrano
+    - Hollis
+    - Varnham
+
+unnamed: { given: Robin, family: Marlowe, gender: other }
+
+backgrounds:
+  - id: gun-line
+    name: The gun line
+    service: Gunnery officer on ships of the line
+    text: >-
+      Twelve years behind the guns of the Republic's big ships, most of them within range of the
+      Hegemony's. You have given the order to fire twice, and you remember both.
+    film: You have given the order to fire before. Twice.
+    traits: [battle-tested, hard-driver]
+
+  - id: lower-deck
+    name: Up from the lower deck
+    service: Engine room hand, then officer
+    text: >-
+      You signed on at seventeen and spent nine years in engine rooms before somebody made you an
+      officer. You still wake up when the pumps change their tune.
+    film: You came up from an engine room much like hers.
+    traits: [engine-room-ears, one-of-them]
+
+  - id: reach-born
+    name: Child of the Reach
+    service: Miner's family, Tamsin Colony
+    text: >-
+      Born in the upper galleries at Tamsin, to a family that dug ore and owed Halvard for the air.
+      You left on a Navy transport at eighteen. Now the Navy has sent you back.
+    film: You were born out here. You had no plans to come back.
+    traits: [knows-the-reach, watched]
+
+  - id: intelligence
+    name: Naval Intelligence
+    service: Listening posts, then interrogations
+    text: >-
+      Seven years in rooms without windows, listening to other people's signals, and three across a
+      table from the people who sent them. You know what a lie sounds like.
+    film: You have read her last captain's file. Half of it is blacked out.
+    traits: [ear-for-a-lie, closed-book]
+
+  - id: cutter-service
+    name: The cutter service
+    service: Boardings, wrecks and rescues
+    text: >-
+      Fifteen years in small boats: smugglers, wrecks, people in suits with an hour of air left. You
+      have been first through more hatches than you can count.
+    film: You have pulled people out of better ships than this one.
+    traits: [first-across, nobody-left-behind]
+
+  - id: navy-family
+    name: An old Navy family
+    service: Academy, Admiralty staff, the right name
+    text: >-
+      There has been somebody of your name on the Navy List for two hundred years. This is your first
+      ship, and everyone aboard has an idea how you came by her.
+    film: Your family has had ships for two hundred years. None like this one.
+    traits: [friends-in-high-places, silver-spoon]
+
+traits:
+  # ---- The gun line
+  - id: battle-tested
+    name: Battle-tested
+    text: You know how a ship moves when she means trouble, and how close a warning shot has to be.
+    missions: Orders of your own when it comes to a fight.
+    start: { rel.sethi: 20 }
+  - id: hard-driver
+    name: Hard driver
+    text: You drill until it sits. Your crews are good, and tired.
+    bends:
+      - { of: readiness, gains: 1.5 }
+      - { of: fatigue, gains: 1.25 }
+
+  # ---- Up from the lower deck
+  - id: engine-room-ears
+    name: Engine-room ears
+    text: You hear what is wrong with a machine before its gauges show it.
+    missions: You notice what machines give away, and can put your own hands to them.
+    start: { rel.holm: 20 }
+  - id: one-of-them
+    name: One of them
+    text: The crew know that you have scrubbed the same decks. So do the admirals.
+    start: { crew: 15 }
+    bends:
+      - { of: highCommand, gains: 0.75 }
+
+  # ---- Child of the Reach
+  - id: knows-the-reach
+    name: Knows the Reach
+    text: You know the rocks, the people, and what things ought to cost out here.
+    missions: People of the Reach tell you what they wouldn't tell the Navy.
+    bends:
+      - { of: budget, losses: 0.75 }
+  - id: watched
+    name: Watched
+    text: Somebody at High Command wonders whose side you are on, and reads every line about you.
+    bends:
+      - { of: highCommand, gains: 1.25, losses: 1.5 }
+
+  # ---- Naval Intelligence
+  - id: ear-for-a-lie
+    name: Ear for a lie
+    text: You hear what people leave out.
+    missions: You notice when somebody lies, and can let them talk themselves into it.
+  - id: closed-book
+    name: Closed book
+    text: High Command thinks highly of you. Your officers wonder what you write about them.
+    start: { highCommand: 20 }
+    bends:
+      - { of: relations, gains: 0.75 }
+
+  # ---- The cutter service
+  - id: first-across
+    name: First across
+    text: You can lead a boarding party yourself, and the marines know it.
+    missions: You can go aboard other ships in person.
+    start: { rel.mensah: 20 }
+  - id: nobody-left-behind
+    name: Nobody left behind
+    text: Your name is good among sailors. Help somebody, and the crew are proud. Walk away, and it hurts them more.
+    missions: Orders of your own when somebody needs help.
+    bends:
+      - { of: crew, gains: 1.5, losses: 1.5 }
+
+  # ---- An old Navy family
+  - id: friends-in-high-places
+    name: Friends in high places
+    text: There is always somebody at the Admiralty who knew your grandmother.
+    missions: You can write to people a commander doesn't write to.
+    start: { budget: 1500 }
+    bends:
+      - { of: highCommand, losses: 0.5 }
+  - id: silver-spoon
+    name: Silver spoon
+    text: The crew have met captains with famous names before. You will have to earn this one.
+    start: { crew: -10 }
