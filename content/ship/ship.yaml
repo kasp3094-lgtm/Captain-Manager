@@ -26,6 +26,12 @@ title:
   to: [9.5, 8.5, 1.9]
   look: [[14.0, 7.5, 1.1], [14.0, 7.55, 1.05]]
   focus: 2.8
+  # The bridge's lamps are behind the two at the helm, so their faces would be dark. They get a soft
+  # lamp of their own, as whoever speaks in a scene does: it lights people within `reach` metres of
+  # `on`, and `way` points from them to it (towards the stern, to port, up). `open` is how much wider
+  # than usual the eye opens: 1 is as when you walk about.
+  lamp: { on: [12.15, 8.5, 1.25], way: [-0.65, 0.6, 0.42], reach: 1.7 }
+  open: 1.25
 
 # Metres from one deck's floor to the next.
 deckHeight: 3.5

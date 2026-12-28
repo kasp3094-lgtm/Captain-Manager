@@ -11,6 +11,7 @@ import {
   PlaneGeometry,
   RawShaderMaterial,
   Scene,
+  Vector3,
   WebGLRenderTarget,
   type WebGLRenderer,
 } from 'three';
@@ -121,16 +122,18 @@ export class Studio {
     person.group.visible = true;
     scene.add(person.group);
 
-    const { glint, keyAt, keyFrom } = this.materials;
+    const { glint, keyAt, keyFrom, keyReach } = this.materials;
     const was = {
       glint: glint.value,
       at: keyAt.clone(),
       from: keyFrom.clone(),
+      reach: keyReach.value,
       target: renderer.getRenderTarget(),
     };
     glint.value = GLINT / this.gain.value;
-    keyAt.set(head[0]!, head[1]! + 0.035, head[2]!, 1.15);
-    keyFrom.set(-Math.sign(side) * 0.62, 0.55, 0.56).normalize();
+    const face = new Vector3(head[0], head[1]! + 0.035, head[2]);
+    const from = new Vector3(-Math.sign(side) * 0.62, 0.55, 0.56).normalize();
+    this.materials.lamp(face, from, 1.15);
     renderer.setRenderTarget(this.film);
     renderer.clear();
     renderer.render(scene, camera);
@@ -140,6 +143,7 @@ export class Studio {
     glint.value = was.glint;
     keyAt.copy(was.at);
     keyFrom.copy(was.from);
+    keyReach.value = was.reach;
     scene.remove(person.group);
     return this.develop();
   }

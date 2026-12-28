@@ -8,6 +8,7 @@ A story-driven, first-person command game. You are the new captain of a military
 |---|---|---|
 | ![Lunch in the crew mess](docs/images/mess.jpg) | ![The bridge at the start of a watch](docs/images/bridge.jpg) | ![The main passageway when the sittings change](docs/images/passage.jpg) |
 | ![The reactor hall](docs/images/reactor.jpg) | ![The tactical officer has an opinion](docs/images/scene.jpg) | ![The crew's files on the captain's tablet](docs/images/crew.jpg) |
+| ![The combat information centre and its plotting table](docs/images/cic.jpg) | ![Red light for the night watches](docs/images/night.jpg) | ![Damage control watches every hatch aboard](docs/images/dc.jpg) |
 
 **What's in it now:**
 

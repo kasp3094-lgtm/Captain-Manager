@@ -100,6 +100,10 @@ export const ShipInfoSchema = z.strictObject({
     to: Point3Schema,
     look: z.tuple([Point3Schema, Point3Schema]),
     focus: z.number().positive(),
+    /** A soft lamp for the people within `reach` metres of `on`; `way` points from them to it. */
+    lamp: z.strictObject({ on: Point3Schema, way: Point3Schema, reach: z.number().positive() }),
+    /** How much wider the eye opens than the room asks: 1 is as when walking about. */
+    open: z.number().min(0.5).max(2),
   }),
   /** Metres from one deck's floor to the next. */
   deckHeight: z.number().positive(),

@@ -387,8 +387,8 @@ export class Game implements GameControls {
     post.blur = blur;
     post.focus = focus;
     const { lamp } = this.scene.shots;
-    this.crowd.materials.keyAt.set(lamp.at.x, lamp.at.y, lamp.at.z, lamp.power);
-    this.crowd.materials.keyFrom.copy(lamp.from);
+    this.crowd.materials.lamp(lamp.at, lamp.from, lamp.power);
+    this.world.open = 1;
   }
 
   private aimTitle(): void {
@@ -410,6 +410,14 @@ export class Game implements GameControls {
     camera.updateMatrixWorld(true);
     post.blur = 0.35;
     post.focus = title.focus;
+    const { on, way, reach } = title.lamp;
+    this.crowd.materials.lamp(
+      new Vector3(on[0], floor + on[2], on[1]),
+      new Vector3(way[0], way[2], way[1]).normalize(),
+      1,
+      reach,
+    );
+    this.world.open = title.open;
   }
 
   /** Watches how smooth it runs, and draws fewer pixels where it doesn't. */

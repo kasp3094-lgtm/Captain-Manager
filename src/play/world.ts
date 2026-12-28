@@ -70,6 +70,8 @@ export class World {
   post: Post;
   /** Set by the player: 1 is as intended. */
   brightness = 1;
+  /** How much wider than the room asks the eye opens: more than 1 behind the title only. */
+  open = 1;
   noises: Noises = {};
   /** Round things in the captain's way: the people near them. */
   others: readonly Round[] = [];
@@ -188,7 +190,7 @@ export class World {
     const { view, post } = this;
     view.materials.shared.uTime.value = time;
     view.sky.update(time);
-    post.exposure = view.exposure * this.brightness;
+    post.exposure = view.exposure * this.brightness * this.open;
     view.materials.shared.uGlint.value = GLINT / post.exposure;
     post.render(view.scene, this.camera, time);
   }

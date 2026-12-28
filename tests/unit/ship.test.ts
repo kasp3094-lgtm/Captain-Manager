@@ -50,6 +50,8 @@ function tinyShip(): Ship {
           [5, 4, 1.2],
         ],
         focus: 3,
+        lamp: { on: [5, 4, 1.2], way: [0, -1, 0.5], reach: 1 },
+        open: 1,
       },
       deckHeight: 3.5,
       shafts: [

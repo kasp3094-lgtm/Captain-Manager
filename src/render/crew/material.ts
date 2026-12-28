@@ -84,6 +84,7 @@ uniform vec3 uAir[8]; // light near the floor and at eye height: even part, slop
 uniform vec2 uFloor; // the floor under them, and one over the height between both
 uniform vec4 uKeyAt; // the face a scene is about, and how much a lamp of its own lights it
 uniform vec3 uKeyFrom; // the way to that lamp
+uniform float uKeyReach; // how far round the face it lights them, in metres
 uniform vec4 uHead; // hair painted on the scalp, below this height only, brows, lips
 in vec3 vPos;
 centroid in vec3 vNormal;
@@ -116,7 +117,7 @@ void air(vec3 p) {
 vec3 lit(vec3 n) { return max(lightA * 0.26, lightA + lightX * n.x + lightY * n.y + lightZ * n.z); }
 /** The scene's own lamp: how strongly it reaches p. */
 float keyLight(vec3 p) {
-  return uKeyAt.w <= 0.0 ? 0.0 : uKeyAt.w * (1.0 - smoothstep(0.30, 0.85, distance(p, uKeyAt.xyz)));
+  return uKeyAt.w <= 0.0 ? 0.0 : uKeyAt.w * (1.0 - smoothstep(0.35 * uKeyReach, uKeyReach, distance(p, uKeyAt.xyz)));
 }
 vec3 mainLight() { return vec3(lum(lightX), lum(lightY), lum(lightZ)) / max(2.0 * lum(lightA), 1e-4); }
 `;
@@ -411,13 +412,17 @@ function personUniforms() {
   };
 }
 
+/** The reach of a lamp for one face: head and shoulders. */
+const FACE = 0.85;
+
 export class CrewMaterials {
   private readonly shared: Record<string, { value: unknown }>;
   /** How bright a glint on them may be; shared with the ship. */
   readonly glint: { value: number };
-  /** A lamp for the face a scene is about (x, height, y and how strong), and the way to it. */
+  /** A lamp for the face a scene is about (x, height, y and how strong), the way to it, its reach. */
   readonly keyAt = new Vector4(0, 0, 0, 0);
   readonly keyFrom = new Vector3(0, 1, 0);
+  readonly keyReach = { value: FACE };
 
   constructor(
     maps: CrewTextures,
@@ -445,7 +450,15 @@ export class CrewMaterials {
       uTime,
       uKeyAt: { value: this.keyAt },
       uKeyFrom: { value: this.keyFrom },
+      uKeyReach: this.keyReach,
     };
+  }
+
+  /** Gives people round a point a soft lamp of their own, or takes it away (`power` 0). */
+  lamp(at: Vector3, from: Vector3, power: number, reach = FACE): void {
+    this.keyAt.set(at.x, at.y, at.z, power);
+    this.keyFrom.copy(from);
+    this.keyReach.value = reach;
   }
 
   make(): CrewMaterial {

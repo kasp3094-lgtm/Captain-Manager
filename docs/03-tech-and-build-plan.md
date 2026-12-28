@@ -249,7 +249,7 @@ Debug tools: `?debug` in the address shows a panel (frame rate, draw calls, reso
 - Rooms within reach are kept loaded (8 to 14, by quality) and only those in sight, through doors, arches, windows and stairwells, are drawn (`src/ship/sight.ts`).
 - Light is baked: no shadow maps and no lights to add up at run time, whatever is in a room. One material and a handful of draw calls per room; under ~300 draw calls per view with a crowd.
 - Up to 36 people drawn at once; those far away use simpler bodies. Everyone's day is simulated for the whole ship.
-- About 35 MB before the game starts (shared textures, the crew, the first rooms); every further room is 0.3 to 2 MB and loads as the captain comes near.
+- About 50 MB before the game starts (30 MB of surfaces and signs the whole ship shares, 11 MB of crew, the first rooms); every further room is 0.3 to 4 MB, most of them under 1 MB, and loads as the captain comes near.
 
 ## 6. Art pipeline
 
