@@ -124,7 +124,10 @@ function Said({ line, waiting, game }: { line: EventLine; waiting: boolean; game
 
 function History({ lines }: { lines: readonly EventLine[] }) {
   const end = useRef<HTMLLIElement>(null);
-  useEffect(() => end.current?.scrollIntoView(), []);
+  useEffect(() => {
+    // In braces: newer browsers return a promise here, which React would call as a clean-up.
+    end.current?.scrollIntoView();
+  }, []);
   return (
     <ol className="history">
       {lines.map((line) => (

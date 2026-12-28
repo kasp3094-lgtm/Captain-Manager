@@ -42,6 +42,14 @@ test('the stranded trader, led from the captain’s chair', async ({ page }) => 
   await expect(council.locator('.voices button')).toHaveCount(5);
   await page.keyboard.press('Digit1');
   await expect(scene).toContainText('Regulations say we help');
+  // What was said so far can be read again, and put away.
+  const said = scene.getByRole('button', { name: 'What was said' });
+  await said.click();
+  await expect(scene.locator('.history')).toContainText('The captain has the conn.');
+  await scene.getByRole('button', { name: 'Back' }).click();
+  await expect(said).toBeVisible();
+  await expect(scene.locator('.history')).toHaveCount(0);
+  await expect(scene).toContainText('Regulations say we help');
   await page.keyboard.press('Space');
   await expect(council.locator('.voices button[data-heard]')).toHaveCount(1);
 
@@ -73,7 +81,11 @@ test('the stranded trader, led from the captain’s chair', async ({ page }) => 
   await page.keyboard.press('Escape');
   await expect(council).toBeVisible({ timeout: 60_000 });
   await expect(decision).toHaveCount(0);
-  await page.keyboard.press('Digit2');
+  // Somebody who goes there with Tab presses Enter for it.
+  const second = council.locator('.voices button').nth(1);
+  for (let i = 0; i < 12 && !(await second.evaluate((one) => one.matches(':focus'))); i++)
+    await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
   await expect(scene).toContainText('guns warm');
   await page.keyboard.press('Space');
   await expect(council.locator('.voices button[data-heard]')).toHaveCount(2);

@@ -149,6 +149,8 @@ export class Game implements GameControls {
   private target:
     { readonly who: string } | { readonly chair: Chair } | { readonly screen: Screen } | null =
     null;
+  /** In a scene, the player goes from button to button with Tab; the mouse ends that. */
+  private tabbing = false;
   /** The decision screen is up, and the sensor picture on it. */
   private deciding = false;
   private scope: Scope | null = null;
@@ -317,6 +319,7 @@ export class Game implements GameControls {
     document.addEventListener('visibilitychange', this.onVisibility);
     addEventListener('pagehide', () => this.autosave());
     addEventListener('keydown', this.onKey);
+    addEventListener('pointerdown', () => (this.tabbing = false));
     addEventListener('resize', this.fit);
     canvas.addEventListener('click', this.onClick);
     if (params.debug || params.autostart) window.__captain = this.testHook();
@@ -1179,9 +1182,11 @@ export class Game implements GameControls {
     const { code, repeat } = event;
     const { choices, decision } = eventUi.get();
     const deciding = decision?.phase === 'decide';
-    if (code === 'Space' || code === 'Enter') {
-      // On the decision screen these press the button the player has gone to with Tab, if any.
-      if (deciding) return;
+    if (code === 'Tab') this.tabbing = true;
+    else if (code === 'Space' || code === 'Enter') {
+      // These press the button the player has gone to with Tab, if any.
+      const button = this.tabbing && document.activeElement instanceof HTMLButtonElement;
+      if (button && !repeat) return;
       event.preventDefault();
       if (!repeat) this.events.continue();
     } else if (repeat) return;
