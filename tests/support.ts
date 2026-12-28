@@ -104,9 +104,18 @@ export async function untilAsked(page: Page): Promise<'council' | 'choices' | 'o
   throw new Error('The scene never got to a choice');
 }
 
+/**
+ * In a scene, or just before one: to the next decision, with people round the chair to hear first. The
+ * game is ready, or the captain in the chair, a few frames before the scene begins.
+ */
+export async function toCouncil(page: Page): Promise<void> {
+  await expect(page.getByTestId('event')).toBeVisible({ timeout: 60_000 });
+  expect(await untilAsked(page)).toBe('council');
+}
+
 /** From the chair on to the decision screen. */
 export async function decide(page: Page): Promise<void> {
-  expect(await untilAsked(page)).toBe('council');
+  await toCouncil(page);
   await page.keyboard.press('Space');
   await expect(page.getByTestId('decision')).toBeVisible({ timeout: 60_000 });
 }

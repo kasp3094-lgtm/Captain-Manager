@@ -220,9 +220,20 @@ displays.forEach(({ id, name }, i) =>
   stencil(`display-${id}`, `DISPLAY ${i + 1}. ${name.toUpperCase()}`, 420, 40, INK.white, 1000),
 );
 stencil('phone', 'SOUND-POWERED', 330, 40, INK.white);
-// Lit from behind, on the box that says how ready the ship is.
+// The box that says how ready the ship is: black plates with their letters left open, so that the lamp
+// behind one lights up its words and nothing else.
 ['BATTLE STATIONS', 'CRUISING WATCH', 'STAND EASY'].forEach((s, i) =>
-  stencil(`state-${i + 1}`, s, 300, 40, '#15181a', 900, 0),
+  add(
+    `stencil:state-${i + 1}`,
+    320,
+    52,
+    svg(
+      320,
+      52,
+      `<mask id="open${i}"><rect width="320" height="52" fill="#fff"/><text x="160" y="40" font-family="Barlow Condensed" font-weight="700" font-size="38" letter-spacing="3" text-anchor="middle" fill="#000">${s}</text></mask><rect width="320" height="52" fill="#111415" mask="url(#open${i})"/>`,
+    ),
+    900,
+  ),
 );
 for (let i = 1; i <= 4; i++) stencil(`repair-${i}`, `REPAIR LOCKER ${i}`, 640, 76, INK.white);
 for (let i = 1; i <= 12; i++)

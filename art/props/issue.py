@@ -44,16 +44,17 @@ def blade(place='bridge', w=0.42, wall=-1):
 
 @prop('readiness', solid=None)
 def readiness(state=2):
-    """The box that tells everyone how ready the ship is: three windows, one of them lit."""
+    """The box that tells everyone how ready the ship is: three lines of letters, one of them lit."""
     w, h = 0.40, 0.30
     m = box(w, 0.09, h, 0.010).at(0, -0.045, 0).mat('paint_worn', '#3a4145').worn(0.8)
     m += pipe([(0, -0.045, h), (0, -0.045, h + 0.30)], 0.012, 0, 7).mat('steel_dark')
-    for i, c in enumerate(('#ff5a3c', '#ffc46a', '#9be0a8')):
+    for i, (lit, dark) in enumerate((('#ff5a3c', '#6b241a'), ('#ffb858', '#5e4322'), ('#9be0a8', '#2f5239'))):
         z = h - 0.095 - 0.088 * i
         m += slab(-w / 2 + 0.03, -0.098, z, w / 2 - 0.03, -0.088, z + 0.070, 0.003).mat('steel_dark')
         on = i + 1 == int(state)
-        m += slab(-w / 2 + 0.038, -0.1005, z + 0.007, w / 2 - 0.038, -0.096, z + 0.063, 0).glow(c, 1.5 if on else 0.05, 'always')
-        m += decal(f'stencil:state-{i + 1}', w=0.27).at(0, -0.1022, z + 0.017)
+        # The lamp is only behind the letters: seen small, the edge of the plate is no longer quite solid.
+        m += slab(-0.150, -0.1005, z + 0.014, 0.150, -0.096, z + 0.054, 0).glow(lit if on else dark, 0.7 if on else 0.05, 'always')
+        m += decal(f'stencil:state-{i + 1}', w=0.334, h=0.062).at(0, -0.1022, z + 0.004)
     return m
 
 

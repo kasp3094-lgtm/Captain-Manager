@@ -519,8 +519,8 @@
 "stencil:shut":[4,5,1620,560,35,0.8,0.05],
 "stencil:slugs":[4,5,1520,448,41,0.64,0.058],
 "stencil:starboard":[4,5,825,392,70,0.56,0.1],
-"stencil:state-1":[4,739,1571,270,36,0.3,0.04],
-"stencil:state-2":[4,1019,1571,270,36,0.3,0.04],
-"stencil:state-3":[4,1299,1571,270,36,0.3,0.04],
+"stencil:state-1":[1,1721,851,288,47,0.32,0.052],
+"stencil:state-2":[4,604,1788,288,47,0.32,0.052],
+"stencil:state-3":[4,1203,1788,288,47,0.32,0.052],
 "stencil:water":[4,971,980,392,63,0.56,0.09],
 "stripe:hazard":[4,1579,1571,420,34,1,0.08]},"screens":{"nav":0,"nav2":1,"tactical":2,"status":3,"engines":4,"scope":5,"comms":6,"trace":7,"mail":8,"text":9,"weapons":10,"turrets":11,"sensors":12,"plot":13,"reactor":14,"power":15,"pumps":16,"air":17,"water":18,"jump":19,"damage":20,"temp":21,"cold":22,"print":23,"washer":24,"dryer":25,"vitals":26,"scan":27,"xray":28,"keypad":29,"gym":30,"suit":31,"airlock":32,"tablet":33,"book":34,"tv:1":35,"tv:2":36,"brief":37,"ship":38,"locked":39,"watch":40,"loader":41,"optics":42,"heat":43,"ladar":44,"gravity":45}}

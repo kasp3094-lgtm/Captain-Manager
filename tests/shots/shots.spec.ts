@@ -8,7 +8,7 @@
  * without a graphics card, and is drawn in full for the picture.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { choose, decide, goTo, openGame, untilAsked } from '../support';
+import { choose, decide, goTo, openGame, toCouncil } from '../support';
 
 const PICTURE = 'quality=high&scale=0.3';
 /** Fixed seed, the crew frozen in place, no interface. */
@@ -108,7 +108,7 @@ const SHOTS: readonly Shot[] = [
     name: '19-mission-council',
     query: MISSION,
     then: async (page) => {
-      await untilAsked(page);
+      await toCouncil(page);
       await page.waitForTimeout(1000);
     },
   },
@@ -116,7 +116,7 @@ const SHOTS: readonly Shot[] = [
     name: '20-mission-advice',
     query: MISSION,
     then: async (page) => {
-      await untilAsked(page);
+      await toCouncil(page);
       await page.keyboard.press('Digit1');
       await page.waitForTimeout(3000);
     },
@@ -125,7 +125,7 @@ const SHOTS: readonly Shot[] = [
     name: '21-mission-decision',
     query: MISSION,
     then: async (page) => {
-      await untilAsked(page);
+      await toCouncil(page);
       await page.keyboard.press('Digit1');
       await decide(page);
       await page.waitForTimeout(2000);
