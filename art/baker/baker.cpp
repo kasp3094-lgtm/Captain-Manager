@@ -317,7 +317,9 @@ static void rasterise() {
         size_t i = (size_t)y * W + x;
         // Texels inside a triangle beat ones that only touch it; then the surface in front wins.
         float up = A.h * ca + B.h * cb + C.h * cc;
-        if (d < 1e-4f) d = 0;
+        // Far along the sheet a place is only known to a few ten-thousandths of a texel: less than that
+        // is no distance, or a long thin face loses some of its texels to whatever lies behind it.
+        if (d < 4e-3f) d = 0;
         if (d > best[i] || (d == best[i] && up <= high[i])) continue;
         best[i] = d;
         high[i] = up;
