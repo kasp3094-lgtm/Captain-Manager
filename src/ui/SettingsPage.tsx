@@ -39,7 +39,6 @@ export function SettingsPage() {
         <Slide name="volume" label="Volume" step={0.05} show={percent} />
         <Slide name="ambience" label="Ship and room noise" step={0.05} show={percent} />
         <Slide name="effects" label="Steps, doors and signals" step={0.05} show={percent} />
-        <Slide name="voices" label="Voices" step={0.05} show={percent} />
         <Slide name="music" label="Music" step={0.05} show={percent} />
       </Group>
       <Group name="Mouse">

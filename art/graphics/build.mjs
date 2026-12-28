@@ -3,6 +3,7 @@
 //
 //   node art/graphics/build.mjs            draw, and write regions.json plus previews
 //   node art/graphics/build.mjs --pack     also compress into public/assets/ship/
+//   node art/graphics/build.mjs --fresh    pack them all anew (then every room has to be built again)
 //
 // Pictures come from the modules below. Each is { id, w, h, html, ppm? }: size in millimetres,
 // HTML laid out at 1 CSS px = 1 mm, and pixels per metre (default 900). Transparent backgrounds
@@ -55,45 +56,51 @@ for (const name of ['signs', 'labels', 'posters', 'papers', 'marks'])
   pictures.push(...(await load(name)));
 const screens = await load('screens');
 
-// ---- Packing: tallest first on shelves, across as many pages as needed.
+// ---- Packing. The rooms remember where on the sheets a picture is, so one that hasn't changed its
+// size keeps its place and a new one goes where there is room: tallest first, beside what is there.
 const boxes = pictures.map((p) => {
   const k = (p.ppm ?? 900) / 1000;
   return { p, k, w: Math.max(4, Math.round(p.w * k)), h: Math.max(4, Math.round(p.h * k)) };
 });
-boxes.sort((a, b) => b.h - a.h || b.w - a.w);
+const known = join(here, 'regions.json');
+const before =
+  existsSync(known) && !process.argv.includes('--fresh')
+    ? JSON.parse(readFileSync(known, 'utf8')).pictures
+    : {};
 const pages = [];
+const put = (b, page, x, y) => {
+  while (pages.length <= page) pages.push([]);
+  pages[page].push(Object.assign(b, { page, x, y }));
+};
+const free = (page, b, x, y) =>
+  x + b.w + PAD <= PAGE &&
+  y + b.h + PAD <= PAGE &&
+  page.every(
+    (o) =>
+      x >= o.x + o.w + PAD * 2 ||
+      o.x >= x + b.w + PAD * 2 ||
+      y >= o.y + o.h + PAD * 2 ||
+      o.y >= y + b.h + PAD * 2,
+  );
+const fresh = [];
 for (const b of boxes) {
   if (b.w + PAD * 2 > PAGE || b.h + PAD * 2 > PAGE)
     throw new Error(`${b.p.id} is too big for a page`);
-  let done = false;
-  for (const page of pages) {
-    for (const shelf of page.shelves) {
-      if (b.h <= shelf.h && shelf.x + b.w + PAD <= PAGE) {
-        Object.assign(b, { page: page.n, x: shelf.x, y: shelf.y });
-        shelf.x += b.w + PAD * 2;
-        done = true;
-        break;
-      }
+  const at = before[b.p.id];
+  if (at && at[3] === b.w && at[4] === b.h) put(b, at[0], at[1], at[2]);
+  else fresh.push(b);
+}
+fresh.sort((a, b) => b.h - a.h || b.w - a.w);
+for (const b of fresh) {
+  const spot = () => {
+    for (const [n, page] of pages.entries()) {
+      const xs = [PAD, ...page.map((o) => o.x + o.w + PAD * 2)];
+      const ys = [PAD, ...page.map((o) => o.y + o.h + PAD * 2)].sort((p, q) => p - q);
+      for (const y of ys) for (const x of xs) if (free(page, b, x, y)) return [n, x, y];
     }
-    if (!done && page.y + b.h + PAD <= PAGE) {
-      const shelf = { x: PAD, y: page.y, h: b.h };
-      page.shelves.push(shelf);
-      page.y += b.h + PAD * 2;
-      Object.assign(b, { page: page.n, x: shelf.x, y: shelf.y });
-      shelf.x += b.w + PAD * 2;
-      done = true;
-    }
-    if (done) break;
-  }
-  if (!done) {
-    const page = {
-      n: pages.length,
-      shelves: [{ x: PAD * 2 + b.w + PAD, y: PAD, h: b.h }],
-      y: PAD + b.h + PAD * 2,
-    };
-    pages.push(page);
-    Object.assign(b, { page: page.n, x: PAD, y: PAD });
-  }
+    return [pages.length, PAD, PAD];
+  };
+  put(b, ...spot());
 }
 const ids = new Set();
 for (const { id } of [...pictures, ...screens]) {
@@ -122,15 +129,14 @@ const draw = async (html, w, h, file, clear) => {
   await page.screenshot({ path: file, omitBackground: clear });
   await page.close();
 };
-for (const page of pages) {
-  const body = boxes
-    .filter((b) => b.page === page.n)
+for (const [n, page] of pages.entries()) {
+  const body = page
     .map(
       (b) =>
         `<div class="item" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><div class="in" style="width:${b.p.w}px;height:${b.p.h}px;transform:scale(${b.k})">${b.p.html}</div></div>`,
     )
     .join('');
-  await draw(wrap(body, PAGE, PAGE), PAGE, PAGE, join(work, `page${page.n}.png`), true);
+  await draw(wrap(body, PAGE, PAGE), PAGE, PAGE, join(work, `page${n}.png`), true);
 }
 const sheet = screens
   .map(

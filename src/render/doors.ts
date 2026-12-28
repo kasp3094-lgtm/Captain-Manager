@@ -14,6 +14,7 @@ import {
 import type { Eye, Frame } from '../ship/sight';
 import type { Gate, ShipMap } from '../ship/map';
 import type { PropLibrary } from './assets';
+import { lightMoving } from './machines';
 import { loosePart } from './merge';
 import { geometryOf, type RoomView } from './room';
 import type { ShipMaterials } from './shipMaterial';
@@ -150,14 +151,7 @@ export class DoorViews {
     const height = Math.max(0, gate.z - floor);
     from.air.between(x, y, height + LOW, lamps[0], lamps[1], this.air, 0);
     from.air.between(x, y, height + HIGH, lamps[0], lamps[1], this.air, 12);
-    const light = u['uAirLight']!.value as Vector3[];
-    const way = u['uAirWay']!.value as Vector3[];
-    for (const k of [0, 1]) {
-      const a = this.air.subarray(k * 12, k * 12 + 12);
-      light[k]!.set(a[0]!, a[1]!, a[2]!);
-      const even = 2 * Math.max(1e-4, luminance(a, 0));
-      way[k]!.set(luminance(a, 3) / even, luminance(a, 6) / even, luminance(a, 9) / even);
-    }
+    lightMoving(u, this.air);
     (u['uSpan']!.value as Vector4).set(z + LOW, z + HIGH, LEAF.width, LEAF.height);
     from.mirrorInto(material);
   }
@@ -202,9 +196,6 @@ export class DoorViews {
     return { group, leaves, wheel: null, material };
   }
 }
-
-const luminance = (a: Float32Array, k: number) =>
-  a[k]! * 0.2126 + a[k + 1]! * 0.7152 + a[k + 2]! * 0.0722;
 
 function colour(into: Vector3, hex: string): void {
   const n = parseInt(hex.slice(1), 16);

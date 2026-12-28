@@ -5,7 +5,7 @@
  */
 import type { Heard } from './mix';
 
-export type Channel = 'ambience' | 'effects' | 'voices' | 'music';
+export type Channel = 'ambience' | 'effects' | 'music';
 export type Colour = 'white' | 'pink' | 'brown';
 
 export interface Tone {
@@ -41,12 +41,6 @@ export interface Strike {
   readonly bursts?: readonly Burst[];
 }
 
-/** Somewhere in the room a sound comes from; it can move while it sounds. */
-export interface Outlet {
-  readonly in: AudioNode;
-  move(heard: Heard): void;
-}
-
 const LOOP = 4; // seconds of noise, played round and round
 /** Everything together, next to the levels in the recipes. */
 const LOUD = 2.6;
@@ -77,7 +71,6 @@ export class Desk {
     this.channels = {
       ambience: channel(this.door),
       effects: channel(this.door),
-      voices: channel(this.door),
       music: channel(this.master),
     };
     this.echo = new GainNode(context, { gain: 0.15 });
@@ -109,22 +102,15 @@ export class Desk {
     this.door.frequency.setTargetAtTime(shut ? 420 : 20000, this.now, 0.12);
   }
 
-  /** A place for something to sound from. */
-  outlet(heard: Heard, channel: Channel, echo = 1): Outlet {
+  /** Somewhere in the room for a sound to come from: play it into this. */
+  outlet(heard: Heard, channel: Channel, echo = 1): AudioNode {
     const { context } = this;
     const gain = new GainNode(context, { gain: heard.gain });
     const cut = new BiquadFilterNode(context, { type: 'lowpass', frequency: heard.cut, Q: 0.2 });
     const pan = new StereoPannerNode(context, { pan: heard.pan });
     gain.connect(cut).connect(pan).connect(this.channels[channel]);
     if (echo > 0) cut.connect(new GainNode(context, { gain: echo })).connect(this.echo);
-    return {
-      in: gain,
-      move: (now) => {
-        gain.gain.setTargetAtTime(now.gain, this.now, 0.08);
-        cut.frequency.setTargetAtTime(now.cut, this.now, 0.08);
-        pan.pan.setTargetAtTime(now.pan, this.now, 0.08);
-      },
-    };
+    return gain;
   }
 
   /** Plays a short sound. */

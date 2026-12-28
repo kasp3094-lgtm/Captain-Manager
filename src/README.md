@@ -29,7 +29,7 @@ content/crew/*.yaml → sim/crew.ts (the roster) + sim/schedule.ts (everyone's d
                     → crew/life.ts (who walks where, who sits where)
                     → render/crowd.ts + render/crew/ (bodies, clothes, movement)
 content/dialog/*.yaml → sim/dialog.ts (read, check, match) → crew/chatter.ts (who says what, when)
-                    → play/bubble.ts → ui/Hud.tsx (speech bubbles) and sound/voice.ts
+                    → play/bubble.ts → ui/Hud.tsx (speech bubbles)
 content/events/**   → content/ink.ts (Ink compiled at build time) → sim/events.ts (when) +
                       sim/narrative.ts (the scene) + sim/command.ts (the meters)
                     → play/eventPlayer.ts → play/scene.ts + shots.ts (who stands where, the camera)
@@ -72,6 +72,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | **ship/** | **The ship to walk through (pure)** |
 | `ship/map.ts` | Every room, passage, stairwell and the lift as a place with floors, stairs, furniture and doorways |
 | `ship/ground.ts` | Where the captain's feet can go: walls, furniture, steps, people |
+| `ship/loader.ts` | How the railgun's automatic loader moves: drum, ram, breech, and the picker that fetches slugs from the racks |
 | `ship/grid.ts` | Where a person can stand in one place, and paths across it (A*, straightened) |
 | `ship/routes.ts` | The crew's way from anywhere to anywhere: doorways, stairs, keeping to the right |
 | `ship/wayfinding.ts` | The captain's way to a room: how far, the next doorway, a word on changing decks |
@@ -93,6 +94,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/air.ts` | The light in the air of a room, for people and moving things |
 | `render/clocks.ts` | The hands of the clocks on the walls, which show the ship's time |
 | `render/doors.ts` | The hatches as they are drawn: the leaf, its wheel, and the lift's plain leaves |
+| `render/machines.ts` | Machines that move by themselves in a room (the railgun's loader), and the light that falls on moving parts |
 | `render/sky.ts` | Outside the windows: planet, sun, stars, the Belt |
 | `render/post.ts` | From the 3D scene to the screen: contact shadows, glow, depth of field, exposure, the look of film (muted colour, contrast, grain), smooth edges |
 | `render/assets.ts` | Loads the shared textures and the prop library |
@@ -112,11 +114,10 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/crew/shadows.ts` | The shadows people cast on the floor |
 | **sound/** | **What is heard (Web Audio, no recordings)** |
 | `sound/sound.ts` | Follows the captain, the crew and the interface, and plays what belongs to them |
-| `sound/mix.ts` | How loud what is where, how it sounds from over there, syllables of a line (pure, unit-tested) |
+| `sound/mix.ts` | How loud what is where, and how it sounds from over there (pure, unit-tested) |
 | `sound/desk.ts` | The mixing desk: a channel per kind of sound, the room's echo, one way to make any short sound |
 | `sound/steady.ts` | What sounds all the time: the drive, air, pumps, fans, the reactor |
 | `sound/strikes.ts` | Every short sound as a recipe: steps, doors, the lift, the interface |
-| `sound/voice.ts` | People's voices as a murmur along with the words |
 | `sound/music.ts` | The title's music |
 | **content/** | **Content schemas and loading** |
 | `content/registry.ts` | Which schema checks which content file, plus checks that span files |

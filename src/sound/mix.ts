@@ -1,7 +1,7 @@
 /**
  * What the captain hears, as numbers: how loud each of the ship's sounds is in a room
- * (content/ship/sounds.yaml), how something sounds from over there, and how a line of dialog
- * breaks up into syllables. Pure: the sounds themselves are made in the files next to this one.
+ * (content/ship/sounds.yaml), and how something sounds from over there. Pure: the sounds
+ * themselves are made in the files next to this one.
  */
 import {
   CHANCE,
@@ -72,67 +72,4 @@ export function hear(ear: At, yaw: number, source: At, inside: boolean): Heard {
   return inside
     ? { gain: near * edge, pan, cut: 16000 / (1 + far * 0.12) }
     : { gain: near * edge * 0.3, pan: pan * 0.6, cut: 650 };
-}
-
-/** A syllable of somebody's murmur. Times in seconds. */
-export interface Syllable {
-  readonly vowel: Vowel;
-  readonly at: number;
-  readonly long: number;
-  readonly stress: boolean;
-  /** Starts with a hiss or a stop (s, f, t, k): how much of one. */
-  readonly hiss: number;
-  /** How the voice goes over the sentence: 1 at its start, sinking; up again in a question. */
-  readonly tune: number;
-}
-
-export type Vowel = 'a' | 'e' | 'i' | 'o' | 'u';
-
-const PACE = { syllable: 0.15, long: 0.045, word: 0.035, comma: 0.17, stop: 0.3 };
-
-/** Breaks a line into syllables spread over about `seconds`. */
-export function syllables(text: string, seconds: number): Syllable[] {
-  const out: Syllable[] = [];
-  let at = 0;
-  for (const sentence of text.match(/[^.!?…]+[.!?…]*/g) ?? []) {
-    const asks = sentence.includes('?');
-    const words = sentence.match(/[\p{L}\d'’]+[^\p{L}\d'’]*/gu) ?? [];
-    const first = out.length;
-    for (const word of words) {
-      const letters = word.toLowerCase().replace(/[^\p{L}\d]/gu, '');
-      const parts = split(letters);
-      parts.forEach(({ vowel, hiss, long }, i) => {
-        const stress = parts.length > 1 ? i === (parts.length > 3 ? 1 : 0) : letters.length > 3;
-        const time = PACE.syllable + (long || stress ? PACE.long : 0);
-        out.push({ vowel, hiss, stress, at, long: time, tune: 1 });
-        at += time;
-      });
-      at += /[,;:—–]/.test(word) ? PACE.comma : PACE.word;
-    }
-    const last = out.length - 1;
-    for (let i = first; i <= last; i++) {
-      const along = (i - first) / Math.max(1, last - first);
-      const rise = asks && along > 0.7 ? (along - 0.7) * 0.9 : 0;
-      out[i] = { ...out[i]!, tune: 1.07 - 0.17 * along + rise };
-    }
-    at += PACE.stop;
-  }
-  if (out.length === 0) return [];
-  const whole = at - PACE.stop;
-  const pace = Math.min(1.35, Math.max(0.75, seconds / whole));
-  return out.map((one) => ({ ...one, at: one.at * pace, long: one.long * pace }));
-}
-
-/** The syllables of one word, by its groups of vowels; a silent e at the end doesn't count. */
-function split(letters: string): { vowel: Vowel; hiss: number; long: boolean }[] {
-  if (/^\d+$/.test(letters))
-    return [...letters].map(() => ({ vowel: 'e', hiss: 0.4, long: false }));
-  const groups = [...letters.matchAll(/([^aeiouy]*)([aeiouy]+)/g)];
-  if (groups.length > 1 && /[^aeiouy]e$/.test(letters)) groups.pop();
-  if (groups.length === 0) return [{ vowel: 'e', hiss: 0.3, long: false }];
-  return groups.map(([, before = '', vowels = 'e']) => {
-    const main = vowels[0] === 'y' ? 'i' : (vowels[0] as Vowel);
-    const hiss = /(s|z|x|sh|ch|c)$/.test(before) ? 1 : /[ftkpqh]$/.test(before) ? 0.55 : 0;
-    return { vowel: main, hiss, long: vowels.length > 1 };
-  });
 }

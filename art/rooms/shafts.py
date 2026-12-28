@@ -8,7 +8,7 @@ from dataclasses import replace
 import numpy as np
 
 from kit.graphics import decal
-from kit.mesh import Mesh, cyl, extrude, pipe, rrect, slab
+from kit.mesh import Mesh, cyl, extrude, hexa, pipe, rrect, slab
 from kit.parts import rivets, tubes
 from kit.scene import Room
 from rooms.base import ceiling, deck_z, floor, on_wall, ship, wall
@@ -115,7 +115,7 @@ def stairs(shaft_id: str) -> Room:
                 pts = [(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n) for j in range(n + 1)]
                 for (y0, z0), (y1, z1) in zip(pts[:-1], pts[1:]):
                     q4 = np.array([[xx - 0.012, -y0, z0 - 0.20], [xx + 0.012, -y0, z0 - 0.20], [xx + 0.012, -y0, z0 + 0.09], [xx - 0.012, -y0, z0 + 0.09], [xx - 0.012, -y1, z1 - 0.20], [xx + 0.012, -y1, z1 - 0.20], [xx + 0.012, -y1, z1 + 0.09], [xx - 0.012, -y1, z1 + 0.09]])
-                    s2 += _hexa(q4, flip=y1 < y0).mat('paint_worn', frame).worn(0.8)
+                    s2 += hexa(q4).mat('paint_worn', frame).worn(0.8)
                 inner = (i == 1) if up else (i == 0)
                 rail = [(xx, -a[0], a[1] + 0.93), (xx, -b[0], b[1] + 0.93)]
                 if inner:
@@ -155,29 +155,6 @@ def stairs(shaft_id: str) -> Room:
     r.mood = 0.85
     print(f'  {r.id}: {len(r.placed)} things, {len(r.ramps)} flights')
     return r
-
-
-def _hexa(q, flip=False) -> Mesh:
-    """A box from its eight corners (bottom ring then the matching ring at the other end)."""
-    q = np.asarray(q, float)
-    faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (3, 2, 6, 7), (1, 5, 6, 2), (0, 3, 7, 4)]
-    p, t, uv = [], [], []
-    for f in faces:
-        i = len(p)
-        c = q[list(f)]
-        p += list(c)
-        e = np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])
-        uv += [(0, 0), (e[0], 0), (e[0], e[1]), (0, e[1])]
-        t += [(i, i + 1, i + 2), (i, i + 2, i + 3)]
-    t = np.array(t)
-    m = Mesh(np.array(p), None, np.array(uv), t)
-    # Outward: the middle of the box lies behind every face.
-    mid = q.mean(0)
-    a, b, c = m.p[t[:, 0]], m.p[t[:, 1]], m.p[t[:, 2]]
-    n = np.cross(b - a, c - a)
-    bad = ((a - mid) * n).sum(1) < 0
-    m.t = np.where(bad[:, None], t[:, ::-1], t)
-    return m.smooth(20)
 
 
 @room('ladder-fwd')

@@ -490,8 +490,10 @@
 "stencil:escape":[4,1791,1195,238,56,0.34,0.08],
 "stencil:foam":[4,910,1331,231,56,0.33,0.08],
 "stencil:head":[4,5,1461,434,49,0.62,0.07],
+"stencil:hoist":[1,1721,785,322,56,0.46,0.08],
 "stencil:lamp":[4,575,1620,231,32,0.33,0.046],
 "stencil:live":[4,449,1461,434,49,0.62,0.07],
+"stencil:loader":[1,1061,1267,490,56,0.7,0.08],
 "stencil:nostep":[4,1837,1398,182,39,0.26,0.056],
 "stencil:oxygen":[3,1802,1484,238,63,0.34,0.09],
 "stencil:phone":[2,5,2014,231,28,0.33,0.04],
@@ -511,4 +513,4 @@
 "stencil:state-2":[4,1019,1571,270,36,0.3,0.04],
 "stencil:state-3":[4,1299,1571,270,36,0.3,0.04],
 "stencil:water":[4,971,980,392,63,0.56,0.09],
-"stripe:hazard":[4,1579,1571,420,34,1,0.08]},"screens":{"nav":0,"nav2":1,"tactical":2,"status":3,"engines":4,"scope":5,"comms":6,"trace":7,"mail":8,"text":9,"weapons":10,"turrets":11,"sensors":12,"plot":13,"reactor":14,"power":15,"pumps":16,"air":17,"water":18,"jump":19,"damage":20,"temp":21,"cold":22,"print":23,"washer":24,"dryer":25,"vitals":26,"scan":27,"xray":28,"keypad":29,"gym":30,"suit":31,"airlock":32,"tablet":33,"book":34,"tv:1":35,"tv:2":36,"brief":37,"ship":38,"locked":39,"watch":40}}
+"stripe:hazard":[4,1579,1571,420,34,1,0.08]},"screens":{"nav":0,"nav2":1,"tactical":2,"status":3,"engines":4,"scope":5,"comms":6,"trace":7,"mail":8,"text":9,"weapons":10,"turrets":11,"sensors":12,"plot":13,"reactor":14,"power":15,"pumps":16,"air":17,"water":18,"jump":19,"damage":20,"temp":21,"cold":22,"print":23,"washer":24,"dryer":25,"vitals":26,"scan":27,"xray":28,"keypad":29,"gym":30,"suit":31,"airlock":32,"tablet":33,"book":34,"tv:1":35,"tv:2":36,"brief":37,"ship":38,"locked":39,"watch":40,"loader":41,"optics":42,"heat":43,"ladar":44,"gravity":45}}

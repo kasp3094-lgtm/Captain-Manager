@@ -107,6 +107,13 @@ def main():
     count = Counter(n for v in used.values() for n in v)
     shared = frozenset(n for n, k in count.items() if k > 1)
     print(f'{len(ids)} rooms, {len(count)} different props, {len(shared)} of them shared ({time.time() - t:.0f} s)', flush=True)
+    # A prop that was shared and no longer is has to travel with the one room that still uses it.
+    if os.path.exists(f'{PUBLIC}/ship/props.bin'):
+        lost = names_in(f'{PUBLIC}/ship/props.bin') - shared
+        also = [r for r in ids if r not in todo and lost & set(used[r])]
+        if also and not o.keep_props:
+            print('also, for props that are theirs alone now:', ' '.join(also), flush=True)
+            todo = [*todo, *also]
     failed = 0
     if o.keep_props and names_in(f'{PUBLIC}/ship/props.bin') != shared:
         sys.exit('other props are shared now: build without --keep-props')

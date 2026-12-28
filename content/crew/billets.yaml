@@ -191,12 +191,13 @@ billets:
     ranks: [PO3, PO2]
 
   - id: railgun-rating
-    title: Railgun loader
+    title: Railgun technician
     department: weapons
     group: junior
     count: 3
     watch: rotating
     station: railgun-room
+    post: loader
     ranks: [Spacer, Spacer Apprentice]
 
   - id: missile-technician

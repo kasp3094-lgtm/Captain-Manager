@@ -326,14 +326,17 @@ export class Game implements GameControls {
       )
       .map(({ x, y, z }) => ({ x, y, z, radius: 0.2 }));
     world.update(still ? 0 : dt, walking ? this.input : null);
+    if (alive > 0) world.work(dt);
     if (mode === 'event') this.scene.update(dt);
     if (walking) this.play(dt);
     const { x, y } = captain.at;
-    this.sound.update(
-      alive,
-      { place: captain.at.place, x, y, z: captain.eye.z, yaw: captain.yaw },
-      this.chatter.current,
-    );
+    this.sound.update(alive, {
+      place: captain.at.place,
+      x,
+      y,
+      z: captain.eye.z,
+      yaw: captain.yaw,
+    });
     this.light(dt);
     this.aim(dt, mode);
     world.see(dt, this.hurry);

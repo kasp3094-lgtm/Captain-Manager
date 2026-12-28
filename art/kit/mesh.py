@@ -375,6 +375,29 @@ def slab(x0, y0, z0, x1, y1, z1, r=0.006, seg=1) -> Mesh:
 # ---- Turned and swept shapes ------------------------------------------------------------------
 
 
+def hexa(q) -> Mesh:
+    """A box with any eight corners: a ring of four at one end, then the matching ring at the other."""
+    q = np.asarray(q, F)
+    faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (3, 2, 6, 7), (1, 5, 6, 2), (0, 3, 7, 4)]
+    p, t, uv = [], [], []
+    for f in faces:
+        i = len(p)
+        c = q[list(f)]
+        p += list(c)
+        e = np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[3] - c[0])
+        uv += [(0, 0), (e[0], 0), (e[0], e[1]), (0, e[1])]
+        t += [(i, i + 1, i + 2), (i, i + 2, i + 3)]
+    t = np.array(t)
+    m = Mesh(np.array(p), None, np.array(uv), t)
+    # Outward: the middle of the box lies behind every face.
+    mid = q.mean(0)
+    a, b, c = m.p[t[:, 0]], m.p[t[:, 1]], m.p[t[:, 2]]
+    n = np.cross(b - a, c - a)
+    bad = ((a - mid) * n).sum(1) < 0
+    m.t = np.where(bad[:, None], t[:, ::-1], t)
+    return m.smooth(20)
+
+
 def _steps(points, limit=0.5) -> np.ndarray:
     """Puts extra points along straight runs longer than `limit`, so light can change along them."""
     p = np.array(points, F)

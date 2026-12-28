@@ -206,9 +206,13 @@ def launch_cell(n=4, seed=1, h=2.55, tint='#aab0ae'):
     return m, {'lamps': lamps, 'solid': [[-w / 2, -0.22, 0, w / 2, 0.55, h]]}
 
 
-@prop('railgun', lit='atlas', density=17, solid=[[-4.6, -1.0, 0, 1.6, 1.0, 2.4]], spots=[{'x': 1.1, 'y': -1.45, 'turn': 180, 'pose': 'work', 'item': 'tool'}, {'x': -1.6, 'y': -1.5, 'turn': 180, 'pose': 'work'}])
+BREECH = 1.26  # the face of the railgun's breech, along its X
+
+
+@prop('railgun', lit='atlas', density=17, solid=[[-4.6, -1.0, 0, 1.6, 1.0, 2.4]], spots=[{'x': 1.35, 'y': -1.62, 'turn': 180, 'pose': 'stand', 'item': 'tablet'}, {'x': -1.6, 'y': -1.5, 'turn': 180, 'pose': 'work'}])
 def railgun(tint='#767d7e', accent='#85763c', L=6.0):
-    """The big gun. Breech at +X, barrel running forward (-X) into the bulkhead at x = 1.6 - L."""
+    """The big gun. Barrel running forward (-X) into the bulkhead at x = 1.6 - L; the face of its breech is
+    BREECH along X, and from there on it is the automatic loader's (props/loader.py)."""
     m = Mesh()
     x1 = 1.6
     x0 = x1 - L
@@ -241,44 +245,40 @@ def railgun(tint='#767d7e', accent='#85763c', L=6.0):
         for i in range(6):
             x = x0 + 0.45 + i * (L - 2.2) / 5
             m += slab(x - 0.05, s * 0.20 - 0.08, zc + 0.49, x + 0.05, s * 0.20 + 0.08, zc + 0.60, 0.008).mat('plastic', '#2a2320')
-    # Breech: a massive block with a round screw door.
+    # Breech: a massive block, its back a flat ring round the bore. The block that shuts it is the loader's.
     m += slab(x1 - 1.38, -0.62, zc - 0.60, x1 - 0.42, 0.62, zc + 0.62, 0.07, 3).mat('paint_worn', '#6d767a').worn(1)
     for s in (-1, 1):
         m += slab(x1 - 1.25, s * 0.63 - 0.02, zc - 0.42, x1 - 0.55, s * 0.63 + 0.02, zc + 0.42, 0.012).mat('steel')
         for i in range(4):
             for z in (-0.34, 0.34):
                 m += cyl(0.028, 0.022, 6, 0.003).rx(90 * s).at(x1 - 1.17 + i * 0.18, s * 0.665, zc + z).mat('steel_dark')
-    q = lathe([(0, 0.20), (0.18, 0.20), (0.20, 0.17), (0.34, 0.15), (0.38, 0.11), (0.44, 0.10), (0.46, 0.0), (0, 0)], 32, 35).ry(90).at(x1 - 0.42, 0, zc).mat('steel')
-    for i in range(8):
-        a = 2 * math.pi * i / 8
-        q += cyl(0.035, 0.05, 6, 0.004).ry(90).at(x1 - 0.32, 0.40 * math.cos(a), zc + 0.40 * math.sin(a)).mat('steel_dark')
-    q += valve(0.24, 6, '#5c4035', 0.12).rz(90).at(x1 - 0.23, 0, zc)
-    m += q
+    m += lathe([(0.112, 0), (0.30, 0), (0.30, 0.055), (0.285, 0.07), (0.128, 0.07), (0.112, 0.06), (0.112, 0)], 32, 35).ry(90).at(x1 - 0.42, 0, zc).mat('steel')
+    m += lathe([(0, 0.055), (0.112, 0.055), (0.112, 0)], 24).ry(-90).at(BREECH - 0.010, 0, zc).mat('plastic', '#08090a')
     m += decal('stencil:railgun', w=0.62).at(x1 - 0.9, -0.6515 - 0.0, zc - 0.10)
     m += decal('label:danger-hv', w=0.30).at(x1 - 0.9, -0.6515, zc - 0.36)
-    # Recoil cylinders each side, hoses, slug tray behind the breech.
+    # Recoil cylinders each side, and hoses.
     for s in (-1, 1):
         m += cyl(0.085, 1.5, 16, 0.01).ry(90).at(x1 - 2.75, s * 0.66, zc - 0.55).mat('steel') + cyl(0.045, 1.0, 12, 0.004).ry(90).at(x1 - 1.4, s * 0.66, zc - 0.55).mat('steel', '#ffffff')
         for k in range(3):
             m += pipe([(x1 - 1.0 + 0.12 * k, s * 0.60, zc + 0.35), (x1 - 1.0 + 0.12 * k, s * 0.80, zc + 0.30), (x1 - 1.05 + 0.12 * k, s * 0.82, 0.45), (x1 - 1.1 + 0.12 * k, s * 0.70, 0.14)], 0.026, 0.10, 8).mat('rubber_flat')
-    m += slab(x1 - 0.25, -0.28, 0.86, x1 + 1.15, 0.28, 0.92, 0.01).mat('steel')
-    for s in (-1, 1):
-        m += slab(x1 - 0.25, s * 0.28 - 0.015, 0.92, x1 + 1.15, s * 0.28 + 0.015, 1.0, 0.004).mat('steel')
-    for x in (x1 - 0.1, x1 + 1.0):
-        for s in (-1, 1):
-            m += pipe([(x, s * 0.22, 0.86), (x, s * 0.30, 0)], 0.025, 0, 8).mat('paint_worn', accent)
-    for i in range(7):
-        m += cyl(0.028, 0.46, 10, 0).rx(90).at(x1 - 0.12 + 0.19 * i, 0.23, 0.945).mat('steel')
-    slug = lathe([(0, 0), (0.09, 0), (0.095, 0.02), (0.095, 0.40), (0.06, 0.62), (0, 0.78)], 18, 30).ry(-90).mat('steel_dark') + lathe([(0.0965, 0.05), (0.0965, 0.12)], 18).ry(-90).mat('brass')
-    m += slug.at(x1 + 1.0, 0, 1.07)
-    return m, {'solid': [[x0, -0.95, 0, x1 + 0.1, 0.95, 2.1], [x1, -0.35, 0, x1 + 1.2, 0.35, 1.1]]}
+    return m, {'solid': [[x0, -0.95, 0, BREECH, 0.95, 2.1]]}
+
+
+PITCH = 0.24
+
+
+def rack_slot(i, j, cols):
+    """Where the nose of the slug in column i, row j of a `slug_rack` is, in the rack's own space."""
+    return (i + 0.5) * PITCH - cols * PITCH / 2, -0.44, 0.198 + PITCH * j
 
 
 @prop('slug_rack', lit='vertex', solid='box')
-def slug_rack(cols=8, rows=5, seed=1, tint='#5a6266'):
-    """Railgun slugs lying in a honeycomb, points outwards."""
+def slug_rack(cols=8, rows=5, seed=1, tint='#5a6266', gaps=''):
+    """Railgun slugs lying in a honeycomb, noses outwards. `gaps`: places the picker keeps free, as
+    'column,row|column,row'."""
     g = rng(seed)
-    p = 0.24
+    p = PITCH
+    empty = {tuple(int(v) for v in s.split(',')) for s in gaps.split('|') if s}
     w, h = cols * p + 0.08, rows * p + 0.08
     m = Mesh()
     for s in (-1, 1):
@@ -288,11 +288,11 @@ def slug_rack(cols=8, rows=5, seed=1, tint='#5a6266'):
     m += slab(-w / 2, 0.40, 0, w / 2, 0.42, h + 0.1, 0).mat('paint', tint)
     for j in range(rows):
         for i in range(cols):
-            x, z = -w / 2 + 0.04 + p * (i + 0.5), 0.10 + p * j + 0.098
+            x, y, z = rack_slot(i, j, cols)
             for s in (-1, 1):
                 m += slab(x + s * 0.09 - 0.02, -0.38, z - 0.098, x + s * 0.09 + 0.02, -0.34, z - 0.045, 0.003).mat('rubber_flat')
-            if g.random() < 0.9:
-                m += lathe([(0, 0), (0.03, 0.02), (0.093, 0.26), (0.093, 0.5)], 14, 40).rx(-90).at(x, -0.44, z).mat('steel_dark') + lathe([(0.0945, 0.30), (0.0945, 0.36)], 14).rx(-90).at(x, -0.44, z).mat('brass')
+            if g.random() < 0.94 and (i, j) not in empty:
+                m += lathe([(0, 0), (0.012, 0.01), (0.058, 0.15), (0.092, 0.36), (0.092, 0.60)], 14, 40).rx(-90).at(x, y, z).mat('steel_dark') + lathe([(0.0935, 0.395), (0.0935, 0.42)], 14).rx(-90).at(x, y, z).mat('brass')
     m += decal('stencil:slugs', w=0.5).at(0, -0.421, 0.012)
     return m
 

@@ -171,7 +171,9 @@ const stencil = (id, text, w, h, colour = INK.white, ppm = 700, chip = 1.1) =>
 stencil('cns', shipName.toUpperCase(), 330, 80);
 stencil('ammo', '7.62 × 400 RDS', 380, 56, INK.yellow);
 stencil('railgun', 'MAIN BATTERY', 780, 110);
-stencil('slugs', 'SLUG 12 KG. TWO TO LIFT', 640, 58);
+stencil('slugs', 'SLUG 12 KG. MACHINE FED', 640, 58);
+stencil('hoist', 'SLUG HOIST', 460, 80);
+stencil('loader', 'AUTOMATIC LOADER', 700, 80, INK.yellow);
 stencil('water', 'FRESH WATER', 560, 90, INK.white);
 stencil('oxygen', 'OXYGEN', 340, 90, INK.white);
 stencil('reactor', 'KEEP CLEAR OF CASING', 1100, 110, INK.yellow, 500);

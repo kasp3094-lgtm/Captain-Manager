@@ -1,7 +1,7 @@
-/** What the captain hears, as numbers: each room's sounds, near and far, and a line's syllables. */
+/** What the captain hears, as numbers: each room's sounds, near and far. */
 import { describe, expect, it } from 'vitest';
 import { ship, sounds } from '../../src/content/gameContent';
-import { EARSHOT, hear, mixOf, syllables } from '../../src/sound/mix';
+import { EARSHOT, hear, mixOf } from '../../src/sound/mix';
 import { map } from './support/ship';
 
 const ear = { x: 10, y: 10, z: 1.7 };
@@ -62,33 +62,5 @@ describe('something over there', () => {
     expect(outside!.gain).toBeLessThan(inside!.gain / 2);
     expect(outside!.cut).toBeLessThan(1000);
     expect(inside!.cut).toBeGreaterThan(8000);
-  });
-});
-
-describe('syllables', () => {
-  const count = (text: string) => syllables(text, 2).length;
-
-  it('counts them about as people do', () => {
-    expect(count('Captain on the bridge!')).toBe(5);
-    expect(count('engineering')).toBe(4);
-    expect(count('fire')).toBe(1);
-    expect(count('Hmm.')).toBe(1);
-    expect(count('')).toBe(0);
-  });
-
-  it('never overlap, and take about as long as the line shows', () => {
-    const parts = syllables('We have a distress call, sir. A trader, the Sable Wren. Orders?', 4);
-    for (let i = 1; i < parts.length; i++)
-      expect(parts[i]!.at).toBeGreaterThanOrEqual(parts[i - 1]!.at + parts[i - 1]!.long - 1e-9);
-    const end = parts.at(-1)!.at + parts.at(-1)!.long;
-    expect(end).toBeGreaterThan(3);
-    expect(end).toBeLessThan(5);
-  });
-
-  it('sink towards the end of a sentence, and rise in a question', () => {
-    const said = syllables('They are waiting for us at the station.', 3);
-    const asked = syllables('Are they waiting for us at the station?', 3);
-    expect(said.at(-1)!.tune).toBeLessThan(said[0]!.tune);
-    expect(asked.at(-1)!.tune).toBeGreaterThan(said.at(-1)!.tune);
   });
 });

@@ -524,5 +524,86 @@ const own = (x, y, a = 0) =>
       )}<path d="M8 196H504" stroke="${C.dim}" stroke-width="1.800"/>${t(16, 230, 'SHIP TURNS 1400. SECURE LOOSE GEAR.', 23, C.hot)}${t(16, 262, 'WATER: 90 SECONDS UNTIL FURTHER NOTICE.', 23)}${t(16, 294, 'MAIL CLOSES 1800.', 23)}`,
     'pale',
   );
+  // ---- The loader of the main battery, and what the sensors see: nobody looks out of a window.
+  const drum = times(14, (i) => {
+    const a = Math.PI + (i * 2 * Math.PI) / 14;
+    const x = 150 + 96 * Math.cos(a),
+      y = 178 + 96 * Math.sin(a);
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15" fill="${i === 9 ? 'none' : i ? C.dim : C.hot}" stroke="${C.ink}" stroke-width="2.400"/>`;
+  });
+  screen(
+    'loader',
+    `${head('LOADER', 'AUTOMATIC')}<circle cx="150" cy="178" r="122" fill="none" stroke="${C.dim}" stroke-width="2"/><circle cx="150" cy="178" r="66" fill="none" stroke="${C.dim}" stroke-width="2"/><circle cx="150" cy="178" r="20" fill="none" stroke="${C.ink}" stroke-width="3"/>${drum}<path d="M8 178H34M20 170l16 8-16 8" stroke="${C.hot}" stroke-width="3" fill="none"/>${[
+      ['DRUM', '13/14'],
+      ['MAGAZINE', '46'],
+      ['RAM', 'HOME'],
+      ['BREECH', 'SHUT'],
+      ['CYCLE', '14 S'],
+    ]
+      .map(
+        ([a, b], i) =>
+          `${t(300, 74 + i * 42, a, 19, C.dim)}${t(500, 74 + i * 42, b, 22, C.ink, 'end')}`,
+      )
+      .join('')}${alert(300, 290, 'NOBODY INSIDE THE RAIL', 17, 200)}`,
+    'amber',
+  );
+  const s = rng(61);
+  screen(
+    'optics',
+    `${dots(s, 90, 0, 512, 34, 316, 1.6)}${head('LONG LENS', '40 X')}<g transform="translate(138 118) scale(2.3) rotate(6 50 20)"><path d="M0 16l10-9h14l4-5h10v5h40V3h12v24H78v-4H38v5H28l-4-4H8z" fill="#7a7a7a"/><path d="M40 7v16M50 7v16M60 7v16M70 7v16" stroke="#2c2c2c" stroke-width="1.600"/><path d="M90 6l8 2v6l-8-1zM90 18l8-1v6l-8 2z" fill="#a8a8a8"/><path d="M10 7h14l4-5h10v2H29l-4 5H11z" fill="#c8c8c8"/></g><path d="M100 84v-20h24M412 84v-20h-24M100 236v20h24M412 236v20h-24" fill="none" stroke="${C.hot}" stroke-width="3"/><path d="M256 60v18M256 242v18M86 160h18M408 160h18" stroke="${C.ink}" stroke-width="2"/>${t(12, 288, 'RANGE 412 KM', 20)}${t(12, 311, 'CLOSING 0.3', 17, C.dim)}${t(500, 288, 'LENGTH 86 M', 20, C.ink, 'end')}${t(500, 311, 'LAMPS: SOME', 17, C.dim, 'end')}`,
+    'pale',
+  );
+  const warm = [96, 74, 54, 36, 20]
+    .map(
+      (r, i) =>
+        `<path d="M${330 - r * 0.2} ${168 - r * 0.62}q${r} ${r * 0.1} ${r * 0.9} ${r * 0.66}t-${r * 1.3} ${r * 0.62}q-${r * 0.9}-${r * 0.1}-${r * 0.8}-${r * 0.7}t${r * 1.2}-${r * 0.58}z" fill="${['#1c1c1c', '#3c3c3c', '#6c6c6c', '#a8a8a8', '#ffffff'][i]}"/>`,
+    )
+    .join('');
+  screen(
+    'heat',
+    `${head('HEAT', 'PASSIVE')}<path d="M110 150q30-26 90-24h96v72h-96q-66 4-90-20z" fill="#222" stroke="${C.dim}" stroke-width="1.600"/><path d="M170 138h70v48h-70z" fill="#4c4c4c"/><path d="M186 148h30v26h-30z" fill="#8a8a8a"/>${warm}${times(12, (i) => `<rect x="478" y="${50 + i * 18}" width="18" height="16" fill="hsl(0 0% ${100 - i * 8}%)"/>`)}${t(470, 64, '900 K', 15, C.ink, 'end')}${t(470, 262, '40 K', 15, C.ink, 'end')}<path d="M201 186v64" stroke="${C.ink}" stroke-width="2"/>${t(201, 270, 'SOMEBODY LIVES HERE', 18, C.ink, 'middle')}${t(12, 311, 'DRIVE COOLING SINCE 0412', 17, C.dim)}`,
+    'amber',
+  );
+  screen(
+    'ladar',
+    `${head('LADAR', 'ONE SWEEP A MINUTE')}${times(520, () => {
+      const a = s.range(0, Math.PI * 2),
+        b = s.range(-1, 1),
+        r = 84 + 16 * Math.sin(3 * a) + 10 * Math.cos(5 * a + b);
+      const x = 190 + r * 1.35 * Math.cos(a) * Math.sqrt(1 - b * b),
+        y = 178 + r * b * 0.98 + 14 * Math.sin(a);
+      const near = Math.sin(a) > 0;
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${near ? 3 : 2}" height="${near ? 3 : 2}" fill="${near ? C.ink : C.faint}"/>`;
+    })}<path d="M190 178L356 96" stroke="${C.dim}" stroke-width="2"/>${t(362, 94, 'ROCK 118', 20, C.hot)}${[
+      ['LONG', '640 M'],
+      ['TURNS', '4 H 12'],
+      ['MISSES BY', '31 KM'],
+    ]
+      .map(([a, b], i) => `${t(372, 150 + i * 52, a, 16, C.dim)}${t(372, 172 + i * 52, b, 22)}`)
+      .join('')}`,
+    'green',
+  );
+  const dip = (x, y) => {
+    const d = Math.hypot((x - 170) / 120, (y - 190) / 70),
+      e = Math.hypot((x - 380) / 46, (y - 130) / 30);
+    return y + 66 / (0.6 + d * d) + 20 / (0.6 + e * e);
+  };
+  screen(
+    'gravity',
+    `${times(11, (i) =>
+      line(
+        Array.from({ length: 33 }, (_, k) => [k * 16, dip(k * 16, 40 + i * 22)]),
+        i % 5 ? C.dim : C.ink,
+        1.8,
+      ),
+    )}${times(17, (i) =>
+      line(
+        Array.from({ length: 23 }, (_, k) => [i * 32, dip(i * 32, 40 + k * 10)]),
+        C.faint,
+        1.6,
+      ),
+    )}<rect width="512" height="32" fill="#050505"/>${head('MASS', 'NO JUMP INSIDE THE LINE')}<ellipse cx="170" cy="232" rx="150" ry="62" fill="none" stroke="${C.hot}" stroke-width="2.500" stroke-dasharray="9 7"/>${t(170, 304, 'MARROW', 20, C.hot, 'middle')}${t(380, 208, 'ROCK 118', 16, C.ink, 'middle')}${own(292, 104, 60)}`,
+    'green',
+  );
 }
 export default items;

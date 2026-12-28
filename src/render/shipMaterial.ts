@@ -324,8 +324,10 @@ void main() {
   c *= 0.94 + 0.06 * smoothstep(0.0, 0.08, roll);
   c *= mix(0.55, 1.0, face);
   c += vec3(0.010, 0.012, 0.014);
+  // Whoever works in the dark turns the brightness down: no picture is paler there than on the bridge.
+  c *= min(1.0, uGlint / 0.24);
   // A lamp mirrored at a flat angle must not wipe out the picture.
-  vec3 mirror = min(sane(reflection(vPos, reflect(-v, n), 0.12)), vec3(0.5)) * (0.035 + 0.4 * pow(1.0 - face, 5.0));
+  vec3 mirror = min(sane(reflection(vPos, reflect(-v, n), 0.12)), vec3(uGlint * 2.0)) * (0.022 + 0.4 * pow(1.0 - face, 5.0));
   outColor = vec4(sane(c * vGlow.y * vTint + mirror), 1.0);
 }
 `;

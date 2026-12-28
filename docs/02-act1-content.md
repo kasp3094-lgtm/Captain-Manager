@@ -81,7 +81,7 @@ The plans add a few support spaces not listed below: officers' stores, a berthin
 
 | Room | Gameplay |
 |---|---|
-| Railgun room | Breech, projectile feed and capacitor bank of the keel-mounted railgun. Walkable, loud, restricted. |
+| Railgun room | Breech and capacitor bank of the keel-mounted railgun, and the automatic loader: a picker takes slugs from the racks to a drum, a ram drives them home. Nobody lifts a slug; the crew watches the machine from behind a rail. Walkable, loud, restricted. |
 | Junior enlisted berthing B | 12 racks, hot-racked, right next to the railgun capacitors: a complaint waiting to happen. |
 | Point-defence control | Two turret control stations and the gunnery workshop. |
 | Missile magazine | Eight launch cells, loading rails, blast doors. Munitions stock is visible on the racks. |
@@ -89,7 +89,7 @@ The plans add a few support spaces not listed below: officers' stores, a berthin
 | Marine berthing and ready room | 12 racks. |
 | Brig | Two cells with a bunk each. Detainees, discipline. |
 | Damage-control central | Repair parties and the damage board. |
-| Hangar and boarding airlock | One boarding cutter. Inspections and boardings start here; so does the change-of-command ceremony. |
+| Hangar and boarding airlock | One boarding cutter, two decks high: a gallery on deck 3, and stairs along it down to a landing at the cutter's open hatch. Inspections and boardings start here; so does the change-of-command ceremony. |
 | Stores | Spare parts, food, munitions overflow. Supply levels are visible on the shelves. |
 
 **Deck 4: Engineering**

@@ -69,7 +69,7 @@ Rules:
 | `src/crew` | Who is where, doing what: setting off on time, seats and posts, walking and making way, walk-by dialog, who stands where in a scene |
 | `src/play` | The running game: the frame loop, the captain, scenes and their camera, settings, quality |
 | `src/render` | The picture: streaming rooms with baked light, the crew's bodies and movement, sky, lens |
-| `src/sound` | Everything heard: ambience by room, footsteps, doors, voices as a murmur, the interface |
+| `src/sound` | Everything heard: ambience by room, footsteps, doors, the interface. No speech |
 | `src/render/tactical` *(M5)* | Tactical plot and external battle camera |
 | `src/ui` | Scenes, the captain's tablet, HUD, menus, settings, debug panel |
 | `src/ui/map` | The minimap and the full ship map (M), drawn from the deck plans |

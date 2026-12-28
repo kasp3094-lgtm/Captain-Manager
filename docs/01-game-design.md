@@ -23,7 +23,7 @@ You play in first person, inside a fully walkable ship rendered in simple, reada
 
 - No shooting or hand-to-hand combat. The captain commands; the crew fights.
 - No open galaxy, ship-building sandbox or multiplayer.
-- No voice acting in Act 1 (text, plus short audio barks at most).
+- No voices, spoken or made up: what people say is read. (The first build had the crew murmur along with their lines; you asked for that to go.)
 - No real-time pressure while you walk around: the clock only moves when you act.
 
 ## 3. Tone
@@ -208,9 +208,9 @@ In the spirit of naval command games like *Fleet Command*, the captain commands 
 
 ## 12. Audio direction
 
-- Layered ambience per area (a deep hum, ventilation, machinery), boots that ring on steel, hatches, pipes that knock, announcements on the ship's loudspeakers, the bosun's call, the general-quarters alarm.
+- Layered ambience per area (a deep hum, ventilation, machinery), boots that ring on steel, hatches, pipes that knock, consoles, the bosun's call before a ship-wide order, the click of an intercom, the general-quarters alarm.
 - Sparse music: one main theme plus exploration, tension, battle and aftermath cues.
-- No voice acting in Act 1; optional short barks.
+- No speech sounds of any kind: no voice acting, no barks, no murmuring crowd, no voice on the loudspeakers. Words are on screen.
 
 ## 13. UX and accessibility (minimum bar)
 

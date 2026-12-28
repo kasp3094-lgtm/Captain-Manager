@@ -3,7 +3,9 @@ import math
 from dataclasses import replace
 
 from kit.graphics import decal
-from kit.mesh import Mesh, cyl, pipe, slab
+from kit.mesh import Mesh, bar, cyl, pipe, slab
+from props.arms import BREECH, rack_slot
+from props.loader import LOADER, PORT, SHUTTER
 from rooms.base import plan, shell
 from rooms.deck2 import CUP, berthing
 from rooms.dress import Dress
@@ -15,17 +17,40 @@ EDGE = '#85763c'  # worn ochre: every edge you can fall off or walk into
 
 @room('railgun-room')
 def railgun_room():
-    """Six metres of gun and the people who keep it from tearing the bow off."""
+    """Six metres of gun and the machine that feeds it. Nobody lifts a slug here: a picker takes them out
+    of the racks to the hoist, the drum turns, the rammer pushes. The crew watch it from outside the rail."""
     r = plan('railgun-room')
     shell(r, WEAPONS, 301, lights=[(x, y, True, 1.3) for x in (12.4, 16.2, 20.0, 22.6) for y in (1.8, 5.4)], strength=11, floor_mat='plate', floor_tint=None, dead=(4,))
     d = Dress(r)
-    d.put('railgun', 14.6, 3.15, 'port')
-    d.hazard(10.6, 2.15, 17.0, 4.2)
-    d.deck('stencil:railgun', 13.6, 5.0, w=1.6)
-    d.put('gantry_rail', 12.35, 4.65, 'stbd', w=2.4)
-    r.put('hoist', 17.6, 3.15, 'port', z=r.h, drop=1.1)
-    d.against('stbd', 18.8, 'slug_rack', cols=8, rows=5, seed=2)
-    d.against('stbd', 20.9, 'slug_rack', cols=8, rows=5, seed=3)
+    gun = (14.6, 3.15)
+    d.put('railgun', *gun, 'port')
+    feed = (gun[0] + BREECH, gun[1])
+    d.put('autoloader', *feed, 'port')
+    r.machine('loader', *feed, 'port', **LOADER)
+    # The racks by the ship's side, and the picker's track before them. Two places are kept free for it.
+    racks = [(19.36, '3,2'), (21.16, '1,5')]
+    stops = []
+    for i, (x, gaps) in enumerate(racks):
+        a = d.against('stbd', x, 'slug_rack', gap=0.06, cols=7, rows=7, seed=2 + i, gaps=gaps)
+        for place in (gaps, *(('5,6', '1,3') if i == 0 else ('4,6', '3,1'))):
+            sx, sy, sz = rack_slot(*(int(v) for v in place.split(',')), 7)
+            stops.append((a.x + sx, a.y - sy, sz))
+    track = (19.92, stops[0][1] + 1.0)
+    d.put('picker_track', *track, 'port', w=4.4)
+    port = (feed[0] + PORT[0], feed[1] - PORT[1], PORT[2])
+    # Every stop as the picker sees it: along the track, out from it to the nose of the slug, and up.
+    seen = [[round(v, 4) for v in (x - track[0], track[1] - y, z)] for x, y, z in (port, *stops)]
+    r.machine('picker', *track, 'port', port=seen[0], homes=[seen[1], seen[4]], looks=[seen[i] for i in (2, 5, 3, 6)], shutter=[seen[0][0], round(track[1] - feed[1] + SHUTTER, 4), PORT[2]])
+    d.hazard(15.55, 0.75, 22.50, 4.05)
+    d.put('gantry_rail', 17.25, 4.15, 'stbd', w=3.5)
+    d.put('gantry_rail', 20.80, 4.15, 'stbd', w=3.5)
+    d.put('gantry_rail', 22.62, 2.40, 'aft', w=3.4)
+    d.deck('stencil:clear', 20.75, 4.42, w=1.0)
+    d.deck('stencil:railgun', 12.6, 5.0, w=1.6)
+    # The loader's desk faces it across the rail; the gun's own is at the ship's middle.
+    c = d.at(17.75, 4.74, 'port')
+    c.put('console', post='loader', left='power', middle='loader', right='temp')
+    d.crew(c, seed=5)
     d.against('aft', 2.7, 'capacitors', n=4, rows=2, seed=4, tint='#7d837a')
     d.label('aft', 5.35, 1.35, 'label:danger-hv', w=0.36)
     a = d.against('port', 14.6, 'bench_console', w=2.4, seed=33, pics='weapons|power|temp', body='#4f534b')
@@ -34,20 +59,18 @@ def railgun_room():
     d.hang('port', 12.3, 1.18, 'whiteboard', w=1.2, h=0.85, pic='board:3')
     d.against('port', 12.3, 'workbench', w=1.7, seed=7)
     d.put('tool_cart', 20.6, 5.9, 200, seed=2)
-    d.put('bomb_cart', 18.35, 5.55, 'aft')
     d.against('port', 21.6, 'lockers', n=5, seed=22)
     d.hang('port', 17.2, 0.0, 'oxygen_mask', seed=2)
     d.hang('port', 17.3, 0.92, 'shoring', n=4, L=1.2, seed=3)
     d.poster('port', 22.95, 1.30, 'poster:weapon', w=0.40)
     d.poster('fwd', 6.1, 1.35, 'label:hearing', w=0.32)
-    d.label('stbd', 22.9, 1.45, 'stencil:slugs', w=0.42)
-    d.hang('stbd', 17.4, 1.42, 'readiness', state=2)
+    d.hang('stbd', 14.9, 1.42, 'readiness', state=2)
     d.hang('stbd', 23.45, 1.40, 'handset')
     d.hang('port', 19.0, 2.42, 'clock')
     d.switch('port', 18.15)
     d.services(6.3, seed=33)
     d.services(0.98, seed=34)
-    r.reflect_at = [(13.5, 5.2, 1.5), (19.8, 4.2, 1.5)]
+    r.reflect_at = [(13.5, 5.2, 1.5), (19.8, 4.9, 1.5)]
     d.night_lamps(WEAPONS.night)
     d.check()
     return r
@@ -358,7 +381,8 @@ def dc_central():
 
 @room('hangar')
 def hangar():
-    """Two decks high: a gallery along the passage side, stairs down, and the cutter in her cradle."""
+    """Two decks high: a gallery along the passage side, and the cutter in her cradle. The stairs lead
+    from the gallery to a platform at the boat's open hatch, and from there down to the deck."""
     r = plan('hangar')
     drop = 3.5
     r.z0 -= drop
@@ -368,9 +392,13 @@ def hangar():
     shell(r, WEAPONS, 401, lights=lights, strength=30, floor_mat='plate', floor_tint=None, dead=(3, 8))
     d = Dress(r)
     X0, X1, Y0, Y1 = r.x0, r.x1, r.y0, r.y1
-    edge, top_x, foot_x = 12.1, 30.0, 25.3
+    edge = 12.1  # of the gallery
+    # The stairs run aft along the gallery's edge: a landing at their top, the platform at their foot.
+    top0, top1, foot = 29.5, 30.6, 34.5
+    out = edge + 1.0
+    step_z, plat1, plat_out = 0.7, 35.96, 13.30
 
-    # The gallery: a plated deck on beams, a rail along its edge, stairs down at the forward end.
+    # The gallery: a plated deck on beams, with a rail along its edge that opens to the landing.
     g = Mesh()
     for i in range(18):
         a, b = X0 + (X1 - X0) * i / 18, X0 + (X1 - X0) * (i + 1) / 18
@@ -379,41 +407,38 @@ def hangar():
     for i in range(10):
         x = X0 + 0.3 + (X1 - X0 - 0.6) * i / 9
         g += slab(x - 0.05, -edge + 0.10, drop - 0.22, x + 0.05, -Y0, drop - 0.05, 0.006).mat('paint_worn', WEAPONS.rib)
-    for x in (30.6, 35.6, 40.6):
+    for x in (28.9, 33.7, 37.6, 41.6):
         g += slab(x - 0.07, -edge + 0.02, 0, x + 0.07, -edge + 0.16, drop - 0.05, 0.01).mat('paint_worn', WEAPONS.rib).worn(0.9)
         g += slab(x - 0.14, -edge - 0.05, 0, x + 0.14, -edge + 0.23, 0.02, 0.004).mat('steel_dark')
+    # The landing hangs on the gallery: two brackets carry its outer corners.
+    g += slab(top0, -out, drop - 0.05, top1, -edge, drop, 0.001).mat('plate')
+    g += slab(top0, -out, drop - 0.26, top1, -out + 0.06, drop - 0.05, 0.006).mat('paint_worn', EDGE).worn(0.9)
+    for x in (top0 + 0.03, top1 - 0.03):
+        g += slab(x - 0.03, -out + 0.06, drop - 0.26, x + 0.03, -edge, drop - 0.05, 0.006).mat('paint_worn', EDGE).worn(0.9)
+        g += bar([(x, -out + 0.10, drop - 0.26), (x, -edge + 0.10, drop - 1.15)], 0.06, 0.06).mat('paint_worn', WEAPONS.rib).worn(0.9)
+    # The platform at the boat's hatch, a step up on it, and the plate that bridges the gap.
+    g += slab(foot, -plat_out, step_z - 0.04, plat1, -edge, step_z, 0.001).mat('plate')
+    g += slab(foot, -plat_out, step_z - 0.20, plat1, -plat_out + 0.06, step_z - 0.04, 0.006).mat('paint_worn', EDGE).worn(1.1)
+    g += slab(foot, -edge - 0.06, step_z - 0.20, plat1, -edge, step_z - 0.04, 0.006).mat('paint_worn', EDGE).worn(1.1)
+    for x in (foot + 0.03, plat1 - 0.03):
+        g += slab(x - 0.03, -plat_out + 0.06, step_z - 0.20, x + 0.03, -edge - 0.06, step_z - 0.04, 0.006).mat('paint_worn', EDGE).worn(1.1)
+        for y in (edge + 0.05, plat_out - 0.05):
+            g += slab(x - 0.035, -y - 0.035, 0.012, x + 0.035, -y + 0.035, step_z - 0.20, 0.006).mat('paint_worn', WEAPONS.rib).worn(1)
+            g += slab(x - 0.08, -y - 0.08, 0, x + 0.08, -y + 0.08, 0.012, 0.003).mat('steel_dark')
+    hatch = 34.6 + 0.62  # the middle of it
+    g += slab(hatch - 0.42, -plat_out + 0.02, step_z, hatch + 0.42, -plat_out + 0.32, step_z + 0.165, 0.004).mat('plate')
+    g += slab(hatch - 0.42, -plat_out + 0.29, step_z + 0.13, hatch + 0.42, -plat_out + 0.324, step_z + 0.1662, 0.002).mat('paint_worn', EDGE).worn(1.0)
+    g += slab(-0.40, -0.10, -0.012, 0.40, 0.10, 0.0, 0.002).mat('plate').rx(-22).at(hatch, -plat_out - 0.02, step_z + 0.27)
     r.add(g.at(0, 0, r.z0), lit='atlas', density=16)
-    r.solids.append((X0, Y0, r.z0 + drop - 0.26, X1, edge, r.z0 + drop))
-    d.rail([(top_x + 0.02, edge - 0.05), (X1 - 0.05, edge - 0.05)], drop, mat='steel', bars=2)
+    r.solids += [(X0, Y0, r.z0 + drop - 0.26, X1, edge, r.z0 + drop), (top0, edge, r.z0 + drop - 0.26, top1, out, r.z0 + drop), (foot, edge, r.z0 + step_z - 0.20, plat1, plat_out, r.z0 + step_z)]
+    r.floors = [(X0, Y0, X1, Y1, 0.0), (X0, Y0, X1, edge, drop), (top0, edge, top1, out, drop), (foot, edge, plat1, plat_out, step_z)]
+    d.flight(top1, edge + 0.04, foot, out - 0.04, step_z, drop, 'fwd')
+    d.flight(foot + 0.06, edge - 0.78, foot + 1.10, edge, 0.0, step_z, 'port')
+    d.rail([(X0 + 0.05, edge - 0.05), (top0 + 0.03, edge - 0.05), (top0 + 0.03, out - 0.04), (top1 - 0.02, out - 0.04)], drop, mat='steel', bars=2)
+    d.rail([(top1 + 0.02, edge - 0.05), (X1 - 0.05, edge - 0.05)], drop, mat='steel', bars=2)
+    d.rail([(foot + 1.14, edge + 0.04), (plat1 - 0.04, edge + 0.04), (plat1 - 0.04, plat_out - 0.05)], step_z, mat='steel', bars=2)
     for x in (29.2, 33.1, 37.9, 42.4):  # tubes under the gallery
         d.strip(x - 0.6, 11.0, x + 0.6, 11.06, drop - 0.28, WEAPONS.light, 5.0, 2)
-
-    # Stairs: twenty steps down along the gallery's edge.
-    n, run = 20, (top_x - foot_x) / 20
-    s = Mesh()
-    ya, yb = edge, edge + 1.0
-    for i in range(n):
-        x1, z1 = top_x - i * run, drop * (n - 1 - i) / n
-        if i < n - 1:
-            s += slab(x1 - run - 0.02, -yb + 0.03, z1 - 0.035, x1, -ya - 0.03, z1, 0.004).mat('plate')
-            s += slab(x1 - run - 0.02, -yb + 0.03, z1 - 0.036, x1 - run + 0.02, -ya - 0.03, z1 + 0.001, 0.002).mat('paint_worn', EDGE).worn(1.0)
-    ang = math.degrees(math.atan2(drop, top_x - foot_x))
-    length = math.hypot(drop, top_x - foot_x)
-    for y in (ya + 0.02, yb - 0.02):
-        s += slab(0, -0.02, -0.28, length, 0.02, 0.0, 0.004).mat('paint_worn', WEAPONS.rib).worn(0.9).ry(-ang).at(foot_x, -y, 0.06)
-        s += pipe([(foot_x + 0.02, -y, 0.0), (foot_x + 0.02, -y, 0.95), (top_x, -y, drop + 0.95), (top_x, -y, drop)], 0.019, 0.08, 9).mat('steel')
-        s += pipe([(foot_x + 0.02, -y, 0.48), (top_x, -y, drop + 0.48)], 0.010, 0, 7).mat('steel')
-        for i in range(1, 5):
-            x = foot_x + (top_x - foot_x) * i / 5
-            s += cyl(0.013, 0.92, 8).at(x, -y, drop * i / 5 + 0.03).mat('steel')
-    r.add(s.at(0, 0, r.z0))
-    r.floors = [(X0, Y0, X1, Y1, 0.0), (X0, Y0, X1, edge, drop)]
-    r.ramps = [(foot_x, ya, top_x, yb, 0.0, drop, 'x')]
-    for i in range(n):
-        x1 = top_x - i * run
-        r.solids.append((x1 - run, ya, r.z0, x1, yb, r.z0 + drop * (n - 1 - i) / n))
-    for y in (yb - 0.02,):
-        r.solids.append((foot_x, y - 0.02, r.z0, top_x, y + 0.02, r.z0 + drop + 0.95))
 
     # The boat, her shore lines, and the big door she leaves by.
     d.put('cutter', 34.6, 14.60, 'port')
@@ -431,10 +456,10 @@ def hangar():
     d.put('chocks', 32.4, 13.35, 'port')
     d.put('chocks', 36.6, 13.4, 20)
     d.put('fuel_cart', 40.9, 15.55, 200)
-    d.put('tool_cart', 31.0, 12.95 + 0.25, 'aft', seed=6)
+    d.put('tool_cart', 28.6, 13.5, 'aft', seed=6)
     d.put('work_lamp', 39.65, 13.0, 235)
     d.at(39.9, 14.2, 'fwd').put('toolbox', 0, 0, 0, 20, seed=9, open=1)
-    d.at(33.4, 12.95, 'port').put('jerrycan', 0, 0, 0, 0)
+    d.at(41.5, 14.9, 'port').put('jerrycan', 0, 0, 0, 0)
 
     # Aft: the boarding airlock with its suits.
     a = d.at(X1 - 0.23, 14.4, 'fwd')
@@ -448,9 +473,9 @@ def hangar():
     # Under the gallery: a bench, parts, lockers.
     d.against('stbd', 33.2, 'workbench', w=2.4, seed=13)
     d.hang('stbd', 33.2, 0.0, 'tool_wall', w=2.0, seed=9)
-    d.against('stbd', 36.4, 'shelving', w=2.4, d=0.5, load='parts', seed=70, h=2.2)
-    d.against('stbd', 39.0, 'shelving', w=2.4, d=0.5, load='mixed', seed=71, h=2.2)
-    d.against('stbd', 42.4, 'lockers', n=8, seed=37)
+    d.against('stbd', 37.4, 'shelving', w=2.4, d=0.5, load='parts', seed=70, h=2.2)
+    d.against('stbd', 39.9, 'shelving', w=2.4, d=0.5, load='mixed', seed=71, h=2.2)
+    d.against('stbd', 43.0, 'lockers', n=8, seed=37)
     d.against('stbd', 30.6, 'gas_bottles', n=4, seed=3)
     d.at(26.2, 10.95, 'port').put('cargo', 0, 0, 0, 4, seed=12, h=1.1)
     d.at(27.7, 10.9, 'port').put('cargo', 0, 0, 0, -3, seed=13, h=0.8)

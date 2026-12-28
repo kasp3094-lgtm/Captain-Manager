@@ -5,7 +5,7 @@ import numpy as np
 
 from kit.graphics import decal, display
 from kit.mesh import Mesh, bar, box, circle, cyl, extrude, lathe, pipe, rounded, rrect, slab, sphere, sweep, torus
-from kit.parts import boots, cable, coil, gauge, grid, knob, led, loft, oval, rivets, rng, stack, valve
+from kit.parts import boots, cable, coil, crate, gauge, grid, knob, led, loft, oval, rivets, rng, stack, valve
 from kit.scene import lamp, prop
 
 
@@ -30,11 +30,57 @@ def _ring(x, k=1.0):
     return (q - c) * [1, k, k] + c
 
 
+# The middle of the hatch in the flat of each side, and how far along the cabin its lamps are.
+HATCH = np.array([0.62, 1.60])
+CABIN_LIGHTS = (-0.55, 1.05)
+
+
+def _open_side(m, y, x0=-0.60, x1=2.10):
+    """A hull without the flat of its side at `y`, between two frames."""
+    q = m.p[m.t]
+    m.t = m.t[~((np.abs(q[..., 1] - y) < 1e-3) & (q[..., 0] > x0 - 1e-3) & (q[..., 0] < x1 + 1e-3)).all(1)]
+    return m
+
+
+def _cabin(tint, x0=-1.15, x1=1.72):
+    """Inside the boat, seen through the hatch: a lined tube with seats for the boarding party."""
+    y = lambda x: np.array([(x, 0.94, 0.84), (x, 1.10, 1.02), (x, 1.10, 2.18), (x, 0.69, 2.67), (x, -0.69, 2.67), (x, -1.10, 2.18), (x, -1.10, 1.02), (x, -0.94, 0.84)])
+    m = _open_side(loft([y(x0), y(-0.60), y(x1)], True, 12), 1.10, -0.60, x1)
+    m.t, m.n = m.t[:, ::-1], -m.n
+    m.mat('paint_worn', '#7f877f').worn(0.8)
+    m += slab(x0 + 0.02, -0.93, 0.842, x1 - 0.02, 0.93, 0.856, 0.002).mat('nonskid', '#3b403f')
+    for x in (-0.70, -0.02, 1.30):  # her ribs
+        m += bar([tuple(q) for q in y(x)[1:7] * [1, 0.985, 0.99] + [0, 0, 0.01]], 0.05, 0.035).mat('paint_worn', '#6b736c').worn(1)
+    # Seats along both sides, each with its harness: four to port, one either side of the hatch.
+    for x, s in ((-0.82, -1), (-0.20, -1), (0.42, -1), (1.04, -1), (-0.86, 1), (1.45, 1)):
+        q = slab(-0.25, -0.44, 0.42, 0.25, 0.0, 0.47, 0.012).mat('leather', '#3a4038') + slab(-0.23, -0.05, 0.52, 0.23, 0.0, 1.16, 0.014).mat('leather', '#3a4038')
+        q += bar([(-0.22, -0.40, 0.42), (-0.22, -0.02, 0.05)], 0.03, 0.03).mat('steel_dark') + bar([(0.22, -0.40, 0.42), (0.22, -0.02, 0.05)], 0.03, 0.03).mat('steel_dark')
+        for k in (-1, 1):
+            q += slab(k * 0.11 - 0.022, -0.062, 0.55, k * 0.11 + 0.022, -0.052, 1.14, 0.002).mat('cloth', '#1d2021')
+        q += slab(-0.05, -0.075, 0.60, 0.05, -0.055, 0.68, 0.004).mat('steel')
+        m += (q if s > 0 else q.rz(180)).at(x, s * 1.08, 0.856)
+    for s in (-1, 1):  # something to hold on to
+        m += pipe([(x0 + 0.12, s * 0.42, 2.66), (x0 + 0.16, s * 0.42, 2.54), (x1 - 0.16, s * 0.42, 2.54), (x1 - 0.12, s * 0.42, 2.66)], 0.015, 0.05, 7).mat('steel')
+    # Forward, the way to the cab; aft, what the party takes along.
+    q = extrude(rrect(0.66, 1.42, 0.14, 4), 0.05, 0.01).rx(90).mat('paint_worn', tint).worn(1.2) + valve(0.11, 4, '#6a5f34', 0.05).at(0.12, -0.06, 0)
+    m += q.rz(90).at(x0 + 0.01, 0, 1.60)
+    m += display('airlock', 0.34, 0.26, 1.2).rz(90).at(x0 + 0.03, -0.62, 1.72) + display('status', 0.34, 0.26, 1.2).rz(90).at(x0 + 0.03, 0.62, 1.72)
+    for k, (yy, zz) in enumerate(((-0.45, 0.856), (0.12, 0.856), (-0.20, 1.17))):
+        m += crate(0.50, 0.34, 0.30, ('#4f5a4a', '#5b5f52', '#4a5357')[k], label=f'box:{k + 3}').rz(-90).at(x1 - 0.20, yy, zz)
+    for x in CABIN_LIGHTS:
+        m += slab(x - 0.30, -0.05, 2.652, x + 0.30, 0.05, 2.668, 0.003).mat('paint_worn', '#6b736c') + slab(x - 0.28, -0.035, 2.648, x + 0.28, 0.035, 2.652, 0).glow('#e4ece6', 5, 'always')
+    return m
+
+
 @prop('cutter', lit='atlas', density=15, solid=[[-4.6, -1.25, 0, 4.0, 1.25, 3.0]])
 def cutter(tint='#565d5b', dark='#33393c', accent='#7d6f3a'):
     """The boarding cutter, nose to -X: a slab-sided armoured boat with a docking collar in its nose, a
     gun under its chin, slits to steer by, two engines, and legs that have landed too hard too often."""
-    m = loft([_ring(f[0]) for f in FRAMES], True, 12).mat('paint_worn', tint).worn(1.3)
+    m = _open_side(loft([_ring(f[0]) for f in FRAMES], True, 12), 1.20).mat('paint_worn', tint).worn(1.3)
+    # The flat of her side with the hatch cut out of it, as thick as the hull and its lining together.
+    doorway = [(x + HATCH[0], z + HATCH[1]) for x, z in rrect(0.92, 1.14, 0.12, 4)]
+    m += extrude([(-0.60, 0.98), (2.10, 1.00), (2.10, 2.22), (-0.60, 2.22)], 0.10, 0.004, [doorway]).rx(90).at(0, 1.20, 0).mat('paint_worn', tint).worn(1.3)
+    m += _cabin(tint)
     for x in (-2.90, -0.60, 1.18, 2.10):  # where the plates of the hull meet
         m += loft([_ring(x - 0.012, 1.006), _ring(x + 0.012, 1.006)], False, 12).mat('steel_dark')
     m += loft([_ring(2.32, 1.005), _ring(2.44, 1.005)], False, 12).mat('paint_worn', accent).worn(1.6)
@@ -79,9 +125,17 @@ def cutter(tint='#565d5b', dark='#33393c', accent='#7d6f3a'):
         q += valve(0.12, 4, '#6a5f34', 0.06).at(0.12, -0.05, 0.02) + slab(-0.33, -0.058, 0.16, -0.07, -0.048, 0.38, 0.004).mat('plastic', '#101517')
         for z in (-0.36, 0.36):
             q += slab(-0.60, -0.075, z - 0.035, -0.22, -0.045, z + 0.035, 0.006).mat('steel_dark') + cyl(0.026, 0.13, 10, 0.004).at(-0.56, -0.062, z - 0.065).mat('steel')
-        m += side(q, 0.62, 1.60, s)
-        m += slab(0.20, s * 1.32 - 0.14, 0.60, 1.04, s * 1.32 + 0.14, 0.63, 0.006).mat('plate') + bar([(0.32, s * 0.9, 0.64), (0.32, s * 1.40, 0.60)], 0.04, 0.03).mat('steel_dark') + bar([(0.92, s * 0.9, 0.64), (0.92, s * 1.40, 0.60)], 0.04, 0.03).mat('steel_dark')
-        m += pipe([(-0.02, s * 1.21, 1.2), (-0.02, s * 1.29, 1.25), (-0.02, s * 1.29, 2.0), (-0.02, s * 1.21, 2.05)], 0.016, 0.04, 7).mat('steel')
+        # To port it is shut. To starboard, where people board her, it has slid forward along its rails.
+        m += side(q, HATCH[0] - (1.02 if s > 0 else 0), HATCH[1], s, 0.075 if s > 0 else 0)
+        if s > 0:
+            m += sweep([(x, 1.205, z) for x, z in rrect(1.00, 1.22, 0.14, 4) + HATCH] + [(HATCH[0] + 0.50, 1.205, HATCH[1] + 0.47)], circle(0.022, 6), caps=False, angle=100).mat('rubber_flat')
+            for z in (HATCH[1] - 0.66, HATCH[1] + 0.63):
+                m += slab(-0.96, 1.195, z - 0.022, 1.16, 1.262, z + 0.022, 0.004).mat('steel_dark')
+        else:
+            for z in (0.72, 0.42):  # rungs, for getting in from the deck
+                m += pipe([(0.40, s * 0.86, z + 0.10), (0.40, s * 1.16, z), (0.84, s * 1.16, z), (0.84, s * 0.86, z + 0.10)], 0.014, 0.05, 7).mat('steel')
+        x = 1.22 if s > 0 else -0.02
+        m += pipe([(x, s * 1.21, 1.2), (x, s * 1.29, 1.25), (x, s * 1.29, 2.0), (x, s * 1.21, 2.05)], 0.016, 0.04, 7).mat('steel')
         # Rails to hold on to, along the edge of the roof.
         m += pipe([(-0.75, s * 0.86, 2.62), (-0.70, s * 0.90, 2.74), (2.0, s * 0.90, 2.74), (2.05, s * 0.86, 2.62)], 0.016, 0.05, 7).mat('steel')
         for x in (0.2, 1.1):
@@ -135,7 +189,7 @@ def cutter(tint='#565d5b', dark='#33393c', accent='#7d6f3a'):
         m += slab(2.30 + 0.088 * k, -0.37, 2.775, 2.33 + 0.088 * k, 0.37, 2.80, 0.002).mat('steel_dark')
     # Umbilical at the port side to a point on the deck.
     m += pipe([(2.9, 0.85, 1.35), (3.3, 1.5, 1.0), (3.5, 1.9, 0.12), (3.7, 1.95, 0.05)], 0.045, 0.3, 8).mat('rubber_flat')
-    return m
+    return m, {'lamps': [lamp((x, 0, 2.645), (0.28, 0, 0), (0, 0.035, 0), '#e4ece6', 26, way='down') for x in CABIN_LIGHTS]}
 
 
 @prop('airlock', lit='atlas', density=18, solid='box', spots=[{'x': 0.0, 'y': -0.8, 'turn': 180, 'pose': 'stand', 'item': 'tablet'}])

@@ -19,7 +19,7 @@ rooms:
     type: weapons
     rect: [10, 0.5, 14, 6.5]
     doors: [[19, 7]]
-    has: [Railgun breech, Capacitor bank]
+    has: [Railgun breech, Automatic loader, Capacitor bank]
 
   - id: junior-berthing-b
     name: Junior enlisted berthing B
@@ -84,7 +84,8 @@ rooms:
     rect: [10, 10, 12, 6.5]
     doors: [[16, 10]]
 
-  # Two decks high: you come in on a gallery, and stairs lead down to the cutter's bay.
+  # Two decks high: you come in on a gallery, and stairs run down along it to a landing at the
+  # cutter's open hatch.
   - id: hangar
     name: Hangar & boarding airlock
     short: Hangar

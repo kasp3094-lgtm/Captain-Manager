@@ -6,9 +6,17 @@
   where: railgun-room
   who: [sato, railgun-rating]
   lines: |
-    1: Load drill. Again.
+    1: Cycle the loader. Again.
     2: That's the sixth time, PO.
-    1: And the sixth time was faster than the fifth. Again.
+    1: And the sixth time the drum hesitated. Again.
+
+- id: railgun-loader
+  where: railgun-room
+  who: [railgun-rating, anyone]
+  lines: |
+    1: Rack to drum, drum to breech, breech shut. Fourteen seconds, and nobody lifts a thing.
+    2: So what do you do all watch?
+    1: Listen for the day it sounds different.
 
 - id: railgun-sato-live-fire
   where: railgun-room

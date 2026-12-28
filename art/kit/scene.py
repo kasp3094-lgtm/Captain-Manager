@@ -193,6 +193,7 @@ class Room:
         self.reflect_at: list[tuple] = []
         self.screens: list[dict] = []
         self.clocks: list[list] = []  # the middle of each dial (x, height, y), its facing, radius, hours ahead
+        self.machines: list[dict] = []  # what moves by itself in the game: see machine()
         self.doors: list[dict] = []
         self.dusk = '#a9b9e2'  # what the ceiling's lamps still glow like at night
         self.mood = 1.0  # how bright the eye makes it: below 1 for a room that is meant to be dark
@@ -270,6 +271,12 @@ class Room:
         for b in p.solid:
             self.solids.append(self._box(b, e))
         return q
+
+    def machine(self, kind, x, y, face='port', z=0.0, **how) -> None:
+        """Something that moves by itself in the game, where a prop put there would have its origin.
+        The room holds what of it stands still; `how` is what the game has to know to move the rest."""
+        c = matrix(x, y, self.z0 + z, face)[:3, 3]
+        self.machines.append({'kind': kind, 'at': [round(float(v), 4) for v in (c[0], c[2], -c[1])], 'turn': turn(face), **how})
 
     # ---- Surfaces
 

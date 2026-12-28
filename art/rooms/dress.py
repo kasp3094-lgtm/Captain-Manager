@@ -16,7 +16,7 @@ from collections import deque
 import numpy as np
 
 from kit.graphics import decal
-from kit.mesh import Mesh, box, cyl, extrude, pipe, rrect, sheet, slab
+from kit.mesh import Mesh, box, cyl, extrude, hexa, pipe, rrect, sheet, slab
 from kit.scene import Room, build_prop, matrix, turn
 from rooms.base import on_wall, openings, wall_frame
 from rooms.kit import PLATE, glow_strip, manhole, pipes, stiffener, strap, tray, vent
@@ -429,6 +429,54 @@ class Dress:
                 lo, hi = np.minimum(a, b), np.maximum(a, b)
                 r.solids.append((lo[0] - 0.03, -hi[1] - 0.03, r.z0 + z, hi[0] + 0.03, -lo[1] + 0.03, r.z0 + z + h))
         r.add(m)
+
+    def flight(self, x0, y0, x1, y1, low, high, up, frame='#4b5457', edge='#85763c'):
+        """Steel steps in a rectangle on the plan, climbing towards `up` ('fwd', 'aft', 'port' or
+        'stbd') from a floor at height `low` to one at `high`, with a string and a handrail on both
+        sides. As in the stairwells, steps are 17.5 cm high and the last one up is the floor itself."""
+        r = self.r
+        ux, uy = {'aft': (1, 0), 'fwd': (-1, 0), 'port': (0, 1), 'stbd': (0, -1)}[up]
+        L, W = (x1 - x0, y1 - y0) if ux else (y1 - y0, x1 - x0)
+        n = max(2, round((high - low) / 0.175))
+        rise, going = (high - low) / n, L / (n - 1)
+        # Built climbing along +X with its middle on the X axis.
+        a, s = W / 2, Mesh()
+        steps = Mesh()
+        for i in range(n - 1):
+            t = low + rise * (i + 1)
+            steps += slab(i * going, -a + 0.02, t - 0.035, (i + 1) * going + 0.02, a - 0.02, t, 0.004).mat('plate')
+            steps += slab(i * going - 0.004, -a + 0.02, t - 0.036, i * going + 0.032, a - 0.02, t + 0.0012, 0.002).mat('paint_worn', edge).worn(1.0)
+        at = lambda k: (L * k, low + (high - low) * k)  # a share of the way up
+        for y in (-a, a):
+            q = []
+            for x, z in (at(0), at(1)):
+                q += [(x, y - 0.012, max(z - 0.20, low - 0.001 if x == 0 else -9)), (x, y + 0.012, max(z - 0.20, low - 0.001 if x == 0 else -9)), (x, y + 0.012, z + 0.10), (x, y - 0.012, z + 0.10)]
+            s += hexa(q).mat('paint_worn', frame).worn(0.9)
+            s += pipe([(0.02, y, low), (0.02, y, low + 0.95), (L - 0.02, y, high + 0.95), (L - 0.02, y, high)], 0.019, 0.08, 9).mat('steel')
+            s += pipe([(0.02, y, low + 0.48), (L - 0.02, y, high + 0.48)], 0.010, 0, 7).mat('steel')
+            m = max(1, round(L / 0.95))
+            for k in range(1, m):
+                x, z = at(k / m)
+                s += cyl(0.013, 0.92, 8).at(x, y, z + 0.03).mat('steel')
+        turned = {'aft': 0, 'fwd': 180, 'port': -90, 'stbd': 90}[up]
+        fx, fy = (x0 if up == 'aft' else x1 if up == 'fwd' else (x0 + x1) / 2), (y0 if up == 'port' else y1 if up == 'stbd' else (y0 + y1) / 2)
+        r.add(steps.rz(turned).at(fx, -fy, r.z0), lit='atlas', density=18)
+        r.add(s.rz(turned).at(fx, -fy, r.z0))
+
+        def block(k0, k1, side0, side1, z0, z1):
+            """Something solid between two shares of the way up and two distances from the middle."""
+            p = [(fx + ux * L * k - uy * v, fy + uy * L * k + ux * v) for k in (k0, k1) for v in (side0, side1)]
+            r.solids.append((min(q[0] for q in p), min(q[1] for q in p), r.z0 + z0, max(q[0] for q in p), max(q[1] for q in p), r.z0 + z1))
+
+        for i in range(n - 1):
+            t = low + rise * (i + 1)
+            block(i / (n - 1), (i + 1) / (n - 1), -a, a, t - 0.035, t)
+        parts = max(1, round((high - low) / 0.55))
+        for v in (-a, a):
+            for k in range(parts):
+                block(k / parts, (k + 1) / parts, v - 0.02, v + 0.02, at(k / parts)[1] - 0.10, at((k + 1) / parts)[1] + 0.95)
+        climb = (low, high) if up in ('aft', 'port') else (high, low)
+        r.ramps.append((x0, y0, x1, y1, *climb, 'x' if ux else 'y'))
 
     def strip(self, x0, y0, x1, y1, z, color='#ffd2a0', strength=2.2, group=2, up=False):
         """A thin bright strip that lights what is under it (or over it)."""

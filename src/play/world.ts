@@ -16,6 +16,7 @@ import { loadProps, loadTextures, type PropLibrary } from '../render/assets';
 import { asset, fetchJson, patiently } from '../render/files';
 import { GLINT, Post } from '../render/post';
 import type { ShipTextures } from '../render/shipMaterial';
+import type { MachineNoise } from '../render/machines';
 import { ShipView } from '../render/ship';
 import { Doors } from '../ship/doors';
 import { Ground, type Round } from '../ship/ground';
@@ -30,6 +31,7 @@ export interface Noises {
   door?(gate: Gate, opening: boolean): void;
   step?(hurry: boolean): void;
   lift?(moving: boolean): void;
+  machine?(noise: MachineNoise): void;
 }
 
 /** The files every room needs. */
@@ -158,6 +160,11 @@ export class World {
       lift.update(dt);
       if (inside) captain.ride(lift.z - before);
     }
+  }
+
+  /** The ship's machines, which go on by themselves. */
+  work(dt: number): void {
+    for (const noise of this.view.machines.run(dt)) this.noises.machine?.(noise);
   }
 
   /** Aims the camera and decides what shows. */

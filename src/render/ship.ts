@@ -18,6 +18,7 @@ import { byNearness, inSight, type Eye, type Frame } from '../ship/sight';
 import type { PropLibrary } from './assets';
 import { handMaterial } from './clocks';
 import { DoorViews, type DoorPaint, type Ways } from './doors';
+import { MachineViews } from './machines';
 import { LightRefiner } from './refine';
 import { RoomLoader, RoomView } from './room';
 import { shipMaterials, type ShipMaterials, type ShipTextures } from './shipMaterial';
@@ -55,6 +56,8 @@ export class ShipView {
   readonly sky: Sky;
   readonly materials: ShipMaterials;
   readonly doors: DoorViews;
+  /** What moves in the rooms by itself. */
+  readonly machines: MachineViews;
   /** What shows, and which part of the picture it takes up. */
   seen: ReadonlyMap<string, Frame> = new Map();
   /** For the finished picture (post.ts). */
@@ -91,7 +94,8 @@ export class ShipView {
     this.hands = handMaterial(this.materials.shared.uLamps);
     this.sky = new Sky(textures.noise);
     this.doors = new DoorViews(moving, this.materials, map, paints);
-    this.scene.add(this.sky.mesh, this.rooms, this.doors.group);
+    this.machines = new MachineViews(moving, this.materials);
+    this.scene.add(this.sky.mesh, this.rooms, this.doors.group, this.machines.group);
   }
 
   /** A place's room if it is loaded and ready to draw. */
@@ -131,15 +135,20 @@ export class ShipView {
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const share = (gate: Gate) => (this.passes(gate) ? ways.share(gate) : 0);
     this.seen = inSight(this.map, from, eye, this.matrix.elements, share);
+    const shown: RoomView[] = [];
     for (const { id, room } of this.slots.values()) {
       if (!room) continue;
       room.group.visible = this.seen.has(id) && this.ready(id);
-      if (room.group.visible) room.clocks?.show(this.minute);
+      if (room.group.visible) {
+        room.clocks?.show(this.minute);
+        shown.push(room);
+      }
       if (this.map.place(id).kind === 'lift') room.raise(ways.car.z - room.head.box[2]);
     }
     this.materials.shared.uLamps.value.set(...this.lamps);
     const doors = { share, wheel: (gate: Gate) => ways.wheel(gate), car: ways.car };
     this.doors.update(this.seen, eye, (id) => this.room(id), doors, this.lamps);
+    this.machines.update(shown, this.lamps);
     this.adapt(from, dt);
   }
 

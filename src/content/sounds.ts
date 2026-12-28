@@ -14,7 +14,6 @@ export const STEADY = [
 ] as const;
 export const CHANCE = [
   'consoles',
-  'radio',
   'tools',
   'dishes',
   'weights',
@@ -23,7 +22,6 @@ export const CHANCE = [
   'monitor',
   'creak',
   'knocks',
-  'speaker',
 ] as const;
 
 export type SteadySound = (typeof STEADY)[number];

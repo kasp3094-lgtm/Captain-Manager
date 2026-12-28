@@ -25,7 +25,6 @@ export interface Settings {
   readonly volume: number;
   readonly ambience: number;
   readonly effects: number;
-  readonly voices: number;
   readonly music: number;
 }
 
@@ -42,7 +41,6 @@ export const DEFAULTS: Settings = {
   volume: 0.8,
   ambience: 0.7,
   effects: 0.8,
-  voices: 0.7,
   music: 0.6,
 };
 
@@ -55,7 +53,6 @@ export const RANGE = {
   volume: [0, 1],
   ambience: [0, 1],
   effects: [0, 1],
-  voices: [0, 1],
   music: [0, 1],
 } as const satisfies Partial<Record<keyof Settings, readonly [number, number]>>;
 
