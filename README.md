@@ -6,6 +6,7 @@ A story-driven, first-person command game. You are the new captain of a military
 
 | | | |
 |---|---|---|
+| ![The opening film: the Republic's warships before a sunrise](docs/images/film.jpg) | ![The opening film: a Hegemony cruiser slides before the sun](docs/images/hegemony.jpg) | ![The captain's file: name, gender, background and traits](docs/images/file.jpg) |
 | ![From the captain's chair: who has something to say about the mayday](docs/images/council.jpg) | ![The tactical officer has an opinion](docs/images/scene.jpg) | ![The decision screen, a plain sensor display: who is out there, the situation, and your orders](docs/images/decision.jpg) |
 | ![The bridge sees by its sensors: the big displays across the bow](docs/images/bridge.jpg) | ![The combat information centre and its plotting table](docs/images/cic.jpg) | ![The ship from outside on the captain's tablet, with her weapons and the current mission](docs/images/ship.jpg) |
 | ![Lunch in the crew mess](docs/images/mess.jpg) | ![The main passageway when the sittings change](docs/images/passage.jpg) | ![The crew's files on the captain's tablet](docs/images/crew.jpg) |
@@ -14,6 +15,7 @@ A story-driven, first-person command game. You are the new captain of a military
 **What's in it now:**
 
 - **A captain of your own.** A new game opens your personnel file: a name, a gender and one of six backgrounds, from the gun line to an old Navy family. Each leaves two traits behind that last the whole game: orders only you can give, meters that move faster or slower, officers who trust you from the first day or don't, and talk among the crew.
+- **An opening film** of two minutes: the Republic and its frontier, the old war, your ship, the empty chair on her bridge, and your orders. The game plays it live, with its own ships, rooms and crew. Space skips it. Its script is [`content/film.yaml`](content/README.md#the-opening-film).
 - **The whole ship**, bow to stern: four decks with some fifty rooms you can walk into, from the bridge to the reactor. She is an old, hard-used warship, rough but functional: bare frames, riveted plate, pipes and stencils, hard light by day and red light by night. Hatches open as you walk up to them; there are stairs, and a lift for the captain.
 - **A bridge that sees by its sensors.** No windows: big displays show the live picture from outside, the plot of everything in range, what is known of the nearest contact, what the array hears, the course and the ship herself. Walk up to one and look closer (E), or sit down in your chair and call them up (1–6). The railgun loads itself, too.
 - **A crew of 99** with their own faces, jobs, watches and bunks, and all of them in uniform, with their rank on it. They go about their day by the ship's clock: on watch, at the gym, queueing for lunch, asleep in their racks. In the passages they make way for you, with a salute or a nod. You overhear their conversations and can talk to them (E). Their lines live in [`content/dialog/`](content/dialog/README.md).

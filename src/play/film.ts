@@ -92,12 +92,13 @@ export class FilmPlayer {
     return shot?.inside ? 'inside' : shot?.outside ? 'outside' : 'sheet';
   }
 
-  /** Has everything fetched that takes long: while the captain's file is being filled in. */
-  prepare(): void {
+  /** Has everything fetched that takes long, from so many seconds into it: while the captain's file is
+   * being filled in. */
+  prepare(from = 0): void {
     this.world.view.outside.prepare(
       this.film.shots.flatMap((shot) => shot.outside?.ships.map(({ model }) => model) ?? []),
     );
-    this.lookAhead(0);
+    this.lookAhead(cueAt(this.cues, from));
   }
 
   /** From the start, or from so many seconds into it. Everybody aboard is where they are at its time. */
@@ -114,7 +115,7 @@ export class FilmPlayer {
     for (const { inside } of this.film.shots)
       for (const { who, at, yaw } of inside?.people ?? [])
         this.life.stage(who, inside!.room, [...at, map.place(inside!.room).box[2]], yaw, true);
-    this.prepare();
+    this.prepare(from);
   }
 
   /** To another moment of it; `stay`: and no further. */

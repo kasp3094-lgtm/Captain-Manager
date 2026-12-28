@@ -62,6 +62,20 @@ Command time turns "where do I spend my attention?" into the core strategic choi
 
 Receive orders → plan the route on the sector map → patrol days with encounters at each node → reach a station → debrief, resupply, refit, shore leave → next leg.
 
+### 4.3 How a game begins
+
+(You asked for this in December 2026: first the captain's name, gender and background, "then a quick 2 min introduction video that explains the quick lore, ship and your current mission which is being on patrol in the frontier of the Republic".)
+
+Title screen → the captain's file (§5.3) → the opening film → the captain's quarters, 0750 on the first day. Less than a minute later the bridge calls.
+
+The film lasts a little over two minutes and tells, in this order: what the Republic is and where its edge lies; who is beyond it, and what happened between the two; who lives in between; which ship this is, and what she carries; how the captain's chair came to be empty; what the captain did before, a line that depends on the background; the orders; and that nobody else is anywhere near.
+
+- **Nobody speaks.** Short lines stand over the pictures, the orders are typed letter by letter, and music carries the rest.
+- **It is played by the game itself**, with its own ships, rooms and crew, not a recording. So it always shows the game as it is, and there is no video to download.
+- **Space or Esc skips it.** Once there is a saved game, the title screen can show it again.
+
+Its script, shot by shot, is `content/film.yaml`; [`content/README.md`](../content/README.md#the-opening-film) explains how to change it.
+
 ## 5. The five command meters
 
 These come straight from the core idea and drive every system. They change only through **effects** (§7), and your tablet always shows why a meter moved.

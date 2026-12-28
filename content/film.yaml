@@ -21,7 +21,7 @@
 #   chart:   the Republic's worlds, then our corner of it as in vessels.yaml (`orders`).
 #   orders:  typed line by line.
 #
-# How it all works is in README.md here. `npm run validate` says when a line is gone before it can be read.
+# How to work with it is in README.md here. `npm run validate` says when a line is gone before it can be read.
 time: '12:30'
 
 shots:
@@ -204,9 +204,10 @@ shots:
     say:
       - { from: 1.4, to: 6.6, text: 'This is one of those ships. {ship}.' }
     outside:
+      # High enough in the picture that her name stays clear of the writing.
       ships: [{ model: patrol, burn: 0.5 }]
-      from: { yaw: 62, pitch: 4, far: 46, at: [-48, 3, 0], view: 42 }
-      to: { yaw: 22, pitch: 10, far: 58, at: [22, 5, 0], view: 42 }
+      from: { yaw: 62, pitch: 4, far: 50, at: [-48, -5, 0], view: 42 }
+      to: { yaw: 22, pitch: 10, far: 62, at: [22, -4, 0], view: 42 }
 
   - id: old
     seconds: 6.5

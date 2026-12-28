@@ -21,6 +21,15 @@ High Command's orders are simple: show the flag, inspect traffic, keep the miner
 
 Act 1 ends at the border, with an order to stand down and a decision only you can make.
 
+### 2.1 The setting in brief
+
+What the opening film tells (`content/film.yaml`), and all a player has to know at first. Every name and number here is a *(placeholder)*.
+
+- **The Republic.** Forty worlds, one law, and one navy to keep it.
+- **The Marrow Reach.** Its edge, on the border with **the Hegemony**. The two fought a war for it thirty-eight years ago, and nobody won. The wrecks still drift there, the cruiser *Corrigan* among them; so do the Hegemony's warships, on their side of the line.
+- **The people in between.** Ice, ore and ninety thousand miners. They pay the Republic's taxes and see its ships twice a year.
+- **The *Kestrel*.** Built for that war, and never expected to last. She patrols alone: the next warship is nine days away.
+
 ## 3. The ship: RNS *Kestrel*
 
 ### 3.1 Requirements
@@ -183,6 +192,8 @@ The operations officer, Lt. (jg) Owen Brandt, is a minor character.
 ## 5. Story outline
 
 ### Prologue: Change of command (Day 0)
+
+*For now the captain's file and the opening film ([design doc §4.3](01-game-design.md#43-how-a-game-begins)) stand in for the arrival: they say who you are, what the Reach is and what happened to Vance, and the game begins in your quarters on Day 1. The scenes below come with M4.*
 
 - Your shuttle docks at Fort Marrow; the XO meets you at the airlock. First impressions.
 - The crew is assembled in the hangar for the change-of-command ceremony. Your first speech (stern, warm, or candid about Vance) sets your starting reputation and the crew's mood.

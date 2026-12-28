@@ -36,6 +36,9 @@ content/events/**   → content/ink.ts (Ink compiled at build time) → sim/even
                       and ui/SceneView.tsx (words and choices); for a decision ui/Council.tsx (whom to
                       hear), then ui/DecisionView.tsx beside the scope that render/displays/scope.ts
                       draws from the event's situation
+content/film.yaml   → sim/film.ts (which shot is on, what is written) → play/film.ts (ships, rooms and
+                      camera) + render/displays/sheets.ts (the chart, the orders) → ui/FilmView.tsx (the
+                      writing over it); sound/score.ts → sound/band.ts (its music)
 saving:               sim/clock.ts + command.ts + events.ts → sim/save.ts (the save file, checked and
                       migrated) → saveSlots.ts (the browser's localStorage) → ui/SaveSlots.tsx
 ```
@@ -55,7 +58,8 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `main.tsx` | Entry point: reads URL parameters, shows the interface at once, loads the Game and hands the two to each other |
 | `saveSlots.ts` | The save slots in the browser's localStorage: the autosave and three of the player's own |
 | **play/** | **The running game** |
-| `play/game.ts` | The Game: frame loop, modes (title, the captain's file, walking, scene, tablet, pause), ship's time, saving and loading, what every button does |
+| `play/game.ts` | The Game: frame loop, modes (title, the captain's file, the opening film, walking, scene, tablet, pause), ship's time, saving and loading, what every button does |
+| `play/film.ts` | Plays the opening film: from shot to shot, the ships and the camera of each, what is fetched ahead for the next |
 | `play/showcase.ts` | The camera that shows our ship from outside, for the tablet: turned by hand, coming close to a part of her, and where the labels point |
 | `play/world.ts` | The ship with the captain in it: walking, doors and lift, camera, the finished picture. Knows nothing of crew, story or interface |
 | `play/captain.ts` | The captain seen from inside: walking, looking, eye height, sitting in their chair |
@@ -70,7 +74,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `play/pad.ts` | What the captain's tablet says about the ship, the crew and the log (texts only) |
 | `play/file.ts` | The captain's personnel file in words: every background, its traits and what each of them does |
 | `play/marks.ts` | Places to jump to by name (`?cam=`, tests, screenshots): every room, `<shaft>-deck<N>`, `chair`, `spawn` |
-| `play/params.ts` | URL parameters: `?debug`, `?seed`, `?cam`, `?autostart`, `?noui`, `?time`, `?timescale`, `?dialog`, `?event`, `?background`, `?quality`, `?scale` |
+| `play/params.ts` | URL parameters: `?debug`, `?seed`, `?cam`, `?autostart`, `?noui`, `?time`, `?timescale`, `?dialog`, `?event`, `?background`, `?film`, `?quality`, `?scale` |
 | `play/settings.ts` | The player's settings, kept in the browser |
 | `play/quality.ts` | What each picture quality switches on |
 | `play/governor.ts` | Keeps the game smooth: fewer pixels when frames take too long, more when there is time to spare; says when that is not enough and an easier quality is needed |
@@ -108,6 +112,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/displays/displays.ts` | The big displays on the bridge and in the combat centre: which of them is drawn anew when |
 | `render/displays/pictures.ts` | What they show: the plot, the contact, the listening array, the course, our own ship |
 | `render/displays/view.ts` | What is outside, as the camera on the mast and the long lens see it |
+| `render/displays/sheets.ts` | The chart of the Republic and the typed orders in the opening film |
 | `render/displays/scope.ts` | The scope on the decision screen: rings, beam, noise, contacts and what stands beside them |
 | `render/displays/layout.ts` | How far the scope reaches, and where the writing on it goes, clear of everything else (pure) |
 | `render/displays/pen.ts`, `readings.ts` | Letters, lines, signs and colours of all of them; and what they have to be told |
@@ -135,6 +140,8 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `sound/steady.ts` | What sounds all the time: the drive, air, pumps, fans, the reactor |
 | `sound/strikes.ts` | Every short sound as a recipe: steps, doors, the lift, the interface |
 | `sound/music.ts` | The title's music |
+| `sound/score.ts` | The opening film's music, written down note by note: a piece for each mood |
+| `sound/band.ts` | The band that plays it: strings, horn, bow, bells, drum, in a large hall |
 | **content/** | **Content schemas and loading** |
 | `content/registry.ts` | Which schema checks which content file, plus checks that span files |
 | `content/symbols.ts` | The little pictures that stand for each room on the map, the minimap and the door signs (`content/ship/symbols.yaml`) |
@@ -145,6 +152,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `content/sounds.ts` | How loud each kind of sound is in each room (`content/ship/sounds.yaml`) |
 | `content/crew.ts` | Billets, named characters, name lists, uniforms, the daily routine (`content/crew/`) |
 | `content/captain.ts` | Who the captain can be: genders, names, backgrounds and traits (`content/crew/captain.yaml`) |
+| `content/film.ts` | The opening film, shot by shot (`content/film.yaml`) |
 | `content/dialog.ts` | Walk-by dialog (`content/dialog/`) |
 | `content/events.ts` | Event records (`content/events/`), with the situations outside |
 | `content/ink.ts` | Compiles the events' Ink scripts, declaring the game's functions for them |
@@ -158,6 +166,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `sim/outfit.ts` | What someone has on: the first rule in `uniforms.yaml` that fits, and the check that everyone always wears an issued uniform |
 | `sim/clock.ts` | Ship's time: day and minute |
 | `sim/contacts.ts` | Who is out there and where: the ordinary traffic by the clock, whom an event has brought, bearings, ranges, who comes closer |
+| `sim/film.ts` | The opening film as a matter of time: shots, light, writing, typing, how far the camera has come; and what is wrong with its script |
 | `sim/dialog.ts` | Walk-by dialog: reads and checks scripts, matches entries to people, places and times |
 | `sim/command.ts` | The command meters and flags: effects, a log of every change and why, requirements |
 | `sim/events.ts` | When events happen, whom they need, whether they wait for the captain's chair, `#goto`, how things stand outside, restoring them between scenes, and the check of every record and script |
@@ -168,6 +177,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `ui/Menus.tsx` | Title, loading, pause and error screens, and the pages they share |
 | `ui/SaveSlots.tsx`, `ui/SettingsPage.tsx` | Saved games; settings |
 | `ui/FileView.tsx`, `ui/Traits.tsx` | The file a new captain fills in: name, gender, background; and the traits, there and on the tablet |
+| `ui/FilmView.tsx` | Over the opening film: dark bands, the writing, the canvas for chart and orders, the way out |
 | `ui/Hud.tsx` | While walking: where the captain is wanted, whom they could talk to, speech, the lift, the small map |
 | `ui/SceneView.tsx` | A scene: words, choices, notices, the outcome |
 | `ui/Council.tsx` | Before a decision, round the captain's chair: who has something to say about it, and what can be asked |
@@ -175,9 +185,10 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `ui/pad/Pad.tsx` | The captain's tablet, with its pages: `MapPage`, `ShipPage`, `CrewPage`, `StatusPage`, `LogPage`; `Portrait` shows a crew member's picture, `callouts.ts` keeps the labels round the ship clear of each other |
 | `ui/map/DeckPlan.tsx`, `MiniMap.tsx`, `labels.ts` | A deck drawn as a plan, the small map, and fitting names into rooms |
 | `ui/icons.tsx` | The interface's own line drawings |
+| `ui/Waiting.tsx` | Three small lamps for when something takes a while to load |
 | `ui/DebugPanel.tsx` | Debug figures, with `?debug` |
 | `ui/state.ts`, `store.ts` | The state the game shares with the interface, and the tiny store behind it |
-| `ui/styles/` | One style sheet per part: `base` (type, colours, shared pieces), `hud`, `map`, `scene`, `decision`, `file`, `menus`, `pad` |
+| `ui/styles/` | One style sheet per part: `base` (type, colours, shared pieces), `hud`, `map`, `scene`, `decision`, `file`, `film`, `menus`, `pad` |
 | **types/** | Lets TypeScript import `.yaml` and `.ink` files |
 
-Outside `src/`: [`art/`](../art/) builds everything in `public/assets/` (its README explains how); [`tests/`](../tests/) holds unit tests (`unit/`, including every branch of every event), browser tests (`e2e/`: the walk from the captain's quarters to engineering and back, the crew's change of watch and dialog, the bridge's displays and the captain's chair, the first mission played through, the map and tablet, saving and loading) and the screenshot script (`shots/`); [`tools/`](../tools/) holds the content validator.
+Outside `src/`: [`art/`](../art/) builds everything in `public/assets/` (its README explains how); [`tests/`](../tests/) holds unit tests (`unit/`, including every branch of every event), browser tests (`e2e/`: the captain's file and the opening film, the walk from the captain's quarters to engineering and back, the crew's change of watch and dialog, the bridge's displays and the captain's chair, the first mission played through, the map and tablet, saving and loading) and the screenshot script (`shots/`); [`tools/`](../tools/) holds the content validator.

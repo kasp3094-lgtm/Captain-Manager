@@ -295,7 +295,7 @@ Mellon's recordings. Neither is needed to build the ship. See `CREDITS.md`.
 | `people/motion.py`, `moves.py` | Recorded movement, and the pieces of it the game uses |
 | `people/parts.py`, `lod.py`, `build.py` | Fixes every piece to the body, makes lighter copies for afar, writes the files |
 | `ships/hull.py` | Parts for ships seen from outside: a hull from stations, plating, hatches, thrusters, masts |
-| `ships/*.py` | The ships themselves; `__init__.py` lists them |
+| `ships/*.py` | The ships themselves: ours, those we meet (`others.py`), and the big things on the frontier that show in the opening film (`frontier.py`); `__init__.py` lists them |
 | `tools/build.py`, `plan.py`, `moving.py` | Build for the game |
 | `tools/ships.py` | Lights and builds the ships seen from outside |
 | `tools/preview.py` | Pictures of props and rooms while you work |

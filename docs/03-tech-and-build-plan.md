@@ -65,6 +65,7 @@ Rules:
 | `src/sim/campaign` | Days, command time, patrol legs, sector map, stations, budget cycle, endings |
 | `src/sim/save` | Versioned save files and migrations: what a save holds, making one and putting it back, reading one back (the browser's save slots are in `src/saveSlots.ts`) |
 | `src/sim/contacts` | Who is out there: the ordinary traffic by the clock, whom an event has brought, bearings, ranges |
+| `src/sim/film` | The opening film as a matter of time: which shot is on, what is written over it, how much of the orders is typed; and what is wrong with its script |
 | `src/sim/ship` | Ship layout queries (room at a point, nearest point of interest) and the deck-plan rules checked by `npm run validate` |
 | `src/ship` | The ship as people move through it: places, doorways, stairs, floors and furniture (measured on the finished rooms), ways from anywhere to anywhere, doors, the lift, the captain's chair, what can be seen from where |
 | `src/crew` | Who is where, doing what: setting off on time, seats and posts, walking and making way, walk-by dialog, who stands where in a scene |
@@ -86,6 +87,7 @@ content/
   ship/sounds.yaml, symbols.yaml    how each room sounds; the little picture that stands for it
   ship/displays.yaml                the big displays on the bridge and in the combat centre
   vessels.yaml                      ships from outside, the ordinary traffic, the leg's course
+  film.yaml                         the opening film, shot by shot
   crew/billets.yaml                 every job aboard: how many, department, watch, station
   crew/characters.yaml              named characters
   crew/names.yaml                   name lists for generated crew
@@ -314,7 +316,7 @@ Done when:
 
 ### M2 — Command core (1–2 weeks)
 
-*Started early, at your request (October 2026), with the first mission, the Sable Wren's mayday: the command meters with their change log and tiers (`src/sim/command.ts`, starting values in `balance.yaml`), Ink with the game's functions and tags, events called by ship's time and played where they happen (`src/sim/events.ts`, `narrative.ts`), and the dialogue panel with greyed-out locked choices, notices and an outcome card. Saves came next: an autosave every morning (at `time.autosave` in `balance.yaml`), after each event, on pausing and on leaving the page; three slots of the player's own, saved and loaded from the pause screen; Continue and Load on the start screen. A save loads in place, without reloading the page (`src/sim/save.ts`, `src/saveSlots.ts`). In December 2026 the captain got a file of their own to begin with (`content/crew/captain.yaml`, `src/sim/captain.ts`): name, gender, and a background whose traits bend the meters, open orders (`#trait` in the scripts) and change what the crew say. The rebuild (December 2026) added the captain's tablet (ship map, the ship from outside with her weapons and the current mission, how we stand, crew files with portraits, the log) and staged scenes: whoever speaks is there in person, filmed close, so scenes need no painted portraits. Then, at your request, dilemmas moved to the captain's chair: hear people out, then decide at a sensor display that shows who is out there and sums it up (design doc §6.1). Still to do: the rest of the tablet (daily report, budget), the day loop and command time, the evening log and the headless runner.*
+*Started early, at your request (October 2026), with the first mission, the Sable Wren's mayday: the command meters with their change log and tiers (`src/sim/command.ts`, starting values in `balance.yaml`), Ink with the game's functions and tags, events called by ship's time and played where they happen (`src/sim/events.ts`, `narrative.ts`), and the dialogue panel with greyed-out locked choices, notices and an outcome card. Saves came next: an autosave every morning (at `time.autosave` in `balance.yaml`), after each event, on pausing and on leaving the page; three slots of the player's own, saved and loaded from the pause screen; Continue and Load on the start screen. A save loads in place, without reloading the page (`src/sim/save.ts`, `src/saveSlots.ts`). In December 2026 the captain got a file of their own to begin with (`content/crew/captain.yaml`, `src/sim/captain.ts`): name, gender, and a background whose traits bend the meters, open orders (`#trait` in the scripts) and change what the crew say; and an opening film that the game plays live (`content/film.yaml`, `src/play/film.ts`, design doc §4.3). The rebuild (December 2026) added the captain's tablet (ship map, the ship from outside with her weapons and the current mission, how we stand, crew files with portraits, the log) and staged scenes: whoever speaks is there in person, filmed close, so scenes need no painted portraits. Then, at your request, dilemmas moved to the captain's chair: hear people out, then decide at a sensor display that shows who is out there and sums it up (design doc §6.1). Still to do: the rest of the tablet (daily report, budget), the day loop and command time, the evening log and the headless runner.*
 
 Build:
 
@@ -357,7 +359,7 @@ Done when:
 
 Build:
 
-- The prologue and Leg 1 Days 1–3 (through the *Taurus* inspection), fully written and playable.
+- The prologue and Leg 1 Days 1–3 (through the *Taurus* inspection), fully written and playable. *(So far the captain's file and the opening film stand in for the prologue.)*
 - A first art pass on four rooms (bridge, captain's quarters, crew mess, junior berthing) and the start of the modular kit. *(Done early, for the whole ship, with the rebuild of December 2026.)*
 - Placeholder portraits for the five main characters; ship ambience; one music track; a title screen. *(Done early: people play their own scenes; ambience, music and a title screen are in.)*
 
