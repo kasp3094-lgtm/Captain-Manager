@@ -244,7 +244,7 @@ def galley():
 def berthing(room_id, seed, stacks, lights, dead=()):
     """The bones of a berthing room: racks three high along the walls. `stacks`: (side, along)."""
     r = plan(room_id)
-    shell(r, HAB, seed, lights=lights, strength=14.5, dead=dead, night=0.1)
+    shell(r, HAB, seed, lights=lights, strength=14.5, dead=dead, night=0.3)
     r.mood = 0.95
     d = Dress(r)
     for i, (side, along) in enumerate(stacks):
@@ -282,6 +282,7 @@ def po_berthing_a():
 def po_berthing_b():
     r, d = berthing('po-berthing-b', 171, [('stbd', 64.82), ('stbd', 66.90), ('stbd', 68.98), ('aft', 3.35)],
                     [(66.0, 4.3, True, 1.2), (69.4, 4.3, True, 1.2), (68.0, 6.1, True, 1.0)], dead=(1,))
+    r.mood = 1.15
     d.against('fwd', 2.05, 'lockers', n=6, seed=6)
     d.against('fwd', 4.6, 'lockers', n=6, seed=7)
     d.against('port', 70.7, 'lockers', n=6, seed=8)

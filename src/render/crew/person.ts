@@ -11,7 +11,7 @@ import {
   Vector3,
   type Vector4,
 } from 'three';
-import { type Air, kindToSkin } from '../air';
+import { type Air, kindToSkin, levelOff } from '../air';
 import { assemble, carry, compose, type Body, type Colour, type Made } from './compose';
 import { lidsFor, ringOf } from './eyes';
 import type { CrewMaterial, CrewMaterials } from './material';
@@ -29,6 +29,8 @@ export interface Surroundings {
   readonly mirror: Readonly<Record<string, { value: unknown }>>;
   /** Height of the floor the probes are measured from. */
   readonly deck: number;
+  /** How far the eye opens in there. */
+  readonly open: number;
 }
 
 export class Person {
@@ -151,8 +153,10 @@ export class Person {
     AIR24.fill(0);
     room.air.between(x, z, height + 0.4, day, night, AIR24, 0);
     room.air.between(x, z, height + 1.5, day, night, AIR24, 12);
-    kindToSkin(AIR24, 0);
-    kindToSkin(AIR24, 12);
+    for (const start of [0, 12]) {
+      kindToSkin(AIR24, start);
+      levelOff(AIR24, room.open, start);
+    }
     const air = u.uAir.value;
     for (let k = 0; k < 24; k++) air[k]! += (AIR24[k]! - air[k]!) * ease;
     u.uFloor.value.set(y, 1 / 1.1);

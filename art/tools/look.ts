@@ -192,6 +192,7 @@ async function main() {
         z < box[5] + 0.2,
     );
     const [day, dark] = here?.head.exposure ?? [1, 1];
+    const open = day + (dark - day) * night;
     // Time goes on: t=2 shows everyone two seconds later.
     for (let t = get('t', 0); t > 0; t -= 1 / 30) for (const actor of actors) actor.update(1 / 30);
     for (const person of people) person.place();
@@ -201,12 +202,11 @@ async function main() {
         ({ head: { box } }) => px > box[0] && pz > box[1] && px < box[3] && pz < box[4],
       )!;
       person.light(
-        { air: room.air, mirror: room.materials[0]!.uniforms, deck: room.head.box[2] },
+        { air: room.air, mirror: room.materials[0]!.uniforms, deck: room.head.box[2], open },
         1 - night,
         night,
       );
     }
-    const open = day + (dark - day) * night;
     post.exposure = get('ev', 1.9) * open;
     materials.shared.uGlint.value = GLINT / post.exposure;
     sky.shown = 1 / open;

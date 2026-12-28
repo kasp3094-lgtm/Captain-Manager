@@ -1,4 +1,4 @@
-/** End-to-end tests of the running game in headless Chromium: start, walk, collide, pause, settings. */
+/** End-to-end tests of the running game in headless Chromium: start, walk, collide, pause, settings, picture. */
 import { expect, test } from '@playwright/test';
 import { openGame, pose } from '../support';
 
@@ -64,4 +64,39 @@ test('settings take effect at once and are kept', async ({ page }) => {
   await expect(page.locator('.clock')).toBeVisible();
   await expect(page.locator('.minimap')).toHaveCount(0);
   expect([...first.errors, ...second.errors]).toEqual([]);
+});
+
+test('the picture does not blink when the game draws fewer pixels', async ({ page }) => {
+  const { errors } = await openGame(page, 'autostart&cam=passage-1');
+  // Software rendering is slow enough for the game to choose a coarser picture within seconds.
+  const seen = await page.evaluate(
+    () =>
+      new Promise<{ widths: number; dark: number }>((done) => {
+        const canvas = document.querySelector('canvas')!;
+        const small = Object.assign(document.createElement('canvas'), { width: 32, height: 18 });
+        const pen = small.getContext('2d', { willReadFrequently: true })!;
+        const widths = new Set<number>();
+        let dark = 0;
+        let left = 5;
+        let frame = -1;
+        const look = () => {
+          const now = window.__captain!.frames();
+          if (now !== frame) {
+            frame = now;
+            widths.add(canvas.width);
+            pen.fillRect(0, 0, 32, 18);
+            pen.drawImage(canvas, 0, 0, 32, 18);
+            const { data } = pen.getImageData(0, 0, 32, 18);
+            if (data.every((value, i) => i % 4 === 3 || value === 0)) dark++;
+            if (widths.size > 1) left--;
+          }
+          if (left > 0) requestAnimationFrame(look);
+          else done({ widths: widths.size, dark });
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+  expect(seen.widths).toBeGreaterThan(1);
+  expect(seen.dark).toBe(0);
+  expect(errors).toEqual([]);
 });

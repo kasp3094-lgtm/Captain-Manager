@@ -347,7 +347,7 @@ def beam(r: Room, x, style: Style, deep=0.18) -> Mesh:
         px = (i - (n - 1) / 2) * 0.62
         holes.append([(px + a, -deep / 2 + b) for a, b in rrect(0.20, deep * 0.48, deep * 0.23, 4)])
     m = web(outline, holes).mat('hull', style.rib).worn(0.8)
-    m += flange(free, 0.11, 0.012).mat('paint_worn', style.rib).worn(0.9)
+    m += flange(free[::-1], 0.11, 0.012).mat('paint_worn', style.rib).worn(0.9)
     # Built across X; it runs across the plan's Y.
     return m.rz(90).at(x, -(r.y0 + r.y1) / 2, 0)
 

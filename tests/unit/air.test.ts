@@ -1,6 +1,6 @@
-/** The light on people: what kindToSkin does to it, and what it leaves alone. */
+/** The light on people: what is done to it so that they look well, and what is left alone. */
 import { describe, expect, it } from 'vitest';
-import { AIR, kindToSkin } from '../../src/render/air';
+import { AIR, kindToSkin, levelOff } from '../../src/render/air';
 
 /** One lookup: an even part, and slopes along x, y and z that are shares of it. */
 const light = (r: number, g: number, b: number): Float32Array =>
@@ -46,5 +46,35 @@ describe('light on people', () => {
     const air = light(0, 0, 0);
     kindToSkin(air);
     expect(Array.from(air).every((x) => x === 0 || Object.is(x, -0))).toBe(true);
+  });
+
+  it('levels off beside a bright lamp, and is left as it is where it is dim', () => {
+    const seen = [0.02, 0.2, 0.5, 1, 3, 9].map((bright) => {
+      const air = light(bright / 8, bright / 8, bright / 8);
+      levelOff(air, 8);
+      return air[0]! * 8;
+    });
+    expect(seen[0]).toBeCloseTo(0.02, 2);
+    expect(seen[1]).toBeGreaterThan(0.16);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThan(seen[i - 1]!);
+    expect(seen.at(-1)).toBeLessThan(0.7);
+  });
+
+  it('levels off sooner when it all comes from one side', () => {
+    const even = Float32Array.from([1, 1, 1, ...Array<number>(9).fill(0)]);
+    const oneSided = Float32Array.from([1, 1, 1, 0, 0, 0, -1.5, -1.5, -1.5, 0, 0, 0]);
+    levelOff(even, 1);
+    levelOff(oneSided, 1);
+    expect(oneSided[0]).toBeLessThan(0.7 * even[0]!);
+    // Not even the brightest side is brighter than evenly lit people can get.
+    expect(oneSided[0]! - oneSided[6]!).toBeLessThan(0.95);
+  });
+
+  it('keeps its colour and the side it comes from when it levels off', () => {
+    const air = light(4, 3, 2);
+    levelOff(air, 5);
+    const less = air[0]! / 4;
+    expect(less).toBeLessThan(0.1);
+    light(4, 3, 2).forEach((was, i) => expect(air[i]).toBeCloseTo(was * less, 5));
   });
 });

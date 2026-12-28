@@ -195,6 +195,47 @@ def shoring(n=6, L=2.1, seed=1):
     return m
 
 
+@prop('uprights', solid='box')
+def uprights(n=5, seed=1, kind='timber'):
+    """A rack against the wall for what is too long to lie anywhere: timbers and screw shores to prop up
+    a bulkhead with ('timber'), or lengths of pipe and bar ('pipe'). `n`: how many timbers, or pipes."""
+    g = rng(seed)
+    n = int(n)
+    m, x = Mesh(), 0.03
+    if kind == 'timber':
+        for _ in range(n):
+            l = g.uniform(1.62, 1.92)
+            q = slab(0, -0.045, -0.045, l, 0.045, 0.045, 0.005).uvs(shift=(g.uniform(0, 2), g.uniform(0, 2))).mat('wood', ['#75705f', '#807a69', '#696354'][int(g.integers(3))])
+            q += slab(l - 0.10, -0.0462, -0.0462, l + 0.0012, 0.0462, 0.0462, 0.005).mat('paint_worn', '#8a7a3a').worn(1.0)
+            m += q.ry(-90).ry(g.uniform(-0.5, 0.5)).at(x + 0.047, -0.075 - g.uniform(0, 0.012), 0.03)
+            x += 0.103
+        for _ in range(2):  # screw shores: a tube in a tube, a plate at either end
+            x += 0.012
+            a, b = g.uniform(1.05, 1.2), g.uniform(1.45, 1.7)
+            q = cyl(0.032, a, 14).mat('paint_worn', '#5c625f').worn(1.0) + cyl(0.024, b, 12).mat('steel') + cyl(0.045, 0.06, 14, 0.006).at(0, 0, a - 0.02).mat('steel_dark')
+            q += slab(-0.055, -0.055, 0, 0.055, 0.055, 0.010, 0.002).mat('steel_dark') + slab(-0.055, -0.055, b, 0.055, 0.055, b + 0.010, 0.002).mat('steel_dark')
+            q += cyl(0.006, 0.16, 6).ry(90).at(-0.08, 0, a + 0.01).mat('steel')
+            m += q.rz(g.uniform(-8, 8)).at(x + 0.058, -0.085, 0.03)
+            x += 0.118
+    else:
+        for _ in range(n):
+            r, l = g.uniform(0.011, 0.032), g.uniform(1.45, 1.95)
+            if g.random() < 0.3:  # angle bar
+                q = slab(-r, -r, 0, r, -r + 0.005, l, 0.001) + slab(-r, -r, 0, -r + 0.005, r, l, 0.001)
+                q = q.mat('paint_worn', '#4f5350').worn(0.8)
+            else:
+                q = lathe([(r - 0.003, 0), (r, 0), (r, l), (r - 0.003, l), (r - 0.003, l - 0.05)], 12, 40)
+                q = q.mat(['steel', 'steel_dark', 'paint_worn'][int(g.integers(3))], ['#8a8f8c', '#5c625f', '#70828f'][int(g.integers(3))])
+            m += q.ry(g.uniform(-0.8, 0.8)).at(x + r + 0.004, -0.075 + g.uniform(-0.03, 0.03), 0.03)
+            x += 2 * r + 0.010
+    w = x + 0.03
+    # A tray with a lip to stand in, and two bars across to hold them.
+    m += slab(0, -0.165, 0, w, 0, 0.028, 0.003).mat('paint_worn', '#4a4f4d').worn(1.0) + slab(0, -0.170, 0, w, -0.160, 0.085, 0.003).mat('paint_worn', '#4a4f4d').worn(1.0)
+    for z in (0.52, 1.30):
+        m += bar([(0.008, 0, z), (0.008, -0.158, z), (w - 0.008, -0.158, z), (w - 0.008, 0, z)], 0.038, 0.005, 0.02).mat('steel_dark')
+    return m.at(-w / 2, 0, 0)
+
+
 @prop('field_kit', solid=None)
 def field_kit(n=3, seed=1, tint='#545643|#5a5c47', pack=1):
     """Fighting kit on hooks: helmet above, vest with its pouches below. Put it at z = 1.55."""

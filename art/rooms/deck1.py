@@ -97,8 +97,8 @@ def bridge():
     # Four columns carry the deck plate overhead; whatever has to be in reach hangs on them.
     for i, (x, y, f, kit) in enumerate(((14.05, 5.45, 'aft', 'panel|phone'), (14.05, 11.55, 'aft', 'meter|lamp'), (18.95, 5.45, 'aft', 'breaker|phone'), (18.95, 10.85, 'aft', 'lamp|panel'))):
         d.put('stanchion', x, y, f, h=r.h - 0.02, kit=kit, seed=3 + i, tint=COMMAND.rib)
-    d.services(2.55, 14.0, None, seed=8, drop=0.2)
-    d.services(14.3, 14.0, None, seed=9, drop=0.2, tints=(COMMAND.rib, COMMAND.high))
+    d.services(2.55, 14.0, None, seed=8)
+    d.services(14.3, 14.0, None, seed=9, tints=(COMMAND.rib, COMMAND.high))
     r.reflect_at = [(11.4, 8.5, 1.7), (16.5, 5.0, 1.6), (16.5, 12.0, 1.6), (20.2, 8.5, 1.6)]
     d.check()
     return r
@@ -203,7 +203,7 @@ def xo_cabin():
     """Squared away: bunk made, books by height, boots in line. Nothing here is not issue."""
     r = plan('xo-cabin')
     shell(r, COMMAND, 51, lights=[(45.25, 2.9, True, 1.2), (45.25, 5.6, True, 1.1)], strength=10.5, dead=(0,))
-    r.mood = 0.9
+    r.mood = 1.1
     d = Dress(r)
     d.put('bed', 44.30, 2.22, 'port', w=1.0, wood='#5d6666', mat='paint_worn', seed=2)
     d.hang('stbd', 44.3, 1.32, 'wall_shelf', w=1.1, seed=3)
@@ -355,8 +355,8 @@ def ready_room():
 def comms_room():
     """Racks, reels, a teleprinter that never stops, and one chair."""
     r = plan('comms-room')
-    shell(r, COMMAND, 91, lights=[(33.9, 12.2, True, 1.1), (36.4, 12.2, True, 1.1)], strength=8.5)
-    r.mood = 0.8
+    shell(r, COMMAND, 91, lights=[(33.9, 12.2, True, 1.1), (36.4, 12.2, True, 1.1)], strength=8.5, night=0.4)
+    r.mood = 1.0
     d = Dress(r)
     for i, x in enumerate((32.95, 33.62, 34.29, 34.96, 35.63, 36.30, 36.97)):
         d.against('port', x, 'rack', seed=60 + i, w=0.63, d=0.72, door=1 if i in (2, 5) else 0)
@@ -385,7 +385,7 @@ def stateroom(n: int):
     r = plan(f'stateroom-{n}')
     x0, xc = r.x0, (r.x0 + r.x1) / 2
     shell(r, HAB, 100 + n, lights=[(xc, 11.7, True, 1.1), (xc, 13.9, True, 0.9)], strength=8, dead=(1,) if n in (2, 3) else ())
-    r.mood = 0.9
+    r.mood = 1.1 if n in (2, 3) else 0.9
     d = Dress(r)
     d.against('port', x0 + 1.12, 'bunk_stack', levels=2, seed=10 * n + 3, tidy=0.7)
     d.against('port', x0 + 2.95, 'lockers', n=3, seed=n)
@@ -454,7 +454,7 @@ def officers_head():
 def officers_stores():
     r = plan('officers-stores')
     shell(r, HAB, 121, lights=[(62.1, 11.8, True, 1.1), (62.1, 13.9, True, 1.0)], strength=9, dead=(1,))
-    r.mood = 0.85
+    r.mood = 1.1
     d = Dress(r)
     d.against('fwd', 12.9, 'shelving', w=2.0, load='food', seed=3)
     d.against('aft', 12.9, 'shelving', w=2.0, load='linen', seed=6)

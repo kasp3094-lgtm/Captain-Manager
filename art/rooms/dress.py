@@ -289,8 +289,9 @@ class Dress:
 
     # ---- Overhead
 
-    def services(self, y, x0=None, x1=None, seed=1, drop=0.16, tints=('#6d6447', '#7d8583'), radii=(0.034, 0.022), cables=True, along='x'):
-        """Pipes and a cable tray under the ceiling, running fore and aft at `y` (or across, at x)."""
+    def services(self, y, x0=None, x1=None, seed=1, drop=0.125, tints=('#6d6447', '#7d8583'), radii=(0.034, 0.022), cables=True, along='x'):
+        """Pipes and a cable tray under the ceiling, through the beams, running fore and aft at `y` (or
+        across, at x)."""
         r = self.r
         z = r.z0 + r.h - drop
         if along == 'x':

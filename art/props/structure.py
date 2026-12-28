@@ -27,9 +27,9 @@ def web(outline, holes=(), t=0.014) -> Mesh:
 
 
 def flange(points, w=0.13, t=0.013) -> Mesh:
-    """The flat bar welded along a frame's edge: `points` (x, z) along the free edge, the bar's
-    outer face on them."""
-    return sweep([(x, 0, z) for x, z in points], [(-w / 2, 0), (w / 2, 0), (w / 2, t), (-w / 2, t)], caps=True, up=(0, 1, 0), angle=25)
+    """The flat bar welded across a frame's free edge, standing out `w / 2` on either side of the plate:
+    `points` (x, z) follow the edge with the open side on their left; its face is just proud of them."""
+    return sweep([(x, 0, z) for x, z in points], [(0.002 - t, -w / 2), (0.002, -w / 2), (0.002, w / 2), (0.002 - t, w / 2)], caps=True, up=(0, 1, 0), angle=25)
 
 
 @prop('portal', lit='atlas', density=18, solid=[[-P_HALF, -0.07, 0, -P_HALF + LEG + 0.02, 0.07, 2.0], [P_HALF - LEG - 0.02, -0.07, 0, P_HALF, 0.07, 2.0]])

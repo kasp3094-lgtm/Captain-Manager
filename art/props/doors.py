@@ -121,11 +121,13 @@ def _leaf_face():
     m = Mesh()
     # Pressed ribs from top to bottom, with a belt across them where hands and trolleys go.
     n = 5
+    g = np.random.default_rng(3)
     for i in range(n):
         x = 0.052 + (WIDE - 0.085) * (i + 0.5) / n
         for z0, z1 in ((0.27, 0.98), (1.22, TALL - 0.07)):
-            q = rrect(0.058, z1 - z0, 0.018, 3)
-            m += extrude(q, 0.010, 0.006).rx(90).at(x, y + 0.001, (z0 + z1) / 2).mat('paint_worn', WHITE).worn(0.9)
+            q = extrude(rrect(0.058, z1 - z0, 0.018, 3), 0.010, 0.006)
+            q.uv = q.uv + g.uniform(0, 2, 2)  # so that no two are chipped alike
+            m += q.rx(90).at(x, y + 0.001, (z0 + z1) / 2).mat('paint_worn', WHITE).worn(0.9)
     m += slab(0.022, y - 0.004, 1.03, WIDE, y, 1.17, 0.002).mat('paint_worn', ACCENT).worn(1.0)
     m += pipe([(0.10, y - 0.002, 1.055), (0.10, y - 0.040, 1.055), (0.10, y - 0.040, 1.145), (0.10, y - 0.002, 1.145)], 0.0085, 0.02, 9).mat('steel', STEEL)
     m += slab(0.022, y - 0.003, 0.02, WIDE, y, 0.225, 0.0015).mat('steel', STEEL).worn(1.0)

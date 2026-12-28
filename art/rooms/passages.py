@@ -139,7 +139,7 @@ class Along(Dress):
         r = self.r
         m = Mesh()
         for x in r.ribs:
-            for y, turn in ((r.y0 + LEG + 0.0022, 0), (r.y1 - LEG - 0.0022, 180)):
+            for y, turn in ((r.y0 + LEG + 0.0042, 0), (r.y1 - LEG - 0.0042, 180)):
                 m += decal(f'fr:{min(92, max(6, round(x)))}', w=0.112).rz(turn).at(x, -y, r.z0 + 1.47)
         r.add(m)
 
@@ -424,8 +424,7 @@ def weapons(d: Along, r: Room) -> None:
     d.screen('stbd', 16.6, 'weapons', 1.0)
     d.tall('port', 12.6, 'net_stow', w=2.0, h=1.5, seed=7)
     d.shelf('port', 14.2, [['crate', 'crate']], seed=8)
-    d.tall('port', 18.65, 'gas_bottles', n=3, seed=2)
-    d.label('port', 19.4, 1.35, 'label:gas', 0.22)
+    d.tall('port', 18.65, 'uprights', n=5, seed=2)
     d.label('port', 21.3, 1.16, 'directory:3', 0.42)
     d.poster('stbd', 20.6, 1.22, 'poster:strap-it')
     d.against('stbd', 21.35, 'jerrycan')
@@ -449,7 +448,7 @@ def weapons(d: Along, r: Room) -> None:
     d.shelf('port', 37.8, [['crate', 'crate'], ['crate', 'big'], ['big']], seed=33)
     d.shelf('stbd', 40.2, [['ammo', 'ammo'], ['ammo', 'ammo', 'ammo']], seed=12)
     d.tall('stbd', 42.6, 'lockers', n=6, w=0.31, d=0.38, h=1.8, seed=4)
-    d.tall('port', 42.6, 'gas_bottles', n=4, seed=6)
+    d.tall('port', 42.6, 'uprights', n=6, seed=6)
     d.label('port', 45.3, 1.16, 'directory:3', 0.42)
     # The marines' half.
     d.poster('stbd', 46.75, 1.22, 'poster:weapon')
@@ -477,7 +476,7 @@ def weapons(d: Along, r: Room) -> None:
     d.hang('stbd', 71.4, 0.32, 'shoring', n=6, L=2.0, seed=3)
     d.label('stbd', 74.55, 1.36, 'sign:restricted', 0.42)
     d.tall('port', 73.9, 'repair_locker', n=3, w=1.25)
-    d.tall('port', 76.2, 'gas_bottles', n=4, seed=11)
+    d.tall('port', 76.2, 'uprights', n=7, seed=11)
     d.shelf('stbd', 78.6, [['crate', 'crate'], ['big', 'carton'], ['crate']], seed=27)
     d.against('port', 78.6, 'barrier', w=1.0, gap=0.02)
 
@@ -489,7 +488,7 @@ def engines(d: Along, r: Room) -> None:
         d.against('stbd', x, 'drum', tint=t, r=0.24, h=0.78)
     d.label('stbd', 16.98, 1.34, 'label:hearing', 0.26)
     d.shelf('port', 11.35, [['crate', 'crate'], ['big', 'big'], ['crate']], seed=2)
-    d.tall('port', 13.75, 'gas_bottles', n=4, seed=3)
+    d.tall('port', 13.75, 'uprights', n=12, kind='pipe', seed=3)
     for x in (15.6, 16.3):
         d.hang('port', x, 0, 'breakers', seed=int(x * 10))
     d.label('port', 16.85, 1.36, 'label:danger-hv', 0.24)
@@ -500,8 +499,8 @@ def engines(d: Along, r: Room) -> None:
     d.tall('stbd', 21.4, 'broom')
     d.board('stbd', 23.3, 1.16, w=1.3, h=0.8, seed=81)
     d.label('stbd', 25.45, 1.34, 'label:eyes', 0.24)
-    d.tall('stbd', 28.4, 'welding_cart')
-    d.tall('stbd', 30.6, 'gas_bottles', n=4, seed=8)
+    d.tall('stbd', 28.4, 'tool_cart', tint='#4b5658', seed=5)
+    d.tall('stbd', 30.6, 'uprights', n=10, kind='pipe', seed=8)
     # Somebody has had this panel off since Tuesday.
     d.hang('port', 33.05, 0.95, 'open_hatch', seed=5)
     d.put('work_lamp', 32.05, 9.50, 'aft', h=1.45)
@@ -543,7 +542,7 @@ def engines(d: Along, r: Room) -> None:
     d.shelf('stbd', 59.15, [['crate', 'crate'], ['big']], seed=12)
     d.screen('stbd', 61.5, 'jump', 1.0, 1.18)
     d.label('stbd', 63.7, 1.34, 'label:rotating', 0.26)
-    d.tall('port', 64.4, 'gas_bottles', n=5, seed=13)
+    d.tall('port', 64.4, 'uprights', n=6, seed=13)
     d.tall('stbd', 66.8, 'tool_cart', tint='#7d6a34', seed=12)
 
 

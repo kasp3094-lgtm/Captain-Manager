@@ -102,6 +102,22 @@ export function kindToSkin(air: Float32Array, start = 0): void {
   }
 }
 
+/** The most light people ever seem to be in, for an eye that is open as far as their room asks. */
+const MOST = 0.95;
+
+/**
+ * Close to a lamp or a bright table faces would be bleached white. Here light on people levels off
+ * instead, as it does on film, going by the side it is brightest on: `open` is how far the eye opens
+ * in the room they are in. Its colour, and which side it comes from, stay as they are.
+ */
+export function levelOff(air: Float32Array, open: number, start = 0): void {
+  const slope = Math.hypot(...[3, 6, 9].map((k) => brightness(air, start + k)));
+  const bright = (brightness(air, start) + slope) * open;
+  if (bright < 1e-4) return;
+  const less = (MOST * (1 - Math.exp(-bright / MOST))) / bright;
+  for (let i = start; i < start + AIR; i++) air[i]! *= less;
+}
+
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 function fromHalf(h: number): number {

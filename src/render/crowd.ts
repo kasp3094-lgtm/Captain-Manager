@@ -217,7 +217,9 @@ export class Crowd {
       person.place();
       const room = this.ship.room(view.space);
       if (room) {
-        const around = { air: room.air, mirror: room.mirror, deck: room.head.box[2] };
+        const { box, exposure } = room.head;
+        const open = exposure[0] * day + exposure[1] * night;
+        const around = { air: room.air, mirror: room.mirror, deck: box[2], open };
         person.light(around, day, night, was && body.lit ? 1 - Math.exp(-7 * dt) : 1);
         body.lit = true;
       }

@@ -297,11 +297,12 @@ export class Game implements GameControls {
     const ms = Math.max(0, now - this.last);
     this.last = now;
     if (this.held) return;
+    // Before drawing: a change of resolution wipes the picture.
+    this.watch(ms);
     // Clamped, so a stalled frame slows the game down instead of throwing the captain about.
     this.step(Math.min(ms / 1000, 0.1));
     this.world.draw(this.time);
     this.frames++;
-    this.watch(ms);
     for (const wait of [...this.waiting]) {
       if (!wait.test()) continue;
       this.waiting.splice(this.waiting.indexOf(wait), 1);
