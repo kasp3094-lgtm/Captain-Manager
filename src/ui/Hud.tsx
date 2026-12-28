@@ -286,9 +286,10 @@ const HINTS = [
   { key: 'Tab', text: 'Your tablet', codes: ['Tab', 'KeyM'] },
 ];
 const hintsUsed = new Set<string>();
+/** (E gets up as well, unless there is something else to do with it where the captain looks.) */
 const IN_CHAIR = [
   { key: '1–6', text: 'Look at a display' },
-  { key: 'E', text: 'Get up' },
+  { key: 'WASD', text: 'Get up' },
 ];
 
 function Toast() {

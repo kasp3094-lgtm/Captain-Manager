@@ -4,7 +4,7 @@
  * puts the captain and ship's time back as they were saved.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { goTo, openGame, pose, untilChoices } from '../support';
+import { choose, decide, goTo, openGame, pose, untilAsked } from '../support';
 
 /** Everything the test hook says about the game's state. */
 function state(page: Page) {
@@ -34,15 +34,17 @@ test('a save half way through the mission survives a reload, and the story goes 
   page,
 }) => {
   test.setTimeout(5 * 60_000);
-  const first = await openGame(page, 'autostart&seed=3&time=0800&event=stranded-trader&cam=bridge');
+  const first = await openGame(page, 'autostart&seed=3&time=0800&event=stranded-trader&cam=chair');
 
-  // The first scene, up to the walk to the hangar.
-  await expect(page.getByTestId('event')).toContainText('Captain on the bridge!');
-  await untilChoices(page);
-  await page.keyboard.press('Digit1');
-  await untilChoices(page);
-  await page.keyboard.press('Digit2');
-  await expect.poll(async () => (await untilChoices(page)).length).toBe(0);
+  // The first scene, from the captain's chair, up to the walk to the hangar.
+  await expect(page.getByTestId('event')).toContainText('The captain has the conn.');
+  await decide(page);
+  await choose(page, 'Best speed');
+  await decide(page);
+  await choose(page, 'marine escort');
+  expect(await untilAsked(page)).toBe('choices');
+  await choose(page, 'see them off');
+  expect(await untilAsked(page)).toBe('over');
   await expect(page.getByTestId('objective')).toContainText('Go to the hangar');
 
   // Pause (ship's time stops) and save in slot 1.
@@ -67,16 +69,17 @@ test('a save half way through the mission survives a reload, and the story goes 
   expect(loaded.command).toEqual(saved.command);
   expect(loaded.event).toEqual(saved.event);
   expect(loaded.done).toEqual([]);
+  // The captain saved from their chair, and stands beside it now.
   expect(loaded.pose.deck).toBe(saved.pose.deck);
-  expect(loaded.pose.x).toBeCloseTo(saved.pose.x, 1);
-  expect(loaded.pose.y).toBeCloseTo(saved.pose.y, 1);
+  expect(Math.hypot(loaded.pose.x - saved.pose.x, loaded.pose.y - saved.pose.y)).toBeLessThan(1.6);
+  expect(await page.evaluate(() => window.__captain!.seated())).toBe(false);
   expect(minutesApart(loaded.time, saved.time)).toBeLessThanOrEqual(1);
   await expect(page.getByTestId('objective')).toContainText('Go to the hangar');
 
   // In the hangar the scene goes on from where it was.
   await goTo(page, 'hangar');
   await expect(page.getByTestId('event')).toContainText('Mayday from the Sable Wren');
-  expect((await untilChoices(page)).length).toBeGreaterThan(1);
+  expect(await untilAsked(page)).toBe('choices');
   expect(second.errors).toEqual([]);
 });
 

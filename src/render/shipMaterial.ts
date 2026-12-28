@@ -391,8 +391,11 @@ void main() {
   // Whoever works in the dark turns the brightness down: no picture is paler there than on the bridge.
   // The big ones are as bright as white is, whatever the room.
   c *= kind >= ${SHEET}.0 ? min(0.34, uGlint * 1.25) : min(1.0, uGlint / 0.24);
-  // A lamp mirrored at a flat angle must not wipe out the picture.
-  vec3 mirror = min(sane(reflection(vPos, reflect(-v, n), 0.12)), vec3(uGlint * 2.0)) * (0.022 + 0.4 * pow(1.0 - face, 5.0));
+  // Its glass mirrors a lamp as a soft patch. At a flat angle glass mirrors nearly everything: of that no
+  // more than a sheen is left, or a bright display on the next wall would wipe out the picture.
+  vec3 there = sane(reflection(vPos, reflect(-v, n), 0.12));
+  float aslant = pow(1.0 - face, 5.0);
+  vec3 mirror = min(there, vec3(uGlint * 2.0)) * 0.022 * (1.0 - aslant) + min(there, vec3(uGlint * 0.3)) * 0.4 * aslant;
   outColor = vec4(sane(c * vGlow.y * vTint + mirror), 1.0);
 }
 `;

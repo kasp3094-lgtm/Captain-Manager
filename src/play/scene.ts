@@ -110,10 +110,11 @@ export class Scene {
     this.look();
   }
 
-  /** The captain looks at all of them, or at nobody in particular. */
+  /** Nobody speaks: the captain looks at all of them, and they at the captain. */
   look(): void {
     const { captain, shots } = this;
     const { chair } = captain;
+    this.speaker = null;
     shots.wide(captain.eye, chair?.yaw ?? captain.yaw, chair !== null);
   }
 

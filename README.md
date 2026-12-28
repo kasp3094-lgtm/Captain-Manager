@@ -6,16 +6,18 @@ A story-driven, first-person command game. You are the new captain of a military
 
 | | | |
 |---|---|---|
-| ![Lunch in the crew mess](docs/images/mess.jpg) | ![The bridge at the start of a watch](docs/images/bridge.jpg) | ![The main passageway when the sittings change](docs/images/passage.jpg) |
-| ![The reactor hall](docs/images/reactor.jpg) | ![The tactical officer has an opinion](docs/images/scene.jpg) | ![The crew's files on the captain's tablet](docs/images/crew.jpg) |
-| ![The combat information centre and its plotting table](docs/images/cic.jpg) | ![Red light for the night watches](docs/images/night.jpg) | ![Damage control watches every hatch aboard](docs/images/dc.jpg) |
+| ![From the captain's chair: who has something to say about the mayday](docs/images/council.jpg) | ![The tactical officer has an opinion](docs/images/scene.jpg) | ![The decision screen: the ships, the situation, what people think, and the orders](docs/images/decision.jpg) |
+| ![The bridge sees by its sensors: the big displays across the bow](docs/images/bridge.jpg) | ![The combat information centre and its plotting table](docs/images/cic.jpg) | ![The ship from outside on the captain's tablet, with her weapons and the current mission](docs/images/ship.jpg) |
+| ![Lunch in the crew mess](docs/images/mess.jpg) | ![The main passageway when the sittings change](docs/images/passage.jpg) | ![The crew's files on the captain's tablet](docs/images/crew.jpg) |
+| ![The railgun's automatic loader](docs/images/railgun.jpg) | ![The reactor hall](docs/images/reactor.jpg) | ![Red light for the night watches](docs/images/night.jpg) |
 
 **What's in it now:**
 
 - **The whole ship**, bow to stern: four decks with some fifty rooms you can walk into, from the bridge to the reactor. She is an old, hard-used warship, rough but functional: bare frames, riveted plate, pipes and stencils, hard light by day and red light by night. Hatches open as you walk up to them; there are stairs, and a lift for the captain.
-- **A crew of 99** with their own faces, jobs, watches and bunks, and all of them in uniform, with their rank on it. They go about their day by the ship's clock: on watch, at the gym, queueing for lunch, asleep in their racks, or hurrying past you in the passage. You overhear their conversations and can talk to them (E). Their lines live in [`content/dialog/`](content/dialog/README.md).
-- **The first mission**: less than a minute after you take command, you're called to the bridge for a mayday from a "stranded" trader. How you answer it moves your budget, the ship's readiness, the crew's trust, High Command's view of you and what each officer thinks. Events live in [`content/events/`](content/events/README.md).
-- **The captain's tablet** (Tab): a map of every deck, how the ship stands, files on the whole crew, and the log.
+- **A bridge that sees by its sensors.** No windows: big displays show the live picture from outside, the plot of everything in range, what is known of the nearest contact, what the array hears, the course and the ship herself. Walk up to one and look closer (E), or sit down in your chair and call them up (1–6). The railgun loads itself, too.
+- **A crew of 99** with their own faces, jobs, watches and bunks, and all of them in uniform, with their rank on it. They go about their day by the ship's clock: on watch, at the gym, queueing for lunch, asleep in their racks. In the passages they make way for you, with a salute or a nod. You overhear their conversations and can talk to them (E). Their lines live in [`content/dialog/`](content/dialog/README.md).
+- **The first mission, led from the captain's chair**: less than a minute after you take command, you're called to the bridge for a mayday from a "stranded" trader. Take your chair, hear what your people think of it, and then decide on a screen that shows the ships and sums up what it is about. What you order moves your budget, the ship's readiness, the crew's trust, High Command's view of you and what each officer thinks. Events live in [`content/events/`](content/events/README.md).
+- **The captain's tablet** (Tab): a map of every deck, the ship from outside as a model to turn by hand, with her weapons, how they stand and the current mission, how the ship stands, files on the whole crew, and the log.
 - **Saved games**: the game saves itself every morning, after each event, when you pause and when you leave the page, and there are three slots of your own (Esc).
 
 **Still to come:** the day loop with morning reports and an evening log, more missions, drills and battle stations, then battles. The [build plan](docs/03-tech-and-build-plan.md) has the milestones.

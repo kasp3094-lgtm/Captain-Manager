@@ -23,17 +23,62 @@ script: stranded-trader.ink
 trigger:
   day: 0                         # optional: which day aboard (0 is the first)
   after: '08:10'                 # it becomes due at this ship's time
-  room: bridge                   # it starts when the captain walks in here
+  room: bridge                   # it starts when the captain walks in here,
+  chair: true                    # or, with this, when they sit down in their chair there
   call: Captain to the bridge.   # optional: the ship-wide call when it becomes due
+  situation: adrift              # optional: how things stand outside from the call on (see below)
 summon: [okafor, ashford, sethi] # named crew who go to that room and wait there
 cast:                            # voices from off the ship
   varga: { name: Captain Ilse Varga, role: Master of the Sable Wren }
 ```
 
 When the event falls due, the ship makes the call, an objective tells the captain where to go,
-and the summoned crew walk there. The scene opens when the captain arrives: the summoned stand
-before them, and the camera turns to whoever speaks. One event runs at a time, and each happens
-once.
+and the summoned crew walk there. The scene opens when the captain arrives, or sits down in
+their chair if the event is led from it: the summoned stand before them, and the camera turns to
+whoever speaks. One event runs at a time, and each happens once.
+
+**Anything about the ship and what is outside her is led from the captain's chair** (`chair:
+true`; only the bridge has one). A talk in somebody's cabin or a scene in the mess isn't.
+
+### Situations: how things stand outside
+
+A situation is what the decision screen shows and what the sensors on the bridge hold. The record
+has a list of them by name; `trigger.situation` and `#situation:<name>` in the script switch
+between them. The last one stays when the event is over, until another event changes it.
+
+```yaml
+situations:
+  in-range:
+    view: { yaw: 334, pitch: -13, wide: 300 }
+    ships:
+      - { ship: ours, at: [63, -40, -7], burn: 0.1, note: Holding off }
+      - { ship: sable-wren, at: [-105, 51, -38], yaw: 138, pitch: -6, roll: 18, note: Stone cold }
+      - { ship: belt-rock, at: [-308, 180, -180], size: 1.4 }
+    links:
+      - { from: ours, to: sable-wren, text: 40 km }
+    contacts:
+      - ship: sable-wren
+        at: [12, 40]
+        drift: [-200, 0]
+        loud: 0.2
+        seen:
+          - [Length, 74 m]
+          - [Drive, 'Silent, and stone cold']
+```
+
+- `ships` is the picture: `ours` or a ship from `content/vessels.yaml` (`others`), `at` metres
+  [aft, up, to port] of the middle of the picture. `yaw` is her heading, clockwise from ours;
+  `pitch` and `roll` tip her; `size` makes her bigger than she is; `burn` (0 to 1) is how hard her
+  engines burn. A `note` (at most 44 letters) puts her name and the note beside her; without one she
+  is scenery. The picture isn't to scale: two ships 11,000 km apart share it all the same, and
+  `links` say how far it really is.
+- `view` is where the picture is taken from: `yaw` 0 from our port side, 90 from ahead, 180 from
+  starboard, 270 from astern; `pitch` from above (minus: from below); `wide` metres across it. From
+  about `yaw: 335, pitch: -14` the ships stand against the stars, over the edge of the planet.
+- `contacts` are for the displays on the bridge: `at` [bearing, kilometres], `drift` how many
+  kilometres an hour they move ahead and to starboard of where they were, `loud` (0 to 1) how much
+  the array hears of their drive, `seen` what the sensors make of them, line by line. The sensors
+  watch the first one.
 
 ## The script
 
@@ -43,26 +88,58 @@ The captain never speaks: the choices are their words. A line with no `#speaker`
 -> mayday
 
 === mayday ===
-Captain on the bridge! #speaker:quartermaster
+The captain has the conn. #speaker:quartermaster #situation:adrift
 They report a dead drive coupling and a coolant leak. #speaker:ashford
 "Our drive's dead and we're bleeding coolant." #speaker:varga
+-> answer
 
-* [Best speed. We answer the call.]
+= answer
+The Sable Wren reports a dead drive and a coolant leak. Three aboard, one of them a child. #brief
+She lies 11,000 km off our track, on the edge of the Belt. #brief
+There's a kid aboard, Captain. If we're wrong, we can say sorry. If we're late, we can't. #advice #speaker:ashford
+She called nobody until a warship came by. I'd go in with the guns warm. #advice #speaker:sethi
+Do we answer the call? #decide
+
+* [Play me the call again. #ask]
+    "We need a coupling and forty litres of coolant, that's all. Please." #speaker:varga
+    -> answer
++ [Best speed. We answer the call. #for:ashford]
     ~ fx("crew", 2)
     ~ fx("highCommand", -1)
     -> contact
-* [Send the parts over. #cost:budget:300]
-    ~ fx("budget", -300)
-    -> helped
-* [Have the Chief Engineer talk them through it. #req:rel.holm>=trusted]
-    -> holm_asks
++ [Battle stations first. Then we answer. #for:sethi]
+    ~ fx("fatigue", 4)
+    -> contact_armed
 ```
+
+### Decisions
+
+What the captain decides goes in two steps. First they hear people out: everyone with an `#advice`
+line is on offer, those in the room in person and the others over the intercom, together with
+whatever can be asked (`#ask`). Then comes the decision screen, with the ships of the situation, the
+question (`#decide`), what it is about point by point (`#brief`), what people think, and the orders;
+beside an order stands whoever the captain has heard speak for it (`#for`). They can go back and
+forth between the two as often as they like.
+
+A decision needs its `#decide` line, two to four `#brief` lines, and at least one order besides
+what can be asked. A few `#advice` lines make it a dilemma: let people disagree, each for a reason of
+their own, and let nobody be simply right. Put it all in a knot or stitch of its own, so that an
+`#ask` can lead back to it. Use `+` for the orders there: a `*` is gone once it has been picked.
+
+Choices without a `#decide` before them are small ones in the middle of a conversation; they show
+right under what was said.
 
 ### Tags
 
 | Tag | Where | What it does |
 |---|---|---|
 | `#speaker:<id>` | a line | Who says it: a named character (`okafor`), a job (`quartermaster`: whoever holds it, on duty if possible), or one of the event's `cast`. The camera is on them if they are in the room; otherwise they come over the intercom |
+| `#situation:<name>` | a line | How things stand outside from here on: a situation from the event's record |
+| `#brief` | a line | A point of what the next decision is about (up to 170 letters). Nobody says it |
+| `#advice` | a line with `#speaker` | What they think of the next decision, if the captain asks (up to 230 letters; about 150 read best) |
+| `#decide` | a line | The question the captain decides (up to 56 letters) |
+| `#ask` | a choice | It only asks something before a decision: it is offered with the people to hear, not among the orders |
+| `#for:<ids>` | a choice | Who is in favour of this order, of those with an `#advice` line: `#for:moreau,haas` |
 | `#cut` | a line of narration | Time passes: the picture goes dark, the line stands alone, and the scene goes on when the next one comes. People the script has sent for or sent away meanwhile have come or gone |
 | `#goto:<room>` | a line | After this line the panel closes and the captain must walk to the room (an objective says where); the scene goes on there |
 | `#req:<requirement>` | a choice | The choice is locked, and shown greyed out with the reason, unless the requirement is met |
@@ -95,11 +172,12 @@ reacts in their own voice (Act 1 spec §4).
 
 The game can be saved between an event's scenes (while the captain is on the way to its room,
 or after a `#goto`), never during one. A save made part way through an event remembers where
-the script had got to; if you change that script, the event starts over from its call when the
-save is loaded.
+the script had got to and how things stood outside; if you change that script, the event starts
+over from its call when the save is loaded.
 
 ## Trying an event out
 
 Open the game with `?event=<id>`: the event is called at once, whatever the time. Add
-`&cam=bridge` to start where it happens. In the scene, Space or Enter goes on and 1–9 pick a
-choice.
+`&cam=chair` to start in the captain's chair, or `&cam=<room>` in any room. In the scene, Space or
+Enter goes on and 1–9 pick whom to hear, or a choice; on the decision screen Esc goes back to the
+chair.

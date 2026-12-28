@@ -50,7 +50,7 @@ Writing rules:
 ### 4.1 The day loop
 
 1. **Wake** in the captain's quarters. The daily report on your tablet shows what changed overnight, new requests, incidents and orders.
-2. **Roam the ship.** Walking and small talk are free. People with something to say are marked; some events start when you enter a room.
+2. **Roam the ship.** Walking and small talk are free. People with something to say are marked; some events start when you enter a room, others when you sit down in your chair on the bridge.
 3. **Spend command time.** Major actions use one slot: inspect a department, run a drill, hold a meeting, hold captain's mast (a disciplinary hearing), have a private talk with an officer, board a ship, visit a station. Using a slot moves the clock forward.
 4. **Incidents interrupt.** "Captain to the bridge." Scripted and systemic events can cut in at any time; they don't use command time unless stated.
 5. **Evening.** Write the captain's log: the tone of your official report (candid or flattering) feeds High Command standing. Set standing orders for the night (drill intensity, rationing, lights-out discipline).
@@ -106,6 +106,16 @@ Tiers:
 - Effect sizes: small ±1–5; major ±10–20; defining ±25 or more, plus flags.
 - **Fail forward.** Only extreme states end the act early (relieved of command, mutiny), and those are complete, written endings.
 
+### 6.1 Dilemmas are led from the captain's chair
+
+(You asked for this in December 2026: "When in a dilemma most of it should really be done via the captain chair and then you can hear what the crew thinks", then "a decision screen (which should display the relevant ships/situation)" and sum up "what it is about".)
+
+1. **Take the chair.** Anything about the ship and what is outside her waits until the captain sits down in their chair on the bridge. The people it concerns gather in front of it, where they don't hide the big displays.
+2. **Hear people out.** The scene tells what has happened. Then everybody with an opinion is on offer: those on the bridge in person, the others over the intercom. The captain hears as many as they like, in any order, and can ask for more ("Play me the call again"). Opinions are words on screen; nobody's voice is played (§12).
+3. **Decide.** The decision screen shows the ships from outside, where they are and how far apart, as a picture to turn by hand. Beside it stand the question, the situation in two to four points, what people said, and the orders, each with whoever spoke for it. Nothing hurries the captain, and they can go back to the chair to hear more.
+
+People disagree, each for a reason of their own, and none of them is simply right. Talks in a cabin or in the mess keep their choices where the talk is. Later the same chair is where battles are commanded from (§9).
+
 **Example: "The drill" (Leg 1, Day 2).** Readiness is low and the XO wants a 24-hour general-quarters drill.
 
 | Option | Requires / costs | Effects |
@@ -120,7 +130,8 @@ Tiers:
 All narrative content is made of **events**: a small data record plus an Ink script.
 
 - **Data**: id, type, trigger (when: act, leg, day, slot; where: room; who must be present; conditions on meters and flags; weight; cooldown; repeatable), cost (command time, budget), participants.
-- **Script**: an Ink knot with the dialogue and choices. It reads and changes game state through a small set of functions (`fx`, `req`, `flag`).
+- **Script**: an Ink knot with the dialogue and choices. It reads and changes game state through a small set of functions (`fx`, `req`, `flag`), and says with tags who speaks, what a decision is about and who is for what.
+- **Situations**: how things stand outside, by name: which ships are in the picture and where, for the decision screen and for the displays on the bridge.
 
 | Type | What it is |
 |---|---|
@@ -217,6 +228,7 @@ In the spirit of naval command games like *Fleet Command*, the captain commands 
 ## 13. UX and accessibility (minimum bar)
 
 - Pause anywhere; autosave every morning plus manual save slots.
+- Decisions never run against the clock: ship's time stands still from the first word of a scene to the last.
 - Fast travel from the tablet's deck map to rooms you've visited; walking stays the default.
 - Mouse and keyboard first, controller later; rebindable keys; FOV and sensitivity sliders; head-bob toggle; text size; colour-blind-safe tactical symbols.
 

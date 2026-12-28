@@ -8,7 +8,7 @@
  * without a graphics card, and is drawn in full for the picture.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { goTo, openGame, untilChoices } from '../support';
+import { choose, decide, goTo, openGame, untilAsked } from '../support';
 
 const PICTURE = 'quality=high&scale=0.3';
 /** Fixed seed, the crew frozen in place, no interface. */
@@ -16,6 +16,7 @@ const CREW = 'autostart&noui&seed=3&timescale=0';
 /** By day, but before the first mission calls: whoever is on the bridge after that is in its scene. */
 const EARLY = 'time=0745';
 const QUARTERS = `autostart&seed=3&timescale=0&${EARLY}`;
+const MISSION = 'autostart&seed=3&event=stranded-trader&cam=chair';
 
 interface Shot {
   readonly name: string;
@@ -30,10 +31,8 @@ async function snap(page: Page, name: string): Promise<void> {
   await page.evaluate(() => window.__captain?.sharp(false));
 }
 
-const tab = (name: string) => async (page: Page) => {
-  await page.keyboard.press('Tab');
-  await page.getByRole('tab', { name, exact: true }).click();
-  // The crew's portraits are drawn one by one, as they come into view.
+/** The crew's portraits are drawn one by one, as they come into view: waits for those that are. */
+async function portraits(page: Page): Promise<void> {
   await page.waitForFunction(
     () =>
       [...document.querySelectorAll('.portrait')].every(
@@ -42,6 +41,12 @@ const tab = (name: string) => async (page: Page) => {
     null,
     { timeout: 120_000 },
   );
+}
+
+const tab = (name: string) => async (page: Page) => {
+  await page.keyboard.press('Tab');
+  await page.getByRole('tab', { name, exact: true }).click();
+  await portraits(page);
 };
 
 function mapOfDeck(deck: number) {
@@ -90,7 +95,8 @@ const SHOTS: readonly Shot[] = [
       await expect(page.getByTestId('speech')).toContainText('coffee', { timeout: 120_000 });
     },
   },
-  // The first mission: the call, the scene on the bridge, orders with one of them locked.
+  // The first mission: the call; from the captain's chair who has something to say about it, and one of
+  // them; the decision screen, and one with an order locked.
   {
     name: '18-mission-call',
     query: 'autostart&seed=3&time=0809',
@@ -99,20 +105,46 @@ const SHOTS: readonly Shot[] = [
     },
   },
   {
-    name: '19-mission-orders',
-    query: 'autostart&seed=3&event=stranded-trader&cam=bridge',
+    name: '19-mission-council',
+    query: MISSION,
     then: async (page) => {
-      // (On a slow machine the scene begins a moment after the game is ready.)
-      await expect(page.getByTestId('event')).toBeVisible({ timeout: 60_000 });
-      expect(await untilChoices(page)).toHaveLength(4);
+      await untilAsked(page);
+      await portraits(page);
+    },
+  },
+  {
+    name: '20-mission-advice',
+    query: MISSION,
+    then: async (page) => {
+      await untilAsked(page);
       await page.keyboard.press('Digit1');
-      await untilChoices(page);
+      await page.waitForTimeout(3000);
+    },
+  },
+  {
+    name: '21-mission-decision',
+    query: MISSION,
+    then: async (page) => {
+      await untilAsked(page);
+      await page.keyboard.press('Digit1');
+      await decide(page);
+      await portraits(page);
+    },
+  },
+  {
+    name: '22-mission-locked',
+    query: MISSION,
+    then: async (page) => {
+      await decide(page);
+      await choose(page, 'Best speed');
+      await decide(page);
       await expect(page.locator('.event-choices button:disabled')).toHaveCount(1);
+      await portraits(page);
     },
   },
   // Saving: the pause menu's slots after a save, and Continue on the title screen.
   {
-    name: '20-pause-save',
+    name: '23-pause-save',
     query: `${QUARTERS}&cam=bridge`,
     then: async (page) => {
       await page.keyboard.press('Escape');
@@ -122,7 +154,7 @@ const SHOTS: readonly Shot[] = [
     },
   },
   {
-    name: '21-title-continue',
+    name: '24-title-continue',
     query: `${QUARTERS}&cam=bridge`,
     then: async (page) => {
       // Pausing autosaves; the title screen then offers to continue.

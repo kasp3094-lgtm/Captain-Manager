@@ -266,6 +266,7 @@ export class EventPlayer {
         break;
       case 'end': {
         const summoned = [...(this.director.active?.summoned.keys() ?? [])];
+        this.hooks.look();
         const changes = this.director.finish();
         for (const who of summoned) this.hooks.dismiss(who);
         eventUi.set({ choices: null, outcome: this.summarise(changes) });

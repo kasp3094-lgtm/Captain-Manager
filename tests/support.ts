@@ -84,18 +84,41 @@ export async function waitFrames(page: Page, count: number): Promise<void> {
 }
 
 /**
- * In a scene: presses Space until there are orders to give (or the captain is back on their feet,
- * or what came of it shows); returns the orders.
+ * In a scene: presses Space until the captain has something to say. `council`: a decision, with people
+ * round the chair to hear first; `choices`: something small, in the middle of a conversation; `outcome`:
+ * what came of it all; `over`: the captain is back on their feet.
  */
-export async function untilChoices(page: Page): Promise<string[]> {
-  const scene = page.getByTestId('event');
-  const choices = page.locator('.event-choices button');
-  const outcome = page.getByTestId('event-outcome');
+export async function untilAsked(page: Page): Promise<'council' | 'choices' | 'outcome' | 'over'> {
   for (let i = 0; i < 200; i++) {
-    if ((await choices.count()) > 0 || (await outcome.count()) > 0) break;
-    if ((await scene.count()) === 0) break;
+    const now = await page.evaluate(() => {
+      const there = (what: string) => document.querySelector(what) !== null;
+      if (there('[data-testid="event-outcome"]')) return 'outcome';
+      if (there('[data-testid="council"]')) return 'council';
+      if (there('.event-choices')) return 'choices';
+      return there('[data-testid="event"]') ? null : 'over';
+    });
+    if (now) return now;
     await page.keyboard.press('Space');
     await page.waitForTimeout(100);
   }
-  return choices.allInnerTexts();
+  throw new Error('The scene never got to a choice');
+}
+
+/** From the chair on to the decision screen. */
+export async function decide(page: Page): Promise<void> {
+  expect(await untilAsked(page)).toBe('council');
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('decision')).toBeVisible({ timeout: 60_000 });
+}
+
+/** Gives the order, or makes the choice, that has these words in it, by its number. */
+export async function choose(page: Page, words: string): Promise<void> {
+  const choices = await page.locator('.event-choices button').allInnerTexts();
+  const n = choices.findIndex((text) => text.includes(words));
+  expect(n, `"${words}" in ${choices.join(' | ')}`).toBeGreaterThanOrEqual(0);
+  const screen = page.getByTestId('decision');
+  const deciding = (await screen.count()) > 0;
+  await page.keyboard.press(`Digit${n + 1}`);
+  // Another decision may follow at once, but never without a word in between.
+  if (deciding) await expect(screen).toHaveCount(0, { timeout: 60_000 });
 }

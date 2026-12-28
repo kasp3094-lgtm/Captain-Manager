@@ -57,22 +57,22 @@ Rules:
 |---|---|
 | `src/sim/command` | The meters, relations and flags; applying and clamping changes; tiers; the change log; requirement checks for gated choices (the planned `state` and `effects` modules in one, so far) |
 | `src/sim/state` | Game state for saves: the command state plus reputation, supplies, time, crew records, RNG (so far `src/sim/save` gathers it from the clock, the command state and the events) |
-| `src/sim/events` | Event registry, trigger evaluation (by ship's time and room, so far), scheduling of delayed consequences |
-| `src/sim/narrative` | Ink runtime binding: external functions (`fx`, `flag`, `has`, `meter`, `tier`, `summon`, `name`, `last`, `ship`) and tags (`#speaker`, `#goto`, `#req`, `#cost`; later `#portrait`) |
+| `src/sim/events` | Event registry, trigger evaluation (by ship's time, room and the captain's chair, so far), how things stand outside, scheduling of delayed consequences |
+| `src/sim/narrative` | Ink runtime binding: external functions (`fx`, `flag`, `has`, `meter`, `tier`, `summon`, `leave`, `name`, `last`, `ship`) and tags (who speaks, `#cut`, `#goto`, `#situation`; a decision's `#brief`, `#advice` and `#decide`; a choice's `#req`, `#cost`, `#ask` and `#for`) |
 | `src/sim/crew`, `schedule`, `clock` | Roster generation, watch rotation, rack assignment; everyone's day (duty, patrols, meals, leisure, sleep) and where they are at any minute; ship's time |
 | `src/sim/dialog` | Walk-by dialog: reads and checks the scripts, finds entries that can never happen, matches entries to people, places and times |
 | `src/sim/battle` | Fixed-step deterministic battle simulation: orders, AI, damage, casualties |
 | `src/sim/campaign` | Days, command time, patrol legs, sector map, stations, budget cycle, endings |
 | `src/sim/save` | Versioned save files and migrations: what a save holds, making one and putting it back, reading one back (the browser's save slots are in `src/saveSlots.ts`) |
-| `src/sim/contacts` | Who is out there: the ordinary traffic by the clock, bearings, ranges |
+| `src/sim/contacts` | Who is out there: the ordinary traffic by the clock, whom an event has brought, bearings, ranges |
 | `src/sim/ship` | Ship layout queries (room at a point, nearest point of interest) and the deck-plan rules checked by `npm run validate` |
-| `src/ship` | The ship as people move through it: places, doorways, stairs, floors and furniture (measured on the finished rooms), ways from anywhere to anywhere, doors, the lift, what can be seen from where |
+| `src/ship` | The ship as people move through it: places, doorways, stairs, floors and furniture (measured on the finished rooms), ways from anywhere to anywhere, doors, the lift, the captain's chair, what can be seen from where |
 | `src/crew` | Who is where, doing what: setting off on time, seats and posts, walking and making way, walk-by dialog, who stands where in a scene |
 | `src/play` | The running game: the frame loop, the captain, scenes and their camera, settings, quality |
 | `src/render` | The picture: streaming rooms with baked light, the crew's bodies and movement, sky, lens; the ships outside, and the live displays on the bridge |
 | `src/sound` | Everything heard: ambience by room, footsteps, doors, the interface. No speech |
 | `src/render/tactical` *(M5)* | Tactical plot and external battle camera |
-| `src/ui` | Scenes, the captain's tablet, HUD, menus, settings, debug panel |
+| `src/ui` | Scenes, the decision screen, the captain's tablet, HUD, menus, settings, debug panel |
 | `src/ui/map` | The minimap and the full ship map (M), drawn from the deck plans |
 | `art/` | The art pipeline: rooms, props, textures, signs, people, movement, the light baker ([its guide](../art/README.md)) |
 | `tools/` | Content validator; later the playthrough bots |
@@ -178,24 +178,29 @@ id: drill
 title: The drill
 type: story
 script: drill.ink
-trigger: { day: 2, after: '09:00', room: bridge, call: Captain to the bridge. }
+trigger: { day: 2, after: '09:00', room: bridge, chair: true, call: Captain to the bridge. }
 summon: [okafor, delgado, sethi]
 ```
 
 ```ink
 === drill ===
-Readiness is at {meter("readiness")} percent, Captain. I want a full twenty-four-hour GQ drill. #speaker:okafor
-+ [Do it.]
+The captain has the conn. #speaker:quartermaster
+Readiness is at {meter("readiness")} percent. A warship on patrol wants 60. #brief
+The Commander asks for general quarters for twenty-four hours, starting now. #brief
+They'll hate it today, Captain, and be alive because of it later. #advice #speaker:okafor
+They've had two bad months. Let me run it my way and you'll still have a crew after. #advice #speaker:delgado
+How do we drill them? #decide
++ [Do it. #for:okafor]
     ~ fx("readiness", 8)
     ~ fx("fatigue", 15)
     ~ fx("crew", -6)
     ~ fx("rel.okafor", 5)
-+ [Live fire. Make it real. #cost:budget:1500]
++ [Live fire. Make it real. #cost:budget:1500 #for:sethi]
     ~ fx("budget", -1500)
     ~ fx("readiness", 12)
     ~ fx("crew", 3)
     ~ fx("rel.sethi", 8)
-+ [Let the Master Chief run it her way. #req:rel.delgado>=trusted]
++ [Let the Master Chief run it her way. #req:rel.delgado>=trusted #for:delgado]
     ~ fx("readiness", 7)
     ~ fx("crew", 2)
     ~ fx("fatigue", 8)
@@ -203,18 +208,20 @@ Readiness is at {meter("readiness")} percent, Captain. I want a full twenty-four
 - -> END
 ```
 
-Convention: the game checks `#req` and `#cost` tags. Unmet choices are shown greyed out with the reason and can't be picked; a choice that needs a flag stays hidden until the flag is set. `#goto:<room>` pauses the scene until the captain walks there. Scripts are compiled at build time, so the game carries only the Ink runtime.
+Convention: the game checks `#req` and `#cost` tags. Unmet choices are shown greyed out with the reason and can't be picked; a choice that needs a flag stays hidden until the flag is set. `#goto:<room>` pauses the scene until the captain walks there (and, on the bridge, sits down). `#brief`, `#advice` and `#decide` make a decision out of the choices that follow: `narrative.ts` hands them to the game as one beat, which is first a panel of people to hear and then the decision screen (design doc §6.1). Scripts are compiled at build time, so the game carries only the Ink runtime.
 
-**Save file** (`src/sim/save.ts`; kept as JSON in the browser's localStorage by `src/saveSlots.ts`: an autosave and three slots). A save holds ship's time, where the captain stands, the command state (every meter and relation, the flags and the change log) and the events: those done, and the one under way with where its Ink script had got to and who it summoned. The crew aren't saved: ship's time and their plan of the day say where everyone is. Saves are made between an event's scenes, never in the middle of one. Reading a save checks it against the schema; to change what a save holds, raise `SAVE_VERSION` and add a migration from the old version, so older saves still load.
+**Situation** (in an event's record: `situations`). How things stand outside at a point of the story: the ships in the picture of the decision screen (which model, where, which way she heads, how hard her engines burn, a note beside her), from where it is taken, how far they really are from each other, and what the sensors on the bridge hold of them. The script switches between them with `#situation:<name>`; the last one stays after the event. `src/render/outside.ts` draws them, as it draws our own ship on the tablet.
+
+**Save file** (`src/sim/save.ts`; kept as JSON in the browser's localStorage by `src/saveSlots.ts`: an autosave and three slots). A save holds ship's time, where the captain stands (beside their chair, if they sit in it), the command state (every meter and relation, the flags and the change log) and the events: those done, the one under way with where its Ink script had got to and who it summoned, and how things stand outside. The crew aren't saved: ship's time and their plan of the day say where everyone is. Saves are made between an event's scenes, never in the middle of one. Reading a save checks it against the schema; to change what a save holds, raise `SAVE_VERSION` and add a migration from the old version, so older saves still load.
 
 ```json
 {
-  "version": 1,
+  "version": 3,
   "savedAt": "2026-10-11T09:00:00.000Z",
   "place": "Main passageway, deck 1",
   "seed": 42,
   "clock": { "day": 0, "minute": 498.5 },
-  "captain": { "deck": 1, "x": 30.4, "y": 8, "yaw": -90, "pitch": 4 },
+  "captain": { "deck": 1, "x": 30.4, "y": 8, "z": 10.5, "yaw": -90, "pitch": 4 },
   "command": {
     "values": { "budget": 6000, "readiness": 52, "crew": 47, "rel.okafor": -10 },
     "flags": [],
@@ -226,7 +233,8 @@ Convention: the game checks `#req` and `#cost` tags. Unmet choices are shown gre
       "id": "stranded-trader", "status": "away", "room": "hangar",
       "story": "<Ink's saved state>", "script": "<fingerprint of the compiled script>",
       "logStart": 0, "summoned": [["okafor", "bridge"], ["mensah", "hangar"]]
-    }
+    },
+    "standing": { "event": "stranded-trader", "situation": "in-range", "since": 498.5 }
   }
 }
 ```
@@ -306,7 +314,7 @@ Done when:
 
 ### M2 — Command core (1–2 weeks)
 
-*Started early, at your request (October 2026), with the first mission, the Sable Wren's mayday: the command meters with their change log and tiers (`src/sim/command.ts`, starting values in `balance.yaml`), Ink with the game's functions and tags, events called by ship's time and played where they happen (`src/sim/events.ts`, `narrative.ts`), and the dialogue panel with greyed-out locked choices, notices and an outcome card. Saves came next: an autosave every morning (at `time.autosave` in `balance.yaml`), after each event, on pausing and on leaving the page; three slots of the player's own, saved and loaded from the pause screen; Continue and Load on the start screen. A save loads in place, without reloading the page (`src/sim/save.ts`, `src/saveSlots.ts`). The rebuild (December 2026) added the captain's tablet (ship map, the ship from outside with her weapons and the current mission, how we stand, crew files with portraits, the log) and staged scenes: whoever speaks is there in person, filmed close, so scenes need no painted portraits. Still to do: the rest of the tablet (daily report, budget), the day loop and command time, the evening log and the headless runner.*
+*Started early, at your request (October 2026), with the first mission, the Sable Wren's mayday: the command meters with their change log and tiers (`src/sim/command.ts`, starting values in `balance.yaml`), Ink with the game's functions and tags, events called by ship's time and played where they happen (`src/sim/events.ts`, `narrative.ts`), and the dialogue panel with greyed-out locked choices, notices and an outcome card. Saves came next: an autosave every morning (at `time.autosave` in `balance.yaml`), after each event, on pausing and on leaving the page; three slots of the player's own, saved and loaded from the pause screen; Continue and Load on the start screen. A save loads in place, without reloading the page (`src/sim/save.ts`, `src/saveSlots.ts`). The rebuild (December 2026) added the captain's tablet (ship map, the ship from outside with her weapons and the current mission, how we stand, crew files with portraits, the log) and staged scenes: whoever speaks is there in person, filmed close, so scenes need no painted portraits. Then, at your request, dilemmas moved to the captain's chair: hear people out, then decide on a screen that shows the ships and sums it up (design doc §6.1). Still to do: the rest of the tablet (daily report, budget), the day loop and command time, the evening log and the headless runner.*
 
 Build:
 
