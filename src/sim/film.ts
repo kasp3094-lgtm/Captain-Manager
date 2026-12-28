@@ -55,6 +55,19 @@ export const mix3 = (a: Triple, b: Triple, k: number): [number, number, number] 
   mix(a[2], b[2], k),
 ];
 
+/** The shape of window the shots are composed for, width against height. */
+const SHAPE = 16 / 9;
+
+/**
+ * The camera's view from top to bottom, degrees, in a window of this shape: in a narrower one than the
+ * shots are made for it is larger, so that as much shows from side to side.
+ */
+export function viewIn(view: number, aspect: number): number {
+  if (aspect >= SHAPE) return view;
+  const half = (view * Math.PI) / 360;
+  return (Math.atan((Math.tan(half) * SHAPE) / aspect) * 360) / Math.PI;
+}
+
 /** How much shows of the picture: 0 is dark, 1 all of it. */
 export function lightAt({ seconds, fade }: Pick<Shot, 'seconds' | 'fade'>, t: number): number {
   const up = fade[0] > 0 ? t / fade[0] : 1;

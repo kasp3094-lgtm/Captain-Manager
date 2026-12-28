@@ -95,8 +95,9 @@ ours: # Her name and class are in ship/ship.yaml.
       state: Cruising
       about: Two of them, older than most of the crew. She is quick for her age.
 
-# Whom we meet. `hull` is how they are built (art/ships/others.py); the model is named after the `id`,
-# since a ship with a `port` has her name and her port painted on. `side`: how the plot shows them.
+# Whom we meet, and who shows in the opening film. `hull` is how they are built (art/ships/others.py and
+# frontier.py); the model is named after the `id`, since a ship with a `port` has her name and her port
+# painted on. `side`: how the plot shows them.
 others:
   - id: sable-wren # placeholder, as in events/leg1/stranded-trader.yaml
     hull: hauler
@@ -200,6 +201,7 @@ traffic:
   - id: wreck
     name: Wreck of the Corrigan
     kind: Drifting, no crew
+    model: corrigan
     track: [['19:30', 344, 17000], ['07:40', 262, 24000]]
     loud: 0
     seen:

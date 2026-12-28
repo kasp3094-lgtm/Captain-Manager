@@ -37,11 +37,11 @@
 .film-line {
   position: absolute;
   right: 8vw;
-  bottom: max(calc((100vh - 100vw / 2.2) / 2 + 5vh), 12vh);
+  bottom: max(calc((100vh - 100vw / 2.2) / 2 + min(5vh, 2.8vw)), 12vh);
   left: 8vw;
   margin: 0;
   color: #f2f7f6;
-  font: 500 max(2.3rem, 4.1vh) / 1.2 var(--condensed);
+  font: 500 min(max(2.3rem, 4.1vh), 4.6vw) / 1.2 var(--condensed);
   letter-spacing: 0.03em;
   text-align: center;
   text-shadow:

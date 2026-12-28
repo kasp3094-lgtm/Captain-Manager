@@ -1,8 +1,8 @@
 /**
  * Screenshots for review after visual changes: `npm run shots`, then look at artifacts/shots/.
  * The interface in a few states, the tablet, the crew at different times of day, the first
- * mission, saving, and every room and shaft from its viewpoint
- * (artifacts/shots/rooms/<deck>-<room>.png).
+ * mission, saving, the captain's file, every shot of the opening film (artifacts/shots/film/), and
+ * every room and shaft from its viewpoint (artifacts/shots/rooms/<deck>-<room>.png).
  * Viewpoints, seeds and times are fixed and the crew are frozen in place (`timescale=0`), so
  * images are comparable between runs. The game runs small, so that it moves along on a machine
  * without a graphics card, and is drawn in full for the picture.
@@ -164,6 +164,15 @@ const SHOTS: readonly Shot[] = [
       await expect(page.getByRole('button', { name: /Continue/ })).toBeVisible();
     },
   },
+  {
+    name: '25-captains-file',
+    query: 'debug&seed=3',
+    then: async (page) => {
+      await page.getByRole('button', { name: 'New game' }).click();
+      await expect(page.getByTestId('file')).toBeVisible();
+      await page.keyboard.press('Digit3');
+    },
+  },
 ];
 
 for (const shot of SHOTS) {
@@ -174,6 +183,25 @@ for (const shot of SHOTS) {
     await snap(page, shot.name);
   });
 }
+
+test('every shot of the opening film', async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  await openGame(page, 'debug&seed=3&film&background=gun-line', PICTURE);
+  // The writing stands still, as the picture does.
+  await page.addStyleTag({ content: '.film-line { animation-play-state: paused !important; }' });
+  const shots = await page.evaluate(() => window.__captain!.shots());
+  for (const [i, [id, seconds]] of shots.entries()) {
+    // Not quite half way through, there is something to read in every one of them.
+    await page.evaluate(([id, t]) => window.__captain!.toShot(id, t, true), [
+      id,
+      seconds * 0.43,
+    ] as const);
+    await expect.poll(() => page.evaluate(() => window.__captain!.film()?.shot)).toBe(id);
+    const drawn = await page.evaluate(() => window.__captain!.frames());
+    await page.waitForFunction((from) => window.__captain!.frames() > from + 3, drawn);
+    await snap(page, `film/${String(i + 1).padStart(2, '0')}-${id}`);
+  }
+});
 
 for (const deck of [1, 2, 3, 4]) {
   test(`every room on deck ${deck}`, async ({ page }) => {

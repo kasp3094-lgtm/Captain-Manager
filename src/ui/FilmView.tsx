@@ -3,10 +3,10 @@
  * canvas its chart and its orders are drawn on (src/render/displays/sheets.ts), and the way out of it.
  */
 import { useEffect, useRef } from 'react';
-import { Waiting } from './App';
 import { Key } from './icons';
 import { filmUi, type GameControls } from './state';
 import { useStore } from './store';
+import { Waiting } from './Waiting';
 
 export function FilmView({ game }: { game: GameControls }) {
   const { line, sheet, waiting } = useStore(filmUi, (state) => state);

@@ -13,8 +13,9 @@ const BLACK = 'rgb(3 8 6)';
 const green = (strength: number): string => `rgb(126 226 168 / ${strength})`;
 const red = (strength: number): string => `rgb(255 90 72 / ${strength})`;
 
-/** The whole chart, in its own units: as high as the window at first. */
+/** The whole chart, in its own units: it fills a window of this shape, and fits into every other. */
 const HIGH = 1080;
+const WIDE = 1920;
 /** Where our corner of it lies: its top left corner, its width and its height. */
 const CORNER = { x: 1292, y: 352, w: 176, h: 99 };
 /** The border above and below our corner, where the orders have more of it. */
@@ -72,7 +73,7 @@ export class Sheets {
     pen.start(this.scale, BLACK);
     this.atlas ??= atlasOf(shot.worlds, borderOf(leg));
     const near = soft(between(t, shot.closer, shot.closer + GOING));
-    const sight = sightAt(near, t, pen.w / pen.h);
+    const sight = sightAt(near, t, pen);
     const spot = ([x, y]: At): At => {
       const k = pen.h / sight.high;
       return [pen.w / 2 + (x - sight.x) * k, pen.h / 2 + (y - sight.y) * k];
@@ -131,7 +132,7 @@ export class Sheets {
     });
   }
 
-  /** The canvas as large as the window; what is drawn on it is as high as the chart. */
+  /** The canvas as large as the window; what is drawn on it is at least as high and as wide as the chart. */
   private fit(light: number): Pen | null {
     const { canvas } = this;
     const { clientWidth, clientHeight } = canvas;
@@ -141,8 +142,8 @@ export class Sheets {
     canvas.style.opacity = String(light);
     if (this.pen && canvas.width === w && canvas.height === h) return this.pen;
     [canvas.width, canvas.height] = [w, h];
-    this.scale = h / HIGH;
-    this.pen = new Pen(canvas.getContext('2d')!, w / this.scale, HIGH);
+    this.scale = Math.min(h / HIGH, w / WIDE);
+    this.pen = new Pen(canvas.getContext('2d')!, w / this.scale, h / this.scale);
     return this.pen;
   }
 }
@@ -152,11 +153,11 @@ const step = (line: string, head: boolean): number => (line === '' ? 40 : head ?
 
 type Spot = (at: At) => At;
 
-/** From all of the chart to our corner of it, always moving a little; `aspect`: the window's. */
-function sightAt(near: number, t: number, aspect: number): Sight {
+/** From all of the chart to our corner of it, always moving a little. */
+function sightAt(near: number, t: number, { w, h }: Pen): Sight {
   const [wide, tight] = [HIGH * (1.03 - 0.008 * Math.min(t, 8)), CORNER.h * 1.28];
   // Where there is room for it, more of what lies beyond the border shows.
-  const spare = Math.max(0, (tight * aspect) / 2 - CORNER.w * 0.5);
+  const spare = Math.max(0, (tight * w) / HIGH / 2 - CORNER.w * 0.5);
   const middle = [
     CORNER.x + CORNER.w / 2 + Math.min(spare, 20),
     CORNER.y + CORNER.h * 0.58,
@@ -164,7 +165,11 @@ function sightAt(near: number, t: number, aspect: number): Sight {
   const high = wide * (tight / wide) ** near * (1 - 0.006 * near * Math.min(t, 16));
   // Our corner comes to the middle as it grows.
   const k = (wide - high) / (wide - tight);
-  return { x: 930 + (middle[0] - 930) * k, y: 545 + (middle[1] - 545) * k, high };
+  return {
+    x: 930 + (middle[0] - 930) * k,
+    y: 545 + (middle[1] - 545) * k,
+    high: (high * h) / HIGH,
+  };
 }
 
 const inCorner = ([x, y]: At): At => [CORNER.x + x * CORNER.w, CORNER.y + y * CORNER.h];
@@ -270,7 +275,7 @@ function drawBeyond(pen: Pen, spot: Spot, leg: Leg, t: number, name: string, nea
   // Its name lies in the middle of what shows of it.
   const strength = shows * Math.abs(1 - 2 * between(near, 0.2, 0.8)) ** 2;
   if (strength <= 0) return;
-  const y = pen.h * (near < 0.5 ? 0.6 : 0.24);
+  const y = pen.h / 2 + HIGH * (near < 0.5 ? 0.1 : -0.26);
   const edge = Math.max(...border.filter((at) => Math.abs(at[1] - y) < 60).map(([x]) => x));
   const how: Lettering = {
     size: 38,

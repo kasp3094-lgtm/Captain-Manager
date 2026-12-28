@@ -21,6 +21,7 @@ import {
   mix,
   mix3,
   typedBy,
+  viewIn,
   wayAlong,
   type Cue,
   type FilmWords,
@@ -122,6 +123,7 @@ export class FilmPlayer {
     this.on = -1;
     this.stay = stay;
     this.anew = true;
+    this.lookAhead(cueAt(this.cues, this.now));
   }
 
   /** Leaves everything as it was before it. */
@@ -173,7 +175,7 @@ export class FilmPlayer {
     const k = wayAlong(shot, t);
     if (shot.outside) aimOutside(this.world.view.outside, shot.outside, t, k, aspect);
     const next = shot.inside ?? this.cues[this.nextInside(this.on)]?.shot.inside;
-    if (next) this.aimInside(next, shot.inside ? k : 0);
+    if (next) this.aimInside(next, shot.inside ? k : 0, aspect);
   }
 
   /** Draws the chart or the orders. */
@@ -304,7 +306,8 @@ export class FilmPlayer {
       });
   }
 
-  private aimInside({ room, from, to = from, blur, focus, light }: InsideShot, k: number): void {
+  private aimInside(shot: InsideShot, k: number, aspect: number): void {
+    const { room, from, to = from, blur, focus, light } = shot;
     const { camera, map, post } = this.world;
     const floor = map.place(room).box[2];
     const at = (a: readonly [number, number, number], b: readonly [number, number, number]) => {
@@ -314,7 +317,7 @@ export class FilmPlayer {
     camera.position.set(...at(from.eye, to.eye));
     camera.up.set(0, 1, 0);
     camera.lookAt(...at(from.look, to.look));
-    camera.fov = mix(from.view, to.view, k);
+    camera.fov = viewIn(mix(from.view, to.view, k), aspect);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
     post.blur = blur;
@@ -362,6 +365,7 @@ export function aimOutside(
   const { orbit } = outside;
   for (const name of ['yaw', 'pitch', 'far', 'view'] as const satisfies readonly (keyof OrbitAt)[])
     orbit[name] = mix(from[name], to[name], k);
+  orbit.view = viewIn(orbit.view, aspect);
   orbit.at.splice(0, 3, ...mix3(from.at, to.at, k));
   outside.aim(aspect);
 }

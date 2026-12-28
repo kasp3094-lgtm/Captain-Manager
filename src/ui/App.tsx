@@ -17,6 +17,7 @@ import { Pad } from './pad/Pad';
 import { SceneView } from './SceneView';
 import { gameUi, type GameControls } from './state';
 import { useStore } from './store';
+import { Waiting } from './Waiting';
 
 interface AppProps {
   /** Null while the ship is still being fetched. */
@@ -48,16 +49,5 @@ export function App({ game, params, ship, captain }: AppProps) {
       {fading && mode !== 'event' && <Waiting />}
       {params.debug && <DebugPanel />}
     </>
-  );
-}
-
-/** On the dark screen between two places: only shows when it takes a while. */
-export function Waiting() {
-  return (
-    <div className="waiting" role="status" aria-label="Loading">
-      <span />
-      <span />
-      <span />
-    </div>
   );
 }

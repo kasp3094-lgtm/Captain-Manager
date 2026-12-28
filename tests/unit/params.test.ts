@@ -15,6 +15,7 @@ describe('parseLaunchParams', () => {
       dialog: null,
       background: null,
       event: null,
+      film: null,
       quality: null,
       scale: null,
     });
@@ -38,6 +39,12 @@ describe('parseLaunchParams', () => {
   it('reads an event id', () => {
     expect(parseLaunchParams('?event=stranded-trader').event).toBe('stranded-trader');
     expect(parseLaunchParams('?event=../x').event).toBeNull();
+  });
+
+  it('reads which shot the film begins with', () => {
+    expect(parseLaunchParams('?film=wreck').film).toBe('wreck');
+    expect(parseLaunchParams('?film').film).toBe('');
+    expect(parseLaunchParams('?film=off').film).toBeNull();
   });
 
   it('reads where the captain comes from', () => {

@@ -6,7 +6,9 @@ import { openGame, pose } from '../support';
 // frames, so movement tests wait for a distance instead of holding keys for a fixed time.
 const MOVE_TIMEOUT = 60_000;
 
-test('a new captain fills in their file and takes command in their quarters', async ({ page }) => {
+test('a new captain fills in their file, sees the film and takes command in their quarters', async ({
+  page,
+}) => {
   const { errors } = await openGame(page, 'debug');
   const mode = () => page.evaluate(() => window.__captain!.mode());
   await expect(page.getByRole('heading', { name: 'Captain Manager' })).toBeVisible();
@@ -38,9 +40,14 @@ test('a new captain fills in their file and takes command in their quarters', as
   await family.press('Backspace');
   await expect(file.getByRole('heading', { name: 'Child of the Reach' })).toBeVisible();
 
+  // The opening film begins; Space skips it.
   await file.getByRole('button', { name: 'Take command' }).click();
+  await expect(page.getByTestId('film')).toContainText('The Republic');
+  expect(await mode()).toBe('film');
+  await page.keyboard.press('Space');
   await expect(page.locator('.minimap')).toContainText("Captain's quarters");
   expect(await mode()).toBe('playing');
+  expect(await page.evaluate(() => window.__captain!.time())).toMatch(/^07:5/);
   const who = { given: 'Ada', family: 'Marsh', gender: 'other', background: 'reach-born' };
   expect(await page.evaluate(() => window.__captain!.who())).toEqual(who);
 
