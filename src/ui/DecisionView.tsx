@@ -2,6 +2,7 @@
  * The decision screen: the ships it is about in the sun outside, with who they are and how far apart; what
  * the matter is, point by point; what the captain's people think; and the orders the captain can give.
  */
+import { useEffect, useRef } from 'react';
 import { Icon, Key } from './icons';
 import { Hand, useFree } from './outside/Hand';
 import { between, placeAround, type Box } from './outside/callouts';
@@ -88,8 +89,16 @@ export function DecisionView({
 /** What somebody thinks, once the captain has asked. */
 function Opinion({ voice, game, ask }: { voice: EventVoice; game: GameControls; ask: () => void }) {
   const { id, name, role, text, heard } = voice;
+  const item = useRef<HTMLLIElement>(null);
+  const before = useRef(heard);
+  // An answer to a question asked here comes into view, if the list is longer than the window.
+  useEffect(() => {
+    if (heard && !before.current)
+      item.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    before.current = heard;
+  }, [heard]);
   return (
-    <li data-heard={heard ? '' : undefined}>
+    <li ref={item} data-heard={heard ? '' : undefined}>
       <Portrait game={game} id={id} />
       <div>
         <p className="voice-name">
