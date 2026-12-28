@@ -169,7 +169,10 @@ describe('the stranded-trader mission', () => {
   });
 
   it('sums up every decision, with people for and against', () => {
-    const all = new Map(paths.flatMap((path) => path.decisions).map((one) => [one.question, one]));
+    const told = paths.flatMap((path) => path.decisions);
+    // Whatever has happened before, the situation fits on the screen.
+    for (const { question, brief } of told) expect(brief.length, question).toBeLessThanOrEqual(5);
+    const all = new Map(told.map((one) => [one.question, one]));
     expect(all.size).toBe(5);
     for (const { question, brief, advice, choices } of all.values()) {
       expect(brief.length, question).toBeGreaterThanOrEqual(3);

@@ -311,8 +311,8 @@ const TAGS: Readonly<Record<string, boolean>> = {
   ask: false,
   for: true,
 };
-/** The longest line the decision screen has room for. */
-const LONGEST: Readonly<Record<string, number>> = { brief: 170, advice: 230, decide: 56 };
+/** The longest line there is room for: a point of the situation takes one line of the decision screen. */
+const LONGEST: Readonly<Record<string, number>> = { brief: 70, advice: 230, decide: 56 };
 
 /**
  * Checks an event's record and script against the rest of the content, as sentences: every speaker,

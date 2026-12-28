@@ -26,10 +26,10 @@ Five hours adrift, and she didn't call anyone until there was a warship in range
 -> answer
 
 = answer
-The Sable Wren, an independent hauler, reports a dead drive and a coolant leak. Three aboard, one of them a child. #brief
-She lies 11,000 km off our track, on the edge of the Belt. #brief
-She has been there since 0300, and called nobody until we came into range. #brief
-Fort Marrow expects our first position report at 1800. #brief
+Sable Wren, independent hauler. Three aboard, one a child. #brief
+Reports her drive dead and coolant leaking. #brief
+On the edge of the Belt since 0300. No call until we came into range. #brief
+First position report due at Fort Marrow at 1800. #brief
 Regulations say we help any ship in distress. They also say a patrol keeps to its schedule. If we go, I'd go quietly: listen first, then knock. #advice #speaker:okafor
 A ship that waits for a warship before she cries for help is very polite, or very sure who she wants to meet. I'd go in with the guns warm. #advice #speaker:sethi
 There's a kid aboard, Captain. If we're wrong about them, we can say sorry. If we're late, we can't. #advice #speaker:ashford
@@ -68,9 +68,9 @@ We're in range, Captain. The Wren is answering. #speaker:ashford #situation:in-r
 Navy! Thank the stars. Just float the coupling and the coolant over and we'll be out of your way. No need to come aboard. #speaker:varga
 Bridge, engineering. I've been looking at her heat, Captain. A failed coupling bleeds coolant hot; you'd see it from here. #speaker:holm
 Her drive section is cold. Stone cold. #speaker:holm
-The Sable Wren wants the parts floated across, and nobody aboard. #brief
-Her drive section is stone cold. A coupling that had just failed would still be hot. #brief
-The parts come to 300 credits. A boarding party takes us an hour. #brief
+Sable Wren wants the parts floated across. Nobody aboard. #brief
+Drive section stone cold. A new failure would still be hot. #brief
+Parts: 300 credits. Boarding party: one hour. #brief
 Either they fixed it themselves, or it never broke. Let me talk to their engineer, Captain. Two minutes, and I'll know which. #advice #speaker:holm
 A master who won't have the Navy aboard has a reason. We have every right to inspect her, and I would. #advice #speaker:okafor
 They want our spares and not our company. I'd send them both. #advice #speaker:sethi
@@ -118,9 +118,10 @@ We'll log it, Captain. Fort Marrow may want to know the Sable Wren's name. #spea
 The {ship()} closes at battle stations, active sensors sweeping every rock in range. #situation:in-range
 Easy, Navy! We're a hauler, not a pirate! Point those somewhere else! #speaker:varga
 Contact! Bearing zero-four-zero, out from behind that rock. She's lit her drive. She's running! #speaker:sethi #situation:runner-bolts
-A small, fast boat without a transponder was hiding behind a rock. Now she is running for the Belt. #brief
-In ten minutes she will be among the rocks, where she can turn and we can't. #brief
-The Sable Wren isn't going anywhere, and hasn't said a word about her. #brief
+Fast boat, no transponder. Was hiding behind a rock. #brief
+Running for the Belt. Among the rocks in ten minutes. #brief
+In there she can turn, and we can't. #brief
+Sable Wren lies still. Hasn't said a word about her. #brief
 Nobody hides from a rescue for fun. Give me a straight run, Captain, and I'll have her. #advice #speaker:sethi
 One ship in the hand. If we chase the other, the Wren has all the time in the world to lose whatever she's carrying. #advice #speaker:okafor
 She's lighter than we are, and she knows those rocks. In there I can promise you forty minutes of near misses, and nothing else. #advice #speaker:tanaka
@@ -151,8 +152,8 @@ And the Wren has had forty minutes on her own. #speaker:okafor
 Three hours of silent running. Then the passive array picks up two hulls, not one. #cut #situation:tether
 The Wren, Captain, and something else, lying cold in the shadow of that rock. Small. No transponder. #speaker:sensor-supervisor
 There's a line between them. They're moving cargo across. #speaker:sensor-supervisor
-The Sable Wren isn't alone: a small boat without a transponder lies beside her, in the shadow of a rock. #brief
-They are moving cargo from one to the other, along a line. #brief
+Second vessel beside the Wren. Small, cold, no transponder. #brief
+Cargo going across, on a line between them. #brief
 They don't know that we are here. #brief
 The longer we watch, the more we can prove. I'd let them finish. #advice #speaker:okafor
 Lights, guns and a loud voice. They'll never be closer together than they are now. #advice #speaker:sethi
@@ -247,15 +248,15 @@ The coupling really is going. The boy got burned trying to fix it. #speaker:varg
 -> verdict
 
 === verdict ===
-Sixty crates of military power couplings, serial numbers ground off, labelled as mining equipment. #brief
+60 crates of military power couplings. Serial numbers ground off. #brief
 { has("saw_the_crates"):
-    We watched them come across from a boat that got away. #brief
+    Came across from a boat that got away. We watched it. #brief
 }
-Captain Varga says Halvard pays her to haul what Halvard can't be seen hauling. Smuggling costs her the ship. #brief
+Varga says Halvard hired her. Smuggling costs her the ship. #brief
 { has("wren_named_halvard"):
-    The crates were for a man at Fort Marrow, she says. Our home port. #brief
+    Meant for a man at Fort Marrow, she says. Our home port. #brief
 }
-A boy of fifteen has coolant burns on both hands. A new coupling comes to 300 credits. #brief
+Boy of fifteen, burns on both hands. New coupling: 300 credits. #brief
 Seize the cargo, arrest the crew, report it all. That's what the book is for, Captain: the days when you feel sorry for them. #advice #speaker:okafor
 { has("moreau_boarded"):
     I've had that boy's hands in mine. He needs a burns ward and his mother, not a cell. Take the crates. Leave them the ship. #advice #speaker:moreau

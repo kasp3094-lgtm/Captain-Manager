@@ -185,8 +185,8 @@ summon: [okafor, delgado, sethi]
 ```ink
 === drill ===
 The captain has the conn. #speaker:quartermaster
-Readiness is at {meter("readiness")} percent. A warship on patrol wants 60. #brief
-The Commander asks for general quarters for twenty-four hours, starting now. #brief
+Readiness {meter("readiness")} percent. A warship on patrol wants 60. #brief
+The Commander asks for 24 hours of general quarters. #brief
 They'll hate it today, Captain, and be alive because of it later. #advice #speaker:okafor
 They've had two bad months. Let me run it my way and you'll still have a crew after. #advice #speaker:delgado
 How do we drill them? #decide

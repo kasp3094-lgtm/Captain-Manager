@@ -65,6 +65,7 @@
   font-size: 1.26rem;
   line-height: 1.22;
   text-align: left;
+  text-wrap: pretty;
 
   &:hover:enabled,
   &:focus-visible {

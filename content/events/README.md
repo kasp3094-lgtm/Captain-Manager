@@ -101,8 +101,9 @@ They report a dead drive coupling and a coolant leak. #speaker:ashford
 -> answer
 
 = answer
-The Sable Wren reports a dead drive and a coolant leak. Three aboard, one of them a child. #brief
-She lies 11,000 km off our track, on the edge of the Belt. #brief
+Sable Wren, independent hauler. Three aboard, one a child. #brief
+Reports her drive dead and coolant leaking. #brief
+On the edge of the Belt since 0300. No call until we came into range. #brief
 There's a kid aboard, Captain. If we're wrong, we can say sorry. If we're late, we can't. #advice #speaker:ashford
 She called nobody until a warship came by. I'd go in with the guns warm. #advice #speaker:sethi
 Do we answer the call? #decide
@@ -128,10 +129,12 @@ situation, and beside it the question (`#decide`), what it is about point by poi
 orders; below an order stands whoever the captain has heard speak for it (`#for`). They can go back
 and forth between the two as often as they like.
 
-A decision needs its `#decide` line, two to four `#brief` lines, and at least one order besides
-what can be asked. A few `#advice` lines make it a dilemma: let people disagree, each for a reason of
-their own, and let nobody be simply right. Put it all in a knot or stitch of its own, so that an
-`#ask` can lead back to it. Use `+` for the orders there: a `*` is gone once it has been picked.
+A decision needs its `#decide` line, two to five `#brief` lines, and at least one order besides
+what can be asked. Write a `#brief` like a signal, one short line for one thing: "Drive section stone
+cold.", not "Her drive section is stone cold, as we can see from here." A few `#advice` lines make it
+a dilemma: let people disagree, each for a reason of their own, and let nobody be simply right. Put it
+all in a knot or stitch of its own, so that an `#ask` can lead back to it. Use `+` for the orders
+there: a `*` is gone once it has been picked.
 
 Choices without a `#decide` before them are small ones in the middle of a conversation; they show
 right under what was said.
@@ -142,7 +145,7 @@ right under what was said.
 |---|---|---|
 | `#speaker:<id>` | a line | Who says it: a named character (`okafor`), a job (`quartermaster`: whoever holds it, on duty if possible), or one of the event's `cast`. The camera is on them if they are in the room; otherwise they come over the intercom |
 | `#situation:<name>` | a line | How things stand outside from here on: a situation from the event's record |
-| `#brief` | a line | A point of what the next decision is about (up to 170 letters). Nobody says it |
+| `#brief` | a line | A point of what the next decision is about, short like a signal (up to 70 letters). Nobody says it |
 | `#advice` | a line with `#speaker` | What they think of the next decision, if the captain asks (up to 230 letters; about 150 read best) |
 | `#decide` | a line | The question the captain decides (up to 56 letters) |
 | `#ask` | a choice | It only asks something before a decision: it is offered with the people to hear, not among the orders |
