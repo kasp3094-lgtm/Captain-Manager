@@ -75,7 +75,7 @@ export class Desk {
     };
     this.echo = new GainNode(context, { gain: 0.15 });
     this.echo
-      .connect(new ConvolverNode(context, { buffer: this.room(1.5) }))
+      .connect(new ConvolverNode(context, { buffer: this.hall(1.5) }))
       .connect(this.channels.effects);
   }
 
@@ -214,8 +214,8 @@ export class Desk {
     return buffer;
   }
 
-  /** What a clap would leave behind in a steel room. */
-  private room(seconds: number): AudioBuffer {
+  /** What a clap would leave behind in a steel room, or in a larger one: so many seconds of it. */
+  hall(seconds: number): AudioBuffer {
     const { sampleRate } = this.context;
     const length = Math.floor(seconds * sampleRate);
     const buffer = this.context.createBuffer(2, length, sampleRate);

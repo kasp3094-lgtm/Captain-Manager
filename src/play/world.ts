@@ -147,7 +147,9 @@ export class World {
 
   /** How far each way is open, for whoever looks through it. */
   readonly share = (gate: Gate): number => {
-    if (gate.kind === 'door') return this.doors.share(gate);
+    // Behind a door to a room that is no longer there would be nothing but stars.
+    if (gate.kind === 'door')
+      return this.view.ready(gate.a) && this.view.ready(gate.b) ? this.doors.share(gate) : 0;
     if (gate.kind === 'lift') return this.lift?.share(gate) ?? 0;
     return 1;
   };

@@ -11,13 +11,13 @@ import type { CrewLife } from '../crew/life';
 import type { Crowd } from '../render/crowd';
 import { Sheets } from '../render/displays/sheets';
 import type { Outside } from '../render/outside';
-import type { Eye } from '../ship/sight';
 import {
   cueAt,
   cuesOf,
   fillFilm,
   lightAt,
   lineAt,
+  moodAt,
   mix,
   mix3,
   typedBy,
@@ -25,7 +25,7 @@ import {
   type Cue,
   type FilmWords,
 } from '../sim/film';
-import { filmUi } from '../ui/state';
+import { filmUi, NO_FILM } from '../ui/state';
 import type { World } from './world';
 
 /** Seconds it waits for something that isn't there yet: until it says so, and until it goes on without. */
@@ -45,7 +45,14 @@ export class FilmPlayer {
   /** It stands still: for pictures of one moment. */
   private stay = false;
   private key = 0;
+  /** Pieces of music and strokes so far, in all films; and whether the piece has to begin anew. */
+  private pieces = 0;
+  private hits = 0;
+  private anew = true;
+  private letters = 0;
   private sheets: Sheets | null = null;
+  /** Called as the orders are typed, every few letters. */
+  onType: (() => void) | null = null;
   /** How much shows of the picture, 0 to 1. */
   light = 0;
 
@@ -101,6 +108,7 @@ export class FilmPlayer {
     this.light = 0;
     this.playing = true;
     this.stay = false;
+    this.anew = true;
     const { map } = this.world;
     for (const { inside } of this.film.shots)
       for (const { who, at, yaw } of inside?.people ?? [])
@@ -113,6 +121,7 @@ export class FilmPlayer {
     this.now = Math.min(this.length - 0.01, Math.max(0, to));
     this.on = -1;
     this.stay = stay;
+    this.anew = true;
   }
 
   /** Leaves everything as it was before it. */
@@ -122,7 +131,7 @@ export class FilmPlayer {
     this.world.view.also = [];
     this.crowd.also = [];
     this.home();
-    filmUi.set({ line: null, sheet: null, waiting: false });
+    filmUi.set(NO_FILM);
   }
 
   /** Where the chart and the orders are drawn (src/ui/FilmView.tsx); null once that has gone. */
@@ -152,6 +161,7 @@ export class FilmPlayer {
     const t = then - from;
     this.light = lightAt(shot, t);
     this.say(t);
+    if (shot.orders) this.type(typedBy(this.fill(shot.orders), t));
   }
 
   /** Aims the camera, or both: the one aboard is where it is next needed, so that all is there by then. */
@@ -175,9 +185,22 @@ export class FilmPlayer {
     const t = this.now - from;
     if (shot.chart) sheets.chart(shot.chart, this.leg, this.words.ship, t, this.light);
     if (shot.orders) {
-      const lines = shot.orders.map((line) => fillFilm(line, this.words));
+      const lines = this.fill(shot.orders);
       sheets.orders(lines, typedBy(lines, t), t, this.light);
     }
+  }
+
+  private fill(lines: readonly string[]): string[] {
+    return lines.map((line) => fillFilm(line, this.words));
+  }
+
+  /** Lets the letters be heard, a few at a time. */
+  private type(typed: readonly string[]): void {
+    const letters = typed.join('').length;
+    if (letters < this.letters) this.letters = 0;
+    if (letters - this.letters < 3) return;
+    this.letters = letters;
+    this.onType?.();
   }
 
   // ---- From shot to shot ----------------------------------------------------------------------
@@ -186,7 +209,10 @@ export class FilmPlayer {
     const { shot } = this.cues[n]!;
     const { view } = this.world;
     if (shot.outside) return view.outside.prepare(shot.outside.ships.map(({ model }) => model));
-    if (shot.inside) return view.ready(shot.inside.room) && this.crowd.ready(shot.inside.room);
+    if (shot.inside) {
+      const { room } = shot.inside;
+      return this.inSight(room).every((id) => view.ready(id)) && this.crowd.ready(room);
+    }
     return true;
   }
 
@@ -205,11 +231,16 @@ export class FilmPlayer {
     }
     if (shot.inside) view.settle();
     this.lookAhead(n);
-    const { orders, chart } = shot;
+    const { orders, chart, music, hit } = shot;
+    const mood = moodAt(this.film.shots, n);
+    if (music || this.anew) this.pieces++;
+    if (hit) this.hits++;
+    this.anew = false;
     filmUi.set({
       line: null,
+      score: mood && { key: this.pieces, mood, hits: this.hits },
       sheet: orders
-        ? { kind: 'orders', text: orders.map((line) => fillFilm(line, this.words)).join(' ') }
+        ? { kind: 'orders', text: this.fill(orders).join(' ') }
         : chart
           ? {
               kind: 'chart',
@@ -226,13 +257,20 @@ export class FilmPlayer {
     return next < 0 ? this.cues.length : next;
   }
 
+  /** A room, and what always shows of others through its open archways. */
+  private inSight(room: string): string[] {
+    const arches = this.world.map.place(room).gates.filter(({ kind }) => kind === 'arch');
+    return [...new Set([room, ...arches.flatMap(({ a, b }) => [a, b])])];
+  }
+
   /** Has the rooms of the next shots fetched, and the people in them. */
   private lookAhead(n: number): void {
     const next = this.cues.slice(Math.max(0, n)).flatMap(({ shot }) => shot.inside ?? []);
     const soon = next.slice(0, AHEAD);
     const { map, view } = this.world;
-    view.also = soon.map(({ room }) => room);
-    this.crowd.also = soon.map(({ room, from: { eye } }): Eye => ({
+    view.also = soon.flatMap(({ room }) => this.inSight(room));
+    this.crowd.also = soon.map(({ room, from: { eye } }) => ({
+      place: room,
       x: eye[0],
       y: eye[1],
       z: map.place(room).box[2] + eye[2],

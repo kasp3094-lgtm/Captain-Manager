@@ -1,15 +1,16 @@
 /**
  * Everything the player hears. The ship's sounds follow the captain from room to room; doors and
- * steps come from where they are; scenes, ship-wide calls and the interface follow the same stores
- * that the interface draws from. What people say is only read, never heard. Browsers allow sound
- * only after the first key or click, so nothing is made before that.
+ * steps come from where they are; scenes, ship-wide calls, the opening film's music and the interface
+ * follow the same stores that the interface draws from. What people say is only read, never heard.
+ * Browsers allow sound only after the first key or click, so nothing is made before that.
  */
 import { CHANCE, STEADY, type Sounds } from '../content/sounds';
 import type { CrewLife } from '../crew/life';
 import { settings } from '../play/settings';
 import type { Noises } from '../play/world';
 import type { Gate, Place, ShipMap } from '../ship/map';
-import { eventUi, gameUi } from '../ui/state';
+import { eventUi, filmUi, gameUi } from '../ui/state';
+import { Band } from './band';
 import { Desk } from './desk';
 import { EARSHOT, hear, mixOf, type At, type Heard, type Mix } from './mix';
 import { Music } from './music';
@@ -38,6 +39,7 @@ interface Rig {
   readonly desk: Desk;
   readonly steady: Steady;
   readonly music: Music;
+  readonly band: Band;
   readonly lift: { readonly hum: GainNode; readonly pitch: OscillatorNode };
 }
 
@@ -49,7 +51,10 @@ export class Sound {
   private readonly wait = new Map<string, number>();
   /** Metres walked since the last footfall, by crew id. */
   private readonly walked = new Map<string, number>();
-  private readonly seen = { mode: '', line: -1, notice: -1, toast: -1, call: -1, choices: false };
+  private readonly seen = {
+    ...{ mode: '', line: -1, notice: -1, toast: -1, call: -1, choices: false },
+    ...{ piece: 0, hits: 0 },
+  };
 
   constructor(
     private readonly life: CrewLife,
@@ -70,6 +75,7 @@ export class Sound {
     settings.subscribe(this.volumes);
     gameUi.subscribe(this.onGame);
     eventUi.subscribe(this.onScene);
+    filmUi.subscribe(this.onFilm);
   }
 
   /** The captain's own steps, doors and the lift: the world calls these. */
@@ -99,15 +105,17 @@ export class Sound {
       this.from(room, where, (desk, out) => desk.strike(machine(Math.random, beat), out)),
   };
 
-  /** Once a frame. `alive` is how much time passes for the crew (0 while the game waits). */
-  update(alive: number, ear: Ear): void {
-    if (ear.place !== this.ear?.place) this.mix = mixOf(ear.place, this.levels);
-    const moved = ear.place !== this.ear?.place;
+  /** Once a frame. `alive` is how much time passes for the crew (0 while the game waits); no `ear`: nothing
+   * of the ship is heard, only music. */
+  update(alive: number, ear: Ear | null): void {
+    const moved = ear?.place !== this.ear?.place;
+    if (moved) this.mix = ear && mixOf(ear.place, this.levels);
     this.ear = ear;
     const { rig } = this;
     if (!rig) return;
     if (moved) this.enter();
     rig.music.update();
+    rig.band.update();
     if (alive <= 0) return;
     this.chances(alive);
     this.steps(alive);
@@ -135,12 +143,15 @@ export class Sound {
       desk,
       steady: new Steady(desk, desk.channels.ambience),
       music: new Music(desk, desk.channels.music),
+      band: new Band(desk, desk.channels.music),
       lift: { hum, pitch },
     };
     this.volumes();
     this.enter();
     this.seen.mode = '';
+    this.seen.hits = filmUi.get().score?.hits ?? 0;
     this.onGame();
+    this.onFilm();
   };
 
   private readonly volumes = (): void => {
@@ -151,8 +162,9 @@ export class Sound {
   /** Into another room: its own sounds come up, the last one's die away. */
   private enter(): void {
     const { rig, mix } = this;
-    if (!rig || !mix) return;
-    for (const name of STEADY) rig.steady.set(name, mix.steady[name]);
+    if (!rig) return;
+    for (const name of STEADY) rig.steady.set(name, mix?.steady[name] ?? 0);
+    if (!mix) return;
     rig.desk.ring(mix.size);
     for (const name of CHANCE) this.wait.set(name, this.pause(name) * Math.random());
   }
@@ -250,6 +262,20 @@ export class Sound {
       const out = rig.desk.outlet({ ...HERE, gain: 0.8 }, 'effects', 0.5);
       rig.desk.strike(PIPE, out);
     }
+  };
+
+  /** The film's music: another piece, a stroke, or no more of it. */
+  private readonly onFilm = (): void => {
+    const { rig, seen } = this;
+    if (!rig) return;
+    const { key: piece = 0, mood, hits = seen.hits } = filmUi.get().score ?? {};
+    if (piece !== seen.piece) {
+      if (mood) rig.band.play(mood);
+      else rig.band.stop();
+    }
+    if (hits > seen.hits) rig.band.hit();
+    seen.piece = piece;
+    seen.hits = hits;
   };
 
   private readonly onScene = (): void => {

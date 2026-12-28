@@ -76,8 +76,8 @@ interface Body {
 const SPARE = 10;
 /** Bodies made at the same time. */
 const AT_ONCE = 2;
-/** People at the next of the places to be seen count as this much farther away, metres. */
-const LATER = 2;
+/** Metres: more than any two people aboard are away from each other. */
+const AFTER = 1000;
 const MIDDLE = 0.9;
 /** Someone all in, wherever their arms are. */
 const RADIUS = 1.05;
@@ -98,8 +98,8 @@ export class Crowd {
   hidden: ((view: CrewView) => boolean) | null = null;
   /** Whether they look up now and then when the captain passes by. */
   glances = true;
-  /** From where people will be seen next, the soonest first: those near there are made ready too. */
-  also: readonly Eye[] = [];
+  /** Rooms that will be seen next, the soonest first, and from where: those in them come before all others. */
+  also: readonly (Eye & { readonly place: string })[] = [];
   private readonly average: Float32Array;
   private next = 0;
   private look = 0;
@@ -254,16 +254,12 @@ export class Crowd {
 
   /** The people worth having ready: nearest first, those on other decks last. */
   private choose(from: Eye): void {
-    const eyes = [from, ...this.also];
-    const far = (view: CrewView) =>
-      Math.min(
-        ...eyes.map(
-          (eye, i) =>
-            Math.hypot(view.x - eye.x, view.y - eye.y) +
-            Math.abs(view.z + 1.65 - eye.z) * 6 +
-            i * LATER,
-        ),
-      );
+    const far = (view: CrewView) => {
+      const soon = this.also.findIndex(({ place }) => place === view.space);
+      const eye = this.also[soon] ?? from;
+      const away = Math.hypot(view.x - eye.x, view.y - eye.y) + Math.abs(view.z + 1.65 - eye.z) * 6;
+      return soon < 0 ? away : away - (this.also.length - soon) * AFTER;
+    };
     this.near = this.people
       .filter((view) => this.ship.ready(view.space))
       .map((view) => [far(view), view] as const)

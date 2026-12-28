@@ -3,6 +3,7 @@
  * components read it through `useStore`. Separate stores, so that what changes every frame (where
  * the captain is, speech, the marker) doesn't make the rest of the interface draw again.
  */
+import type { Mood } from '../content/film';
 import type { SlotId, SlotSummary } from '../saveSlots';
 import type { CaptainFile } from '../sim/captain';
 import { createStore } from './store';
@@ -382,9 +383,13 @@ export interface FilmUiState {
   readonly sheet: { readonly kind: 'chart' | 'orders'; readonly text: string } | null;
   /** It waits for something that isn't loaded yet. */
   readonly waiting: boolean;
+  /** What is to be heard: the piece that is on, a new number whenever one begins, and how many strokes
+   * there have been so far. Null while there is no film. */
+  readonly score: { readonly key: number; readonly mood: Mood; readonly hits: number } | null;
 }
 
-export const filmUi = createStore<FilmUiState>({ line: null, sheet: null, waiting: false });
+export const NO_FILM: FilmUiState = { line: null, sheet: null, waiting: false, score: null };
+export const filmUi = createStore<FilmUiState>(NO_FILM);
 
 /** What's in the save slots, for the save and load lists. */
 export const savesUi = createStore<{ readonly slots: readonly SlotSummary[] }>({ slots: [] });

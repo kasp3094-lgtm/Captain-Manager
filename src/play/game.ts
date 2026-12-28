@@ -340,6 +340,7 @@ export class Game implements GameControls {
       this.crowd,
       this.life,
     );
+    this.film.onType = () => this.sound.ui('type');
     this.input = new Input(canvas);
     this.autosaveAt = minutes(balance.time.autosave);
     this.mornings = this.morningsBy(this.clock.total);
@@ -433,14 +434,11 @@ export class Game implements GameControls {
     if (mode === 'event') this.scene.update(dt);
     if (mode === 'film' && this.film.over) this.skipFilm();
     if (walking) this.play(dt);
-    const { x, y } = captain.at;
-    this.sound.update(alive, {
-      place: captain.at.place,
-      x,
-      y,
-      z: captain.eye.z,
-      yaw: captain.yaw,
-    });
+    const { place, x, y } = captain.at;
+    // Out in space nothing is heard of the ship.
+    const aboard = mode !== 'film' || this.film.shows === 'inside';
+    const ear = { place, x, y, z: captain.eye.z, yaw: captain.yaw };
+    this.sound.update(alive, aboard ? ear : null);
     this.light(dt);
     this.aim(dt, mode);
     if (!this.outside && !this.deciding) {

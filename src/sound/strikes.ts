@@ -362,6 +362,7 @@ export const CHANCES: Readonly<Record<ChanceSound, { every: number; make: (any: 
 
 export type Ui =
   | 'tap'
+  | 'type'
   | 'open'
   | 'shut'
   | 'order'
@@ -386,6 +387,8 @@ const note = (freq: number, at: number, fall: number, level = 0.06): Tone => ({
 export const UI: Readonly<Record<Ui, Strike>> = {
   // A switch: down, and up again.
   tap: { bursts: [tick(1900, 0.2, 0, 0.012), tick(3100, 0.09, 0.045, 0.01)] },
+  // A letter comes up on a console.
+  type: { bursts: [tick(2400, 0.07, 0, 0.007), tick(5200, 0.02, 0, 0.004)] },
   // The catches of the tablet's case.
   open: {
     tones: [note(392, 0.12, 0.14, 0.03)],

@@ -45,6 +45,8 @@ interface Slot {
 
 /** Rooms being fetched at the same time. */
 const AT_ONCE = 3;
+/** As much as this is kept ready, whatever the quality, while places are wanted ahead of time. */
+const AHEAD = 13.5;
 /** Overall brightness of the picture. */
 const EXPOSURE = 1.9;
 /** Milliseconds a frame may spend on handing over rooms. */
@@ -216,7 +218,7 @@ export class ShipView {
 
   /** Where the captain is, `also`, and the nearest places, as many as fit in what we keep. */
   private choose(from: Place, eye: Eye): string[] {
-    let left = this.quality.keep * 1e6;
+    let left = Math.max(this.quality.keep, this.also.length > 0 ? AHEAD : 0) * 1e6;
     const out: string[] = [];
     const near = Array.from(byNearness(this.map, from, eye), ([id]) => id);
     for (const id of new Set([from.id, ...this.also, ...near])) {

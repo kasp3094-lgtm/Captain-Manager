@@ -5,7 +5,14 @@
  *
  * Pure: `npm run validate`, the unit tests and the game all use it.
  */
-import { FILM_WORDS, type Film, type FilmLine, type FilmWord, type Shot } from '../content/film';
+import {
+  FILM_WORDS,
+  type Film,
+  type FilmLine,
+  type FilmWord,
+  type Mood,
+  type Shot,
+} from '../content/film';
 import type { ShipPlan } from '../ship/map';
 
 /** A shot and when it is on, in seconds from the start of the film. */
@@ -91,6 +98,15 @@ export function typedBy(lines: readonly string[], t: number): string[] {
 /** Seconds until all of the orders are there. */
 export const typingTime = (lines: readonly string[]): number =>
   START + lines.reduce((sum, line) => sum + line.length / TYPING + REST, 0) - REST;
+
+/** What is played during shot `n`: what the last shot to ask for something else asked for. */
+export function moodAt(shots: readonly Shot[], n: number): Mood | null {
+  for (let i = n; i >= 0; i--) {
+    const { music } = shots[i]!;
+    if (music) return music;
+  }
+  return null;
+}
 
 /** Seconds it takes to read something that comes and goes by itself, at an easy pace. */
 export const readingTime = (text: string): number => 0.6 + text.length / 16;
