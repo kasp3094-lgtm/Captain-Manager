@@ -24,7 +24,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: interface, pick: --grep-invert "every room" }
+          - { part: interface-1, pick: --grep-invert "every room" --shard=1/2 }
+          - { part: interface-2, pick: --grep-invert "every room" --shard=2/2 }
           - { part: deck-1, pick: --grep "every room on deck 1" }
           - { part: deck-2, pick: --grep "every room on deck 2" }
           - { part: deck-3, pick: --grep "every room on deck 3" }
