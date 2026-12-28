@@ -20,6 +20,7 @@ import { handMaterial } from './clocks';
 import { DoorViews, type DoorPaint, type Ways } from './doors';
 import { MachineViews } from './machines';
 import { LightRefiner } from './refine';
+import { Outside } from './outside';
 import { RoomLoader, RoomView } from './room';
 import { shipMaterials, type ShipMaterials, type ShipTextures } from './shipMaterial';
 import { Sky } from './sky';
@@ -78,12 +79,13 @@ export class ShipView {
   private adapted = 0;
   private fetching = 0;
   private readonly matrix = new Matrix4();
+  private space: Outside | null = null;
 
   constructor(
     private readonly renderer: WebGLRenderer,
     private readonly map: ShipMap,
     base: string,
-    textures: ShipTextures,
+    private readonly textures: ShipTextures,
     moving: PropLibrary,
     paints: ReadonlyMap<string, DoorPaint>,
     public quality: ShipQuality,
@@ -96,6 +98,13 @@ export class ShipView {
     this.doors = new DoorViews(moving, this.materials, map, paints);
     this.machines = new MachineViews(moving, this.materials);
     this.scene.add(this.sky.mesh, this.rooms, this.doors.group, this.machines.group);
+  }
+
+  /** Our ship and others as they look from outside; made when first asked for. */
+  get outside(): Outside {
+    const { renderer, loader, materials, refiner, hands, textures } = this;
+    this.space ??= new Outside(renderer, loader, materials, refiner, hands, textures.noise);
+    return this.space;
   }
 
   /** A place's room if it is loaded and ready to draw. */

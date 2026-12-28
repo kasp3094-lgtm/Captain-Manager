@@ -9,6 +9,7 @@ Every file here must match a schema registered in `src/content/registry.ts` (REA
 | `balance.yaml` | Every tunable number: movement, ship's time (and the time of the morning autosave), the crew's walking, the captain's starting meters | M0 |
 | `ship/ship.yaml` | The ship as a whole: name, stairs and lift, the start room, what the title screen looks at | M0 (ship map) |
 | `ship/deck1.yaml` … `deck4.yaml` | Deck plans: hull outline, rooms, doors, windows, racks. What stands in each room is in [`art/rooms/`](../art/README.md); after changing a plan, rebuild its rooms | M0 (ship map), M1 (3D) |
+| `vessels.yaml` | Ships as seen from outside: which model, what they carry and where on the hull it is (the tablet's ship page), and the patrol's standing orders | M3 |
 | `ship/sounds.yaml` | What each room sounds like: ventilation, machines, consoles, and how loud each is | M3 |
 | `ship/symbols.yaml` | The little picture that stands for each room on the map, the minimap and the signs by the doors | M3 |
 | `crew/billets.yaml` | Every job aboard: how many hold it, department, watch, where they work, what they use there, patrols | M3 |

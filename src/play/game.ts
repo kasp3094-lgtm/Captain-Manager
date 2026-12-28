@@ -14,6 +14,7 @@ import type { Balance } from '../content/balance';
 import { minutes, type CrewContent } from '../content/crew';
 import type { Ship } from '../content/ship';
 import type { Sounds } from '../content/sounds';
+import type { Vessels } from '../content/vessels';
 import { Chatter, type CaptainView } from '../crew/chatter';
 import { CrewLife } from '../crew/life';
 import { Crowd, loadCrew, type CrewFiles } from '../render/crowd';
@@ -37,6 +38,7 @@ import {
   padUi,
   playerPose,
   savesUi,
+  shipUi,
   speech,
   type GameControls,
   type GameMode,
@@ -53,6 +55,7 @@ import type { LaunchParams } from './params';
 import { QUALITY, isSoftware, type Quality, type QualityName } from './quality';
 import { Scene } from './scene';
 import { settings } from './settings';
+import { Showcase, viewOf, type View } from './showcase';
 import { lookedAt } from './target';
 import { loadWorld, makeRenderer, World, type WorldFiles } from './world';
 
@@ -61,6 +64,7 @@ export interface GameContent {
   readonly balance: Balance;
   readonly ship: Ship;
   readonly sounds: Sounds;
+  readonly vessels: Vessels;
   readonly crew: CrewContent;
   readonly dialog: readonly DialogEntry[];
   readonly events: readonly GameEvent[];
@@ -79,6 +83,11 @@ const FIGURES = 0.25;
 /** The title view glides back and forth in this many seconds. */
 const GLIDE = 70;
 const TITLE_VIEW = 42;
+/** The tablet's first view of the ship, how much of a part's surroundings shows (metres), and how high
+ * its hull and deckhouse reach. */
+const SHIP_VIEW: View = { yaw: 40, pitch: 13, wide: 122, at: [0, -2.5, 0] };
+const PART_WIDE = 52;
+const HULL_HIGH = [-1, 13.5] as const;
 
 export class Game implements GameControls {
   readonly world: World;
@@ -92,6 +101,7 @@ export class Game implements GameControls {
   private readonly command: Command;
   private readonly events: EventPlayer;
   private readonly scene: Scene;
+  private readonly showcase: Showcase;
   private readonly input: Input;
   private readonly seed: number;
   /** A new game, to go back to. */
@@ -255,6 +265,7 @@ export class Game implements GameControls {
       },
     );
 
+    this.showcase = new Showcase(this.world.view.outside);
     this.input = new Input(canvas);
     this.autosaveAt = minutes(balance.time.autosave);
     this.mornings = this.morningsBy(this.clock.total);
@@ -300,8 +311,10 @@ export class Game implements GameControls {
     // Before drawing: a change of resolution wipes the picture.
     this.watch(ms);
     // Clamped, so a stalled frame slows the game down instead of throwing the captain about.
-    this.step(Math.min(ms / 1000, 0.1));
-    this.world.draw(this.time);
+    const dt = Math.min(ms / 1000, 0.1);
+    this.step(dt);
+    if (this.outside) this.showOutside(dt);
+    else this.world.draw(this.time);
     this.frames++;
     for (const wait of [...this.waiting]) {
       if (!wait.test()) continue;
@@ -339,9 +352,24 @@ export class Game implements GameControls {
     });
     this.light(dt);
     this.aim(dt, mode);
-    world.see(dt, this.hurry);
-    this.crowd.update(alive, world.camera, captain.eye, this.canvas.height, this.hurry);
+    if (!this.outside) {
+      world.see(dt, this.hurry);
+      this.crowd.update(alive, world.camera, captain.eye, this.canvas.height, this.hurry);
+    }
     this.report(walking);
+  }
+
+  /** The picture is of the ships outside rather than of what is in front of the captain. */
+  private get outside(): boolean {
+    const { mode, tab } = gameUi.get();
+    return mode === 'pad' && tab === 'ship';
+  }
+
+  private showOutside(dt: number): void {
+    const { showcase, world, canvas } = this;
+    showcase.update(dt, canvas.clientWidth / Math.max(1, canvas.clientHeight));
+    world.drawOutside(this.time);
+    shipUi.set({ ...shipUi.get(), ready: showcase.ready, marks: showcase.marks() });
   }
 
   /** What only goes on while the captain walks about. */
@@ -550,7 +578,37 @@ export class Game implements GameControls {
     this.fillPad();
     // The mode first, so letting go of the mouse doesn't count as pausing.
     if (tab) gameUi.set({ tab });
+    if (gameUi.get().tab === 'ship') this.showShip();
     this.setMode('pad');
+  };
+
+  /** Our own ship on the tablet, from outside. */
+  private showShip(): void {
+    const { ours } = this.content.vessels;
+    this.showcase.show(
+      [{ model: ours.model, burn: 0.4 }],
+      SHIP_VIEW,
+      ours.parts.map(({ id, at }) => ({ id, ship: 0, at })),
+      { fill: 1.1 },
+    );
+    shipUi.set({ ready: this.showcase.ready, part: null, marks: [] });
+  }
+
+  readonly turnShip = (yaw: number, pitch: number): void => this.showcase.turn(yaw, pitch);
+  readonly zoomShip = (by: number): void => this.showcase.zoom(by);
+  readonly frameShip = (left: number, top: number, right: number, bottom: number): void =>
+    this.showcase.frame(left, top, right, bottom);
+
+  readonly showPart = (id: string | null): void => {
+    const { showcase } = this;
+    const part = this.content.vessels.ours.parts.find((one) => one.id === id);
+    const middle = showcase.outside.middleOf(0);
+    shipUi.set({ ...shipUi.get(), part: part?.id ?? null });
+    showcase.look(
+      part && middle
+        ? viewOf(part.at, middle, HULL_HIGH, PART_WIDE, (yaw) => showcase.nearest(yaw))
+        : null,
+    );
   };
 
   readonly closePad = (): void => {
@@ -577,6 +635,7 @@ export class Game implements GameControls {
           .filter((event) => events.director.finished.has(event.id))
           .map((event) => ({ title: event.title, done: true })),
       ],
+      mission: pad.mission(events.director, this.content.events, this.content.ship),
     });
   }
 
@@ -909,6 +968,9 @@ export class Game implements GameControls {
       if ((code === 'KeyM' && !typing) || code === 'Tab' || code === 'Escape') {
         event.preventDefault();
         this.closePad();
+      } else if (this.outside && TURNS[code]) {
+        event.preventDefault();
+        this.showcase.turn(...TURNS[code]);
       }
       return;
     }
@@ -1086,6 +1148,14 @@ export class Game implements GameControls {
 }
 
 const AT = new Vector3();
+
+/** The arrow keys turn the ship on the tablet: degrees round and up. */
+const TURNS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [18, 0],
+  ArrowRight: [-18, 0],
+  ArrowUp: [0, 10],
+  ArrowDown: [0, -10],
+};
 
 /** How much of the day's lamps are on at a minute: 1 from `day` to `night`, fading over `long`. */
 function share(minute: number, day: number, night: number, long: number): number {

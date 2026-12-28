@@ -202,6 +202,19 @@ export class World {
     post.render(view.scene, this.camera, time);
   }
 
+  /** The ships outside instead of the inside of ours: for the tablet and the decision screen. */
+  drawOutside(time: number): void {
+    const { view, post } = this;
+    const { outside, materials } = view;
+    materials.shared.uTime.value = time;
+    outside.sky.update(time);
+    post.exposure = this.brightness;
+    post.blur = 0;
+    materials.shared.uGlint.value = GLINT / post.exposure;
+    outside.cast();
+    post.render(outside.scene, outside.camera, time);
+  }
+
   /** Fits the picture to the window, `scale` pixels to each of the page's. */
   resize(width: number, height: number, scale: number): void {
     const { renderer, camera } = this;

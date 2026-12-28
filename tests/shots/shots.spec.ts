@@ -68,6 +68,14 @@ const SHOTS: readonly Shot[] = [
   { name: '09-map-deck-4', query: QUARTERS, then: mapOfDeck(4) },
   { name: '10-crew-page', query: QUARTERS, then: tab('Crew') },
   { name: '11-status-page', query: QUARTERS, then: tab('How we stand') },
+  {
+    name: '11-ship-page',
+    query: QUARTERS,
+    then: async (page) => {
+      await tab('The ship')(page);
+      await expect(page.locator('.ship-loading')).toHaveCount(0, { timeout: 60_000 });
+    },
+  },
   // The crew through the day.
   { name: '12-mess-at-lunch', query: `${CREW}&time=1210&cam=crew-mess` },
   { name: '13-bridge-in-the-morning', query: `${CREW}&${EARLY}&cam=bridge` },

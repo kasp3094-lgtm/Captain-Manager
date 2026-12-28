@@ -7,12 +7,12 @@ import type { SlotId, SlotSummary } from '../saveSlots';
 import { createStore } from './store';
 
 /**
- * loading → title → playing ⇄ paused; playing ⇄ pad (the captain's tablet: map, status, crew,
- * log); playing ⇄ event (a scene, with its choices).
+ * loading → title → playing ⇄ paused; playing ⇄ pad (the captain's tablet: map, ship, status,
+ * crew, log); playing ⇄ event (a scene, with its choices).
  */
 export type GameMode = 'loading' | 'title' | 'playing' | 'paused' | 'pad' | 'event';
 
-export const PAD_TABS = ['map', 'status', 'crew', 'log'] as const;
+export const PAD_TABS = ['map', 'ship', 'status', 'crew', 'log'] as const;
 export type PadTab = (typeof PAD_TABS)[number];
 
 /** The room, passage or stairwell the captain is in. */
@@ -246,13 +246,41 @@ export interface LogLine {
   readonly tone: 'up' | 'down' | 'even';
 }
 
+/** What the ship is busy with, for the tablet's ship page. */
+export interface MissionView {
+  readonly title: string;
+  readonly brief: string;
+  /** "You are wanted on the bridge", "Settled". */
+  readonly state: string;
+  readonly done: boolean;
+}
+
+/** A label on the ships outside: where it points, in shares of the window from its top left. */
+export interface ShipMark {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  /** What it points at is behind the hull. */
+  readonly hidden: boolean;
+}
+
+/** The picture of the ships outside, for the labels over it: new every frame. */
+export const shipUi = createStore<{
+  /** The model is there to be seen. */
+  readonly ready: boolean;
+  /** The part the captain is looking at. */
+  readonly part: string | null;
+  readonly marks: readonly ShipMark[];
+}>({ ready: false, part: null, marks: [] });
+
 /** What the captain's tablet shows; filled when it is opened. */
 export const padUi = createStore<{
   readonly meters: readonly MeterView[];
   readonly crew: readonly CrewCard[];
   readonly log: readonly LogLine[];
   readonly events: readonly { readonly title: string; readonly done: boolean }[];
-}>({ meters: [], crew: [], log: [], events: [] });
+  readonly mission: MissionView | null;
+}>({ meters: [], crew: [], log: [], events: [], mission: null });
 
 /** What's in the save slots, for the save and load lists. */
 export const savesUi = createStore<{ readonly slots: readonly SlotSummary[] }>({ slots: [] });
@@ -268,6 +296,14 @@ export interface GameControls {
   /** Open the tablet on a page, or close it. */
   openPad(tab?: PadTab): void;
   closePad(): void;
+  /** The tablet's model of the ship: turns it by hand, degrees round and up. */
+  turnShip(yaw: number, pitch: number): void;
+  /** Comes closer (more than 1) or goes farther off. */
+  zoomShip(by: number): void;
+  /** Looks at a part of it; null: at all of it again. */
+  showPart(id: string | null): void;
+  /** Which part of the window it has to itself: the edges, in shares of the window. */
+  frameShip(left: number, top: number, right: number, bottom: number): void;
   /** In the lift: go to a deck. */
   chooseDeck(deck: number): void;
   /** In an event: show the next line. */

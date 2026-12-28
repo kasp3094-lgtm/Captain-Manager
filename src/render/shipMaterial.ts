@@ -8,6 +8,7 @@ import {
   CustomBlending,
   DoubleSide,
   GLSL3,
+  Matrix4,
   OneFactor,
   OneMinusSrcAlphaFactor,
   RawShaderMaterial,
@@ -99,6 +100,11 @@ void main() {
   float edge = min(uSpan.w - local.y, uSpan.z - abs(local.x));
   vDir = vec4(mix(uAirWay[0], uAirWay[1], high), 0.42 + 0.53 * smoothstep(0.0, 0.16, edge));
 #else
+#ifdef OUTSIDE
+  // A ship lies as it likes in the sun, and its surfaces with it.
+  mat3 turn = mat3(modelMatrix) / length(modelMatrix[0].xyz);
+  vNormal = turn * vNormal;
+#endif
   if (vCorner > 0.5) {
     ivec2 at = ivec2(vLight);
     vec3 a = texelFetch(uLightA, at, 0).rgb, b = texelFetch(uLightB, at, 0).rgb;
@@ -106,6 +112,9 @@ void main() {
     vNight = b * b * uLightTop.y;
     vec4 d = texelFetch(uLightD, at, 0);
     vDir = vec4(d.xyz * 2.0 - 1.0, d.w);
+#ifdef OUTSIDE
+    vDir.xyz = turn * vDir.xyz;
+#endif
   }
 #endif
   gl_Position = projectionMatrix * viewMatrix * world;
@@ -139,6 +148,38 @@ centroid in vec4 vDir;
 out vec4 outColor;
 ${REFLECTION}
 ${SURFACE}
+#ifdef OUTSIDE
+uniform highp sampler2DShadow uShade; // how far the sun's light gets
+uniform mat4 uShadeFrom;
+uniform vec3 uSunWay, uSunLight, uFill;
+/** How much of the sun reaches a point: looked up a little off the surface, or it would shade itself. */
+float sunAt(vec3 p, vec3 g) {
+  vec2 texel = 1.0 / vec2(textureSize(uShade, 0));
+  float slope = 1.0 - clamp(dot(g, uSunWay), 0.0, 1.0);
+  vec4 q = uShadeFrom * vec4(p + g * (0.006 + 0.012 * slope), 1.0);
+  vec3 at = q.xyz * 0.5 + 0.5;
+  if (at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0) return 1.0;
+  float sum = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = vec2(i < 2 ? -0.5 : 0.5, (i & 1) == 0 ? -0.5 : 0.5);
+    sum += texture(uShade, vec3(at.xy + o * texel, at.z - 0.0004));
+  }
+  return sum * 0.25;
+}
+/** What a surface throws back of the sun: its colour, and a glint. */
+vec3 sunlit(vec3 p, vec3 v, vec3 g, vec3 n, vec3 albedo, float rough, float metal) {
+  float nl = dot(n, uSunWay);
+  if (nl <= 0.0 || dot(g, uSunWay) <= 0.0) return vec3(0.0);
+  vec3 h = normalize(uSunWay + v), f0 = mix(vec3(0.04), albedo, metal);
+  float a = max(rough * rough, 0.05), a2 = a * a;
+  float nh = clamp(dot(n, h), 0.0, 1.0), nv = clamp(dot(n, v), 0.05, 1.0);
+  float d = a2 / (3.14159 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0));
+  float k = (rough + 1.0) * (rough + 1.0) * 0.125;
+  float see = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
+  vec3 fr = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
+  return (albedo * (1.0 - metal) * 0.95 + fr * min(d * see * 3.14159, 6.0)) * nl * uSunLight * sunAt(p, g);
+}
+#endif
 
 void main() {
   float on = vGlow.x < 1.5 ? uLamps.x : vGlow.x < 2.5 ? uLamps.y : 1.0;
@@ -286,6 +327,11 @@ void main() {
   outColor = vec4(min(sane(mirror), vec3(1.2)) * fresnel * 0.7, clamp(fresnel * 0.8 + 0.03, 0.0, 1.0));
 #else
   vec3 seen = shade(vPos, v, n, albedo, rough, metal, light, dir.xyz, open);
+#ifdef OUTSIDE
+  seen += sunlit(vPos, v, g, n, albedo, rough, metal);
+  // And a little light from where it is looked at, so that the dark side can be made out.
+  seen += albedo * (1.0 - 0.7 * metal) * uFill * (0.3 + 0.7 * max(dot(n, v), 0.0)) * (0.4 + 0.6 * open);
+#endif
 #ifdef DECAL
   // Ink on a plate that is lit along its edge shines by itself.
   if (vGlow.x > 0.5) seen += albedo * vGlow.y * on;
@@ -359,6 +405,17 @@ export interface ShipMaterials {
   make(pass: PassName): RawShaderMaterial;
   /** For things that move by themselves, lit by the air round them: doors. */
   makeMoving(): RawShaderMaterial;
+  /** For ships seen from outside: the sun is added to the light that is baked into them. */
+  makeOutside(pass: PassName, sun: SunUniforms): RawShaderMaterial;
+}
+
+/** The sun on the ships outside, and the shadows it throws (outside.ts). */
+export interface SunUniforms {
+  readonly uShade: { value: Texture | null };
+  readonly uShadeFrom: { value: Matrix4 };
+  readonly uSunWay: { value: Vector3 };
+  readonly uSunLight: { value: Vector3 };
+  readonly uFill: { value: Vector3 };
 }
 
 export function shipMaterials(from: ShipTextures, options: ShipOptions = {}): ShipMaterials {
@@ -390,6 +447,13 @@ export function shipMaterials(from: ShipTextures, options: ShipOptions = {}): Sh
         uAccent: { value: new Vector3(1, 1, 1) },
         uSpan: { value: new Vector4(0, 1, 1, 1) },
       });
+      return made;
+    },
+    makeOutside: (pass, sun) => {
+      const made = material(pass, shared, options);
+      made.defines = { ...made.defines, OUTSIDE: '' };
+      // Each ship has lamps and engines of its own.
+      Object.assign(made.uniforms, sun, { uLamps: { value: new Vector2(1, 1) } });
       return made;
     },
   };

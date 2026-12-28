@@ -3,6 +3,9 @@
 # The ship and the people from off the Kestrel are placeholders, like every name in the docs.
 id: stranded-trader
 title: Mayday from the Sable Wren
+brief: >-
+  An independent hauler on the edge of the Belt reports a dead drive and a coolant leak, with three
+  people aboard, and asks for help.
 type: patrol-encounter
 script: stranded-trader.ink
 trigger:

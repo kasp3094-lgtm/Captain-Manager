@@ -39,6 +39,8 @@ export interface RoomInfo {
   readonly floors: readonly (readonly [number, number, number, number, number])[];
   /** Slopes and stairs: x0 y0 x1 y1 from, to, and the axis they run along. */
   readonly ramps: readonly (readonly [number, number, number, number, number, number, 'x' | 'y'])[];
+  /** Ships seen from outside: boxes that stand for the hull, metres aft, up and to port, low to high. */
+  readonly boxes?: readonly (readonly [number, number, number, number, number, number])[];
   readonly clocks?: readonly WallClock[];
   readonly machines?: readonly MachinePlan[];
   /** How far the eye opens in this room, by day and by night (1 = an evenly lit room). */

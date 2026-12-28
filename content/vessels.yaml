@@ -1,0 +1,102 @@
+# Ships as they are seen from outside: the model of our own on the captain's tablet, with what each part
+# of her is, how much is left and who works it.
+#
+# A model is built by art/ships/ and named after its file there. Places on a model are in metres:
+# [aft of the bow, above the lowest deck, to port of the middle]; minus is ahead of the bow, below the
+# deck, to starboard.
+
+ours: # Her name and class are in ship/ship.yaml.
+  model: patrol
+  facts:
+    - [Length, 112 m]
+    - [Decks, '4']
+    - [In service, 38 years]
+    - [Home port, Fort Marrow] # placeholder
+
+  # What the tablet points out. `group` is the button that shows it; `room` is where it is worked from:
+  # the tablet says who is on watch there. `stock`: what is left of what it takes.
+  parts:
+    - id: railgun
+      name: Railgun
+      group: weapons
+      at: [-7.5, 4.9, -5.4]
+      room: railgun-room
+      state: Standing by
+      stock: { name: Slugs, have: 60, of: 60 }
+      about: >-
+        One barrel, as long as the bow. It reaches further than anything else aboard and hits harder,
+        but it is slow. The loader feeds it by itself.
+    - id: missiles
+      name: Missile cells
+      group: weapons
+      at: [45.6, 5.3, -10.2]
+      room: missile-magazine
+      state: Standing by
+      stock: { name: Missiles, have: 8, of: 8 }
+      about: Eight cells in the starboard side. There are no reloads until we are back in port.
+    - id: turret-upper
+      name: Upper turret
+      group: weapons
+      at: [44.1, 17.2, 0]
+      room: pd-control
+      state: On automatic
+      stock: { name: Rounds, have: 2400, of: 2400 }
+      about: Point defence. It shoots down what comes at us, and anything small that gets too close.
+    - id: turret-lower
+      name: Lower turret
+      group: weapons
+      at: [57.0, -4.3, 0]
+      room: pd-control
+      state: On automatic
+      stock: { name: Rounds, have: 2400, of: 2400 }
+      about: The other half of the point defence. Together the two turrets leave no blind side.
+    - id: mast
+      name: Sensor mast
+      group: sensors
+      at: [28.3, 24.6, 0]
+      room: bridge
+      state: Passive, listening
+      about: >-
+        Search radar, flat arrays on four sides, and the passive array that hears a drive a day away.
+        While it only listens, nobody knows we are here.
+    - id: optics
+      name: Optical heads
+      group: sensors
+      at: [6.1, 12.6, 0]
+      room: bridge
+      state: Tracking ahead
+      about: Five cameras behind armour. The bridge has no windows; what its big display shows comes from here.
+    - id: comms
+      name: Comms array
+      group: sensors
+      at: [58.0, 19.6, 0]
+      room: comms-room
+      state: Link to Fort Marrow
+      about: The big dish keeps the tight beam to base. Everything we send goes through here.
+    - id: bay
+      name: Cutter bay
+      group: boats
+      at: [34.6, 2.6, 10.3]
+      room: hangar
+      state: Cutter ready
+      about: The boarding cutter takes a party of eight. The bay opens to port.
+    - id: reactor
+      name: Reactor
+      group: drive
+      at: [75.0, 14.2, 7.4]
+      room: reactor
+      state: Cruise power
+      about: One reactor, amidships. The panels aft shed its heat; folded in, we run cold for a few hours.
+    - id: drives
+      name: Main drives
+      group: drive
+      at: [102.4, 4.7, 4.0]
+      room: drive-room
+      state: Cruising
+      about: Two of them, older than most of the crew. She is quick for her age.
+
+# What we are out here to do, as the tablet shows it.
+orders:
+  title: First patrol of the Reach # placeholder
+  text: Show the flag, inspect traffic, keep the miners quiet, and don't provoke the Hegemony.
+  next: Position report to Fort Marrow, 1800

@@ -1,4 +1,4 @@
-/** End-to-end tests of the small map and the captain's tablet: the ship map and the crew. */
+/** End-to-end tests of the small map and the captain's tablet: the ship map, the ship and the crew. */
 import { expect, test, type Page } from '@playwright/test';
 import { openGame } from '../support';
 
@@ -55,5 +55,30 @@ test('the tablet lists everyone aboard, and Esc puts it away', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(page.locator('.pad')).toHaveCount(0);
   expect(await page.evaluate(() => window.__captain!.mode())).toBe('playing');
+  expect(errors).toEqual([]);
+});
+
+test('the tablet shows the ship from outside, what she carries and the mission', async ({
+  page,
+}) => {
+  const { errors } = await openGame(page, 'autostart&seed=3&event=stranded-trader');
+  await page.keyboard.press('Tab');
+  await page.getByRole('tab', { name: 'The ship' }).click();
+  const pad = tablet(page, 'The ship');
+  await expect(pad.locator('.ship-loading')).toHaveCount(0, { timeout: 60_000 });
+  await expect(pad.getByRole('region', { name: 'Current mission' })).toContainText('wanted on');
+
+  // A label on the picture for everything she carries, and one group at a time.
+  const marks = pad.locator('.ship-marks button');
+  await expect(marks).toHaveCount(await pad.locator('.ship-parts button').count());
+  await pad.getByRole('button', { name: 'Weapons' }).click();
+  await expect(marks).toHaveCount(4);
+
+  const turret = pad.locator('.ship-parts button', { hasText: 'Upper turret' });
+  await turret.click();
+  await expect(turret).toHaveAttribute('aria-expanded', 'true');
+  await expect(pad.locator('.ship-part-more')).toContainText('Point-defence control');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pad')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

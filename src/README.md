@@ -54,6 +54,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `saveSlots.ts` | The save slots in the browser's localStorage: the autosave and three of the player's own |
 | **play/** | **The running game** |
 | `play/game.ts` | The Game: frame loop, modes (title, walking, scene, tablet, pause), ship's time, saving and loading, what every button does |
+| `play/showcase.ts` | The camera that shows the ships outside: turned by hand, coming close to a part of one, and where the labels point |
 | `play/world.ts` | The ship with the captain in it: walking, doors and lift, camera, the finished picture. Knows nothing of crew, story or interface |
 | `play/captain.ts` | The captain seen from inside: walking, looking, eye height |
 | `play/input.ts` | Keyboard and mouse state while walking |
@@ -90,7 +91,8 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/room.ts` | One room: a mesh per drawing pass, baked light, reflections, the light in its air |
 | `render/roomWorker.ts`, `merge.ts`, `pack.ts` | Fetch a room and put it together in a worker; read the art pipeline's files |
 | `render/refine.ts` | Turns the baked light sheets into colours as they load, and smooths them |
-| `render/shipMaterial.ts`, `glsl.ts` | The one material of structure and furniture, and shader code shared inside the ship |
+| `render/shipMaterial.ts`, `glsl.ts` | The one material of structure and furniture (and of ships seen from outside, with the sun's shadow), and shader code shared inside the ship |
+| `render/outside.ts` | Ships in space, as seen from outside: a composition of models in front of the sky, the sun's shadow, a camera that goes round them |
 | `render/air.ts` | The light in the air of a room, for people and moving things |
 | `render/clocks.ts` | The hands of the clocks on the walls, which show the ship's time |
 | `render/doors.ts` | The hatches as they are drawn: the leaf, its wheel, and the lift's plain leaves |
@@ -124,6 +126,7 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `content/symbols.ts` | The little pictures that stand for each room on the map, the minimap and the door signs (`content/ship/symbols.yaml`) |
 | `content/gameContent.ts` | Loads content at build time and checks it at startup |
 | `content/ship.ts` | Deck plans and the ship as a whole (`content/ship/`) |
+| `content/vessels.ts` | Ships from outside: their models, what they carry and what to say about it (`content/vessels.yaml`) |
 | `content/sounds.ts` | How loud each kind of sound is in each room (`content/ship/sounds.yaml`) |
 | `content/crew.ts` | Billets, named characters, name lists, uniforms, the daily routine (`content/crew/`) |
 | `content/dialog.ts` | Walk-by dialog (`content/dialog/`) |
@@ -148,7 +151,8 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `ui/SaveSlots.tsx`, `ui/SettingsPage.tsx` | Saved games; settings |
 | `ui/Hud.tsx` | While walking: where the captain is wanted, whom they could talk to, speech, the lift, the small map |
 | `ui/SceneView.tsx` | A scene: words, choices, notices, the outcome |
-| `ui/pad/Pad.tsx` | The captain's tablet, with its pages: `MapPage`, `CrewPage`, `StatusPage`, `LogPage`; `Portrait` shows a crew member's picture |
+| `ui/pad/Pad.tsx` | The captain's tablet, with its pages: `MapPage`, `ShipPage`, `CrewPage`, `StatusPage`, `LogPage`; `Portrait` shows a crew member's picture |
+| `ui/pad/callouts.ts` | Where the labels on the picture of a ship go, clear of each other |
 | `ui/map/DeckPlan.tsx`, `MiniMap.tsx`, `labels.ts` | A deck drawn as a plan, the small map, and fitting names into rooms |
 | `ui/icons.tsx` | The interface's own line drawings |
 | `ui/DebugPanel.tsx` | Debug figures, with `?debug` |

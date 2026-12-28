@@ -62,10 +62,12 @@ export class RoomLoader {
     };
   }
 
-  async load(room: string): Promise<RoomFiles> {
-    const sheet = (name: string) => loadData(asset(this.base, `ship/rooms/${room}_${name}.avif`));
+  /** `folder`: the rooms, or the ships as they look from `outside`. */
+  async load(room: string, folder: 'rooms' | 'outside' = 'rooms'): Promise<RoomFiles> {
+    const file = `ship/${folder}/${room}`;
+    const sheet = (name: string) => loadData(asset(this.base, `${file}_${name}.avif`));
     const [data, day, night, direction, mirror] = await Promise.all([
-      this.merge(room),
+      this.merge(room, `${file}.bin`),
       sheet('a'),
       sheet('b'),
       sheet('d'),
@@ -74,9 +76,9 @@ export class RoomLoader {
     return { data, day, night, direction, mirror };
   }
 
-  private merge(room: string): Promise<RoomData> {
+  private merge(room: string, file: string): Promise<RoomData> {
     const id = this.next++;
-    const request: RoomRequest = { id, base: this.base, room };
+    const request: RoomRequest = { id, base: this.base, file };
     return new Promise((resolve, reject) => {
       this.waiting.set(id, (reply) =>
         'data' in reply ? resolve(reply.data) : reject(new Error(`${room}: ${reply.error}`)),

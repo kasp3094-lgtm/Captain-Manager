@@ -92,6 +92,19 @@ downwards. `--q good` for smooth light, `--night 1` for the night lamps, `--ev 2
 `--sheet` for all views in one picture. A preview never touches the game's files: it bakes the
 room aside, at draft quality, in half a minute or so. Neighbouring rooms aren't loaded, so doorways
 and archways look out on the stars.
+
+Ships seen from outside (`ships/`) are built at once for the game, and looked at with `npx vite --port
+5199` running:
+
+```sh
+python art/tools/ships.py patrol                                                       # draft light
+node art/tools/look.mjs /tmp/c.png "ships=patrol&yaw=38&pitch=14&far=165"              # from port, ahead
+node art/tools/look.mjs /tmp/d.png "ships=patrol|hauler@0,-20,160,90&yaw=60&far=320"   # two of them
+```
+
+There `yaw` is where the camera is: 0 to port of the ship, 90 ahead of her, 180 to starboard, 270
+astern; `far` is in metres; a ship stands at `@aft,up,port` of the middle, turned by the last number.
+
 Judge every picture as a stranger would: *does this look like a photo of a real thing, or like a
 toy made of blocks?* If a part looks wrong, zoom in on it with `--at`.
 
@@ -243,6 +256,7 @@ props when none of them changed.
 | clothes | `python art/people/garments.py` drapes them (4 minutes), `python art/people/wear.py` paints folds, seams and pockets, then `python art/people/build.py` |
 | the folds of a garment | `python art/people/garments.py suit`, then `build.py` |
 | movements | `python art/people/moves.py` |
+| a ship seen from outside (`ships/`) | `python art/tools/ships.py [names] --q good` (20 seconds a ship); if a part moved, its place in `content/vessels.yaml` too |
 | how far hands reach at a post (`kit/spots.py`) | `python art/kit/spots.py [rooms]`: no need to light them again |
 
 The people start from MakeHuman's base mesh (CC0; a clone of `mpfb2`, `$MPFB`) and move with Carnegie
@@ -273,7 +287,10 @@ Mellon's recordings. Neither is needed to build the ship. See `CREDITS.md`.
 | `people/items.py`, `lying.py` | What people hold or eat from, and people in bed under a blanket |
 | `people/motion.py`, `moves.py` | Recorded movement, and the pieces of it the game uses |
 | `people/parts.py`, `lod.py`, `build.py` | Fixes every piece to the body, makes lighter copies for afar, writes the files |
+| `ships/hull.py` | Parts for ships seen from outside: a hull from stations, plating, hatches, thrusters, masts |
+| `ships/*.py` | The ships themselves; `__init__.py` lists them |
 | `tools/build.py`, `plan.py`, `moving.py` | Build for the game |
+| `tools/ships.py` | Lights and builds the ships seen from outside |
 | `tools/preview.py` | Pictures of props and rooms while you work |
 | `tools/holes.py` | Finds gaps in walls and floors |
 | `tools/lamps.py` | Finds lamps that shine into their own shade |

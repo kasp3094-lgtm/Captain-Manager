@@ -169,6 +169,9 @@ const stencil = (id, text, w, h, colour = INK.white, ppm = 700, chip = 1.1) =>
     ppm,
   );
 stencil('cns', shipName.toUpperCase(), 330, 80);
+// On the hull, seen from far away: her name, and her number from the builder's plate.
+stencil('ship', shipName.toUpperCase(), 700, 170, INK.white, 420);
+stencil('hull', '417', 330, 190, INK.white, 420);
 stencil('ammo', '7.62 × 400 RDS', 380, 56, INK.yellow);
 stencil('railgun', 'MAIN BATTERY', 780, 110);
 stencil('slugs', 'SLUG 12 KG. MACHINE FED', 640, 58);

@@ -26,6 +26,8 @@ export const EventSchema = z.strictObject({
   id: Id,
   /** As the log and the outcome card show it. */
   title: z.string().min(1),
+  /** What it is about, in a sentence or two: on the captain's tablet once the call has gone out. */
+  brief: z.string().min(1).max(240),
   type: z.enum(EVENT_TYPES),
   /** The Ink script, next to this file. */
   script: z.string().regex(/^[a-z0-9-]+\.ink$/, 'a file name like stranded-trader.ink'),

@@ -16,6 +16,8 @@ it. The unit tests play every branch of every event to the end. The first event,
 ```yaml
 id: stranded-trader              # unique; tests and ?event= use it
 title: Mayday from the Sable Wren
+brief: >-                        # what it is about, in a sentence or two: for the captain's tablet
+  An independent hauler reports a dead drive and a coolant leak, and asks for help.
 type: patrol-encounter           # story, officer-arc, request, mast, incident, patrol-encounter, high-command
 script: stranded-trader.ink
 trigger:

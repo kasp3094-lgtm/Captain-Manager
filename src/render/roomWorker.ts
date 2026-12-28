@@ -10,7 +10,8 @@ export interface RoomRequest {
   readonly id: number;
   /** Where the game's files are, as a full address. */
   readonly base: string;
-  readonly room: string;
+  /** The room's own file. */
+  readonly file: string;
 }
 
 export type RoomReply =
@@ -25,9 +26,9 @@ const scope = globalThis as unknown as {
 
 let library: Promise<PropLibrary> | null = null;
 
-scope.onmessage = ({ data: { id, base, room } }) => {
+scope.onmessage = ({ data: { id, base, file } }) => {
   library ??= loadProps(base);
-  Promise.all([Pack.load<RoomHead>(asset(base, `ship/rooms/${room}.bin`)), library])
+  Promise.all([Pack.load<RoomHead>(asset(base, file)), library])
     .then(([pack, props]) => {
       const data = mergeRoom(pack, props);
       scope.postMessage({ id, data }, arraysOf(data));

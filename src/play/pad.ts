@@ -2,12 +2,14 @@
  * What the captain's tablet says: how the ship and the captain stand, who is aboard and what they
  * are doing right now, and what has happened so far. Texts only; src/ui/pad/ draws them.
  */
+import type { Ship } from '../content/ship';
 import type { CrewLife, CrewView } from '../crew/life';
 import type { Place, ShipMap } from '../ship/map';
 import type { Command, Target } from '../sim/command';
 import { callSign, fullName, type CrewMember } from '../sim/crew';
-import { spokenName } from '../sim/ship';
-import type { CrewCard, LogLine, MeterView } from '../ui/state';
+import type { EventDirector, GameEvent } from '../sim/events';
+import { findRoom, spokenName } from '../sim/ship';
+import type { CrewCard, LogLine, MeterView, MissionView } from '../ui/state';
 import { changeOf, standing } from './eventPlayer';
 
 const GOOD = new Set(['Good', 'Devoted', 'Respected', 'Favoured']);
@@ -71,6 +73,27 @@ export function meters(command: Command): MeterView[] {
     ),
     about('budget', 'Budget', 'For parts, stores and the occasional favour', null),
   ];
+}
+
+/** What the ship is busy with: the event the captain is called to, or the last one settled. */
+export function mission(
+  { active, finished }: Pick<EventDirector, 'active' | 'finished'>,
+  events: readonly GameEvent[],
+  ship: Ship,
+): MissionView | null {
+  if (active) {
+    const { event, room } = active;
+    const found = findRoom(ship, room);
+    const where = found ? spokenName(found.room) : room;
+    return {
+      title: event.title,
+      brief: event.brief,
+      state: `You are wanted on ${where}`,
+      done: false,
+    };
+  }
+  const last = events.findLast((event) => finished.has(event.id));
+  return last ? { title: last.title, brief: last.brief, state: 'Settled', done: true } : null;
 }
 
 /** Everyone aboard: named officers and chiefs first, then by department. */
