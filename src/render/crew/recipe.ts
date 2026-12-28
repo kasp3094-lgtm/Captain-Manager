@@ -46,7 +46,15 @@ export interface Portrait {
   readonly coat: readonly [number, number];
 }
 
-const SKIN: readonly string[] = ['#efc9b2', '#e2b496', '#cf9f7c', '#b17f5a', '#926248', '#654232'];
+/** Skin from the palest to the darkest. No uniform comes near these (tests/unit/outfit.test.ts). */
+export const SKIN: readonly string[] = [
+  '#efc9b2',
+  '#e2b496',
+  '#cf9f7c',
+  '#b17f5a',
+  '#926248',
+  '#654232',
+];
 const HAIR: Record<HairColour, string> = {
   black: '#2a2421',
   'dark-brown': '#3a291f',

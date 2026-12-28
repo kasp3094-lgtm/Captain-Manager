@@ -27,7 +27,7 @@ describe('light on people', () => {
     kindToSkin(air);
     const before = brightness([0.1, 0.5, 0.8]);
     expect(brightness(air)).toBeCloseTo(before, 5);
-    expect(air[0]! / before).toBeCloseTo(0.78, 5);
+    expect(air[0]! / before).toBeCloseTo(0.9, 5);
     // Still blue, only less so; and the same from every side.
     expect(air[2]).toBeGreaterThan(air[1]!);
     expect(air[1]).toBeGreaterThan(air[0]!);

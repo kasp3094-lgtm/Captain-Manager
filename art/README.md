@@ -40,6 +40,7 @@ submarine, an aircraft carrier's hangar.
   stand in the passages.
 - **People wear a uniform**, whatever they are doing: duty dress, coveralls, fatigues; off duty and asleep
   an issued undershirt. They are always dressed, in previews too: look at a body only through its clothes.
+  No cloth in the browns of skin either: across a room it looks like none (`tests/unit/outfit.test.ts`).
 
 And how to make it look real:
 

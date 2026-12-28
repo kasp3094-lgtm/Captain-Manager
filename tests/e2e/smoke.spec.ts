@@ -67,8 +67,9 @@ test('settings take effect at once and are kept', async ({ page }) => {
 });
 
 test('the picture does not blink when the game draws fewer pixels', async ({ page }) => {
-  const { errors } = await openGame(page, 'autostart&cam=passage-1');
-  // Software rendering is slow enough for the game to choose a coarser picture within seconds.
+  await page.setViewportSize({ width: 640, height: 360 });
+  // The game chooses how many pixels to draw. Without a graphics card it takes fewer within seconds.
+  const { errors } = await openGame(page, 'autostart&cam=passage-1', 'quality=low');
   const seen = await page.evaluate(
     () =>
       new Promise<{ widths: number; dark: number }>((done) => {

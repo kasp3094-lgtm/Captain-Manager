@@ -8,7 +8,8 @@
 #   uniforms:    what each outfit is made of. A piece is a part, and after the slash whose cloth it
 #                shows (art/people/wear.py paints them): suit/coverall. `suit-rank` and `jacket-rank`
 #                stand for the wearer's badge of rank, on a one-piece suit or on a jacket. Colours are
-#                '#rrggbb', or `department` for the colour of the wearer's department.
+#                '#rrggbb', or `department` for the colour of the wearer's department. No warm browns:
+#                across a room they pass for skin, and everyone aboard is dressed (a test checks it).
 #   wear:        who puts on what. The first rule that fits someone decides; leave a condition out
 #                if it doesn't matter. `doing`: duty, patrol, eat, leisure, exercise, wash or sleep.
 #                Several uniforms: some wear the one, some the other, always the same.
@@ -95,16 +96,16 @@ uniforms:
         dark: '#26251f',
         metal: '#9a8a52',
       }
-  # Those who go where it burns or leaks: a colour that is found in the dark.
+  # Those who go where it burns or leaks: blue boiler suits, washed until they are pale.
   deck-gang:
     pieces: [suit/coverall, stand-collar/coverall, suit-rank, belt, boots]
     colours:
       {
-        main: '#74583e',
-        second: '#544031',
+        main: '#4a5967',
+        second: '#343f49',
         trim: department,
-        boots: '#26201b',
-        dark: '#231f1b',
+        boots: '#211e1c',
+        dark: '#1f2429',
         metal: '#9a8a52',
       }
   # The duty jacket of officers, and in brown of chiefs.

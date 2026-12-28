@@ -83,12 +83,12 @@ export class Air {
 }
 
 /** The least red there is in the light on people, compared with how bright it is. */
-const RED = 0.78;
+const RED = 0.9;
 const brightness = (c: Float32Array, i: number) =>
   0.2126 * c[i]! + 0.7152 * c[i + 1]! + 0.0722 * c[i + 2]!;
 
 /**
- * Light with hardly any red in it (screens, blue lamps) makes people look ill. This takes the
+ * Light with little red in it (screens, cold tables, blue lamps) makes people look ill. This takes the
  * colour out of one lookup, starting at `start`, until red has its share. Other light stays as is.
  */
 export function kindToSkin(air: Float32Array, start = 0): void {
@@ -103,7 +103,7 @@ export function kindToSkin(air: Float32Array, start = 0): void {
 }
 
 /** The most light people ever seem to be in, for an eye that is open as far as their room asks. */
-const MOST = 0.95;
+const MOST = 0.7;
 
 /**
  * Close to a lamp or a bright table faces would be bleached white. Here light on people levels off

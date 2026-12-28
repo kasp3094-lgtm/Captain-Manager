@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { crew, ship } from '../../src/content/gameContent';
 import { DOINGS, type CrewContent } from '../../src/content/crew';
 import { buildRoster } from '../../src/sim/crew';
+import { SKIN } from '../../src/render/crew/recipe';
 import { checkUniforms, outfitFor } from '../../src/sim/outfit';
 import { parts } from './support/crew';
 
@@ -14,6 +15,17 @@ const wearing = (id: string, doing: (typeof DOINGS)[number]) =>
   worn
     .find((one) => one.member.id === id && one.doing === doing)!
     .outfit.pieces.map((piece) => piece.part);
+/** The colour of something apart from how light it is: green to red, blue to yellow (CIELAB). */
+function tone(colour: string): [number, number] {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(colour.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  const x = Math.cbrt((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505);
+  const y = Math.cbrt(0.2126 * r + 0.7152 * g + 0.0722 * b);
+  const z = Math.cbrt((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+  return [500 * (x - y), 200 * (y - z)];
+}
 const anyone = (billet: string) => members.find((member) => member.billet === billet)!.id;
 
 describe('the uniforms', () => {
@@ -39,6 +51,22 @@ describe('the uniforms', () => {
       expect(has(/^(suit|trousers.*|shorts)$/), `${where}: trousers`).toBe(true);
       expect(has(/^(boots|shoes)$/), `${where}: boots`).toBe(true);
     }
+  });
+
+  // A brown boiler suit once made its wearers look undressed from across the mess.
+  it('are never the colour of skin', () => {
+    const skin = SKIN.map(tone);
+    for (const { member, doing, outfit } of worn)
+      for (const use of ['main', 'legs', 'second', 'white']) {
+        const colour = outfit.colours[use];
+        // The strip on the sleeves shows the department: too small to be taken for skin.
+        if (!colour || Object.values(crew.uniforms.departments).includes(colour)) continue;
+        const [a, b] = tone(colour);
+        const away = Math.min(...skin.map(([p, q]) => Math.hypot(a - p, b - q)));
+        expect(away, `${outfit.name}, ${use} ${colour} (${member.id}, ${doing})`).toBeGreaterThan(
+          10,
+        );
+      }
   });
 
   it('show the rank of everyone on watch, and nobody wears two hats', () => {
