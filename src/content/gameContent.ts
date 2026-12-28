@@ -1,7 +1,7 @@
 /**
  * The game's content as the running game sees it. Files in content/ become plain data at build
  * time (the YAML and Ink plugins in vite.config.ts) and are checked against their schemas at
- * startup: balance, the ship, the crew, the walk-by dialog and the events.
+ * startup: balance, the ship, its displays, the vessels, the crew, the walk-by dialog and the events.
  */
 import balanceData from '../../content/balance.yaml';
 import billetsData from '../../content/crew/billets.yaml';
@@ -9,6 +9,7 @@ import charactersData from '../../content/crew/characters.yaml';
 import namesData from '../../content/crew/names.yaml';
 import routineData from '../../content/crew/routine.yaml';
 import uniformsData from '../../content/crew/uniforms.yaml';
+import displaysData from '../../content/ship/displays.yaml';
 import shipData from '../../content/ship/ship.yaml';
 import soundsData from '../../content/ship/sounds.yaml';
 import symbolsData from '../../content/ship/symbols.yaml';
@@ -25,6 +26,7 @@ import {
   type CrewContent,
 } from './crew';
 import { DialogFileSchema } from './dialog';
+import { DisplaysSchema, type Displays } from './displays';
 import { EventSchema } from './events';
 import { DeckSchema, ShipInfoSchema, assembleShip, type Ship } from './ship';
 import { SoundsSchema, type Sounds } from './sounds';
@@ -67,8 +69,11 @@ export const symbolOf: (place: string) => RoomSymbol | undefined = (() => {
   return (place: string) => symbols[rooms[place] ?? ''];
 })();
 
-/** Our ship as she looks from outside, and her orders (content/vessels.yaml). */
+/** Our ship as she looks from outside, whom we meet, and our orders (content/vessels.yaml). */
 export const vessels: Vessels = VesselsSchema.parse(vesselsData);
+
+/** The bridge's big displays (content/ship/displays.yaml). */
+export const displays: Displays = DisplaysSchema.parse(displaysData);
 
 /** Who is aboard and how their day runs (content/crew/). */
 export const crew: CrewContent = {

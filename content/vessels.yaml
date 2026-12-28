@@ -1,5 +1,5 @@
-# Ships as they are seen from outside: the model of our own on the captain's tablet, with what each part
-# of her is, how much is left and who works it.
+# Ships as they are seen from outside: our own on the captain's tablet, with what each part of her is, how
+# much is left and who works it; whom we meet; the traffic on the bridge's displays; and our orders.
 #
 # A model is built by art/ships/ and named after its file there. Places on a model are in metres:
 # [aft of the bow, above the lowest deck, to port of the middle]; minus is ahead of the bow, below the
@@ -119,8 +119,122 @@ others:
     name: Rock
     kind: Drifting, 90 m
 
-# What we are out here to do, as the tablet shows it.
+# Ordinary traffic, as the bridge's displays show it, the same day after day.
+#   track: where it is at two times of the day: [time, degrees off our bow (clockwise: 90 is to starboard),
+#          kilometres away]. It goes straight from one to the other, and is out of range before and after.
+#   loud:  how well the listening array hears its drive: 0 is silent.
+#   model: whom it looks like through the long lens (a ship from `others`), if there is one.
+#   seen:  what the sensors make of it, on the contact display.
+#   side:  as in `others`; without one it is somebody who goes about their business.
+traffic:
+  - id: halvard-12
+    name: Halvard 12
+    kind: Ore hauler
+    track: [['05:10', 18, 38000], ['13:40', 118, 29000]]
+    loud: 0.85
+    seen:
+      - [Transponder, Halvard Consortium]
+      - [Length, 186 m]
+      - [Drive, Cruising]
+      - [Heat, As it should be]
+      - [Bound for, Halvard Deep]
+  - id: tug-7
+    name: Tug 7
+    kind: Mining tug
+    track: [['06:30', 300, 21000], ['16:00', 215, 26000]]
+    loud: 0.7
+    seen:
+      - [Transponder, 'Tamsin, licensed']
+      - [Length, 34 m]
+      - [Drive, 'Port side only, limping']
+      - [Heat, One engine cold]
+      - [On the radio, Asks everybody for water]
+  - id: rock-118
+    name: Rock 118
+    kind: Drifting out of the Belt
+    model: belt-rock
+    track: [['04:00', 38, 15000], ['15:00', 146, 11000]]
+    loud: 0
+    seen:
+      - [Transponder, None. It is a rock]
+      - [Length, 90 m]
+      - [Drive, None]
+      - [Turns once in, 4 h 12 min]
+      - [Will miss us by, '9,000 km']
+  - id: halvard-31
+    name: Halvard 31
+    kind: Ore hauler
+    track: [['12:20', 330, 39000], ['21:50', 248, 31000]]
+    loud: 0.8
+    seen:
+      - [Transponder, Halvard Consortium]
+      - [Length, 186 m]
+      - [Drive, Cruising]
+      - [Heat, 'Hold is warm. Ore is not']
+      - [Bound for, Halvard Deep]
+  - id: marigold
+    name: Marigold
+    kind: Ice carrier
+    track: [['14:20', 8, 40000], ['23:50', 97, 22000]]
+    loud: 0.35
+    seen:
+      - [Transponder, 'Marigold, out of Tamsin']
+      - [Length, 120 m]
+      - [Drive, Coasting to save fuel]
+      - [Heat, Very cold. She carries ice]
+      - [On the radio, Wishes us a good watch]
+  - id: wreck
+    name: Wreck of the Corrigan
+    kind: Drifting, no crew
+    track: [['19:30', 344, 17000], ['07:40', 262, 24000]]
+    loud: 0
+    seen:
+      - [Transponder, Silent for 38 years]
+      - [Length, 140 m of it]
+      - [Drive, None]
+      - [Heat, None]
+      - [Chart says, War grave. Keep off]
+  - id: rock-204
+    name: Rock 204
+    kind: Drifting out of the Belt
+    model: belt-rock
+    track: [['20:40', 24, 13000], ['05:50', 151, 14000]]
+    loud: 0
+    seen:
+      - [Transponder, None. It is a rock]
+      - [Length, 90 m]
+      - [Drive, None]
+      - [Turns once in, 2 h 50 min]
+      - [Will miss us by, '6,000 km']
+  - id: tug-9
+    name: Tug 9
+    kind: Mining tug
+    track: [['22:10', 62, 30000], ['05:40', 128, 34000]]
+    loud: 0.55
+    seen:
+      - [Transponder, 'Tamsin, licensed']
+      - [Length, 34 m]
+      - [Drive, Cruising]
+      - [Heat, As it should be]
+      - [On the radio, 'Nothing. It is late']
+
+# What we are out here to do, as the tablet shows it, and the leg we are on, as the course display does.
+# On its chart, x and y are shares of its width (from the left) and its height (from the top).
+#   stops: where we go: [name, days after the start of the leg, x, y]; the way bends gently from one to the next.
+#   belt:  where the Belt lies: [x, y, how wide it is there], from one end to the other.
+#   line:  the border.
 orders:
   title: First patrol of the Reach # placeholder
   text: Show the flag, inspect traffic, keep the miners quiet, and don't provoke the Hegemony.
   next: Position report to Fort Marrow, 1800
+  leg:
+    number: 1
+    name: Shakedown
+    speed: 3.2 # kilometres a second
+    stops:
+      - [Fort Marrow, 0, 0.13, 0.72]
+      - [Edge of the Belt, 1.5, 0.44, 0.40]
+      - [Tamsin approach, 3, 0.75, 0.52]
+      - [Fort Marrow, 5, 0.13, 0.72]
+    belt: [[0.22, 0.06, 0.05], [0.42, 0.22, 0.08], [0.62, 0.30, 0.10], [0.82, 0.27, 0.09], [1.02, 0.12, 0.07]]
+    line: [[0.70, -0.02], [0.86, 0.10], [1.02, 0.44]]

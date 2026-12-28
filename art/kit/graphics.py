@@ -3,19 +3,25 @@ listed in art/graphics/regions.json.
 
     m += decal('poster:tamsin', w=0.42).at(1.2, -0.002, 1.3)   # on a wall panel facing -Y
     m += display('nav', 0.46, 0.29).at(0, -0.01, 1.1)
+    m += display('live:plot', 2.9, 2.0)                        # drawn while the game runs
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 
 import numpy as np
+import yaml
 
 from .materials import MATERIALS
 from .mesh import Mesh, sheet
 from .paths import ROOT
 
 PAGE = 2048
+# Displays that are drawn while the game runs (src/render/displays/) are numbered after the screens on the
+# sheet, in the order of content/ship/displays.yaml.
+SHEET = 48
 _file = os.path.join(ROOT, 'art', 'graphics', 'regions.json')
 _regions: dict | None = None
 _missing: set = set()
@@ -26,6 +32,12 @@ def regions() -> dict:
     if _regions is None:
         _regions = json.load(open(_file)) if os.path.exists(_file) else {'pictures': {}, 'screens': {}}
     return _regions
+
+
+@functools.cache
+def live() -> list:
+    """The displays the game draws, by their numbers."""
+    return [one['id'] for one in yaml.safe_load(open(os.path.join(ROOT, 'content', 'ship', 'displays.yaml')))]
 
 
 def decal(name: str, w: float | None = None, h: float | None = None, tint='#ffffff', lit=0.0) -> Mesh:
@@ -59,9 +71,9 @@ def decal(name: str, w: float | None = None, h: float | None = None, tint='#ffff
 def display(name: str, w: float, h: float, strength=1.0, group='always', tint='#ffffff', bulge=0.0, shape=None) -> Mesh:
     """A lit display picture, standing in the XZ plane, facing -Y, bottom centre at the origin. `bulge`:
     how far its middle stands out, as the glass of a picture tube does. `shape`: an outline [(x, z), …]
-    to cut it to, within the same `w` by `h`."""
+    to cut it to, within the same `w` by `h`. 'live:…' is one the game draws itself."""
     cells = regions()['screens']
-    cell = cells.get(name)
+    cell = SHEET + live().index(name[5:]) if name.startswith('live:') else cells.get(name)
     if cell is None:
         if name not in _missing:
             _missing.add(name)

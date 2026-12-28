@@ -13,6 +13,7 @@ import {
 import type { PlayerTuning } from '../content/balance';
 import type { Ship } from '../content/ship';
 import { loadProps, loadTextures, type PropLibrary } from '../render/assets';
+import { Displays } from '../render/displays/displays';
 import { asset, fetchJson, patiently } from '../render/files';
 import { GLINT, Post } from '../render/post';
 import type { ShipTextures } from '../render/shipMaterial';
@@ -64,6 +65,8 @@ export async function loadWorld(renderer: WebGLRenderer, base: string): Promise<
 export class World {
   readonly map: ShipMap;
   readonly view: ShipView;
+  /** What the big displays on the bridge show. */
+  readonly displays: Displays;
   readonly captain: Captain;
   readonly doors: Doors;
   readonly lift: Lift | null;
@@ -122,6 +125,12 @@ export class World {
       new Map(Object.entries(files.plan.doors)),
       quality,
     );
+    this.displays = new Displays(
+      renderer,
+      () => this.view.outside,
+      this.view.materials.shared,
+      quality.displays,
+    );
     this.camera = new PerspectiveCamera(tuning.fieldOfView, 1, 0.05, 200);
     this.post = finish(renderer, quality);
   }
@@ -131,6 +140,7 @@ export class World {
     this.post.dispose();
     this.post = finish(this.renderer, quality);
     this.view.quality = quality;
+    this.displays.change(quality.displays);
   }
 
   /** How far each way is open, for whoever looks through it. */
@@ -191,6 +201,8 @@ export class World {
       dt,
       hurry,
     );
+    if ([...view.seen.keys()].some((id) => this.map.place(id).screens.length > 0))
+      this.displays.update(dt, hurry);
   }
 
   draw(time: number): void {

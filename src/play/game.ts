@@ -12,6 +12,7 @@
 import { Vector3 } from 'three';
 import type { Balance } from '../content/balance';
 import { minutes, type CrewContent } from '../content/crew';
+import type { Displays } from '../content/displays';
 import type { Ship } from '../content/ship';
 import type { Sounds } from '../content/sounds';
 import type { Vessels } from '../content/vessels';
@@ -20,6 +21,7 @@ import { CrewLife } from '../crew/life';
 import { Crowd, loadCrew, type CrewFiles } from '../render/crowd';
 import { listSlots, readSlot, slotName, writeSlot, type SlotId } from '../saveSlots';
 import { Routes } from '../ship/routes';
+import type { Screen } from '../ship/screens';
 import { wayTo, type Way } from '../ship/wayfinding';
 import { ShipClock } from '../sim/clock';
 import { Command } from '../sim/command';
@@ -45,6 +47,7 @@ import {
   type PadTab,
 } from '../ui/state';
 import { bubbleFor } from './bubble';
+import { CloserLook } from './closer';
 import { EventPlayer } from './eventPlayer';
 import { Governor } from './governor';
 import type { TestHook } from './hook';
@@ -53,6 +56,7 @@ import { marksOf, type Mark } from './marks';
 import * as pad from './pad';
 import type { LaunchParams } from './params';
 import { QUALITY, isSoftware, type Quality, type QualityName } from './quality';
+import { readingsAt } from './readings';
 import { Scene } from './scene';
 import { settings } from './settings';
 import { Showcase, viewOf, type View } from './showcase';
@@ -65,6 +69,7 @@ export interface GameContent {
   readonly ship: Ship;
   readonly sounds: Sounds;
   readonly vessels: Vessels;
+  readonly displays: Displays;
   readonly crew: CrewContent;
   readonly dialog: readonly DialogEntry[];
   readonly events: readonly GameEvent[];
@@ -101,6 +106,7 @@ export class Game implements GameControls {
   private readonly command: Command;
   private readonly events: EventPlayer;
   private readonly scene: Scene;
+  private readonly closer: CloserLook;
   private readonly showcase: Showcase;
   private readonly input: Input;
   private readonly seed: number;
@@ -129,7 +135,8 @@ export class Game implements GameControls {
   private turn = 0;
   /** What was on before the pause. */
   private before: GameMode = 'playing';
-  private target: string | null = null;
+  /** What E does: talk to somebody, or look closer at a display. */
+  private target: { readonly who: string } | { readonly screen: Screen } | null = null;
   /** Where the captain is wanted, and the way there. */
   private goal: string | null = null;
   private way: Way | null = null;
@@ -248,6 +255,14 @@ export class Game implements GameControls {
     this.scene = new Scene(this.routes, this.life, this.world.captain, (id, out) =>
       this.crowd.mouth(id, out),
     );
+    this.closer = new CloserLook(this.world, this.scene.shots, content.displays);
+    this.crowd.hidden = this.closer.hides;
+    this.world.displays.tell = () =>
+      readingsAt(this.clock.total, {
+        name: ship.name,
+        vessels: content.vessels,
+        readiness: this.command.value('readiness'),
+      });
     this.events = new EventPlayer(
       content.events,
       this.command,
@@ -338,7 +353,7 @@ export class Game implements GameControls {
         (one) => one.pose !== 'lie' && Math.hypot(one.x - captain.at.x, one.y - captain.at.y) < 2,
       )
       .map(({ x, y, z }) => ({ x, y, z, radius: 0.2 }));
-    world.update(still ? 0 : dt, walking ? this.input : null);
+    world.update(still ? 0 : dt, walking && !this.closer.on ? this.input : null);
     if (alive > 0) world.work(dt);
     if (mode === 'event') this.scene.update(dt);
     if (walking) this.play(dt);
@@ -387,11 +402,16 @@ export class Game implements GameControls {
       this.autosaveDue = false;
       this.autosave();
     }
+    if (this.closer.on) return;
     const who = lookedAt(this.life.people, this.world.map, captain.eye, captain.yaw, captain.pitch);
-    const label = who ? `Talk to ${callSign(who.member)}` : null;
-    if (label !== (gameUi.get().target?.label ?? null))
-      gameUi.set({ target: who && { label: label!, note: pad.note(who.member, who) } });
-    this.target = who?.member.id ?? null;
+    const screen = who ? null : this.closer.ahead();
+    this.target = who ? { who: who.member.id } : screen && { screen };
+    const target = who
+      ? { label: `Talk to ${callSign(who.member)}`, note: pad.note(who.member, who) }
+      : screen && { label: 'Look closer', note: this.closer.about(screen).title };
+    const before = gameUi.get().target;
+    if (target?.label !== before?.label || (screen && target?.note !== before?.note))
+      gameUi.set({ target });
   }
 
   /** Lamps and wall clocks by ship's time, and how dark the picture is. */
@@ -530,8 +550,9 @@ export class Game implements GameControls {
   }
 
   private setMode(mode: GameMode): void {
+    if (mode !== 'paused') this.closer.close();
     gameUi.set({ mode });
-    this.input.enable(mode === 'playing' && !gameUi.get().fading);
+    this.input.enable(mode === 'playing' && !gameUi.get().fading && !this.closer.on);
     if (mode !== 'playing') {
       this.target = null;
       gameUi.set({ target: null });
@@ -943,7 +964,10 @@ export class Game implements GameControls {
   private readonly onPointerLock = (): void => {
     const locked = document.pointerLockElement === this.canvas;
     gameUi.set({ locked });
-    if (!locked && gameUi.get().mode === 'playing' && !gameUi.get().fading) this.pause();
+    if (locked || gameUi.get().mode !== 'playing' || gameUi.get().fading) return;
+    // Esc only means "enough" to someone who is looking at a display.
+    if (this.closer.on) this.lookAway();
+    else this.pause();
   };
 
   private readonly onKey = (event: KeyboardEvent): void => {
@@ -975,14 +999,31 @@ export class Game implements GameControls {
       return;
     }
     if (mode !== 'playing') return;
+    if (this.closer.on) {
+      if (digit) this.closer.number(digit);
+      else if (AWAY.has(code)) this.lookAway();
+      if (code !== 'KeyP' && code !== 'KeyM' && code !== 'Tab') return;
+    }
     if (code === 'KeyE' && this.target) {
-      this.chatter.talkTo(this.target, this.captainView(), this.clock.minute);
+      if ('who' in this.target)
+        this.chatter.talkTo(this.target.who, this.captainView(), this.clock.minute);
+      else this.lookCloser(this.target.screen);
     } else if (code === 'KeyM') this.openPad('map');
     else if (code === 'Tab') {
       event.preventDefault();
       this.openPad();
     } else if (digit) this.chooseDeck(digit);
     else if (code === 'Escape' || code === 'KeyP') this.pause();
+  };
+
+  private lookCloser(screen: Screen): void {
+    this.input.enable(false);
+    this.closer.open(screen);
+  }
+
+  readonly lookAway = (): void => {
+    this.closer.close();
+    this.input.enable(gameUi.get().mode === 'playing' && !gameUi.get().fading);
   };
 
   private readonly onVisibility = (): void => {
@@ -1148,6 +1189,12 @@ export class Game implements GameControls {
 }
 
 const AT = new Vector3();
+
+/** The keys that take the captain away from a display. */
+const AWAY = new Set([
+  ...['KeyE', 'Escape', 'Space', 'Enter', 'KeyW', 'KeyA', 'KeyS', 'KeyD'],
+  ...['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
+]);
 
 /** The arrow keys turn the ship on the tablet: degrees round and up. */
 const TURNS: Readonly<Record<string, readonly [number, number]>> = {

@@ -41,7 +41,7 @@ def main():
         rooms[h['id']] = tidy(
             {
                 'box': h['box'],
-                **{k: h[k] for k in ('floors', 'ramps', 'solids', 'uses') if h[k]},
+                **{k: h[k] for k in ('floors', 'ramps', 'solids', 'uses', 'screens') if h.get(k)},
                 'exposure': h['exposure'],
                 'texels': h['light']['size'][0] * h['light']['size'][1],
                 'bytes': size,

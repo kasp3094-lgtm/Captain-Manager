@@ -9,8 +9,9 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
-import { crew, ship } from '../../src/content/gameContent';
+import { crew, ship, vessels } from '../../src/content/gameContent';
 import type { Doing } from '../../src/content/crew';
+import { readingsAt } from '../../src/play/readings';
 import { loadCrewTextures, loadTextures } from '../../src/render/assets';
 import { handMaterial } from '../../src/render/clocks';
 import { actAt } from '../../src/render/crew/acts';
@@ -21,6 +22,9 @@ import { Moves } from '../../src/render/crew/moves';
 import { CrewParts } from '../../src/render/crew/parts';
 import { Person } from '../../src/render/crew/person';
 import { portrait } from '../../src/render/crew/recipe';
+import { Displays } from '../../src/render/displays/displays';
+import { loadLetters } from '../../src/render/displays/pen';
+import { Outside } from '../../src/render/outside';
 import { GLINT, Post } from '../../src/render/post';
 import { LightRefiner } from '../../src/render/refine';
 import { RoomLoader, RoomView } from '../../src/render/room';
@@ -28,6 +32,7 @@ import { shipMaterials } from '../../src/render/shipMaterial';
 import { Sky } from '../../src/render/sky';
 import { buildRoster, hash } from '../../src/sim/crew';
 import { outfitFor } from '../../src/sim/outfit';
+import '../../src/ui/styles/base.css'; // the letters on the big displays
 
 const q = new URLSearchParams(location.search);
 const num = (name: string, fallback: number) => Number(q.get(name) ?? fallback);
@@ -62,6 +67,21 @@ async function main() {
     scene.add(room.group);
     rooms.push(room);
     triangles += room.triangles;
+  }
+  // The big displays show a morning's readings: time=490 (minutes since midnight).
+  if (rooms.some(({ head }) => head.screens?.length)) {
+    const args = [renderer, loader, materials, refiner, hands, textures.noise] as const;
+    const outside = new Outside(...args);
+    const displays = new Displays(renderer, () => outside, materials.shared, {
+      scale: 1,
+      samples: 4,
+    });
+    displays.tell = () =>
+      readingsAt(num('time', 490), { name: ship.name, vessels, readiness: 52 });
+    await loadLetters();
+    while (!outside.prepare([vessels.ours.model, 'belt-rock']))
+      await new Promise((next) => setTimeout(next, 50));
+    displays.refresh();
   }
   // People to judge: people=okafor:duty@21,8.5,90|body=sit|seat=0.45;crew-07:leisure@22,8,270
   // (who, doing what, x, y, yaw). A third word after the second colon picks another hairstyle.

@@ -6,6 +6,7 @@
  */
 import {
   CustomBlending,
+  DataTexture,
   DoubleSide,
   GLSL3,
   Matrix4,
@@ -341,12 +342,18 @@ void main() {
 }
 `;
 
+/** How many pictures the screen sheet holds: displays with higher numbers are drawn while the game runs
+ * (SHEET in art/kit/graphics.py; src/render/displays/). */
+const SHEET = 48;
+const LIVE = 6;
+
 /** Displays: a cell of the screen sheet (8 by 6: art/graphics/build.mjs), lit from behind. */
 const display = /* glsl */ `
 precision highp float;
 precision highp int;
 precision highp sampler2DArray;
 uniform sampler2D uScreens;
+uniform sampler2D uLive[${LIVE}];
 uniform vec3 cameraPosition;
 uniform float uTime;
 in vec3 vPos;
@@ -357,11 +364,22 @@ centroid in float vEdge;
 flat in vec2 vGlow;
 out vec4 outColor;
 ${REFLECTION}
+/** One of the big displays, whose pictures the game draws. */
+vec3 live(int n, vec2 q) {
+  vec2 dx = dFdx(q), dy = dFdy(q);
+  vec2 size = vec2(textureSize(uLive[0], 0));
+  vec3 c = vec3(0.0);
+${Array.from({ length: LIVE }, (_, i) => `  ${i ? 'else ' : ''}if (n == ${i}) { c = textureGrad(uLive[${i}], q, dx, dy).rgb; size = vec2(textureSize(uLive[${i}], 0)); }`).join('\n')}
+  // From very near, the lamps it is made of.
+  vec2 px = q * size, cell = abs(fract(px) - 0.5), wide = vec2(length(vec2(dx.x, dy.x)), length(vec2(dx.y, dy.y))) * size;
+  return c * (1.0 - 0.34 * smoothstep(0.26, 0.5, max(cell.x, cell.y)) * smoothstep(0.5, 0.2, max(wide.x, wide.y)));
+}
 void main() {
   vec2 q = clamp(vUv, 0.002, 0.998);
   float kind = floor(vEdge * 255.0 + 0.5);
   vec2 at = (vec2(mod(kind, 8.0), floor(kind / 8.0)) + vec2(q.x, 1.0 - q.y)) / vec2(8.0, 6.0);
   vec3 c = texture(uScreens, at).rgb;
+  if (kind >= ${SHEET}.0) c = live(int(kind) - ${SHEET}, q);
   c = c * c;
   vec3 v = normalize(cameraPosition - vPos), n = normalize(vNormal);
   float face = clamp(dot(n, v), 0.0, 1.0);
@@ -371,7 +389,8 @@ void main() {
   c *= mix(0.55, 1.0, face);
   c += vec3(0.010, 0.012, 0.014);
   // Whoever works in the dark turns the brightness down: no picture is paler there than on the bridge.
-  c *= min(1.0, uGlint / 0.24);
+  // The big ones are as bright as white is, whatever the room.
+  c *= kind >= ${SHEET}.0 ? min(0.34, uGlint * 1.25) : min(1.0, uGlint / 0.24);
   // A lamp mirrored at a flat angle must not wipe out the picture.
   vec3 mirror = min(sane(reflection(vPos, reflect(-v, n), 0.12)), vec3(uGlint * 2.0)) * (0.022 + 0.4 * pow(1.0 - face, 5.0));
   outColor = vec4(sane(c * vGlow.y * vTint + mirror), 1.0);
@@ -401,6 +420,8 @@ export interface ShipMaterials {
     readonly uGlint: { value: number };
     readonly uTime: { value: number };
     readonly uGrime: { value: number };
+    /** The pictures of the big displays, by number. */
+    readonly uLive: { value: Texture[] };
   };
   make(pass: PassName): RawShaderMaterial;
   /** For things that move by themselves, lit by the air round them: doors. */
@@ -426,6 +447,7 @@ export function shipMaterials(from: ShipTextures, options: ShipOptions = {}): Sh
     uSurfS: { value: from.surface },
     uPictures: { value: from.pictures },
     uScreens: { value: from.screens },
+    uLive: { value: Array.from({ length: LIVE }, blank) },
     uNoise: { value: from.noise },
     uSurf: { value: table },
     uGrime: { value: 0.62 },
@@ -462,6 +484,13 @@ export function shipMaterials(from: ShipTextures, options: ShipOptions = {}): Sh
 export interface ShipOptions {
   /** Smooths the light sheets between their texels; costs some speed. */
   readonly soft?: boolean;
+}
+
+/** A display that is off. */
+function blank(): Texture {
+  const texture = new DataTexture(new Uint8Array([10, 14, 16, 255]), 1, 1);
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function material(

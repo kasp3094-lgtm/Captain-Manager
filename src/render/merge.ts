@@ -3,6 +3,7 @@
  * mesh per drawing pass. Runs in a worker (roomWorker.ts), so the game goes on meanwhile.
  */
 import type { Use } from '../ship/map';
+import type { Screen } from '../ship/screens';
 import type { ProbeHead } from './air';
 import type { PassName, PropInfo, PropLibrary } from './assets';
 import type { WallClock } from './clocks';
@@ -39,8 +40,12 @@ export interface RoomInfo {
   readonly floors: readonly (readonly [number, number, number, number, number])[];
   /** Slopes and stairs: x0 y0 x1 y1 from, to, and the axis they run along. */
   readonly ramps: readonly (readonly [number, number, number, number, number, number, 'x' | 'y'])[];
+  /** Big displays, whose pictures the game draws. */
+  readonly screens?: readonly Screen[];
   /** Ships seen from outside: boxes that stand for the hull, metres aft, up and to port, low to high. */
   readonly boxes?: readonly (readonly [number, number, number, number, number, number])[];
+  /** Ships: the line round them from port, metres aft of the bow and above the lowest deck. */
+  readonly outline?: readonly (readonly [number, number])[];
   readonly clocks?: readonly WallClock[];
   readonly machines?: readonly MachinePlan[];
   /** How far the eye opens in this room, by day and by night (1 = an evenly lit room). */

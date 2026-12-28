@@ -1,17 +1,35 @@
 /**
  * What shows while the captain walks the ship: where they are wanted and the way there, the time,
- * whom they could talk to, what the crew say, the lift's decks, and a small map.
+ * whom they could talk to, what the crew say, the lift's decks, and a small map; and what a display is
+ * about that they take a closer look at.
  */
 import { useEffect, useState, type CSSProperties } from 'react';
+import { displays } from '../content/gameContent';
 import type { Ship } from '../content/ship';
 import { settings } from '../play/settings';
 import { Icon, Key } from './icons';
 import { MiniMap } from './map/MiniMap';
-import { gameUi, marker, speech, type GameControls, type Here } from './state';
+import {
+  gameUi,
+  marker,
+  speech,
+  type DisplayView,
+  type GameControls,
+  type Here,
+} from './state';
 import { useStore } from './store';
 
 export function Hud({ ship, game }: { ship: Ship; game: GameControls }) {
   const map = useStore(settings, (state) => state.map);
+  const display = useStore(gameUi, (state) => state.display);
+  if (display)
+    return (
+      <div className="hud">
+        <DisplayCaption display={display} key={display.number} />
+        <Speech />
+        <Call />
+      </div>
+    );
   return (
     <div className="hud">
       <Marker />
@@ -135,6 +153,27 @@ function Prompt() {
   );
 }
 
+/** Below a display that fills the picture. */
+function DisplayCaption({ display }: { display: DisplayView }) {
+  return (
+    <section className="display-caption" data-testid="display">
+      <Key>{display.number}</Key>
+      <div>
+        <h2>{display.title}</h2>
+        <p>{display.about}</p>
+      </div>
+      <ul aria-label="Keys">
+        <li>
+          Another display <Key>1</Key>–<Key>{displays.length}</Key>
+        </li>
+        <li>
+          Step back <Key>E</Key>
+        </li>
+      </ul>
+    </section>
+  );
+}
+
 /** What someone nearby says: over their head, or as a subtitle when they aren't in view. */
 function Speech() {
   const bubble = useStore(speech, (state) => state.bubble);
@@ -239,7 +278,7 @@ function Hints() {
 const HINTS = [
   { key: 'WASD', text: 'Walk', codes: ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp'] },
   { key: 'Shift', text: 'Hurry', codes: ['ShiftLeft', 'ShiftRight'] },
-  { key: 'E', text: 'Talk', codes: ['KeyE'] },
+  { key: 'E', text: 'Talk, look closer', codes: ['KeyE'] },
   { key: 'Tab', text: 'Your tablet', codes: ['Tab', 'KeyM'] },
 ];
 const hintsUsed = new Set<string>();

@@ -156,6 +156,17 @@ export class Outside {
     this.sun.uFill.value.set(0.55, 0.62, 0.75).multiplyScalar(amount);
   }
 
+  /** Whether these are the ships last put in the picture. */
+  holds(ships: readonly Placed[]): boolean {
+    return this.wanted === ships;
+  }
+
+  /** The line round a model seen from port, metres aft of its bow and up; null until it is here. */
+  outlineOf(model: string): readonly (readonly [number, number])[] | null {
+    this.prepare([model]);
+    return this.vessels.get(model)?.room.head.outline ?? null;
+  }
+
   /** Whether every ship that belongs in the picture is in it. */
   get complete(): boolean {
     return this.shown.length === this.wanted.length;

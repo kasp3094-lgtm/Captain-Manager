@@ -1,9 +1,9 @@
 """Deck 1: the bridge, the combat centre, and where the officers live and work."""
 from dataclasses import replace
 
-from rooms.base import outside, plan, shell
+from rooms.base import plan, shell
 from rooms.dress import Dress
-from rooms.kit import COMMAND, HAB, MEDICAL, handrail
+from rooms.kit import COMMAND, HAB, MEDICAL
 from rooms.registry import room
 
 # The only wood and leather aboard: the captain's and the wardroom's, older than the ship.
@@ -12,25 +12,23 @@ TEAK, HIDE = '#4a3122', '#3c2a20'
 
 @room('bridge')
 def bridge():
-    """Armoured windows round the bow, the watch under them, and the captain's chair on its step."""
+    """No windows, only armour: a wall of displays across the bow shows what the sensors see. The watch
+    works in front of it, and the captain's chair stands on its step in the middle."""
     r = plan('bridge')
-    win = (0.98, 2.92, 'window')
-    r.holes = {
-        'fwd': [(1.06, 12.66, *win, 6.86, 11.6)],
-        'stbd': [(0.70, 4.86, *win, 2.78, 4.16)],
-        'port': [(r.x1 - 13.0, r.x1 - 8.84, *win, r.x1 - 10.92, 4.16)],
-    }
     lights = [(x, y, True, 1.2) for x in (15.0, 18.4, 20.8) for y in (3.4, 13.6)] + [(19.9, y, True, 1.0) for y in (6.4, 10.6)] + [(12.6, y, True, 1.0) for y in (6.4, 10.6)] + [(16.9, y, True, 1.2) for y in (7.6, 9.4)]
     shell(r, COMMAND, 21, lights=lights, strength=17, dead=(9,), night=0.34)
-    outside(r, sun=0.4)
     r.mood = 0.9
     d = Dress(r)
+
+    # Across the bow: optics in the middle, plot and contact either side, with racks in the bays at the ends.
+    d.put('display_wall', r.x0, 8.5, 'aft', post='displays')
+    for y in (1.88, 2.53, 14.47, 15.12):
+        d.put('rack', r.x0 + 1.09, y, 'aft', seed=int(y * 10) + 5, w=0.62, d=0.78)
 
     # The step in the middle: captain, executive officer, and a rail to hold on to.
     d.platform(14.7, 6.35, 18.5, 10.65, 0.16)
     d.put('captains_chair', 16.2, 8.5, 'fwd', z=0.16)
     d.put('crew_seat', 16.5, 9.85, 280, z=0.16, tag='xo', seed=2)
-    d.put('podium', 15.35, 9.75, 'aft', z=0.16, use=False)
     s = d.at(15.55, 7.15, 'aft', 0.16)
     s.put('side_table', 0, 0, r=0.17, h=0.62)
     s.put('desk_phone', 0.0, 0.03, 0.62, 160)
@@ -38,7 +36,7 @@ def bridge():
     d.rail([(15.0, 6.45), (18.1, 6.45)], 0.16)
     d.rail([(15.0, 10.55), (18.1, 10.55)], 0.16)
 
-    # The watch under the big window: the helm, with sensors and navigation either side of it.
+    # The watch in front of the displays: the helm, with sensors and navigation either side of it.
     h = d.put('helm', 11.35, 8.5, 'aft')
     for sp in h.prop.spots:
         d.at(11.35, 8.5, 'aft').put('crew_seat', sp['x'], sp['y'], 0, sp['turn'], use=False, seed=3 + int(sp['x'] > 0))
@@ -47,9 +45,13 @@ def bridge():
         c = d.at(12.45, y, f)
         c.put('console', post=post, left=pics[0], middle=pics[1], right=pics[2])
         d.crew(c, seed=int(y))
-    r.put('overhead', 11.75, 8.5, 'aft', z=r.h, w=2.5, pics='nav|status|engines', seed=3)
     r.put('overhead', 14.2, 4.2, 'aft', z=r.h, w=1.7, pics='tactical|scope', seed=4)
     r.put('overhead', 14.2, 12.8, 'aft', z=r.h, w=1.7, pics='trace|comms', seed=5)
+
+    # Down the sides: what we hear to starboard, where we are going to port.
+    for side, shows, pics in (('stbd', 'array', 'trace|sensors'), ('port', 'course', 'nav|status')):
+        d.hang(side, 11.95, 1.22, 'big_display', shows=shows)
+        d.against(side, 11.95, 'display_bank', w=3.3, seed=9 + len(shows), pics=pics)
 
     # Manned when it matters: weapons to starboard, engineering and comms to port.
     for side, sets in (('stbd', ('weapons|turrets|tactical', 'tactical|sensors|nav2')), ('port', ('reactor|engines|power', 'comms|trace|text'))):
@@ -58,42 +60,34 @@ def bridge():
             d.crew(a, 0.0, seed=int(x) + (side == 'port'))
             if i == 0:
                 a.put('mug', 0.78, -0.22, 0.75)
-                a.put('clipboard', -0.62, -0.18, 0.75, 14)
-            else:
-                a.put('papers', 0.55, -0.20, 0.75, 8, n=3, seed=5 + i)
-        d.hang(side, 16.6, 1.72, 'wall_screen', w=1.7, pic='tactical' if side == 'stbd' else 'trace')
+            a.put('tablet', -0.62 if i == 0 else 0.55, -0.20, 0.752, 14 - 20 * i)
+        if side == 'stbd':
+            d.hang(side, 16.6, 1.70, 'big_display', shows='plot', w=1.93, h=1.295, cols=1, rows=1)
+        else:
+            d.hang(side, 16.6, 1.70, 'big_display', shows='ship', w=2.15, h=1.14, cols=1, rows=1)
         d.label(side, 19.35 if side == 'stbd' else 20.35, 1.72, 'stencil:starboard' if side == 'stbd' else 'stencil:port', w=0.75)
 
-    # Behind the captain: damage board, racks, battle helmets, the ship's bell, and the watch's coffee.
+    # Behind the captain: damage board, racks, battle helmets, the watch bill and the watch's coffee.
     d.hang('aft', 12.3, 1.72, 'status_board', w=2.9, h=1.42)
     a = d.against('aft', 12.3, 'bench_console', w=2.6, seed=7, pics='damage|power|pumps')
     d.crew(a, 0.0, seed=9)
     for y in (14.95, 14.28, 2.02, 2.68):
         d.against('aft', y, 'rack', seed=int(y * 10), w=0.60, d=0.70)
     k = d.against('aft', 4.35, 'cabinet', w=1.5, d=0.46, h=0.90, tint=COMMAND.rib, doors=3, drawers=1)
-    d.lay(k, 0.90, [('urn', -0.52, 0.02, 0, dict(label='label:coffee')), ('mug', -0.24, -0.08, 0, dict(full=0)), ('mug', -0.14, 0.03, 40, dict(color='#6a6f62', full=0)), ('mug', -0.22, 0.12, 90, dict(full=0)), ('books', 0.20, 0.06, 0, dict(n=4, seed=6)), ('helmet', 0.55, 0.02, 20, {})])
-    d.hang('aft', 4.35, 1.40, 'whiteboard', w=1.35, h=0.85, pic='board:watch')
+    d.lay(k, 0.90, [('urn', -0.52, 0.02, 0, dict(label='label:coffee')), ('mug', -0.24, -0.08, 0, dict(full=0)), ('mug', -0.14, 0.03, 40, dict(color='#6a6f62', full=0)), ('mug', -0.22, 0.12, 90, dict(full=0)), ('helmet', 0.55, 0.02, 20, {})])
+    d.hang('aft', 4.35, 1.40, 'wall_screen', w=1.3, pic='watch')
     d.hang('aft', 6.35, 1.56, 'field_kit', n=3, seed=5)
     d.label('aft', 8.5, 2.46, 'sign:crest', w=0.42)
     d.hang('aft', 7.45, 2.45, 'clock')
     d.switch('aft', 7.55)
     d.label('aft', 7.36, 1.62, 'sign:builder', w=0.30)
-    d.hang('aft', 9.55, 1.42, 'ship_bell')
     d.hang('aft', 9.95, 1.35, 'intercom')
     d.hang('aft', 10.45, 1.50, 'readiness', state=2)
     d.hang('aft', 7.12, 2.52, 'horn')
 
-    # Under the windows: a rail to lean on, and the lookouts' glasses.
-    d.fixed('fwd', 8.5, handrail(-5.2, 5.2), 0.0)
-    for y in (4.4, 6.3, 10.9):
-        d.use(8.14 + 0.42, y, 270, 'lean', prop='rail')
-    d.put('big_eyes', 9.15, 13.75, 'fwd')
-    d.put('big_eyes', 9.15, 3.10, 'fwd')
-    c = d.at(20.0, 5.4, 'fwd')
-    c.put('chart_table', w=1.7, d=1.0, pic='nav')
-    c.put('papers', -0.45, 0.2, 0.905, 20, n=3, seed=9)
-    c.put('mug', 0.62, 0.30, 0.905)
-    d.put('plot_board', 19.6, 12.35, 'fwd', pic='plot:range', use=False)
+    # The navigator's table: the chart is a display lying flat.
+    d.at(20.0, 5.4, 'fwd').put('chart_table', w=1.98, d=1.13, pic='live:course')
+    d.at(20.0, 5.4, 'fwd').put('mug', 0.80, 0.42, 0.905)
     # Four columns carry the deck plate overhead; whatever has to be in reach hangs on them.
     for i, (x, y, f, kit) in enumerate(((14.05, 5.45, 'aft', 'panel|phone'), (14.05, 11.55, 'aft', 'meter|lamp'), (18.95, 5.45, 'aft', 'breaker|phone'), (18.95, 10.85, 'aft', 'lamp|panel'))):
         d.put('stanchion', x, y, f, h=r.h - 0.02, kit=kit, seed=3 + i, tint=COMMAND.rib)

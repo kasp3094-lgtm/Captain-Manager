@@ -1,6 +1,7 @@
 // Takes pictures of rooms with the game's own renderer, for judging the art.
 //   node art/tools/look.mjs out.png "rooms=slice&at=21,8.5,1.65&yaw=90" [out2.png "…"]…
 //   node art/tools/look.mjs out.png "ships=patrol&yaw=40&pitch=18&far=190"     (from outside)
+//   node art/tools/look.mjs out.png "displays=all&time=490"     (what the bridge's displays show)
 // Needs the dev server: npx vite --port 5199
 import { existsSync } from 'node:fs';
 import { chromium } from '@playwright/test';
@@ -16,7 +17,8 @@ const browser = await chromium.launch({
 const pages = new Map();
 const shoot = async (out, query) => {
   const q = new URLSearchParams(query);
-  const key = q.has('ships') ? 'ships' : `${q.get('rooms')}|${q.get('lib')}`;
+  const special = ['ships', 'displays'].find((name) => q.has(name));
+  const key = special ?? `${q.get('rooms')}|${q.get('lib')}`;
   let page = pages.get(key);
   if (!page) {
     page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
@@ -28,7 +30,7 @@ const shoot = async (out, query) => {
         console.log(m.type(), m.text().slice(0, 1500)),
     );
     const failed = new Promise((_, reject) => page.on('pageerror', (e) => reject(e)));
-    const html = q.has('ships') ? 'space' : 'look';
+    const html = { ships: 'space', displays: 'displays' }[special] ?? 'look';
     await page.goto(`http://localhost:${process.env.PORT ?? 5199}/art/tools/${html}.html?${query}`);
     // A page that fails to start says so at once, rather than after two minutes.
     await Promise.race([

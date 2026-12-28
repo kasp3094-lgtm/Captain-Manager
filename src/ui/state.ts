@@ -34,6 +34,14 @@ export interface TargetView {
   readonly note: string | null;
 }
 
+/** One of the bridge's big displays, looked at closely. */
+export interface DisplayView {
+  /** The key that brings it up. */
+  readonly number: number;
+  readonly title: string;
+  readonly about: string;
+}
+
 /** Where the captain is wanted. */
 export interface Objective {
   /** "Go to the bridge". */
@@ -52,6 +60,7 @@ export interface GameUiState {
   readonly tab: PadTab;
   readonly here: Here | null;
   readonly target: TargetView | null;
+  readonly display: DisplayView | null;
   /** True while the view fades to black. */
   readonly fading: boolean;
   /** Ship's time, "07:52", and the day aboard (0 is the first). */
@@ -80,6 +89,7 @@ export const gameUi = createStore<GameUiState>({
   tab: 'map',
   here: null,
   target: null,
+  display: null,
   fading: false,
   time: '',
   day: 0,

@@ -4,6 +4,8 @@
  * it is, and the bridge's displays and the decision screen show whom we meet.
  */
 import { z } from 'zod';
+import { CLOCK_TIME } from './balance';
+import { minutes } from './crew';
 import type { Ship } from './ship';
 
 const Id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower-case words joined by dashes');
@@ -55,6 +57,46 @@ const VesselSchema = z.strictObject({
   side: z.enum(SIDES).optional(),
 });
 
+/** What the sensors make of something, line by line: what is looked at, and what it says. */
+export const SeenSchema = z
+  .array(z.tuple([z.string().min(1).max(20), z.string().min(1).max(34)]))
+  .min(1)
+  .max(6);
+
+/** Where a contact is at one time of the day: degrees clockwise off our bow, and kilometres. */
+const FixSchema = z.tuple([CLOCK_TIME, z.number().min(0).max(360), z.number().positive()]);
+
+/** Somebody who goes about their business where we can see them. */
+const TrafficSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1).max(24),
+  kind: z.string().min(1).max(40),
+  side: z.enum(SIDES).optional(),
+  model: Id.optional(),
+  /** It goes straight from the first place to the second, and isn't seen before and after. */
+  track: z.tuple([FixSchema, FixSchema]),
+  /** How loud its drive is, 0 to 1, for the array that listens. */
+  loud: z.number().min(0).max(1),
+  seen: SeenSchema,
+});
+
+/** A place on the chart: shares of its width and height, which may lie a little beyond its edge. */
+const Share = z.number().min(-0.2).max(1.2);
+
+/** The leg of the patrol we are on, and the chart it is shown on. */
+const LegSchema = z.strictObject({
+  number: z.number().int().positive(),
+  name: z.string().min(1).max(30),
+  /** Kilometres a second. */
+  speed: z.number().positive(),
+  /** Where we go: name, days after the start of the leg, and where that is. */
+  stops: z.array(z.tuple([z.string().min(1).max(20), z.number().min(0), Share, Share])).min(2),
+  /** Where the Belt lies, and how wide it is there. */
+  belt: z.array(z.tuple([Share, Share, z.number().positive().max(0.3)])).min(2),
+  /** The border. */
+  line: z.array(z.tuple([Share, Share])).min(2),
+});
+
 export const VesselsSchema = z.strictObject({
   ours: z.strictObject({
     /** The model's name (art/ships/): public/assets/ship/outside/<model>.bin. */
@@ -63,19 +105,24 @@ export const VesselsSchema = z.strictObject({
     parts: z.array(PartSchema).min(1),
   }),
   others: z.array(VesselSchema),
+  traffic: z.array(TrafficSchema),
   orders: z.strictObject({
     title: z.string().min(1),
     text: z.string().min(1),
     next: z.string().min(1),
+    leg: LegSchema,
   }),
 });
 
 export type Vessels = z.infer<typeof VesselsSchema>;
 export type ShipPart = z.infer<typeof PartSchema>;
 export type Vessel = z.infer<typeof VesselSchema>;
+export type Traffic = z.infer<typeof TrafficSchema>;
+export type Orders = Vessels['orders'];
+export type Leg = Orders['leg'];
 
 /** Every part is worked from a room there is, and every part and every ship has a name of its own. */
-export function checkVessels({ ours, others }: Vessels, ship: Ship): string[] {
+export function checkVessels({ ours, others, traffic, orders }: Vessels, ship: Ship): string[] {
   const rooms = new Set(ship.decks.flatMap((deck) => deck.rooms.map((room) => room.id)));
   const seen = new Set<string>();
   const problems: string[] = [];
@@ -90,5 +137,19 @@ export function checkVessels({ ours, others }: Vessels, ship: Ship): string[] {
     if (models.has(id)) problems.push(`others: there are two called "${id}"`);
     models.add(id);
   }
+  const names = new Set<string>();
+  for (const { id, model, track } of traffic) {
+    if (names.has(id)) problems.push(`traffic: there are two called "${id}"`);
+    names.add(id);
+    if (model && !models.has(model)) problems.push(`traffic: ${id}: there is no model "${model}"`);
+    if (minutes(track[0][0]) === minutes(track[1][0]))
+      problems.push(`traffic: ${id}: its track starts and ends at the same time`);
+  }
+  const { stops } = orders.leg;
+  stops.forEach(([name, day], i) => {
+    if (day <= (stops[i - 1]?.[1] ?? -1))
+      problems.push(`orders: leg: "${name}" must come later than the stop before it`);
+  });
+  if (stops[0]![1] !== 0) problems.push('orders: leg: its first stop must be on day 0');
   return problems;
 }

@@ -90,6 +90,8 @@ export class Crowd {
   private readonly waiting = new Map<number, (reply: BodyReply) => void>();
   private readonly base: string;
   readonly materials: CrewMaterials;
+  /** Whoever isn't to be drawn, though they'd show: they stand in the way of a closer look at a display. */
+  hidden: ((view: CrewView) => boolean) | null = null;
   private readonly average: Float32Array;
   private next = 0;
   private look = 0;
@@ -265,7 +267,7 @@ export class Crowd {
       const far = Math.hypot(view.x - eye.x, view.y - eye.y, view.z + 1 - eye.z);
       if (far > this.quality.crowd) continue;
       const frame = this.frameOf(view);
-      if (!frame) continue;
+      if (!frame || this.hidden?.(view)) continue;
       AT.set(view.x, view.z + MIDDLE, view.y, 1).applyMatrix4(m);
       const ahead = -AT.z;
       if (ahead < -RADIUS) continue;

@@ -24,7 +24,6 @@ test('cloth, leather, rubber and felt are as deep on people as on the ship', () 
       uLamps: { value: new Vector2() },
       uGlint: { value: 1 },
       uTime: { value: 0 },
-      uGrime: { value: 0 },
     },
     false,
   );

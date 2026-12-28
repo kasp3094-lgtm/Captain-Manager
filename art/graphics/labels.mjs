@@ -5,6 +5,7 @@ import {
   PAPER,
   crest,
   crew,
+  displays,
   family,
   full,
   letters,
@@ -214,6 +215,10 @@ stencil('nostep', 'NO STEP', 260, 56, INK.yellow);
 stencil('secure', 'SECURE FOR TURNS', 640, 60, INK.white);
 stencil('air', 'EMERGENCY AIR', 460, 60, INK.white);
 stencil('lamp', 'BATTLE LAMP', 330, 46, INK.white);
+// On the frames of the bridge's big displays: their numbers and what they are for.
+displays.forEach(({ id, name }, i) =>
+  stencil(`display-${id}`, `DISPLAY ${i + 1}. ${name.toUpperCase()}`, 420, 40, INK.white, 1000),
+);
 stencil('phone', 'SOUND-POWERED', 330, 40, INK.white);
 // Lit from behind, on the box that says how ready the ship is.
 ['BATTLE STATIONS', 'CRUISING WATCH', 'STAND EASY'].forEach((s, i) =>

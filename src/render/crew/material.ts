@@ -428,7 +428,7 @@ export class CrewMaterials {
     maps: CrewTextures,
     surface: CompressedArrayTexture,
     list: readonly SurfaceInfo[],
-    { uLamps, uGlint, uTime }: ShipMaterials['shared'],
+    { uLamps, uGlint, uTime }: Pick<ShipMaterials['shared'], 'uLamps' | 'uGlint' | 'uTime'>,
     /** Smooth hair edges need a picture with several samples per pixel. */
     private readonly smooth: boolean,
   ) {

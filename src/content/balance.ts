@@ -23,7 +23,8 @@ const PlayerTuningSchema = z
 
 export type PlayerTuning = z.infer<typeof PlayerTuningSchema>;
 
-const CLOCK_TIME = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time like "07:50"');
+/** A time of day. */
+export const CLOCK_TIME = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time like "07:50"');
 
 /** How ship's time runs while you walk the ship. */
 const TimeSchema = z.strictObject({

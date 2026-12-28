@@ -1,5 +1,6 @@
 /** How good the picture is: from the best a strong graphics card manages to what any can do. */
 import type { WebGLRenderer } from 'three';
+import type { DisplayQuality } from '../render/displays/displays';
 import type { ShipQuality } from '../render/ship';
 
 export interface Quality extends ShipQuality {
@@ -12,6 +13,8 @@ export interface Quality extends ShipQuality {
   /** How many people are drawn at once, and up to how far away (metres). */
   readonly people: number;
   readonly crowd: number;
+  /** The big displays on the bridge. */
+  readonly displays: DisplayQuality;
 }
 
 export type QualityName = 'high' | 'medium' | 'low';
@@ -26,6 +29,7 @@ export const QUALITY: Readonly<Record<QualityName, Quality>> = {
     scale: 1.5,
     people: 36,
     crowd: 60,
+    displays: { scale: 1.5, samples: 4 },
   },
   medium: {
     keep: 11,
@@ -36,6 +40,7 @@ export const QUALITY: Readonly<Record<QualityName, Quality>> = {
     scale: 1,
     people: 26,
     crowd: 45,
+    displays: { scale: 1, samples: 4 },
   },
   low: {
     keep: 8,
@@ -46,6 +51,7 @@ export const QUALITY: Readonly<Record<QualityName, Quality>> = {
     scale: 0.75,
     people: 16,
     crowd: 32,
+    displays: { scale: 0.7, samples: 0 },
   },
 };
 

@@ -420,7 +420,7 @@ def overhead(w=1.6, seed=1, pics='status|trace'):
 
 @prop('chart_table', lit='atlas', density=22, spots=[{'x': -0.35, 'y': -0.75, 'turn': 180, 'pose': 'lean'}, {'x': 0.35, 'y': 0.75, 'turn': 0, 'pose': 'lean'}])
 def chart_table(w=1.7, d=1.0, pic='nav', body='#4a5356'):
-    """A lit plotting table with rails to lean on."""
+    """A chart table: a display lying flat under armoured glass, with rails to lean on."""
     m = slab(-w / 2 + 0.12, -d / 2 + 0.12, 0, w / 2 - 0.12, d / 2 - 0.12, 0.10, 0.01).mat('steel_dark')
     m += slab(-w / 2 + 0.08, -d / 2 + 0.08, 0.10, w / 2 - 0.08, d / 2 - 0.08, 0.80, 0.014).mat('paint_worn', body).worn(0.9)
     m += slab(-w / 2, -d / 2, 0.80, w / 2, d / 2, 0.90, 0.014).mat('paint_worn', body).worn(1.0)
@@ -433,10 +433,6 @@ def chart_table(w=1.7, d=1.0, pic='nav', body='#4a5356'):
     for x in (-w * 0.36, 0, w * 0.36):
         for s in (-1, 1):
             m += pipe([(x, s * d / 2, 0.86), (x, s * (d / 2 + 0.04), 0.93)], 0.008, 0, 6).mat('steel')
-    # Dividers and a straight edge left on the chart.
-    m += bar([(-0.2, -0.1, 0.905), (0.25, 0.05, 0.905)], 0.035, 0.003).mat('steel')
-    for a in (-8, 8):
-        m += pipe([(0.42, 0.18, 0.915), (0.42 + 0.13 * math.sin(math.radians(a)), 0.05, 0.905)], 0.003, 0, 5).mat('steel')
     return m, {'lamps': [lamp((0, 0, 0.92), (w * 0.4, 0, 0), (0, d * 0.4, 0), '#a9d6ea', 0.6, way='up')]}
 
 

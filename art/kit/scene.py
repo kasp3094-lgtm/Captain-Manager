@@ -48,6 +48,12 @@ def lamp(c, u, v, colour, strength, group=2, way=None, two=False) -> Lamp:
     return Lamp(c, u, v, srgb(colour) * strength, group, two)
 
 
+def screen(id, c, w, h, turn=0.0) -> dict:
+    """A display the captain can look at closely (content/ship/displays.yaml): the middle of its picture
+    in the prop's own space, its size, and how far it is turned from facing -Y (as a spot's `turn`)."""
+    return {'id': id, 'c': c, 'w': w, 'h': h, 'turn': turn}
+
+
 @dataclass
 class Prop:
     name: str
@@ -58,6 +64,7 @@ class Prop:
     spots: list = field(default_factory=list)  # places people use it from
     lamps: list = field(default_factory=list)
     clock: tuple | None = None  # a clock's dial: how far it stands out, its radius, hours ahead
+    shows: list = field(default_factory=list)  # displays the captain can look at closely: see screen()
     uv2: np.ndarray | None = None
     tile: tuple = (0, 0)
 
@@ -90,7 +97,7 @@ def build_prop(name: str, **kw) -> Prop:
     p = Prop(
         name if not kw else f'{name}~{hashlib.md5(repr(key).encode()).hexdigest()[:7]}',
         out, extra.get('lit', d['lit']), extra.get('density', d['density']), solid or [],
-        extra.get('spots', d['spots']), extra.get('lamps', d['lamps'] or []), extra.get('clock'),
+        extra.get('spots', d['spots']), extra.get('lamps', d['lamps'] or []), extra.get('clock'), extra.get('shows', []),
     )
     if p.lit == 'atlas':
         unwrap(p)
@@ -231,6 +238,10 @@ class Room:
             c, d = self._pt(q.m, (0, -out, 0)), q.m[:3, :3] @ (0, -1, 0)
             yaw = math.degrees(math.atan2(d[0], d[1])) % 360
             self.clocks.append([round(float(v), 4) for v in (c[0], c[2], -c[1], yaw, r * scale, ahead)])
+        for s in p.shows:
+            c = self._pt(q.m, s['c'])
+            self.screens.append({'id': s['id'], 'x': round(float(c[0]), 3), 'y': round(float(-c[1]), 3), 'z': round(float(c[2] - self.z0), 3),
+                                 'yaw': round((180 - (turn(face) + s['turn'])) % 360, 2), 'w': s['w'] * scale, 'h': s['h'] * scale})
         for s in p.spots if use else []:
             # 'z': None is the deck, however high the thing hangs.
             up = s.get('z', 0.0)

@@ -15,6 +15,7 @@ from kit.bake import bake  # noqa: E402
 from kit.export import write_room  # noqa: E402
 from kit.paths import PUBLIC  # noqa: E402
 from ships import SHIPS  # noqa: E402
+from ships.outline import outline  # noqa: E402
 
 if __name__ == '__main__':
     a = argparse.ArgumentParser()
@@ -30,6 +31,6 @@ if __name__ == '__main__':
         print(f'{name}: {" x ".join(f"{v:.1f}" for v in r.size)} m, {len(m.t)} triangles, {len(m.p)} corners ({time.time() - t:.0f} s)', flush=True)
         if o.stop:
             continue
-        size = write_room(r, bake(r, o.q, keep=True), folder=folder, meta={'size': r.size, 'boxes': r.boxes}, shared=frozenset())
+        size = write_room(r, bake(r, o.q, keep=True), folder=folder, meta={'size': r.size, 'boxes': r.boxes, 'outline': outline(r)}, shared=frozenset())
         maps = sum(os.path.getsize(f'{folder}/{name}_{s}.avif') for s in 'abdr')
         print(f'  {size / 1024:.0f} KB shapes, {maps / 1024:.0f} KB light, {time.time() - t:.0f} s', flush=True)

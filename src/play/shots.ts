@@ -1,6 +1,7 @@
 /**
  * The camera in a scene. Whoever speaks is seen close by, from about where the captain stands, as
- * if the captain looked only at them; for the rest it shows what is in front of the captain.
+ * if the captain looked only at them; for the rest it shows what is in front of the captain. It also
+ * takes a closer look at the displays on the bridge (closer.ts).
  * It breathes a little, closes in slowly, and glides back to the captain's own eyes at the end.
  */
 import { Quaternion, Vector3, type PerspectiveCamera } from 'three';
@@ -84,6 +85,11 @@ export class Shots {
       eye.z - Math.cos(yaw * TURN) * 2,
     );
     this.set({ who: null, eye, look, view: WIDE.view, blur: WIDE.blur });
+  }
+
+  /** A steady look straight at something: a display. */
+  still(eye: Vector3, look: Vector3, view: number): void {
+    this.set({ who: null, eye, look, view, blur: 0 });
   }
 
   /** The next change of view glides over this many seconds rather than cuts. */

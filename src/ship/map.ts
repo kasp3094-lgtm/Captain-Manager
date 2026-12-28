@@ -9,6 +9,7 @@
  * and y from starboard; heights are above the lowest deck.
  */
 import type { Deck, Room, Shaft, Ship } from '../content/ship';
+import type { Screen } from './screens';
 
 /** x0, y0, z0, x1, y1, z1. */
 export type Box = readonly [number, number, number, number, number, number];
@@ -62,6 +63,8 @@ export interface RoomPlan {
   readonly solids?: readonly Box[];
   /** Places to sit, stand, work and sleep. */
   readonly uses?: readonly Use[];
+  /** Big displays the captain can look at closely. */
+  readonly screens?: readonly Screen[];
   /** How far the eye opens there, by day and by night. */
   readonly exposure: readonly [number, number];
   /** The size of its light sheets, and of all its files. */
@@ -126,6 +129,8 @@ export interface Place {
   readonly sheets: readonly Sheet[];
   readonly solids: readonly Box[];
   readonly uses: readonly Use[];
+  /** Big displays the captain can look at closely. */
+  readonly screens: readonly Screen[];
   readonly gates: readonly Gate[];
   readonly plan: RoomPlan;
 }
@@ -177,6 +182,7 @@ export class ShipMap {
         sheets: sheetsOf(built),
         solids: built.solids ?? [],
         uses: built.uses ?? [],
+        screens: built.screens ?? [],
         gates: gates.filter((gate) => gate.a === id || gate.b === id),
         plan: built,
       });

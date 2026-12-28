@@ -5,7 +5,16 @@
  */
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { balance, crew, dialog, events, ship, sounds, vessels } from './content/gameContent';
+import {
+  balance,
+  crew,
+  dialog,
+  displays,
+  events,
+  ship,
+  sounds,
+  vessels,
+} from './content/gameContent';
 import { Game } from './play/game';
 import { parseLaunchParams } from './play/params';
 import { App } from './ui/App';
@@ -28,6 +37,7 @@ try {
     ship,
     sounds,
     vessels,
+    displays,
     crew,
     dialog,
     events,

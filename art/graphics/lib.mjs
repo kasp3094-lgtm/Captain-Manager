@@ -11,6 +11,7 @@ export const ship = read('ship/ship.yaml');
 export const shipName = ship.name.replace(/^\S+\s+/, ''); // without the CNS
 export const crew = read('crew/characters.yaml').characters;
 export const vessels = read('vessels.yaml');
+export const displays = read('ship/displays.yaml');
 const names = read('crew/names.yaml');
 export const family = names.family ?? names.families ?? [];
 

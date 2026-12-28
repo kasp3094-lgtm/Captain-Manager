@@ -21,6 +21,7 @@ import {
   type CrewContent,
 } from './crew';
 import { DialogFileSchema, type DialogFile } from './dialog';
+import { DisplaysSchema, checkDisplays } from './displays';
 import { EventSchema, type EventData } from './events';
 import { compileInk } from './ink';
 import {
@@ -57,6 +58,7 @@ export const CONTENT_KINDS: readonly ContentKind[] = [
   { name: 'deck plan', pattern: DECK_FILE, schema: DeckSchema },
   { name: 'sounds', pattern: /^ship\/sounds\.yaml$/, schema: SoundsSchema },
   { name: 'symbols', pattern: /^ship\/symbols\.yaml$/, schema: SymbolsSchema },
+  { name: 'displays', pattern: /^ship\/displays\.yaml$/, schema: DisplaysSchema },
   { name: 'vessels', pattern: /^vessels\.yaml$/, schema: VesselsSchema },
   { name: 'billets', pattern: /^crew\/billets\.yaml$/, schema: BilletsSchema },
   { name: 'characters', pattern: /^crew\/characters\.yaml$/, schema: CharactersSchema },
@@ -135,6 +137,11 @@ export const CONTENT_CHECKS: readonly ContentCheck[] = [
       if (!ship || !symbols) return ['ship/ship.yaml and ship/symbols.yaml are both needed'];
       return checkSymbols(symbols, ship).map((problem) => `ship/symbols.yaml: ${problem}`);
     },
+  },
+  {
+    name: 'displays',
+    files: 'ship/displays.yaml',
+    run: (_, plan) => checkDisplays(plan).map((problem) => `ship/displays.yaml: ${problem}`),
   },
   {
     name: 'vessels',
