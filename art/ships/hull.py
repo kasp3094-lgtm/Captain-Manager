@@ -27,7 +27,11 @@ SCALE = 1 / 8
 
 # Weathered naval greys, and what shows where a plate was swapped in a hurry.
 HULL, HULL_DARK, HULL_LIGHT, PRIMER = '#565e60', '#3d4446', '#687070', '#6b5641'
-MARK = '#b08a34'
+
+# The fleet's colours: blue-grey steel, a navy band, ochre where it matters.
+STEEL, DARK, PALE, DEEP, BAND, MARK = '#434d55', '#2a333a', '#59646c', '#1a2025', '#1f3147', '#94702c'
+GUTS = ('#434c51', '#333c42', '#525c61', '#57503a')  # what lies in the gaps
+COLD, WARM = '#9fd6ff', '#ffd9a0'  # the light of the array and the drives; that of the rooms
 
 
 def unit(v):
@@ -42,6 +46,12 @@ def mix(a: str, b: str, k: float) -> str:
 
 def shade(c: str, k: float) -> str:
     return mix(c, '#ffffff' if k > 0 else '#000000', abs(k))
+
+
+def facing(q, way) -> list:
+    """Four corners, turned so that their face looks `way`."""
+    q = [np.asarray(k, float) for k in q]
+    return q if np.cross(q[1] - q[0], q[3] - q[0]) @ np.asarray(way, float) > 0 else q[::-1]
 
 
 class Side:
@@ -309,6 +319,14 @@ def plates(side: Side, x0, x1, t0=0.0, t1=1.0, rows=1, long=(6.0, 13.0), seed=1,
     return parts
 
 
+def ends(ring, way, tint=HULL, **how) -> list:
+    """Closes the end of a hull: plates one above the other across a ring of its corners. `way`: -1 for the
+    end that looks forward, 1 for the stern."""
+    ring = np.asarray(ring, float)
+    s, p = (sorted((c for c in ring if side * (c[1] - ring[:, 1].mean()) > 0), key=lambda c: c[2]) for side in (1, -1))
+    return [plate(facing([s[i], s[i + 1], p[i + 1], p[i]], (way, 0, 0)), tint=tint, seed=900 + i, **how) for i in range(min(len(s), len(p)) - 1)]
+
+
 def quilt(q, nu, nv, tint=HULL, thick=0.4, gap=0.07, seed=1, mat='paint', rough=0.03, odd=0.0, bevel=0.06) -> list:
     """A quadrangle covered with nu by nv plates; its corners are given in order round its outer face,
     nu goes along the first side."""
@@ -333,7 +351,7 @@ def quilt(q, nu, nv, tint=HULL, thick=0.4, gap=0.07, seed=1, mat='paint', rough=
     return p
 
 
-def trench(side: Side, x0, x1, t0, t1, seed=1, depth=0.5, pitch=1.6, busy=1.0, tints=None) -> list:
+def trench(side: Side, x0, x1, t0, t1, seed=1, depth=0.5, pitch=1.6, busy=1.0, tints=None, ribs='#5b6466') -> list:
     """An open strip between plates: ribs across it, pipes along it, boxes, valves and vents. `tints`: four
     colours to use for them instead of the usual ones."""
     boxes = tints or ('#667072', '#4d5557', '#7b8280', '#59513c')
@@ -344,7 +362,7 @@ def trench(side: Side, x0, x1, t0, t1, seed=1, depth=0.5, pitch=1.6, busy=1.0, t
     for i in range(n + 1):
         x = x0 + (x1 - x0) * i / n
         a, b = side.at(x, t0, -depth), side.at(x, t1, -depth)
-        parts.append(bar([a, b], 0.16, depth * 1.5, r=0.02).mat('paint_worn', '#5b6466'))
+        parts.append(bar([a, b], 0.16, depth * 1.5, r=0.02).mat('paint_worn', ribs))
     for k in range(max(2, int(4 * busy))):
         t = t0 + (t1 - t0) * (0.12 + 0.76 * (k + g.uniform(0.1, 0.9)) / max(2, int(4 * busy)))
         r = float(g.choice([0.06, 0.09, 0.13]))
@@ -352,7 +370,8 @@ def trench(side: Side, x0, x1, t0, t1, seed=1, depth=0.5, pitch=1.6, busy=1.0, t
         parts.append(pipe(run, r, seg=7).mat(*[('paint_worn', pipes[0]), ('galv', None), ('paint_worn', pipes[1]), ('steel_dark', None)][int(g.integers(4))]))
     w = side.width((x0 + x1) / 2) * (t1 - t0)
     for i in range(int((x1 - x0) / pitch * 1.4 * busy)):
-        x = float(g.uniform(x0 + 0.5, x1 - 0.5))
+        edge = min(0.5, (x1 - x0) * 0.45)
+        x = float(g.uniform(x0 + edge, x1 - edge))
         t = t0 + (t1 - t0) * float(g.uniform(0.15, 0.85))
         a, b, c = float(g.uniform(0.4, 1.3)), float(g.uniform(0.25, 0.55)) * w, float(g.uniform(0.18, 0.48))
         parts.append(on(slab(-a / 2, -b / 2, 0, a / 2, b / 2, c, 0.03).mat('paint_worn', boxes[int(g.integers(4))]), side, x, t, -depth))
@@ -381,57 +400,84 @@ def vent(w=1.6, h=0.9, n=6, tint=HULL_DARK) -> Mesh:
     return m
 
 
-def rungs(length=3.0, w=0.45, pitch=0.35) -> Mesh:
-    """Rungs to climb by, up the Y axis."""
-    m = Mesh()
-    for i in range(int(length / pitch)):
-        y = (i + 0.5) * pitch
-        m += pipe([(-w / 2, y, 0), (-w / 2, y, 0.16), (w / 2, y, 0.16), (w / 2, y, 0)], 0.022, 0.04, 5).mat('paint_worn', MARK)
-    return m
-
-
-def handrail(length, high=1.0, pitch=1.5, tint='#8b9290') -> Mesh:
-    """A rail along the X axis, standing on Z = 0: how tall a person is out here."""
-    n = max(1, round(length / pitch))
-    m = Mesh()
-    for z in (high, high * 0.55):
-        m += pipe([(0, 0, z), (length, 0, z)], 0.028, 0, 5).mat('paint_worn', tint)
-    for i in range(n + 1):
-        m += pipe([(length * i / n, 0, 0), (length * i / n, 0, high)], 0.024, 0, 5).mat('paint_worn', tint)
-    return m
-
-
-def thruster(r=0.42, n=4) -> Mesh:
-    """A block of manoeuvring thrusters: four nozzles, each its own way."""
-    m = extrude(rrect(2.0, 2.0, 0.35), 0.55, 0.12).mat('paint_worn', HULL_DARK).worn(1.2)
-    m += slab(-0.5, -0.5, 0.5, 0.5, 0.5, 0.9, 0.08).mat('paint_worn', '#4b5355')
-    cone = lathe([(r * 0.45, 0), (r * 0.62, 0.22), (r, 0.72), (r * 0.94, 0.72), (r * 0.52, 0.18), (0.0, 0.10)], 14, 40).mat('steel_dark')
-    for i in range(n):
-        m += cone.copy().ry(68).at(0.42, 0, 0.62).rz(i * 360 / n)
-    return m
-
-
 def nav_light(colour='#ffffff', strength=6.0, r=0.16) -> Mesh:
     m = cyl(r * 1.5, 0.10, 10, 0.02).mat('steel_dark')
     m += cyl(r * 0.5, 0.22, 8, 0.02).at(0, 0, 0.1).mat('steel_dark')
     return m + sphere(r, 10, 8).at(0, 0, 0.36).glow(colour, strength, 'night')
 
 
-def flood(strength=9.0) -> Mesh:
-    """A work light on a bracket that shines along the hull, towards +Y."""
-    m = slab(-0.06, -0.06, 0, 0.06, 0.06, 0.5, 0.01).mat('steel_dark')
-    m += slab(-0.28, -0.14, 0.42, 0.28, 0.12, 0.74, 0.03).mat('paint_worn', HULL_DARK)
-    return m + slab(-0.22, 0.121, 0.47, 0.22, 0.135, 0.69, 0).glow('#fff1d8', strength, 'night')
+def gallery(n, pitch=1.45, w=1.15, h=0.95, dark=(), strength=1.7, colour=None) -> Mesh:
+    """Windows set deep in the armour, along X: a frame, posts between them, light from the room."""
+    long = n * pitch
+    m = extrude(rrect(long + 0.9, h + 0.95, 0.3), 0.62, 0.14, holes=[rrect(long + 0.1, h + 0.1, 0.16)]).mat('paint_worn', DARK).worn(1.1)
+    for i in range(n):
+        x = (i - (n - 1) / 2) * pitch
+        pane = slab(x - w / 2, -h / 2, 0.10, x + w / 2, h / 2, 0.12, 0)
+        m += pane.mat('mirror') if i in dark else pane.glow(colour or WARM, strength, 'night')
+        if i:
+            m += slab(x - pitch / 2 - 0.13, -h / 2 - 0.05, 0.05, x - pitch / 2 + 0.13, h / 2 + 0.05, 0.40, 0.04).mat('paint_worn', DEEP)
+    return m
 
 
-def windows(n, pitch=1.4, w=0.95, h=0.75, tint=HULL_DARK, colour='#ffd9a0', strength=1.6, dark=()) -> Mesh:
-    """A row of lit scuttles along X in a stiffened frame."""
-    long = n * pitch + 0.5
-    at = [(i - (n - 1) / 2) * pitch for i in range(n)]
-    m = extrude(rrect(long, h + 0.7, 0.2), 0.22, 0.05, holes=[[(x + a, b) for a, b in rrect(w, h, 0.18)] for x in at]).mat('paint_worn', tint).worn(1.1)
-    for i, x in enumerate(at):
-        pane = slab(x - w / 2 - 0.02, -h / 2 - 0.02, 0.03, x + w / 2 + 0.02, h / 2 + 0.02, 0.05, 0)
-        m += pane.mat('steel_dark') if i in dark else pane.glow(colour, strength, 'night')
+def flat_array(side, s0, s1, t0, t1) -> list:
+    """A flat sensor array in the plating: rows of dark tiles in a steel frame, a faint light in the seams."""
+    p = []
+    wide, high = s1 - s0, side.width((s0 + s1) / 2) * (t1 - t0)
+    n, k = max(3, round(wide / 0.8)), max(2, round(high / 0.8))
+    at = lambda i, j, out: side.at(s0 + (s1 - s0) * i / n, t0 + (t1 - t0) * j / k, out)
+    p.append(plate(facing([at(0, 0, -0.16), at(n, 0, -0.16), at(n, k, -0.16), at(0, k, -0.16)], side.normal(s0)), 0.2, 0, '#6fb4e0', 'paint').glow('#5f9fd0', 0.10, 'night'))
+    for i in range(n):
+        for j in range(k):
+            e = 0.055
+            q = [at(i + a, j + b, 0.0) for a, b in ((e, e), (1 - e, e), (1 - e, 1 - e), (e, 1 - e))]
+            p.append(plate(facing(q, side.normal(s0)), 0.15, 0.05, '#10181f' if (i + j) % 2 else '#141e26', 'paint'))
+    rim = [at(0, 0, 0.02), at(n, 0, 0.02), at(n, k, 0.02), at(0, k, 0.02)]
+    for q, r in zip(rim, rim[1:] + rim[:1]):
+        p.append(bar([q, r], 0.34, 0.30, r=0.06).mat('paint_worn', STEEL))
+    return p
+
+
+def turret() -> Mesh:
+    """Point defence: two short barrels in a low house that turns all the way round, its eye between them."""
+    m = lathe([(2.55, 0), (2.55, 0.35), (2.25, 0.6), (0, 0.6)], 40, 30).mat('paint_worn', DARK).worn(1.1)
+    house = Hull([(-2.0, 1.05, 0.55, 1.35, 0.1, 0.35), (-0.7, 1.75, 0.55, 2.25, 0.1, 0.75), (1.0, 1.75, 0.55, 2.25, 0.1, 0.75), (2.0, 1.25, 0.55, 1.55, 0.1, 0.5)])
+    m += house.core(0.0, PALE, 'paint')
+    for s in (-1, 1):
+        m += slab(-3.0, s * 0.72 - 0.27, 1.02, -0.6, s * 0.72 + 0.27, 1.60, 0.10).mat('paint_worn', DARK).worn(1.2)
+        m += slab(-5.1, s * 0.72 - 0.13, 1.16, -2.9, s * 0.72 + 0.13, 1.46, 0.05).mat('steel_dark')
+        m += slab(-5.3, s * 0.72 - 0.19, 1.10, -4.7, s * 0.72 + 0.19, 1.52, 0.06).mat('paint_worn', '#454f55')
+        for x in (0.1, 0.45, 0.8):
+            m += slab(x - 0.09, s * 1.45 - 0.22, 1.80, x + 0.09, s * 1.45 + 0.22, 2.02, 0.03).rx(-s * 0).mat('steel_dark')
+    m += slab(-1.0, -0.42, 2.18, 0.9, 0.42, 2.34, 0.05).mat('paint_worn', BAND)
+    return m + lens(0.24, 0.35).ry(-90).at(-1.72, 0, 1.52)
+
+
+def emitter() -> Mesh:
+    """The comms emitter: a round plate that steers its beam by itself, flush in her back."""
+    m = lathe([(2.35, 0), (2.35, 0.42), (2.15, 0.6), (1.95, 0.6), (1.85, 0.40), (0, 0.40)], 44, 30).mat('paint_worn', DARK).worn(1.1)
+    for r in (0.42, 0.84, 1.26, 1.68):
+        n = max(6, round(2 * math.pi * r / 0.44))
+        for i in range(n):
+            a = 2 * math.pi * (i + 0.5 * (r > 1)) / n
+            m += slab(-0.17, -0.18, 0.40, 0.17, 0.18, 0.47, 0.03).mat('plate').rz(math.degrees(a)).at(r * math.cos(a), r * math.sin(a), 0)
+    m += lathe([(1.93, 0.55), (1.93, 0.615), (1.88, 0.615), (1.88, 0.55)], 44, 30).glow(COLD, 1.8, 'night')
+    return m
+
+
+def collar() -> Mesh:
+    """Where another ship or a station takes hold of her: a ring round a hatch."""
+    m = lathe([(1.30, 0), (1.75, 0), (1.75, 0.30), (1.60, 0.42), (1.38, 0.42), (1.30, 0.30), (1.30, 0)], 32, 35).mat('paint_worn', '#454f55').worn(1.3)
+    m += cyl(1.30, 0.10, 32, 0.03).mat('paint_worn', DARK) + cyl(0.95, 0.10, 28, 0.03).at(0, 0, 0.1).mat('paint_worn', STEEL)
+    for i in range(4):
+        m += slab(1.30, -0.22, 0.30, 1.72, 0.22, 0.50, 0.04).mat('paint_worn', MARK).worn(1.3).rz(45 + 90 * i)
+    return m
+
+
+def jets() -> Mesh:
+    """What turns her: four slots in a block that lies flush."""
+    m = extrude(rrect(2.7, 1.7, 0.3), 0.16, 0.06).mat('paint_worn', '#3a454c').worn(1.2)
+    for x in (-0.84, -0.28, 0.28, 0.84):
+        m += slab(x - 0.17, -0.55, 0.13, x + 0.17, 0.55, 0.17, 0).mat('paint', '#0c1013')
     return m
 
 
@@ -439,70 +485,6 @@ def lens(r=0.5, deep=0.5) -> Mesh:
     """An optical head: a barrel, a hood, and glass that mirrors the sky."""
     m = lathe([(r * 1.25, 0), (r * 1.25, deep * 0.5), (r * 1.05, deep * 0.62), (r * 1.05, deep), (r * 0.88, deep), (r * 0.84, deep * 0.72), (0, deep * 0.72)], 22, 35).mat('paint_worn', '#3c4345')
     return m + lathe([(r * 0.84, 0.0), (r * 0.6, 0.05), (r * 0.3, 0.075), (0, 0.08)], 22, 60).at(0, 0, deep * 0.70).mat('mirror')
-
-
-def dish(R=2.6, deep=0.75) -> Mesh:
-    """An antenna dish that looks along +Z: its bowl, its ribs, the horn on three legs."""
-    curve = [(R * k, deep * k * k) for k in np.linspace(0, 1, 9)]
-    m = lathe([(r, z) for r, z in reversed(curve)], 36, 60).mat('paint', '#a8aca6').worn(0.4)
-    m += lathe([(r, z - 0.06) for r, z in curve], 36, 60).mat('paint_worn', '#7f8685')
-    m += lathe([(R, deep - 0.08), (R + 0.07, deep - 0.05), (R + 0.07, deep + 0.03), (R - 0.02, deep + 0.03)], 36, 35).mat('paint_worn', '#7f8685')
-    for i in range(8):
-        a = 2 * math.pi * i / 8
-        m += bar([(0.35 * math.cos(a), 0.35 * math.sin(a), -0.16), (R * 0.98 * math.cos(a), R * 0.98 * math.sin(a), deep - 0.14)], 0.07, 0.14, r=0.01).mat('paint_worn', '#666e6e')
-    top = deep + R * 0.62
-    for i in range(3):
-        a = 2 * math.pi * (i + 0.25) / 3
-        m += pipe([(R * 0.9 * math.cos(a), R * 0.9 * math.sin(a), deep * 0.85), (0.10 * math.cos(a), 0.10 * math.sin(a), top)], 0.045, 0, 6).mat('steel')
-    m += cyl(0.24, 0.5, 12, 0.03).at(0, 0, top - 0.2).mat('paint_worn', '#565e60')
-    return m + cyl(0.45, 0.6, 14, 0.05).at(0, 0, -0.62).mat('paint_worn', '#565e60')
-
-
-def bell(r=3.0, long=7.0, glow='#a9d4ff', strength=9.0) -> Mesh:
-    """A main drive's nozzle, opening towards +Z from its throat at Z = 0: cooling tubes outside,
-    soot inside, and deep in it the light of the drive (in the day group: on while it burns)."""
-    prof = [(r * 0.40 + r * 0.60 * (k ** 0.62), long * k) for k in np.linspace(0, 1, 12)]
-    m = lathe(prof[::1], 44, 50).mat('steel_dark')
-    inner = [(a - 0.12, z) for a, z in prof]
-    m += lathe(inner[::-1], 44, 50).mat('plate')
-    m += lathe([(r, long - 0.02), (r + 0.10, long - 0.10), (r + 0.10, long + 0.06), (r - 0.13, long + 0.06), (r - 0.13, long - 0.02)], 44, 30).mat('steel_dark')
-    for k in (0.12, 0.27, 0.42, 0.58, 0.75, 0.90):
-        a = r * 0.40 + r * 0.60 * k ** 0.62
-        m += lathe([(a - 0.02, long * k - 0.12), (a + 0.13, long * k - 0.09), (a + 0.13, long * k + 0.09), (a + 0.02, long * k + 0.12)], 44, 30).mat('paint_worn', '#4a4f50')
-    for i in range(22):  # pipes down the outside
-        a = 2 * math.pi * i / 22
-        m += pipe([((q + 0.07) * math.cos(a), (q + 0.07) * math.sin(a), z) for q, z in prof[::2]], 0.055, 0, 5).mat('galv')
-    m += cyl(r * 0.40, 0.05, 30, 0).at(0, 0, 0.05).glow(glow, strength, 'day')
-    m += lathe([(r * 0.40 - 0.02, 0.0), (r * 0.43, long * 0.035), (r * 0.53, long * 0.09)][::-1], 30, 50).at(0, 0, 0.06).glow(glow, strength * 0.35, 'day')
-    m += cyl(r * 0.72, 1.1, 30, 0.12).at(0, 0, -1.1).mat('paint_worn', HULL_DARK)
-    return m
-
-
-def tank(r, long, tint='#7c8076') -> Mesh:
-    """A pressure tank lying along X, its middle at the origin, with its straps."""
-    k = [(r * math.sin(a), -long / 2 + r * 0.6 * (1 - math.cos(a))) for a in np.linspace(0.02, math.pi / 2, 6)]
-    m = lathe(k + [(a, -b) for a, b in reversed(k)], 24, 40).ry(90).mat('paint_worn', tint)
-    for x in (-long * 0.27, long * 0.27):
-        m += lathe([(r - 0.02, -0.14), (r + 0.06, -0.12), (r + 0.06, 0.12), (r - 0.02, 0.14)], 24, 30).ry(90).at(x, 0, 0).mat('steel_dark')
-    return m
-
-
-def radiator(long=18.0, high=4.6, n=9, tint='#3b4143') -> Mesh:
-    """A heat radiator standing up along X: a frame, dark panels, the pipes that feed it."""
-    m = Mesh()
-    w = long / n
-    for i in range(n):
-        for f in (-1, 1):
-            p = slab(i * w + 0.10, 0.06, 0.45, (i + 1) * w - 0.10, 0.12, high - 0.25, 0.02).mat('plate' if (i * 7) % 5 else 'steel_dark')
-            m += p if f > 0 else p.at(0, -0.18, 0)
-        for z in np.arange(0.8, high - 0.4, 0.55):
-            m += pipe([(i * w + 0.10, 0.15, z), ((i + 1) * w - 0.10, 0.15, z)], 0.035, 0, 5).mat('galv')
-            m += pipe([(i * w + 0.10, -0.15, z), ((i + 1) * w - 0.10, -0.15, z)], 0.035, 0, 5).mat('galv')
-    for i in range(n + 1):
-        m += slab(i * w - 0.09, -0.16, 0, i * w + 0.09, 0.16, high, 0.03).mat('paint_worn', shade(HULL, -0.12)).worn(1.1)
-    m += slab(-0.09, -0.17, high - 0.22, long + 0.09, 0.17, high, 0.04).mat('paint_worn', MARK).worn(1.2)
-    m += pipe([(-0.4, 0, 0.32), (long + 0.4, 0, 0.32)], 0.22, 0, 10).mat('galv')
-    return m
 
 
 # ---- Light, and out of the workshop --------------------------------------------------------------

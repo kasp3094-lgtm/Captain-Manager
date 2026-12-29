@@ -6,13 +6,13 @@ from functools import partial
 
 import yaml
 
+from . import patrol
 from .others import HULLS
-from .patrol import patrol
 
 _FILE = os.path.join(os.path.dirname(__file__), '..', '..', 'content', 'vessels.yaml')
 with open(_FILE, encoding='utf8') as f:
     _vessels = yaml.safe_load(f)
 
-SHIPS = {'patrol': patrol}
+SHIPS = {'patrol': patrol.patrol}
 for one in _vessels['others']:
     SHIPS[one['id']] = partial(HULLS[one['hull']], one['id'], 'port' in one)

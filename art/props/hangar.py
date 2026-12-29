@@ -5,7 +5,7 @@ import numpy as np
 
 from kit.graphics import decal, display
 from kit.mesh import Mesh, bar, box, circle, cyl, extrude, lathe, pipe, rounded, rrect, slab, sphere, sweep, torus
-from kit.parts import boots, cable, coil, crate, gauge, grid, knob, led, loft, oval, rivets, rng, stack, valve
+from kit.parts import boots, cable, coil, crate, gauge, grid, knob, led, loft, mouth, oval, rng, stack, valve
 from kit.scene import lamp, prop
 
 
@@ -73,18 +73,19 @@ def _cabin(tint, x0=-1.15, x1=1.72):
 
 
 @prop('cutter', lit='atlas', density=15, solid=[[-4.6, -1.25, 0, 4.0, 1.25, 3.0]])
-def cutter(tint='#565d5b', dark='#33393c', accent='#7d6f3a', shut=False):
-    """The boarding cutter, nose to -X: a slab-sided armoured boat with a docking collar in its nose, a
-    gun under its chin, slits to steer by, two engines, and legs that have landed too hard too often.
-    `shut`: as she flies, the starboard hatch closed and no cable to the deck."""
-    m = _open_side(loft([_ring(f[0]) for f in FRAMES], True, 12), 1.20).mat('paint_worn', tint).worn(1.3)
+def cutter(tint='#4c565d', dark='#2a333a', band='#1f3147', accent='#94702c', shut=False):
+    """The boarding cutter, nose to -X: a slab-sided armoured boat in the fleet's colours, with a docking
+    collar in her nose, a gun under her chin, a slit to steer by and two drive pods.
+    `shut`: as she flies, the starboard hatch closed, her legs in and her drives burning."""
+    m = _open_side(loft([_ring(f[0]) for f in FRAMES], True, 12), 1.20).mat('paint_worn', tint).worn(1.1)
     # The flat of her side with the hatch cut out of it, as thick as the hull and its lining together.
     doorway = [(x + HATCH[0], z + HATCH[1]) for x, z in rrect(0.92, 1.14, 0.12, 4)]
-    m += extrude([(-0.60, 0.98), (2.10, 1.00), (2.10, 2.22), (-0.60, 2.22)], 0.10, 0.004, [doorway]).rx(90).at(0, 1.20, 0).mat('paint_worn', tint).worn(1.3)
+    m += extrude([(-0.60, 0.98), (2.10, 1.00), (2.10, 2.22), (-0.60, 2.22)], 0.10, 0.004, [doorway]).rx(90).at(0, 1.20, 0).mat('paint_worn', tint).worn(1.1)
     m += _cabin(tint)
     for x in (-2.90, -0.60, 1.18, 2.10):  # where the plates of the hull meet
-        m += loft([_ring(x - 0.012, 1.006), _ring(x + 0.012, 1.006)], False, 12).mat('steel_dark')
-    m += loft([_ring(2.32, 1.005), _ring(2.44, 1.005)], False, 12).mat('paint_worn', accent).worn(1.6)
+        m += loft([_ring(x - 0.012, 1.004), _ring(x + 0.012, 1.004)], False, 12).mat('steel_dark')
+    for x0, x1, c in ((2.18, 2.62, band), (2.62, 2.67, accent)):  # the fleet's band
+        m += loft([_ring(x0, 1.006), _ring(x1, 1.006)], False, 12).mat('paint_worn', c).worn(1.2)
 
     def side(q, x, z, s, out=0.0):
         """Something that faces -Y, put on the boat's flat side."""
@@ -92,40 +93,38 @@ def cutter(tint='#565d5b', dark='#33393c', accent='#7d6f3a', shut=False):
         w, slope = _frame(x)[0], math.degrees(math.atan((_frame(x + e)[0] - _frame(x - e)[0]) / (2 * e)))
         return q.rz(-slope).at(x, -w - out, z) if s < 0 else q.rz(180 + slope).at(x, w + out, z)
 
-    def armour(x0, x1, z0, z1, s, bare=1.4):
-        """A plate of extra armour, bolted on."""
-        L, H = (x1 - x0) / 2, (z1 - z0) / 2
-        q = slab(-L, -0.030, -H, L, 0.01, H, 0.008).mat('paint_worn', tint).worn(bare)
-        n = max(2, round(L * 2 / 0.24))
-        q += rivets([(-L + 0.05 + (2 * L - 0.10) * i / n, z) for i in range(n + 1) for z in (-H + 0.05, H - 0.05)] + [(x, 0) for x in (-L + 0.05, L - 0.05)], 0.016, 0.012, '#4a5154', 'steel_dark').at(0, -0.030, 0)
+    def armour(x0, x1, z0, z1, s, bare=1.2):
+        """A plate of armour, its corners cut."""
+        L, H, c = (x1 - x0) / 2, (z1 - z0) / 2, 0.10
+        q = extrude([(-L + c, -H), (L - c, -H), (L, -H + c), (L, H - c), (L - c, H), (-L + c, H), (-L, H - c), (-L, -H + c)], 0.045, 0.014).rx(90).at(0, 0.01, 0).mat('paint_worn', tint).worn(bare)
         return side(q, (x0 + x1) / 2, (z0 + z1) / 2, s)
 
-    # Docking collar.
+    # Docking collar, its door closed like an iris.
     m += lathe([(0.46, 0), (0.60, 0), (0.62, 0.03), (0.62, 0.30), (0.46, 0.30), (0.46, 0)], 32, 35).ry(-90).at(-4.06, 0, 1.55).mat('steel')
-    m += torus(0.53, 0.035, 32, 8).ry(90).at(-4.37, 0, 1.55).mat('rubber_flat') + cyl(0.46, 0.05, 32, 0).ry(-90).at(-4.08, 0, 1.55).mat('paint_worn', dark).worn(1.4)
-    m += valve(0.13, 4, '#6a5f34', 0.05).rz(-90).at(-4.13, 0, 1.55)
+    m += torus(0.53, 0.035, 32, 8).ry(90).at(-4.37, 0, 1.55).mat('rubber_flat') + cyl(0.46, 0.05, 32, 0).ry(-90).at(-4.08, 0, 1.55).mat('paint_worn', dark).worn(1.2)
+    for k in range(6):
+        m += slab(-0.004, 0.12, 0, 0.004, 0.46, 0.004, 0).rz(24).at(0, 0, 0).rz(60 * k).ry(-90).at(-4.13, 0, 1.55).mat('plastic', '#0d1011')
+    m += cyl(0.12, 0.012, 6, 0.003).ry(-90).at(-4.13, 0, 1.55).mat('steel_dark')
     for k in range(8):
         m += box(0.10, 0.09, 0.16, 0.012).at(0, 0, 0.54).rx(45 * k + 22.5).at(-4.28, 0, 1.55).mat('steel_dark')
-    # The cab: armour with slits in it.
+    # The cab: armour with a slit in it, all round the front.
     def cab(x, w, top):
         return np.array([(x, w, 2.30), (x, w * 0.97, top - 0.14), (x, w * 0.76, top), (x, -w * 0.76, top), (x, -w * 0.97, top - 0.14), (x, -w, 2.30)])
-    m += loft([cab(-3.35, 0.56, 2.50), cab(-2.75, 0.63, 2.96), cab(-1.55, 0.63, 3.00), cab(-1.02, 0.56, 2.74)], True, 12).mat('paint_worn', tint).worn(1.3)
-    for y in (-0.23, 0.23):  # windscreen
-        q = slab(-0.21, y - 0.185, 0, 0.20, y + 0.185, 0.010, 0.002).mat('plastic', '#101517')
-        q += pipe([(-0.22, y - 0.195, 0.012), (0.21, y - 0.195, 0.012), (0.21, y + 0.195, 0.012), (-0.22, y + 0.195, 0.012), (-0.22, y - 0.195, 0.012)], 0.017, 0.02, 5).mat('steel_dark')
-        m += q.ry(-37.5).at(-3.055, 0, 2.735)
+    m += loft([cab(-3.35, 0.56, 2.50), cab(-2.75, 0.63, 2.96), cab(-1.55, 0.63, 3.00), cab(-1.02, 0.56, 2.74)], True, 12).mat('paint_worn', tint).worn(1.1)
+    q = extrude(rrect(0.36, 1.00, 0.05, 3), 0.022, 0.006, [rrect(0.24, 0.88, 0.03, 3)]).mat('paint_worn', dark).worn(1) + slab(-0.13, -0.45, 0, 0.13, 0.45, 0.010, 0).mat('plastic', '#101517')
+    for y in (-0.16, 0.16):
+        q += slab(-0.13, y - 0.012, 0, 0.13, y + 0.012, 0.018, 0.003).mat('paint_worn', dark)
+    m += q.ry(-37.5).at(-3.055, 0, 2.735)
     for s in (-1, 1):
-        for x0, x1 in ((-2.66, -2.20), (-2.12, -1.66)):
-            q = slab(x0, -0.010, 2.64, x1, 0, 2.80, 0.002).mat('plastic', '#101517')
-            q += pipe([(x0, -0.012, 2.64), (x1, -0.012, 2.64), (x1, -0.012, 2.80), (x0, -0.012, 2.80), (x0, -0.012, 2.64)], 0.013, 0.02, 5).mat('steel_dark')
-            m += (q if s < 0 else q.mirror('y')).at(0, s * 0.622, 0)
+        q = extrude(rrect(1.10, 0.24, 0.05, 3), 0.020, 0.006, [rrect(1.00, 0.14, 0.03, 3)]).rx(90).mat('paint_worn', dark).worn(1) + slab(-0.51, -0.008, -0.08, 0.51, 0, 0.08, 0).mat('plastic', '#101517')
+        m += (q if s < 0 else q.rz(180)).at(-2.16, s * 0.616, 2.72)
         # Armour, and the hatch the boarding party goes out of.
-        m += armour(-2.82, -1.76, 1.08, 2.06, s) + armour(-1.70, -0.68, 1.06, 2.12, s, 1.0) + armour(1.30, 2.02, 1.08, 2.12, s, 1.7)
-        q = extrude(rrect(0.92, 1.14, 0.12, 4), 0.05, 0.012).rx(90).mat('paint_worn', '#4b5250').worn(1.5)
+        m += armour(-2.82, -1.76, 1.08, 2.06, s) + armour(-1.70, -0.68, 1.06, 2.12, s, 0.9) + armour(1.30, 2.02, 1.08, 2.12, s, 1.4)
+        q = extrude(rrect(0.92, 1.14, 0.12, 4), 0.05, 0.012).rx(90).mat('paint_worn', '#454f55').worn(1.2)
         q += sweep([(x, -0.010, z) for x, z in rrect(1.02, 1.22, 0.14, 4)] + [(0.51, -0.010, 0.47)], circle(0.020, 6), caps=False, angle=100).mat('rubber_flat')
-        q += valve(0.12, 4, '#6a5f34', 0.06).at(0.12, -0.05, 0.02) + slab(-0.33, -0.058, 0.16, -0.07, -0.048, 0.38, 0.004).mat('plastic', '#101517')
-        for z in (-0.36, 0.36):
-            q += slab(-0.60, -0.075, z - 0.035, -0.22, -0.045, z + 0.035, 0.006).mat('steel_dark') + cyl(0.026, 0.13, 10, 0.004).at(-0.56, -0.062, z - 0.065).mat('steel')
+        q += extrude(rrect(0.62, 0.86, 0.09, 4), 0.022, 0.008, [rrect(0.52, 0.76, 0.06, 4)]).rx(90).at(0, -0.044, 0).mat('paint_worn', dark).worn(1.1)
+        q += slab(0.33, -0.062, -0.11, 0.41, -0.048, 0.11, 0.006).mat('plastic', '#101517') + slab(0.345, -0.066, 0.03, 0.395, -0.062, 0.05, 0).glow('#7dffb0', 2.5, 'always')
+        q += slab(-0.16, -0.054, 0.10, 0.16, -0.048, 0.30, 0.004).mat('plastic', '#101517')
         # To port it is shut. To starboard, where people board her, it has slid forward along its rails.
         open_ = s > 0 and not shut
         m += side(q, HATCH[0] - (1.02 if open_ else 0), HATCH[1], s, 0.075 if open_ else 0)
@@ -133,62 +132,56 @@ def cutter(tint='#565d5b', dark='#33393c', accent='#7d6f3a', shut=False):
             m += sweep([(x, 1.205, z) for x, z in rrect(1.00, 1.22, 0.14, 4) + HATCH] + [(HATCH[0] + 0.50, 1.205, HATCH[1] + 0.47)], circle(0.022, 6), caps=False, angle=100).mat('rubber_flat')
             for z in (HATCH[1] - 0.66, HATCH[1] + 0.63):
                 m += slab(-0.96, 1.195, z - 0.022, 1.16, 1.262, z + 0.022, 0.004).mat('steel_dark')
-        else:
-            for z in (0.72, 0.42):  # rungs, for getting in from the deck
+        elif not shut:
+            for z in (0.72, 0.42):  # steps, for getting in from the deck; they fold away
                 m += pipe([(0.40, s * 0.86, z + 0.10), (0.40, s * 1.16, z), (0.84, s * 1.16, z), (0.84, s * 0.86, z + 0.10)], 0.014, 0.05, 7).mat('steel')
         x = 1.22 if s > 0 else -0.02
         m += pipe([(x, s * 1.21, 1.2), (x, s * 1.29, 1.25), (x, s * 1.29, 2.0), (x, s * 1.21, 2.05)], 0.016, 0.04, 7).mat('steel')
-        # Rails to hold on to, along the edge of the roof.
-        m += pipe([(-0.75, s * 0.86, 2.62), (-0.70, s * 0.90, 2.74), (2.0, s * 0.90, 2.74), (2.05, s * 0.86, 2.62)], 0.016, 0.05, 7).mat('steel')
-        for x in (0.2, 1.1):
-            m += pipe([(x, s * 0.86, 2.62), (x, s * 0.90, 2.74)], 0.012, 0, 6).mat('steel')
-        # Thrusters that turn her, fore and aft.
-        for x, z in ((-3.25, 2.18), (2.72, 2.30)):
-            y = s * (_frame(x)[0] - 0.02)
-            m += box(0.26, 0.16, 0.22, 0.02).at(x, y, z).mat('paint_worn', dark).worn(1.2)
-            for dx, dz, r_ in ((0, 0, -s * -90), (0, 0.10, 0), (0, -0.10, 180)):
-                bell = lathe([(0.020, 0), (0.030, 0.02), (0.048, 0.07), (0.043, 0.07), (0.012, 0.01)], 12, 40).mat('steel_dark')
-                m += (bell.rx(90 * s * -1) if not dz else bell.rx(r_)).at(x, y + (s * 0.07 if not dz else 0), z + dz)
-        # Engines: an intake with bars, a pod, a nozzle that has been hot.
-        def pod(x, r):
-            a = np.pi / 8 + np.pi / 4 * np.arange(8)
-            return np.stack([np.full(8, x), s * 1.38 + r * np.cos(a), 2.20 + r * np.sin(a)], 1)
-        m += loft([pod(1.72, 0.30), pod(1.86, 0.36), pod(2.95, 0.38), pod(3.22, 0.31)], True, 12).mat('paint_worn', dark).worn(1.3)
-        m += loft([pod(2.10, 0.375), pod(2.16, 0.377)], False, 12).mat('steel_dark') + loft([pod(2.74, 0.388), pod(2.80, 0.389)], False, 12).mat('steel_dark')
-        m += cyl(0.25, 0.01, 20, 0).ry(-90).at(1.722, s * 1.38, 2.20).mat('plastic', '#0c0f10')
-        for k in range(-3, 4):
-            h = math.sqrt(max(0.25 ** 2 - (0.07 * k) ** 2, 0.001))
-            m += slab(1.70, s * 1.38 + 0.07 * k - 0.006, 2.20 - h, 1.715, s * 1.38 + 0.07 * k + 0.006, 2.20 + h, 0.002).mat('steel_dark')
-        m += lathe([(0.20, 0), (0.24, 0.05), (0.29, 0.42), (0.275, 0.42), (0.20, 0.06), (0.04, 0.02)], 24, 40).ry(90).at(3.20, s * 1.38, 2.20).mat('steel', '#9a8f86')
-        m += slab(2.05, min(s * 0.92, s * 1.16), 2.08, 3.0, max(s * 0.92, s * 1.16), 2.32, 0.03, 2).mat('paint_worn', tint).worn(1)
-        # Legs.
+        # What turns her, fore and aft: slots in a block that lies flush.
+        for x, z in ((-3.25, 2.16), (2.86, 1.62)):
+            q = slab(-0.17, -0.028, -0.10, 0.17, 0.01, 0.10, 0.008).mat('paint_worn', dark).worn(1.1)
+            for k in (-0.105, -0.035, 0.035, 0.105):
+                q += slab(k - 0.020, -0.031, -0.065, k + 0.020, -0.027, 0.065, 0).mat('plastic', '#0b0d0f')
+            m += side(q, x, z, s)
+
+        # Drives: a pod on a stub of a wing, closed in front, coils along its side, a mouth astern.
+        def pod(x, w, h):
+            c = 0.32 * min(w, h)
+            return np.array([(x, s * 1.40 + y, 2.12 + z) for y, z in ((w, -h + c), (w, h - c), (w - c, h), (-w + c, h), (-w, h - c), (-w, -h + c), (-w + c, -h), (w - c, -h))])
+        m += loft([pod(1.02, 0.07, 0.05), pod(1.62, 0.25, 0.23), pod(2.90, 0.29, 0.27), pod(3.34, 0.26, 0.25)], True, 12).mat('paint_worn', dark).worn(1.1)
+        m += loft([pod(1.62, 0.257, 0.237), pod(1.68, 0.259, 0.239)], False, 12).mat('paint_worn', accent).worn(1.2)
+        for k in range(6):
+            x = 1.92 + 0.14 * k
+            m += slab(x - 0.035, s * 1.40 + s * 0.262, 1.98, x + 0.035, s * 1.40 + s * 0.296, 2.26, 0.006).mat('plastic', '#0b0d0f') if s > 0 else slab(x - 0.035, -1.40 - 0.296, 1.98, x + 0.035, -1.40 - 0.262, 2.26, 0.006).mat('plastic', '#0b0d0f')
+        m += mouth(0.46, 0.46, '#a9d4ff' if shut else None, 9).ry(90).at(3.475, s * 1.40, 2.12)
+        m += slab(1.85, min(s * 0.92, s * 1.18), 2.02, 3.05, max(s * 0.92, s * 1.18), 2.22, 0.03, 2).mat('paint_worn', tint).worn(1)
+        # Legs, which she draws in when she flies.
         for x in (-2.30, 2.10):
+            if shut:
+                m += slab(x - 0.30, s * 0.62 - 0.13, 0.585, x + 0.30, s * 0.62 + 0.13, 0.63, 0.01).mat('paint_worn', dark).worn(1.3)
+                continue
             m += bar([(x, s * 0.60, 0.78), (x, s * 0.80, 0.30)], 0.17, 0.15).mat('paint_worn', dark).worn(1.4) + cyl(0.045, 0.30, 14).at(x, s * 0.80, 0.05).mat('steel')
             m += cyl(0.19, 0.05, 20, 0.012).at(x, s * 0.80, 0).mat('steel_dark') + pipe([(x + 0.62, s * 0.62, 0.72), (x + 0.06, s * 0.80, 0.16)], 0.030, 0, 8).mat('steel')
-        # Lights by the nose, in cages.
-        q = cyl(0.085, 0.10, 18, 0.006).ry(-90).mat('paint_worn', dark) + cyl(0.066, 0.004, 16, 0).ry(-90).at(-0.101, 0, 0).glow('#fff0d0', 5, 'day')
-        for k in (-1, 0, 1):
-            q += pipe([(-0.09, 0.03 * k, -0.075), (-0.125, 0.03 * k, 0), (-0.09, 0.03 * k, 0.075)], 0.0035, 0.02, 4).mat('steel_dark')
-        m += q.at(-3.80, s * 0.60, 2.24)
-        m += side(decal('stencil:clear', w=0.42), 2.72, 1.55, s, 0.004)
-        m += decal('stencil:nostep', w=0.26).rx(-90).rz(180).at(2.45, s * 1.38, 2.556)
-    m += side(decal('stencil:cutter', w=0.98), -1.19, 1.62, -1, 0.036) + side(decal('stencil:cutter', w=0.98), -1.19, 1.62, 1, 0.036)
+        # Lights by the nose, let into the hull.
+        m += (slab(-0.05, -0.11, -0.05, 0.02, 0.11, 0.05, 0.008).mat('paint_worn', dark) + slab(-0.054, -0.09, -0.03, -0.049, 0.09, 0.03, 0).glow('#fff0d0', 5, 'day')).at(-4.06, s * 0.46, 1.98)
+        m += side(decal('stencil:clear', w=0.36), 2.90, 1.36, s, 0.004)
+        m += decal('stencil:nostep', w=0.26).rx(-90).rz(180).at(2.45, s * 1.40, 2.378)
+    m += side(decal('stencil:cutter', w=0.98), -1.19, 1.62, -1, 0.040) + side(decal('stencil:cutter', w=0.98), -1.19, 1.62, 1, 0.040)
     # The gun under the chin, stowed fore and aft.
-    m += cyl(0.27, 0.10, 24, 0.012).at(-3.05, 0, 0.60).mat('steel_dark') + sphere(0.215, 20).scale(1, 1, 0.8).at(-3.05, 0, 0.56).mat('paint_worn', dark).worn(1.3)
+    m += cyl(0.27, 0.10, 24, 0.012).at(-3.05, 0, 0.60).mat('steel_dark') + sphere(0.215, 20).scale(1, 1, 0.8).at(-3.05, 0, 0.56).mat('paint_worn', dark).worn(1.1)
     for y in (-0.075, 0.075):
         m += pipe([(-3.15, y, 0.50), (-3.98, y, 0.50)], 0.024, 0, 10).mat('steel_dark') + pipe([(-3.86, y, 0.50), (-4.05, y, 0.50)], 0.034, 0, 10).mat('steel') + pipe([(-3.18, y, 0.50), (-3.50, y, 0.50)], 0.040, 0, 10).mat('steel_dark')
     # Belly: tanks behind a skid plate.
-    m += slab(-1.9, -0.40, 0.48, 1.7, 0.40, 0.66, 0.05, 2).mat('paint_worn', dark).worn(1.5)
+    m += slab(-1.9, -0.40, 0.48, 1.7, 0.40, 0.66, 0.05, 2).mat('paint_worn', dark).worn(1.3)
     for x in (-1.3, -0.1, 1.1):
         m += slab(x - 0.03, -0.41, 0.47, x + 0.03, 0.41, 0.66, 0.006).mat('steel_dark')
-    # Stern, roof: main nozzle, hatch, aerials, a box of cable, a dome.
-    m += lathe([(0.26, 0), (0.30, 0.05), (0.38, 0.30), (0.36, 0.30), (0.05, 0.02)], 24).ry(90).at(3.70, 0, 1.72).mat('steel_dark')
-    m += cyl(0.34, 0.06, 24, 0.012).at(0.7, 0, 2.76).mat('paint_worn', dark).worn(1.2) + valve(0.11, 4, '#6a5f34', 0.05).rx(-90).at(0.7, 0, 2.81)
-    m += pipe([(1.8, 0.4, 2.76), (1.9, 0.4, 3.30)], 0.008, 0, 5).mat('steel') + pipe([(1.55, 0.5, 2.76), (1.6, 0.5, 3.12)], 0.006, 0, 5).mat('steel')
-    m += lathe([(0.15, 0), (0.15, 0.05), (0.12, 0.11), (0.06, 0.145), (0, 0.15)], 20, 40).at(1.5, -0.35, 2.76).mat('paint_worn', '#6f7672') + slab(-0.62, -0.42, 2.76, -0.10, 0.10, 2.88, 0.012).mat('paint_worn', dark).worn(1.4)
-    m += slab(2.25, -0.40, 2.70, 3.10, 0.40, 2.78, 0.010).mat('paint_worn', dark).worn(1)
+    # Stern: the main drive. Roof: a hatch, what she sees and hears with under a flat plate, heat fins.
+    m += mouth(0.52, 1.10, '#a9d4ff' if shut else None, 9).ry(90).at(3.87, 0, 1.66)
+    m += extrude(rrect(0.78, 0.78, 0.14, 4), 0.035, 0.012).at(0.62, 0, 2.755).mat('paint_worn', dark).worn(1.1) + extrude(rrect(0.60, 0.60, 0.10, 4), 0.015, 0.006).at(0.62, 0, 2.788).mat('paint_worn', '#454f55').worn(1.1)
+    m += extrude(rrect(0.90, 0.72, 0.16, 4), 0.05, 0.02).at(-0.38, 0, 2.752).mat('paint_worn', dark).worn(1) + extrude(rrect(0.76, 0.58, 0.10, 4), 0.006, 0).at(-0.38, 0, 2.802).mat('plastic', '#15191c')
+    m += slab(1.35, -0.46, 2.72, 2.05, 0.46, 2.78, 0.010).mat('paint_worn', dark).worn(1)
     for k in range(9):
-        m += slab(2.30 + 0.088 * k, -0.37, 2.775, 2.33 + 0.088 * k, 0.37, 2.80, 0.002).mat('steel_dark')
+        m += slab(1.40 + 0.073 * k, -0.42, 2.775, 1.418 + 0.073 * k, 0.42, 2.83, 0.002).mat('steel_dark')
     # Umbilical at the port side to a point on the deck.
     if not shut:
         m += pipe([(2.9, 0.85, 1.35), (3.3, 1.5, 1.0), (3.5, 1.9, 0.12), (3.7, 1.95, 0.05)], 0.045, 0.3, 8).mat('rubber_flat')

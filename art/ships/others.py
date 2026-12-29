@@ -8,210 +8,182 @@ import math
 
 import numpy as np
 
-from kit.graphics import decal
-from kit.mesh import Mesh, bar, circle, cyl, extrude, lathe, pipe, rrect, slab, sphere, sweep
-from kit.parts import rng
+from kit.mesh import Mesh, bar, cyl, extrude, slab
+from kit.parts import mouth, rng
 from props.hangar import cutter as boat
 from ships.frontier import HULLS as FRONTIER
 from ships.hull import (
-    HULL_DARK, Hull, bell, finish, flood, dish, hatch, lens, mark, mix, nav_light, on, plate, plates, radiator, rungs, shade, thruster, trench, vent, windows,
+    DEEP, GUTS, HULL_DARK, WARM, Hull, Shell, collar, emitter, ends, finish, gallery, hatch, jets, lens, mark, mix, nav_light, on, plates, shade, trench, vent,
 )
 
 FACETS = ('stbd', 'stbd_up', 'deck', 'port_up', 'port', 'port_low', 'belly', 'stbd_low')
 BIG = ('stbd', 'port', 'deck', 'belly')
 
-
-def container(tint, seed=0) -> Mesh:
-    """A freight container lying along X, its middle at the origin: corrugated sides, corner posts,
-    doors with bars at the after end."""
-    L, a = 12.2, 1.65
-    m = slab(-L / 2, -a + 0.13, -a + 0.13, L / 2, a - 0.13, a - 0.13, 0.03).mat('paint_worn', shade(tint, -0.18))
-    n = 20
-    for i in range(n):
-        x = -L / 2 + 0.5 + (L - 1.0) * (i + 0.5) / n
-        m += extrude(rrect(2 * a - 0.10, 2 * a - 0.10, 0.05, 1), 0.26, 0.03, holes=[rrect(2 * a - 0.34, 2 * a - 0.34, 0.03, 1)]).ry(90).at(x - 0.13, 0, 0).mat('paint_worn', tint).worn(1.2)
-    for s in (-1, 1):
-        x = s * (L / 2 - 0.17)
-        m += extrude(rrect(2 * a, 2 * a, 0.08, 1), 0.34, 0.04, holes=[rrect(2 * a - 0.5, 2 * a - 0.5, 0.05, 1)]).ry(90).at(x - 0.17, 0, 0).mat('paint_worn', shade(tint, -0.1)).worn(1.5)
-        m += slab(L / 2 - 0.12, s * 0.78 - 0.68, -a + 0.3, L / 2 - 0.02, s * 0.78 + 0.68, a - 0.3, 0.02).mat('paint_worn', shade(tint, 0.05)).worn(1.2)
-        m += pipe([(L / 2 + 0.04, s * 0.42, -a + 0.3), (L / 2 + 0.04, s * 0.42, a - 0.3)], 0.04, 0, 6).mat('galv')
-    d = decal(f'number:{seed % 8 + 1}', h=1.1, tint='#c9c7ba')
-    d.at(0, 0, -0.55)
-    for s in (-1, 1):
-        q = d.copy()
-        m += (q if s < 0 else q.rz(180)).at(s * 3.6, s * (a - 0.035), 0.3)
-    return m
+# Freight goes in pods with six sides, which lock round a spine and against each other like a honeycomb:
+# from a pod's middle to its flats, and from the middle of one to the next.
+SIX = ('stbd_low', 'stbd_up', 'top', 'port_up', 'port_low', 'bottom')
+POD, STEP = 1.72, 3.62
 
 
-def truss(x0, x1, z, a=1.35, bay=3.2, tint='#6f736c') -> Mesh:
-    """A square lattice girder along X."""
-    m = Mesh()
-    n = max(1, round((x1 - x0) / bay))
-    for s in (-1, 1):
-        for r in (-1, 1):
-            m += bar([(x0, s * a, z + r * a), (x1, s * a, z + r * a)], 0.36, 0.36, r=0.04).mat('paint_worn', tint).worn(1.3)
-    for i in range(n + 1):
-        x = x0 + (x1 - x0) * i / n
-        for s in (-1, 1):
-            m += bar([(x, s * a, z - a), (x, s * a, z + a)], 0.2, 0.2, r=0.02).mat('paint_worn', tint)
-            m += bar([(x, -a, z + s * a), (x, a, z + s * a)], 0.2, 0.2, r=0.02).mat('paint_worn', tint)
-        if i < n:
-            q, f = x + (x1 - x0) / n, 1 if i % 2 else -1
-            for s in (-1, 1):
-                m += bar([(x, s * a, z - f * a), (q, s * a, z + f * a)], 0.16, 0.16, r=0.02).mat('paint_worn', tint)
-                m += bar([(x, -f * a, z + s * a), (q, f * a, z + s * a)], 0.16, 0.16, r=0.02).mat('paint_worn', tint)
-    m += pipe([(x0, 0.5, z), (x1, 0.5, z)], 0.24, 0, 8).mat('galv') + pipe([(x0, -0.5, z + 0.3), (x1, -0.5, z + 0.3)], 0.16, 0, 7).mat('paint_worn', '#7a6b4a')
-    return m
+def hexagon(a, y=0.0, z=0.0) -> list:
+    """Six corners round a point, `a` from there to each flat; one flat is on top."""
+    r = a / math.cos(math.pi / 6)
+    return [(y + r * math.cos(math.pi / 3 * i), z + r * math.sin(math.pi / 3 * i)) for i in range(-1, 5)]
+
+
+def six(x0, x1, a, z=0.0) -> Shell:
+    return Shell(SIX, [(x, [(0, *c) for c in hexagon(a, 0, z)]) for x in (x0, x1)])
+
+
+def across(outline, x, thick, holes=(), bevel=0.06) -> Mesh:
+    """A plate that stands across a ship from `x` aft; its outline is (to starboard, up)."""
+    return extrude(outline, thick, bevel, holes=holes).rx(90).rz(90).at(x, 0, 0)
+
+
+def cargo(tint, seed, long=11.9, a=POD) -> Mesh:
+    """A cargo pod along X, its middle at the origin: a dented skin, steel along its edges, a lock at either end."""
+    k, hull = long / 2, six(-long / 2, long / 2, a)
+    p = [hull.core(0.14, '#23282a')]
+    for i, f in enumerate(SIX):
+        p += plates(hull.side(f), 0.62 - k, k - 0.62, 0.05, 0.95, 1, (2.4, 4.4), seed + i, 0.13, 0.05, tint, rough=0.03, odd=0.10, bevel=0.03)
+    for c in hexagon(a):
+        p.append(bar([(0.6 - k, *c), (k - 0.6, *c)], 0.17, 0.17, r=0.02).mat('paint_worn', shade(tint, -0.2)).worn(1.5))
+    for x in (-k, k - 0.62):
+        p.append(across(hexagon(a + 0.05), x, 0.62, [hexagon(a * 0.74)], 0.07).mat('paint_worn', shade(tint, -0.12)).worn(1.4))
+        p.append(across(hexagon(a * 0.72), x + 0.26, 0.10).mat('paint_worn', HULL_DARK))
+    for i, f in enumerate(('stbd_low', 'stbd_up', 'port_up', 'port_low')):
+        if a > 1:
+            p.append(mark(f'number:{seed % 8 + 1}', hull.side(f), k * (0.55 if i % 2 else -0.55), 0.5, h=0.95, out=0.03, tint='#c9c7ba'))
+        p.append(on(slab(-0.14, -0.05, 0, 0.14, 0.05, 0.05, 0).glow('#7dffb0', 2.5, 'night'), hull.side(f), k - 1.0, 0.5, 0.02))
+    return Mesh.join(p)
 
 
 def hauler(name, painted=False):
-    """An independent freighter: a cabin, a girder with containers round it, tanks, one engine. Every
-    owner has mended her with what there was."""
-    Z, paint = 7.4, '#746b4c'
-    cab = Hull([(0, 2.5, 5.0, 9.2, 0.7, 1.0), (3.4, 4.3, 3.2, 11.3, 1.3, 1.5), (13.0, 4.5, 3.0, 11.5, 1.3, 1.5), (14.8, 3.3, 4.3, 10.3, 1.0, 1.2)])
-    top = Hull([(2.6, 1.7, 10.9, 12.0, 0.05, 0.4), (4.0, 2.5, 10.9, 13.5, 0.05, 0.6), (8.2, 2.6, 10.9, 13.5, 0.05, 0.6), (9.6, 2.2, 10.9, 12.4, 0.05, 0.5)])
-    aft = Hull([(57.6, 2.4, 5.0, 9.8, 0.8, 0.8), (59.2, 4.4, 3.0, 11.8, 1.4, 1.4), (65.4, 4.4, 3.0, 11.8, 1.4, 1.4), (67.0, 3.3, 4.1, 10.7, 1.1, 1.1)])
-    p = [cab.core(0.4), top.core(0.3), aft.core(0.4)]
-    # The cabin, patched; windows on both sides, half of them dark.
-    wins = (6.2, 11.8, 0.17, 0.42)
+    """An independent freighter, 74 m: a blunt cabin with a slit to see by, a spine with cargo pods locked
+    round it, a big drive to starboard and, since she lost the other one, two small ones to port."""
+    Z, paint, stripe, grey = 7.4, '#5d5643', '#26474a', '#4a5153'
+    ring = lambda a, b, c, d: [a, b, c, *((q[0], -q[1], q[2]) for q in (c, b, a, d)), d]
+    cab = Shell(FACETS, [
+        (0.0, ring((0.2, 2.9, 5.9), (0.3, 2.7, 7.1), (0.9, 1.9, 7.9), (0.7, 2.0, 5.1))),
+        (4.8, ring((0, 5.0, 5.3), (0, 4.8, 8.6), (0, 3.0, 10.9), (0, 3.3, 3.5))),
+        (13.6, ring((0, 5.2, 5.2), (0, 5.0, 8.8), (0, 3.1, 11.3), (0, 3.4, 3.2))),
+        (15.6, ring((0, 4.2, 5.7), (0, 4.0, 8.4), (0, 2.6, 10.4), (0, 2.7, 4.1))),
+    ])
+    aft = Hull([(55.0, 3.2, 4.4, 10.4, 0.9, 0.9), (57.0, 4.3, 3.3, 11.5, 1.4, 1.5), (65.0, 4.3, 3.3, 11.5, 1.4, 1.5), (68.0, 3.1, 4.4, 10.4, 1.0, 1.1)])
+    patched = dict(thick=0.3, gap=0.07, rough=0.05, bevel=0.05, close=True)
+    # The same height on both sides, though facets are counted up to starboard and down to port.
+    t = lambda f, q: q if f.startswith('stbd') else 1 - q
+    p = [cab.core(0.4, DEEP), aft.core(0.4, DEEP), *ends(cab.ring(0), -1, shade(paint, -0.1), thick=0.3, bevel=0.05), *ends(cab.ring(15.6), 1, grey, thick=0.3, bevel=0.05)]
+    slit, side = (2.35, 3.75, 0, 1), (7.0, 11.6)
     for k, f in enumerate(FACETS):
-        holes = [wins] if f == 'port' else [(wins[0], wins[1], 1 - wins[3], 1 - wins[2])] if f == 'stbd' else []
-        p += plates(cab.side(f), 0.05, 14.75, 0, 1, 3 if f in BIG else 1, (2.6, 5.2), 210 + k, 0.35, 0.07, paint if f != 'belly' else HULL_DARK, holes, rough=0.07, odd=0.30)
-        p += plates(top.side(f), 2.65, 9.55, 0, 1, 1, (3, 6), 230 + k, 0.25, 0.05, shade(paint, 0.08), rough=0.02, odd=0.15)
-        p += plates(aft.side(f), 57.65, 66.95, 0, 1, 2 if f in BIG else 1, (2.6, 5.0), 250 + k, 0.35, 0.07, mix(paint, '#5a5f5c', 0.6), rough=0.07, odd=0.34)
-    p.append(on(windows(4, 1.3, 0.8, 0.8, dark=(1, 3)), cab.side('port'), 9.0, 0.295, -0.06, (0, 0, 1)))
-    p.append(on(windows(4, 1.3, 0.8, 0.8, dark=(0, 1, 3)), cab.side('stbd'), 9.0, 0.705, -0.06, (0, 0, 1)))
-    p.append(on(windows(3, 1.15, 0.92, 0.9, strength=1.2), top.side('deck'), 3.3, 0.5, 0.02, (0, 0, 1)))
-    for f in ('stbd', 'port'):
-        p.append(on(windows(2, 1.2, 0.85, 0.8, strength=1.2, dark=(1,)), top.side(f), 5.4, 0.6 if f == 'stbd' else 0.4, -0.02, (0, 0, 1)))
-    # A band of better paint round her, her name, where she is from.
+        holes = [slit] if f == 'deck' or 'up' in f else []
+        if 'up' in f:
+            holes.append((*side, *sorted((t(f, 0.24), t(f, 0.66)))))
+        for i, (x0, x1, tint) in enumerate(((0.05, 12.2, paint), (12.2, 13.6, stripe), (13.6, 15.55, grey))):
+            p += plates(cab.side(f), x0, x1, 0, 1, 2 if f in BIG and i == 0 else 1, (2.6, 5.2), 210 + 10 * i + k, tint=tint if f != 'belly' else HULL_DARK, holes=holes, odd=0.24 if i == 0 else 0, **patched)
+        p += plates(aft.side(f), 55.05, 67.95, 0, 1, 2 if f in BIG and f != 'deck' else 1, (2.6, 5.0), 250 + k, tint=mix(paint, grey, 0.75), holes=[(57.6, 64.4, 0.10, 0.90)] if f == 'deck' else (), odd=0.30, **patched)
+        if 'up' in f:
+            p.append(on(gallery(4, 1.05, 0.74, 0.55, dark=(1, 3) if f == 'port_up' else (0, 1, 3), strength=1.6).scale(1, 1, 0.5), cab.side(f), 9.3, t(f, 0.45), -0.12, (0, 0, 1)))
+    for i, y in enumerate(np.arange(-3.44, 3.5, 0.86)):  # what the pilot sees by
+        f = 'deck' if abs(y) < 2.4 else 'stbd_up' if y > 0 else 'port_up'
+        q = slab(-0.44, -0.35, 0, 0.44, 0.35, 0.05, 0)
+        p.append(on(q.mat('mirror') if i in (1, 6) else q.glow(WARM, 1.5, 'night'), cab.side(f), *cab.side(f).find(3.05, y, 1), -0.24))
     if painted:
-        for f, t in (('port', lambda q: 1 - q), ('stbd', lambda q: q)):
-            p.append(mark(f'name:{name}', cab.side(f), 8.5, t(0.40), h=1.30, out=0.05, tint='#d8d4c4'))
-            p.append(mark(f'port:{name}', cab.side(f), 8.5, t(0.21), h=0.62, out=0.05, tint='#d8d4c4'))
-    # The way in on the port side, where a boat docks, and what one holds on to.
-    dock = lathe([(1.0, 0), (1.45, 0), (1.45, 0.75), (1.0, 0.75), (1.0, 0)], 28, 35).mat('steel') + cyl(1.0, 0.16, 28, 0.03).at(0, 0, 0.1).mat('paint_worn', '#4b5250')
-    dock += lathe([(1.45, 0.40), (1.60, 0.42), (1.60, 0.60), (1.45, 0.62)], 28, 35).mat('paint_worn', '#b08a34')
-    p.append(on(dock, cab.side('port'), 2.75, 0.45, 0.0, (0, 0, 1)))
-    p.append(on(rungs(5.0), cab.side('port'), 13.4, 0.5, 0.04, (0, 0, 1)))
-    p.append(on(flood(8), cab.side('port'), 2.6, 0.06, 0.0, (0, 0, -1)))
-    p.append(on(hatch(1.0, 1.7), cab.side('stbd'), 3.9, 0.5, 0.05, (0, 0, 1)))
-    # Roof: a small dish, whips, a vent, a crate somebody lashed on.
-    p.append((dish(1.15, 0.35).at(0, 0, 0.5).ry(-55).rz(35) + cyl(0.14, 1.0, 10, 0.02).at(0, 0, -0.6).mat('paint_worn', HULL_DARK)).at(11.4, 1.8, 12.6))
-    for x, y, h in ((10.6, -1.9, 4.6), (11.2, -2.2, 3.2), (12.4, -1.8, 5.6)):
-        p.append(pipe([(x, y, 11.5), (x + 0.5, y, 11.5 + h)], 0.035, 0, 5).mat('steel_dark'))
-    p.append(vent(1.6, 1.2).at(12.6, 0.2, 11.5))
-    p.append(slab(10.0, -0.9, 11.5, 11.6, 0.3, 12.3, 0.05).mat('paint_worn', '#5d6a55').worn(1.4))
-    p.append(lens(0.34, 0.45).ry(-90).at(-0.05, 0.9, 7.2) + lens(0.34, 0.45).ry(-90).at(-0.05, -0.9, 7.2) + slab(-0.35, -1.9, 5.6, 0.1, 1.9, 6.1, 0.06).mat('paint_worn', HULL_DARK).worn(1.4))
-    # The girder and its cargo: three bays of eight, some sold, some lost.
-    p.append(truss(14.0, 58.6, Z))
+        for f in ('port', 'stbd'):
+            p.append(mark(f'name:{name}', cab.side(f), 9.7, t(f, 0.62), h=1.10, out=0.05, tint='#d8d4c4'))
+            p.append(mark(f'port:{name}', cab.side(f), 9.7, t(f, 0.26), h=0.55, out=0.05, tint='#d8d4c4'))
+    # The way in on the port side, where a boat docks, with a lamp over it; what she sees and hears with.
+    p.append(on(collar().scale(0.82), cab.side('port'), 4.6, 0.5, 0.0, (0, 0, 1)) + on(hatch(1.0, 1.8), cab.side('stbd'), 4.8, 0.5, 0.05, (0, 0, 1)))
+    p.append(on(slab(-0.7, -0.10, 0, 0.7, 0.10, 0.20, 0.04).mat('paint_worn', HULL_DARK) + slab(-0.6, -0.12, 0.05, 0.6, -0.10, 0.15, 0).glow('#fff1d8', 8, 'night'), cab.side('port_up'), 4.7, 0.86, 0.0, (0, 0, 1)))
+    p += [on(lens(0.30, 0.35), cab.side('deck'), 1.55, q, 0.0) for q in (0.3, 0.7)]
+    p += [on(emitter().scale(0.5), cab.side('deck'), 6.6, 0.5, 0.0), on(vent(1.6, 1.1), cab.side('deck'), 9.4, 0.32, 0.02), on(hatch(1.1, 1.1), cab.side('deck'), 9.4, 0.72, 0.02)]
+    for h, x in ((cab, 14.5), (aft, 65.9)):
+        p += [on(jets().scale(0.55), h.side(f), x, 0.5, 0.0) for f in ('stbd_up', 'port_up', 'stbd_low', 'port_low')]
+    # The spine, and what holds the pods.
+    spine = six(14.6, 56.4, 1.52, Z)
+    p.append(spine.core(0.25, DEEP))
+    for k, f in enumerate(SIX):
+        p += trench(spine.side(f), 15.0, 56.0, 0.10, 0.90, 270 + k, 0.25, 1.4, 1.3, GUTS) if k % 2 == 0 else plates(spine.side(f), 14.65, 56.35, 0, 1, 1, (3, 6), 270 + k, 0.2, 0.06, '#3d4548', odd=0.15, rough=0.04)
+    locks = [(STEP * math.cos(math.radians(30 + 60 * i)), Z + STEP * math.sin(math.radians(30 + 60 * i))) for i in range(6)]
+    for x in (16.4, 29.0, 41.6, 54.2):
+        p.append(across(hexagon(2.0, 0, Z), x - 0.5, 1.0, [hexagon(1.3, 0, Z)], 0.10).mat('paint_worn', '#5d6466').worn(1.4))
+        for i, (y, z) in enumerate(locks):
+            p.append(bar([(x, y * 0.45, Z + (z - Z) * 0.45), (x, y, z)], 0.62, 0.62, r=0.06).mat('paint_worn', '#5d6466').worn(1.4))
+            p.append(bar([(x, y, z), (x, *locks[(i + 1) % 6])], 0.34, 0.34, r=0.04).mat('paint_worn', '#5d6466').worn(1.4))
+            p.append(cyl(0.74, 1.3, 18, 0.10).ry(90).at(x - 0.65, y, z).mat('paint_worn', '#7d6a3c').worn(1.5))
+    # Her cargo: three bays of six, some sold, some lost.
     g = rng(31)
-    colours = ['#7a673c', '#4c5a4c', '#48555f', '#665648', '#83827a', '#565c5e', '#5f5a38']
-    gone = {(0, 1, 1), (1, -1, 1), (1, 0, 1), (2, -1, 0), (2, 1, -1), (2, 0, -1)}
+    colours = ['#6b5a35', '#435145', '#3d4b5c', '#5a4739', '#74746c', '#4e5456', '#524f33']
     for k in range(3):
-        x = 22.0 + k * 13.0
-        for q in (x - 6.45, x + 6.45):
-            for s in (-1, 1):
-                p.append(bar([(q, s * 1.3, Z - 1.3), (q, s * 5.3, Z - 5.3)], 0.3, 0.3, r=0.03).mat('paint_worn', '#6f736c').worn(1.3))
-                p.append(bar([(q, s * 1.3, Z + 1.3), (q, s * 5.3, Z + 5.3)], 0.3, 0.3, r=0.03).mat('paint_worn', '#6f736c').worn(1.3))
-                p.append(bar([(q, -5.3, Z + s * 5.3), (q, 5.3, Z + s * 5.3)], 0.24, 0.3, r=0.03).mat('paint_worn', '#6f736c').worn(1.3))
-                p.append(bar([(q, s * 5.3, Z - 5.3), (q, s * 5.3, Z + 5.3)], 0.24, 0.3, r=0.03).mat('paint_worn', '#6f736c').worn(1.3))
-        for i in (-1, 0, 1):
-            for j in (-1, 0, 1):
-                if (i or j) and (k, i, j) not in gone:
-                    c = shade(colours[int(g.integers(len(colours)))], float(g.uniform(-0.08, 0.05)))
-                    p.append(container(c, int(g.integers(99))).at(x, i * 3.42, Z + j * 3.42))
-    # Tanks round the girder's end, frost on the one that leaks, the pipes to the engine.
-    for s in (-1, 1):
-        for r in (-1, 1):
-            if (s, r) == (1, 1):
-                continue  # this one went for scrap
-            p.append(sphere(2.05, 28, 18).at(56.0, s * 2.95, Z + r * 2.95).mat('paint_worn', '#83867c').worn(0.9))
-            p.append(lathe([(2.03, -0.16), (2.13, -0.14), (2.13, 0.14), (2.03, 0.16)], 28, 35).ry(90).at(56.0, s * 2.95, Z + r * 2.95).mat('steel_dark'))
-            p.append(pipe([(57.4, s * 3.0, Z + r * 3.0), (59.6, s * 3.6, Z + r * 3.4), (62.0, s * 4.3, Z + r * 2.2)], 0.2, 0.6, 8).mat('galv'))
-    ice = rng(5)
-    for i in range(60):
-        a, h = float(ice.uniform(0, 2 * math.pi)), float(ice.uniform(0, 1))
-        r = 0.55 * (1.1 - h)
-        q = sphere(float(ice.uniform(0.16, 0.5)) * (1.25 - h), 8, 6).scale(1.3, 1, 0.8)
-        p.append(q.at(59.4 + 3.4 * h + r * math.cos(a), -4.35 - 0.35 * h + r * 0.5 * math.sin(a), Z + 3.2 - 0.9 * h + r * math.sin(a)).mat('paint', '#dfe9ee'))
-    for i in range(14):  # icicles where it blew out
-        a, h = float(ice.uniform(-0.8, 0.8)), float(ice.uniform(0.8, 2.6))
-        p.append(cyl(0.11, h, 6, 0, r2=0.01).rx(90 + 25 * a).rz(12 * a).at(61.6 + 1.1 * a, -4.7, Z + 2.6 + 0.6 * a).mat('paint', '#dfe9ee'))
-    # Radiators: one still up, one half folded with panels gone.
-    p.append(radiator(8.4, 5.0, 5, '#4a4f4e').rx(-28).at(58.0, 2.6, 11.4))
-    p.append(radiator(5.0, 3.6, 3, '#4a4f4e').rx(64).rz(4).at(58.4, -2.7, 11.6))
-    # One main engine, long cold, and the verniers that keep her from tumbling.
-    p.append(extrude(rrect(7.4, 7.4, 1.4), 0.6, 0.12).ry(90).at(66.7, 0, Z).mat('paint_worn', HULL_DARK).worn(1.4))
-    p.append(bell(2.7, 6.0, '#ffd2a0', 7).ry(90).at(68.0, 0, Z))
-    for s in (-1, 1):
-        for r in (-1, 1):
-            p.append(bell(0.42, 1.1, '#ffd2a0', 5).ry(90).at(67.2, s * 2.9, Z + r * 2.9))
-    for x, h in ((3.9, cab), (62.0, aft)):
-        for f in ('stbd_up', 'port_up', 'stbd_low', 'port_low'):
-            p.append(on(thruster(0.3), h.side(f), x if h is aft else 12.2, 0.5, 0.0, None, 45))
-    p.append(nav_light('#4dff86', 6).rx(-90).at(9.0, 4.55, 9.6))
-    p.append(nav_light('#ff3a2e', 6).rx(90).at(9.0, -4.55, 9.6))
-    p.append(nav_light('#ffffff', 8).at(9.0, 0, 13.5))
-    lamps = [((2.6, -5.1, 9.9), (0.5, 0, 0), (0, -0.4, 0.12), '#fff1d8', 12, 1)]
-    lamps.append(((68.4, 0, Z), (0, 0.9, 0), (0, 0, 0.9), '#ffd2a0', 40, 0))
-    return finish(name, 'A freighter', p, lamps, [(0, -4.5, 3.0, 14.8, 4.5, 13.5), (15.5, -5.1, 2.3, 54.5, 5.1, 12.5), (57.6, -4.4, 3.0, 67, 4.4, 11.8)])
+        for i, (y, z) in enumerate(locks):
+            c = shade(colours[int(g.integers(len(colours)))], float(g.uniform(-0.08, 0.05)))
+            if (k, i) not in {(0, 4), (0, 0), (1, 2), (2, 3), (2, 0), (2, 5)}:
+                p.append(cargo(c, 280 + 10 * k + i).at(22.7 + 12.6 * k, y, z))
+    # What sheds her heat: fins in the roof of the drive section, three of them gone.
+    for i, x in enumerate(np.arange(57.9, 64.2, 0.46)):
+        if i not in (8, 9, 11):
+            p.append(bar([aft.side('deck').at(x, 0.12, 0.10), aft.side('deck').at(x, 0.88, 0.10)], 0.13, 0.6, r=0.03).mat('paint_worn', '#2b3335'))
+    p += trench(aft.side('deck'), 57.65, 64.35, 0.11, 0.89, 300, 0.35, 1.0, 0.6, GUTS)
+    p += ends(np.insert(aft.ring(aft.st[-1]), 0, 68.0, 1), 1, HULL_DARK, thick=0.3, bevel=0.05)
+    p += [mouth(1.5, 1.8, '#ffd2a0', 5).ry(90).at(68.35, 0, Z + q) for q in (-1.4, 1.4)]
+    # Her drives.
+    lamps = [((4.7, -5.5, 9.0), (0.5, 0, 0), (0, -0.3, 0.12), '#fff1d8', 12, 1)]
+    one = Hull([(55.6, 0.9, 6.4, 8.4, 0.35, 0.35), (59.4, 2.1, 5.2, 9.6, 0.8, 0.8), (71.6, 2.3, 5.0, 9.8, 0.9, 0.9), (73.2, 2.0, 5.3, 9.5, 0.8, 0.8)], 7.3)
+    other = lambda z: Hull([(59.0, 0.7, z - 0.7, z + 0.7, 0.3, 0.3), (61.2, 1.55, z - 1.55, z + 1.55, 0.6, 0.6), (70.0, 1.65, z - 1.65, z + 1.65, 0.7, 0.7), (71.2, 1.4, z - 1.4, z + 1.4, 0.6, 0.6)], -6.5)
+    for h, y, z, w, tint, r, seed in ((one, 7.3, Z, 3.9, paint, None, 310), (other(5.3), -6.5, 5.3, 2.7, '#46535c', 1.25, 320), (other(9.5), -6.5, 9.5, 2.7, '#46535c', 1.25, 330)):
+        x0, x1 = h.st[0][0], h.st[-1][0]
+        p += [h.core(0.25, DEEP), mouth(w, w, '#ffd2a0', 7, r=r).ry(90).at(x1 + (0.45 if h is one else 0.75), y, z)]
+        for k, f in enumerate(FACETS):
+            for a, b, c in ((x0 + 0.03, x0 + 9.4, tint), (x0 + 9.4, x0 + 10.4, stripe if h is one else tint), (x0 + 10.4, x1 - 0.03, tint)):
+                p += plates(h.side(f), a, b, 0, 1, 1, (2.4, 5.0), seed + k, tint=c, odd=0.16, **{**patched, 'thick': 0.2})
+        p.append(slab(61.5, min(y * 0.55, y * 0.78), z - 0.7, 67.0, max(y * 0.55, y * 0.78), z + 0.7, 0.2).mat('paint_worn', HULL_DARK).worn(1.3))
+        lamps.append(((x1 + 1.0, y, z), (0, w * 0.35, 0), (0, 0, w * 0.35), '#ffd2a0', 30, 0))
+    p += [on(nav_light(c, 6), cab.side(f), 12.9, t(f, 0.86)) for f, c in (('stbd', '#4dff86'), ('port', '#ff3a2e'))]
+    return finish(name, 'A freighter', p, lamps)
 
 
 def runner(name, painted=False):
     """A smuggler's boat: small, dark, all engine, whatever was painted on her ground off."""
-    dark = '#252b2d'
-    body = Hull([(0, 0.55, 2.5, 3.1, 0.15, 0.2), (6.5, 1.9, 1.7, 4.2, 0.6, 0.9), (13.0, 3.0, 1.2, 5.0, 1.0, 1.4), (21.0, 3.1, 1.2, 5.1, 1.0, 1.4), (23.0, 2.6, 1.5, 4.7, 0.9, 1.2)])
-    p = [body.core(0.25, '#22282a')]
+    dark = '#272d30'
+    body = Hull([(0, 0.55, 2.5, 3.1, 0.15, 0.2), (6.5, 1.9, 1.7, 4.2, 0.6, 0.9), (13.0, 3.0, 1.2, 5.0, 1.0, 1.4), (21.0, 3.1, 1.2, 5.1, 1.0, 1.4), (23.6, 2.4, 1.6, 4.6, 0.9, 1.2)])
+    skin = dict(thick=0.2, gap=0.05, mat='paint', rough=0.05, bevel=0.04, close=True)
+    p = [body.core(0.25, '#15191b'), *ends(np.insert(body.ring(body.st[-1]), 0, 23.6, 1), 1, dark, thick=0.2, bevel=0.04)]
     for k, f in enumerate(FACETS):
-        p += plates(body.side(f), 0.05, 22.95, 0, 1, 2 if f in BIG else 1, (1.8, 4.0), 310 + k, 0.2, 0.05, dark, rough=0.05, odd=0.22, bevel=0.04)
-    p += trench(body.side('deck'), 13.6, 20.8, 0.30, 0.70, 330, 0.3, 1.1, 1.6)
-    # Slits to see by, a pale patch where a number was.
-    slit = lambda w: extrude(rrect(w + 0.3, 0.62, 0.12), 0.10, 0.03).mat('paint_worn', HULL_DARK) + slab(-w / 2, -0.15, 0.09, w / 2, 0.15, 0.115, 0).glow('#ffcf8a', 0.7, 'night')
-    p.append(on(slit(1.5), body.side('deck'), 7.4, 0.5, 0.02, (0, 0, 1)))
-    for f, t in (('stbd', 0.72), ('port', 0.28)):
-        p.append(on(slit(0.9), body.side(f), 8.2, t, 0.02, (0, 0, 1)))
+        holes = [(13.6, 20.8, 0.30, 0.70), (6.9, 7.9, 0, 1)] if f == 'deck' else [(6.9, 7.9, 0, 1)] if 'up' in f else []
+        p += plates(body.side(f), 0.05, 23.55, 0, 1, 2 if f in BIG else 1, (1.8, 4.0), 310 + k, tint=dark, odd=0.07, holes=holes, **skin)
+    p += trench(body.side('deck'), 13.65, 20.75, 0.31, 0.69, 330, 0.3, 1.1, 1.6, GUTS)
+    # A slit to see by, all round; a pale patch where a number was.
+    for f, n in (('port_up', 1), ('deck', 3), ('stbd_up', 1)):
+        for i in range(n):
+            p.append(on(slab(-0.16, -0.36, 0, 0.16, 0.36, 0.03, 0).glow('#ffcf8a', 0.9, 'night'), body.side(f), 7.4, (i + 0.5) / n, -0.15))
+    for f in ('stbd', 'port'):
         q = slab(-1.7, -0.42, 0, 1.7, 0.42, 0.012, 0).mat('steel') + slab(-1.0, -0.52, 0, 0.7, -0.35, 0.012, 0).mat('steel')
-        p.append(on(q, body.side(f), 15.0, 0.5, 0.055, (0, 0, 1)))
-        p.append(on(hatch(0.9, 1.5), body.side(f), 11.4, 0.5, 0.04, (0, 0, 1)))
-    # Two engines meant for something three times her size, on short pylons.
+        p += [on(q, body.side(f), 15.0, 0.5, 0.055, (0, 0, 1)), on(hatch(0.9, 1.5), body.side(f), 11.4, 0.5, 0.04, (0, 0, 1))]
+    # Two drives meant for something three times her size, on short pylons.
     for s in (-1, 1):
-        pod = Hull([(9.6, 0.7, 2.5, 3.9, 0.3, 0.3), (11.4, 1.5, 1.7, 4.7, 0.7, 0.7), (23.6, 1.65, 1.55, 4.85, 0.8, 0.8), (25.0, 1.3, 1.9, 4.5, 0.6, 0.6)], s * 5.6)
-        p.append(pod.core(0.2, '#22282a'))
+        pod = Hull([(9.6, 0.7, 2.5, 3.9, 0.3, 0.3), (11.8, 1.5, 1.7, 4.7, 0.7, 0.7), (26.6, 1.7, 1.5, 4.9, 0.8, 0.8), (28.5, 1.4, 1.8, 4.6, 0.6, 0.6)], s * 5.6)
+        p.append(pod.core(0.2, '#15191b'))
+        out = 'stbd' if s > 0 else 'port'
         for k, f in enumerate(FACETS):
-            p += plates(pod.side(f), 9.65, 24.95, 0, 1, 1, (2.2, 4.6), 340 + 10 * s + k, 0.18, 0.05, shade(dark, 0.06), rough=0.04, odd=0.25, bevel=0.04)
-        for x in (12.6, 19.4):
-            p.append(slab(x, min(s * 2.7, s * 4.4), 2.7, x + 2.4, max(s * 2.7, s * 4.4), 3.6, 0.12).mat('paint_worn', HULL_DARK).worn(1.3))
-        p.append(bell(1.5, 3.4, '#ffb877', 9).ry(90).at(25.2, s * 5.6, 3.2))
-        p.append(cyl(0.62, 0.08, 22, 0.02).ry(-90).at(9.62, s * 5.6, 3.2).mat('steel_dark'))
-        for z in (1.2, 5.2):
-            p.append(pipe([(12.0, s * 5.6, z), (23.0, s * 5.6, z)], 0.12, 0, 7).mat('steel_dark'))
-        p.append(bell(0.55, 1.4, '#ffb877', 6).ry(90).at(23.0, s * 1.2, 3.2))
-        # Fins that shed heat, folded back.
-        p.append(plate([(20.6, s * 7.1, 3.6), (25.6, s * 9.3, 5.4), (27.4, s * 9.3, 5.4), (24.6, s * 7.1, 3.6)][:: 1 if s < 0 else -1], 0.12, 0.02, HULL_DARK, 'paint_worn', 1.2))
-    # What she carries hangs beneath, in clamps: two crates nobody declared.
-    for x, c in ((13.4, '#4e5a48'), (18.0, '#5a5442')):
-        p.append(slab(x, -1.4, -0.7, x + 3.8, 1.4, 0.9, 0.08).mat('paint_worn', c).worn(1.4))
-        for q in (x + 0.7, x + 3.1):
-            p.append(sweep([(q, -1.5, 1.4), (q, -1.5, -0.8), (q, 1.5, -0.8), (q, 1.5, 1.4)], circle(0.11, 6), caps=True, angle=100).mat('steel_dark'))
+            p += plates(pod.side(f), 9.65, 28.45, 0, 1, 1, (2.2, 4.6), 340 + 10 * s + k, tint=shade(dark, 0.06), odd=0.08, holes=[(13.0, 23.0, 0.28, 0.72)] if f == out else (), **skin)
+        p += trench(pod.side(out), 13.05, 22.95, 0.29, 0.71, 350, 0.18, 0.9, 1.2, GUTS)
+        for x in (12.8, 20.0):
+            p.append(slab(x, min(s * 2.7, s * 4.4), 2.7, x + 2.8, max(s * 2.7, s * 4.4), 3.6, 0.12).mat('paint_worn', HULL_DARK).worn(1.3))
+        p += [mouth(2.8, 2.8, '#ffb877', 9).ry(90).at(28.8, s * 5.6, 3.2), mouth(1.0, 1.3, '#ffb877', 6).ry(90).at(23.95, s * 1.1, 3.1)]
+    # What she carries hangs beneath, in clamps: two pods nobody declared.
+    for x, c in ((13.6, '#4e5a48'), (18.6, '#5a5442')):
+        p.append(cargo(c, 360 + int(x), 4.6, 0.86).at(x + 0.6, 0, 0.15))
+        p += [slab(x + q, -0.5, 0.7, x + q + 0.5, 0.5, 1.5, 0.05).mat('paint_worn', HULL_DARK).worn(1.3) for q in (-0.9, 1.6)]
     p.append(vent(1.2, 0.8).at(10.6, 0, 4.75))
-    for x, y, h in ((16.2, 1.9, 2.2), (17.0, -1.9, 1.5)):
-        p.append(pipe([(x, y, 5.0), (x + 0.7, y, 5.0 + h)], 0.03, 0, 5).mat('steel_dark'))
-    lamps = [((25.8, s * 5.6, 3.2), (0, 0.5, 0), (0, 0, 0.5), '#ffb877', 50, 0) for s in (-1, 1)]
-    return finish(name, 'A fast boat', p, lamps, [(0.5, -2.6, 1.6, 23, 2.6, 4.6), (9.8, -7.2, 1.6, 25, -4.0, 4.8), (9.8, 4.0, 1.6, 25, 7.2, 4.8)])
+    lamps = [((29.3, s * 5.6, 3.2), (0, 0.8, 0), (0, 0, 0.8), '#ffb877', 22, 0) for s in (-1, 1)]
+    return finish(name, 'A fast boat', [Mesh.join(p).worn(0.3)], lamps)
 
 
 def cutter(name, painted=False):
-    """The boat from our hangar, under way: her hatch shut and nothing plugged in."""
+    """The boat from our hangar, under way: her hatch shut, her legs in, her drives burning."""
     m, _ = boat(shut=True)
-    m.at(4.4, 0, 0)
-    lamps = [((7.7, s * 1.38, 2.2), (0, 0.18, 0), (0, 0, 0.18), '#bfe0ff', 60, 0) for s in (-1, 1)]
-    # Her engines burn, which they never do in the hangar.
-    for s in (-1, 1):
-        m += cyl(0.20, 0.02, 20, 0).ry(90).at(4.4 + 3.26, s * 1.38, 2.20).glow('#a9d4ff', 9, 'day')
-    m += cyl(0.24, 0.02, 20, 0).ry(90).at(4.4 + 3.74, 0, 1.72).glow('#a9d4ff', 9, 'day')
-    m += nav_light('#ffffff', 8, 0.06).at(4.4 + 1.2, 0, 2.76)
-    return finish(name, 'A boarding cutter', [m], lamps, [(0.3, -1.2, 0.6, 8.2, 1.2, 2.9)])
+    lamps = [((3.75, s * 1.40, 2.12), (0, 0.16, 0), (0, 0, 0.16), '#bfe0ff', 60, 0) for s in (-1, 1)]
+    return finish(name, 'A boarding cutter', [m.at(4.4, 0, 0)], [((x + 4.4, y, z), *rest) for (x, y, z), *rest in lamps])
 
 
 def noise(p, seed, size):

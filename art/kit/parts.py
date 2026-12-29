@@ -590,3 +590,16 @@ def on_top(m: Mesh, *things) -> Mesh:
     for t in things:
         m += t
     return m
+
+
+def mouth(w=5.9, h=5.5, burn='#cfe8ff', strength=11.0, tints=None, r=None) -> Mesh:
+    """What ships drive with, opening towards +Z round Z = 0: three frames one in the other, and far back
+    in them what burns (in the day group: on while the drive is). `burn` None: a drive that never does."""
+    e = 0.09 * min(w, h)
+    r = 2.2 * e if r is None else r
+    m = Mesh()
+    for i, tint in enumerate(tints or ('#2a333a', '#1a2025', '#14181b')):
+        a, b = w - e * i, h - e * i
+        m += extrude(rrect(a, b, r), 1.2 * e, 0.28 * e, holes=[rrect(a - 1.25 * e, b - 1.25 * e, r * 0.86)]).at(0, 0, -e * (0.6 + i)).mat('paint_worn', tint)
+    back = extrude(rrect(w - 3 * e, h - 3 * e, min(r * 0.8, 0.49 * min(w, h) - 1.5 * e)), 0.2 * e, 0).at(0, 0, -3 * e)
+    return m + (back.mat('paint', '#0c1013') if burn is None else back.glow(burn, strength, 'day'))

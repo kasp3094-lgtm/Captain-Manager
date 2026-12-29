@@ -263,13 +263,44 @@ def skins(me) -> list:
     return [(q, q.min((0, 1)) - 0.03, q.max((0, 1)) + 0.03) for q in np.split(tri, cuts)]
 
 
+def angle(v):
+    """Half the part of the view that triangles take up, from their corners as seen from there: (…, corner, xyz)."""
+    (ax, ay, az), (bx, by, bz), (cx, cy, cz) = ([v[..., k, i] for i in range(3)] for k in range(3))
+    la, lb, lc = (np.sqrt(x * x + y * y + z * z) for x, y, z in ((ax, ay, az), (bx, by, bz), (cx, cy, cz)))
+    full = la * lb * lc + (ax * bx + ay * by + az * bz) * lc + (bx * cx + by * cy + bz * cz) * la + (cx * ax + cy * ay + cz * az) * lb
+    return np.arctan2(ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx), full)
+
+
 def turns(at, tri):
     """How often a skin goes round each point: one inside it, none outside, something between the two
     where it was left open on a side that nobody sees."""
-    (ax, ay, az), (bx, by, bz), (cx, cy, cz) = ([tri[None, :, k, i] - at[:, i, None] for i in range(3)] for k in range(3))
-    la, lb, lc = (np.sqrt(x * x + y * y + z * z) for x, y, z in ((ax, ay, az), (bx, by, bz), (cx, cy, cz)))
-    full = la * lb * lc + (ax * bx + ay * by + az * bz) * lc + (bx * cx + by * cy + bz * cz) * la + (cx * ax + cy * ay + cz * az) * lb
-    return np.arctan2(ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx), full).sum(1) / (2 * np.pi)
+    n = max(1, 400_000 // len(tri))
+    return np.concatenate([angle(tri[None] - at[i : i + n, None, None]).sum(1) for i in range(0, len(at), n)]) / (2 * np.pi)
+
+
+def turns_big(at, tri, bunch=24):
+    """The same for a skin of very many triangles, a rock's: those that lie close together and far from the
+    point count as one, only the others one by one."""
+    c = tri.mean(1)
+    k = np.minimum(1023, (c - c.min(0)) / np.maximum(1e-9, np.ptp(c, axis=0)) * 1024).astype(np.int64)
+    code = np.zeros(len(k), np.int64)
+    for bit in range(10):  # near each other in space, near each other in the row
+        for i in range(3):
+            code |= (k[:, i] >> bit & 1) << (3 * bit + i)
+    tri = tri[np.argsort(code)]
+    tri = np.concatenate([tri, np.repeat(tri[-1:, :1], 3, 1).repeat(-len(tri) % bunch, 0)]).reshape(-1, bunch, 3, 3)
+    middle = tri.mean((1, 2))
+    way = np.cross(tri[:, :, 1] - tri[:, :, 0], tri[:, :, 2] - tri[:, :, 0]).sum(1) / 2
+    reach = np.sqrt(((tri - middle[:, None, None]) ** 2).sum(-1).max((1, 2)))
+    out = np.zeros(len(at))
+    for i in range(0, len(at), 256):
+        d = middle[None] - at[i : i + 256, None]
+        r = np.sqrt((d * d).sum(-1))
+        far = r > 2.0 * reach
+        out[i : i + 256] = np.where(far, (d * way).sum(-1) / np.maximum(r, 1e-6) ** 3, 0).sum(1) / (4 * np.pi)
+        p, q = np.nonzero(~far)
+        out[i : i + 256] += np.bincount(p, angle(tri[q] - at[i + p][:, None, None]).sum(1), len(d)) / (2 * np.pi)
+    return out
 
 
 def inside(prop, ask):
@@ -285,9 +316,8 @@ def inside(prop, ask):
             prop.skins = skins(me)
         for tri, lo, hi in prop.skins:  # only a part that reaches as far as the corner can hide it
             near = np.flatnonzero(((at > lo) & (at < hi)).all(1))
-            n = max(1, 400_000 // len(tri))
-            for i in range(0, len(near), n):
-                round_[near[i : i + n]] += turns(at[near[i : i + n]], tri)
+            if len(near):
+                round_[near] += (turns_big if len(tri) > 8000 else turns)(at[near], tri)
         known[q] = round_ > 0.3
     return known > 0
 

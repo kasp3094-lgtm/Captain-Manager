@@ -16,14 +16,11 @@ import math
 
 import numpy as np
 
-from kit.mesh import Mesh, bar, cyl, extrude, lathe, pipe, rrect, slab
-from kit.parts import rng
-from ships.hull import Hull, Shell, Side, finish, hatch, lens, mark, on, plate, plates, quilt, shade, trench, vent
-
-# The fleet's colours: blue-grey steel, a navy band, ochre where it matters.
-STEEL, DARK, PALE, DEEP, BAND, MARK = '#434d55', '#2a333a', '#59646c', '#1a2025', '#1f3147', '#94702c'
-GUTS = ('#434c51', '#333c42', '#525c61', '#57503a')  # what lies in the gaps
-COLD, WARM = '#9fd6ff', '#ffd9a0'  # the light of the array and the drives; that of the rooms
+from kit.mesh import Mesh, bar, extrude, lathe, pipe, rrect, slab
+from kit.parts import mouth, rng
+from ships.hull import (
+    BAND, COLD, DARK, DEEP, GUTS, MARK, PALE, STEEL, Hull, Shell, Side, collar, emitter, facing, finish, flat_array, gallery, hatch, jets, lens, mark, on, plate, plates, quilt, shade, trench, turret, vent,
+)
 
 HALF = ('belly', 'low', 'band', 'shelf', 'wall', 'roof')
 FACETS = (*(f'stbd_{q}' for q in HALF), 'deck', *(f'port_{q}' for q in reversed(HALF)), 'belly')
@@ -85,12 +82,6 @@ def armour(name, s0, s1, a=0.0, b=1.0, rows=1, long=(6, 12), seed=1, holes=(), *
         cut = [(h[0], h[1], *sorted((t(h[2]), t(h[3])))) for h in holes if len(h) < 5 or h[4] == way]
         p += plates(side, s0, s1, q0, q1, rows, long, seed, holes=cut, **{'mat': 'paint', 'odd': 0.04, 'rough': 0.05, 'gap': 0.09, 'bevel': 0.08, 'close': True, **how})
     return p
-
-
-def facing(q, way) -> list:
-    """Four corners, turned so that their face looks `way`."""
-    q = [np.asarray(k, float) for k in q]
-    return q if np.cross(q[1] - q[0], q[3] - q[0]) @ np.asarray(way, float) > 0 else q[::-1]
 
 
 def lip(side, edge, s0, s1, w, h, tint, out=0.0) -> Mesh:
@@ -188,19 +179,6 @@ def brow() -> list:
 # ---- Her sides -----------------------------------------------------------------------------------
 
 
-def gallery(n, pitch=1.45, w=1.15, h=0.95, dark=(), strength=1.7) -> Mesh:
-    """Windows set deep in the armour, along X: a frame, posts between them, light from the room."""
-    long = n * pitch
-    m = extrude(rrect(long + 0.9, h + 0.95, 0.3), 0.62, 0.14, holes=[rrect(long + 0.1, h + 0.1, 0.16)]).mat('paint_worn', DARK).worn(1.1)
-    for i in range(n):
-        x = (i - (n - 1) / 2) * pitch
-        pane = slab(x - w / 2, -h / 2, 0.10, x + w / 2, h / 2, 0.12, 0)
-        m += pane.mat('mirror') if i in dark else pane.glow(WARM, strength, 'night')
-        if i:
-            m += slab(x - pitch / 2 - 0.13, -h / 2 - 0.05, 0.05, x - pitch / 2 + 0.13, h / 2 + 0.05, 0.40, 0.04).mat('paint_worn', DEEP)
-    return m
-
-
 # Where the rooms have windows: which side, from and to, how high, how many panes and which are dark.
 WINDOWS = [
     (1, 34.4, 38.4, 12.0, 3, ()), (1, 50.2, 57.4, 12.0, 5, (1,)), (1, 60.4, 63.6, 12.0, 2, ()),
@@ -237,24 +215,6 @@ def cells() -> list:
     return p
 
 
-def ear(side, s0, s1, t0, t1) -> list:
-    """A flat array in the plating: rows of dark tiles in a steel frame, a faint light in the seams."""
-    p = []
-    wide, high = s1 - s0, side.width((s0 + s1) / 2) * (t1 - t0)
-    n, k = max(3, round(wide / 0.8)), max(2, round(high / 0.8))
-    at = lambda i, j, out: side.at(s0 + (s1 - s0) * i / n, t0 + (t1 - t0) * j / k, out)
-    p.append(plate(facing([at(0, 0, -0.16), at(n, 0, -0.16), at(n, k, -0.16), at(0, k, -0.16)], side.normal(s0)), 0.2, 0, '#6fb4e0', 'paint').glow('#5f9fd0', 0.10, 'night'))
-    for i in range(n):
-        for j in range(k):
-            e = 0.055
-            q = [at(i + a, j + b, 0.0) for a, b in ((e, e), (1 - e, e), (1 - e, 1 - e), (e, 1 - e))]
-            p.append(plate(facing(q, side.normal(s0)), 0.15, 0.05, '#10181f' if (i + j) % 2 else '#141e26', 'paint'))
-    rim = [at(0, 0, 0.02), at(n, 0, 0.02), at(n, k, 0.02), at(0, k, 0.02)]
-    for q, r in zip(rim, rim[1:] + rim[:1]):
-        p.append(bar([q, r], 0.34, 0.30, r=0.06).mat('paint_worn', STEEL))
-    return p
-
-
 def bay_door() -> list:
     """The hangar's door in the port side under the band, shut: four leaves in a marked frame, lit from above."""
     side = BODY.side('port_low')
@@ -275,36 +235,6 @@ def bay_door() -> list:
 
 
 DOOR = area('low', -1, 28.9, 40.3, -0.7, 3.5)
-
-
-# ---- What lies on her back and under her ---------------------------------------------------------
-
-
-def turret() -> Mesh:
-    """Point defence: two short barrels in a low house that turns all the way round, its eye between them."""
-    m = lathe([(2.55, 0), (2.55, 0.35), (2.25, 0.6), (0, 0.6)], 40, 30).mat('paint_worn', DARK).worn(1.1)
-    house = Hull([(-2.0, 1.05, 0.55, 1.35, 0.1, 0.35), (-0.7, 1.75, 0.55, 2.25, 0.1, 0.75), (1.0, 1.75, 0.55, 2.25, 0.1, 0.75), (2.0, 1.25, 0.55, 1.55, 0.1, 0.5)])
-    m += house.core(0.0, PALE, 'paint')
-    for s in (-1, 1):
-        m += slab(-3.0, s * 0.72 - 0.27, 1.02, -0.6, s * 0.72 + 0.27, 1.60, 0.10).mat('paint_worn', DARK).worn(1.2)
-        m += slab(-5.1, s * 0.72 - 0.13, 1.16, -2.9, s * 0.72 + 0.13, 1.46, 0.05).mat('steel_dark')
-        m += slab(-5.3, s * 0.72 - 0.19, 1.10, -4.7, s * 0.72 + 0.19, 1.52, 0.06).mat('paint_worn', '#454f55')
-        for x in (0.1, 0.45, 0.8):
-            m += slab(x - 0.09, s * 1.45 - 0.22, 1.80, x + 0.09, s * 1.45 + 0.22, 2.02, 0.03).rx(-s * 0).mat('steel_dark')
-    m += slab(-1.0, -0.42, 2.18, 0.9, 0.42, 2.34, 0.05).mat('paint_worn', BAND)
-    return m + lens(0.24, 0.35).ry(-90).at(-1.72, 0, 1.52)
-
-
-def emitter() -> Mesh:
-    """The comms emitter: a round plate that steers its beam by itself, flush in her back."""
-    m = lathe([(2.35, 0), (2.35, 0.42), (2.15, 0.6), (1.95, 0.6), (1.85, 0.40), (0, 0.40)], 44, 30).mat('paint_worn', DARK).worn(1.1)
-    for r in (0.42, 0.84, 1.26, 1.68):
-        n = max(6, round(2 * math.pi * r / 0.44))
-        for i in range(n):
-            a = 2 * math.pi * (i + 0.5 * (r > 1)) / n
-            m += slab(-0.17, -0.18, 0.40, 0.17, 0.18, 0.47, 0.03).mat('plate').rz(math.degrees(a)).at(r * math.cos(a), r * math.sin(a), 0)
-    m += lathe([(1.93, 0.55), (1.93, 0.615), (1.88, 0.615), (1.88, 0.55)], 44, 30).glow(COLD, 1.8, 'night')
-    return m
 
 
 # ---- Wings, pods, stern --------------------------------------------------------------------------
@@ -331,11 +261,7 @@ def pod(s) -> list:
     # The nose: a slit that gathers the field.
     p.append(extrude(rrect(1.7, 2.0, 0.35), 0.5, 0.12, holes=[rrect(0.7, 1.5, 0.15)]).mat('paint_worn', DARK).ry(-90).at(56.2, s * POD, 4.8))
     p.append(slab(56.0, s * POD - 0.75, 4.45, 56.1, s * POD + 0.75, 5.15, 0).glow(COLD, 1.6, 'day'))
-    # The drive's mouth: three frames one in the other, and what burns behind them.
-    for i, (w, z, deep) in enumerate(((2.75, 5.9, 0.3), (2.5, 5.4, 0.8), (2.25, 4.9, 1.3))):
-        ring = extrude(rrect(z, 2 * w, 1.1), 0.6, 0.14, holes=[rrect(z - 0.62, 2 * w - 0.62, 0.95)]).mat('paint_worn', (DARK, DEEP, '#14181b')[i])
-        p.append(ring.ry(90).at(104.0 - deep, s * POD, MID))
-    p.append(extrude(rrect(4.4, 4.0, 0.9), 0.1, 0).ry(90).at(102.5, s * POD, MID).glow('#cfe8ff', 11, 'day'))
+    p.append(mouth(5.9, 5.5).ry(90).at(104.0, s * POD, MID))
     return p
 
 
@@ -375,23 +301,6 @@ def fins() -> list:
 
 
 # ---- What a shipyard adds last -------------------------------------------------------------------
-
-
-def collar() -> Mesh:
-    """Where another ship or a station takes hold of her: a ring round a hatch."""
-    m = lathe([(1.30, 0), (1.75, 0), (1.75, 0.30), (1.60, 0.42), (1.38, 0.42), (1.30, 0.30), (1.30, 0)], 32, 35).mat('paint_worn', '#454f55').worn(1.3)
-    m += cyl(1.30, 0.10, 32, 0.03).mat('paint_worn', DARK) + cyl(0.95, 0.10, 28, 0.03).at(0, 0, 0.1).mat('paint_worn', STEEL)
-    for i in range(4):
-        m += slab(1.30, -0.22, 0.30, 1.72, 0.22, 0.50, 0.04).mat('paint_worn', MARK).worn(1.3).rz(45 + 90 * i)
-    return m
-
-
-def jets() -> Mesh:
-    """What turns her: four slots in a block that lies flush."""
-    m = extrude(rrect(2.7, 1.7, 0.3), 0.16, 0.06).mat('paint_worn', '#3a454c').worn(1.2)
-    for x in (-0.84, -0.28, 0.28, 0.84):
-        m += slab(x - 0.17, -0.55, 0.13, x + 0.17, 0.55, 0.17, 0).mat('paint', '#0c1013')
-    return m
 
 
 def fitted() -> list:
@@ -475,10 +384,10 @@ def patrol():
     """The patrol ship, whole."""
     p = hull() + prongs() + array() + brow() + windows() + cells() + bay_door() + stern() + fins() + fitted()
     s0, s1, q0, q1, _ = EARS[0]
-    p += ear(BODY.side('port_shelf'), s0, s1, 1 - q1, 1 - q0)
+    p += flat_array(BODY.side('port_shelf'), s0, s1, 1 - q1, 1 - q0)
     for side, way, t in both('wall'):
         s0, s1, q0, q1 = EARS[1]
-        p += ear(side, s0, s1, *sorted((t(q0), t(q1))))
+        p += flat_array(side, s0, s1, *sorted((t(q0), t(q1))))
     for s in (-1, 1):
         p += pod(s)
     p.append(turret().at(44.1, 0, 15.35))
