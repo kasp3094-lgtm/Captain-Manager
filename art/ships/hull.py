@@ -45,28 +45,38 @@ def shade(c: str, k: float) -> str:
 
 
 class Side:
-    """One facet of a hull: `at(x, t, out)` is the point `t` (0 to 1) of the way across it."""
+    """One facet of a hull: `at(x, t, out)` is the point `t` (0 to 1) of the way across it. Its two edges are
+    lines through a point for each of the stations `xs`: (y, z) there, or (x, y, z), which may lie ahead
+    or astern of the station. Then everything on the facet is swept with them, joints and all."""
 
     def __init__(self, xs, low, high):
-        self.xs, self.low, self.high = np.asarray(xs, float), np.asarray(low, float), np.asarray(high, float)
+        self.xs = np.asarray(xs, float)
+        self.low, self.high = (q if q.shape[1] == 3 else np.c_[self.xs, q] for q in (np.asarray(low, float), np.asarray(high, float)))
 
     def _edge(self, pts, x):
-        return np.array([np.interp(x, self.xs, pts[:, 0]), np.interp(x, self.xs, pts[:, 1])])
+        return np.array([np.interp(x, self.xs, pts[:, i]) for i in range(3)])
 
     def normal(self, x):
         i = int(np.clip(np.searchsorted(self.xs, x) - 1, 0, len(self.xs) - 2))
-        a, b = self.xs[i], self.xs[i + 1]
-        pa, pb = np.r_[a, self.low[i]], np.r_[b, self.low[i + 1]]
-        qa = np.r_[a, self.high[i]]
-        return unit(np.cross(qa - pa, pb - pa))
+        return unit(np.cross(self.high[i] - self.low[i], self.low[i + 1] - self.low[i]))
 
     def at(self, x, t, out=0.0):
         a, b = self._edge(self.low, x), self._edge(self.high, x)
-        p = np.r_[x, a + (b - a) * t]
+        p = a + (b - a) * t
         return p + self.normal(x) * out if out else p
 
     def width(self, x):
         return float(np.linalg.norm(self._edge(self.high, x) - self._edge(self.low, x)))
+
+    def find(self, x, v, axis=2):
+        """Where on the facet the point is that is really at `x` and as high as `v` (or, with axis 1, as far
+        to starboard): (x, t) for at()."""
+        s, t = x, 0.5
+        for _ in range(24):
+            a, b = self._edge(self.low, s), self._edge(self.high, s)
+            t = (v - a[axis]) / (b[axis] - a[axis])
+            s += x - (a[0] + (b[0] - a[0]) * t)
+        return float(s), float(t)
 
 
 # The corners of a cross-section, seen from the stern: starboard low, starboard high, over the deck,
@@ -102,6 +112,52 @@ class Hull:
             q = self.ring(s, inset)
             rings.append(np.c_[np.full(8, x), q])
         # loft() wants its rings the other way round when they run along +X.
+        return loft(rings[::-1], True, 20).mat(mat, tint).uvs(0.5)
+
+
+def shrunk(ring, by):
+    """A ring of corners, `by` further in."""
+    q = np.asarray(ring, float)
+    e = [unit(np.r_[0, d]) for d in (np.roll(q, -1, 0) - q)[:, 1:]]
+    out = np.array([[0, d[2], -d[1]] for d in e])  # each edge's way out
+    r = q.copy()
+    for i in range(len(q)):
+        a, b = out[i - 1], out[i]
+        r[i] -= (a + b) / max(0.35, 1 + a @ b) * by
+    return r
+
+
+class Shell:
+    """A hull with any corners, for shapes that a Hull can't take. Each station is its place and the ring of
+    its corners in Hull's order, seen from the stern: up the starboard side, over the deck and down the
+    port side; a corner is (how far astern of the station it is, y, z). `names` are the facets between
+    one corner and the next."""
+
+    def __init__(self, names, stations):
+        self.names = list(names)
+        self.xs = [float(s) for s, _ in stations]
+        self.rings = [np.array([(s + d, y, z) for d, y, z in ring], float) for s, ring in stations]
+
+    def side(self, name) -> Side:
+        i = self.names.index(name)
+        j = (i + 1) % len(self.names)
+        return Side(self.xs, [r[i] for r in self.rings], [r[j] for r in self.rings])
+
+    def ring(self, x) -> np.ndarray:
+        """Its corners at a station that need not be one of its own."""
+        k = np.array(self.rings)
+        return np.array([[np.interp(x, self.xs, k[:, i, a]) for a in range(3)] for i in range(k.shape[1])])
+
+    def core(self, inset=0.55, tint='#3a4042', mat='hull', x0=None, x1=None, corners=None) -> Mesh:
+        """The dark structure the armour stands on, from station x0 to x1; `corners`: only those."""
+        x0, x1 = self.xs[0] if x0 is None else x0, self.xs[-1] if x1 is None else x1
+        at = sorted({x0, x1, *(x for x in self.xs if x0 < x < x1), *np.arange(x0 + 3, x1 - 1, 3.0)})
+        rings = []
+        for k, x in enumerate(at):
+            r = self.ring(x)
+            r = shrunk(r if corners is None else r[list(corners)], inset)
+            r[:, 0] += inset if k == 0 else -inset if k == len(at) - 1 else 0
+            rings.append(r)
         return loft(rings[::-1], True, 20).mat(mat, tint).uvs(0.5)
 
 
@@ -171,65 +227,117 @@ def plate(q, thick=0.5, bevel=0.07, tint=HULL, mat='hull', wear=1.0, seed=0) -> 
     return m
 
 
-def spans(a, b, holes):
+def spans(a, b, holes, least=0.25):
     """What is left of a..b between the holes."""
     out, x = [], a
     for p, q in sorted(holes):
-        if p - x > 0.25:
+        if p - x > least:
             out.append((x, min(p, b)))
         x = max(x, q)
-    if b - x > 0.25:
+    if b - x > least:
         out.append((x, b))
     return out
 
 
-def plates(side: Side, x0, x1, t0=0.0, t1=1.0, rows=1, long=(6.0, 13.0), seed=1, thick=0.5, gap=0.07, tint=HULL, holes=(), rough=0.08, odd=0.07, mat='hull', out=0.0, bevel=0.06) -> list:
+def around(a, b, c, d, holes) -> list:
+    """What is left of a stretch a..b, c..d between holes that needn't go all the way across it."""
+    xs = sorted({a, b, *(min(b, max(a, x)) for h in holes for x in h[:2])})
+    out = []
+    for p, q in zip(xs[:-1], xs[1:]):
+        if q - p < 0.05:
+            continue
+        free = spans(c, d, [h[2:4] for h in holes if h[0] < (p + q) / 2 < h[1] and h[2] < d and h[3] > c], 0.02)
+        if out and out[-1][2] == free and abs(out[-1][1] - p) < 0.06:
+            out[-1][1] = q
+        else:
+            out.append([p, q, free])
+    return [(p, q, u, v) for p, q, free in out for u, v in free]
+
+
+def plates(side: Side, x0, x1, t0=0.0, t1=1.0, rows=1, long=(6.0, 13.0), seed=1, thick=0.5, gap=0.07, tint=HULL, holes=(), rough=0.08, odd=0.07, mat='hull', out=0.0, bevel=0.06, close=False) -> list:
     """Covers part of a facet with armour, in rows, no two joints alike. `holes` are left open:
-    (from x, to x, from t, to t). `rough`: how far plates stand out unevenly, metres."""
+    (from x, to x, from t, to t): all the way across a row, or with `close` as they are.
+    `rough`: how far plates stand out unevenly, metres."""
     g = rng(seed)
     parts = []
     joints = [x for x in side.xs if x0 + 0.3 < x < x1 - 0.3]
     cuts = np.linspace(t0, t1, rows + 1)
     if rows > 1:
         cuts[1:-1] += g.uniform(-0.12, 0.12, rows - 1) * (t1 - t0) / rows
+
+    def lay(a, b, ta, tb):
+        """One stretch of a row."""
+        xs = [a]
+        stops = [j for j in joints if a < j < b] + [b]
+        for s in stops:
+            while s - xs[-1] > long[1] * 1.2:
+                xs.append(xs[-1] + float(g.uniform(*long)))
+            if s - xs[-1] < long[0] * 0.35 and len(xs) > 1 and xs[-1] not in stops:
+                xs[-1] = s
+            else:
+                xs.append(s)
+        for p, q in zip(xs[:-1], xs[1:]):
+            w = side.width((p + q) / 2)
+            pieces = [(p, q, ta, tb)]
+            k = g.random()
+            if k < 0.12 and q - p > 5:
+                c = p + (q - p) * g.uniform(0.35, 0.65)
+                pieces = [(p, c, ta, tb), (c, q, ta, tb)]
+            elif k < 0.30 and (tb - ta) * w > 2.4:
+                c = ta + (tb - ta) * g.uniform(0.4, 0.6)
+                pieces = [(p, q, ta, c), (p, q, c, tb)]
+            for a1, b1, c1, d1 in pieces:
+                h = out + float(g.uniform(-rough, rough * 0.4))
+                gx, gt = gap / 2, gap / 2 / max(0.2, w)
+                ends = [(a1 + gx, c1 + gt), (a1 + gx, d1 - gt), (b1 - gx, d1 - gt), (b1 - gx, c1 + gt)]
+                mid = (a1 + b1) / 2
+                n = side.normal(mid)
+                quad = [side.at(np.clip(x, a1 + 1e-3, b1 - 1e-3), t) + n * h for x, t in ends]
+                c = shade(tint, float(g.uniform(-0.10, 0.07)))
+                if g.random() < odd:
+                    c = [shade(tint, -0.22), shade(tint, 0.16), mix(tint, PRIMER, 0.6)][int(g.integers(3))]
+                parts.append(plate(quad, thick, bevel, c, mat, 1.0, int(g.integers(1 << 30))))
+
     for ta, tb in zip(cuts[:-1], cuts[1:]):
-        block = [(h[0], h[1]) for h in holes if h[2] < tb - 1e-3 and h[3] > ta + 1e-3]
-        for a, b in spans(x0, x1, block):
-            xs = [a]
-            stops = [j for j in joints if a < j < b] + [b]
-            for s in stops:
-                while s - xs[-1] > long[1] * 1.2:
-                    xs.append(xs[-1] + float(g.uniform(*long)))
-                if s - xs[-1] < long[0] * 0.35 and len(xs) > 1 and xs[-1] not in stops:
-                    xs[-1] = s
-                else:
-                    xs.append(s)
-            for p, q in zip(xs[:-1], xs[1:]):
-                w = side.width((p + q) / 2)
-                pieces = [(p, q, ta, tb)]
-                k = g.random()
-                if k < 0.12 and q - p > 5:
-                    c = p + (q - p) * g.uniform(0.35, 0.65)
-                    pieces = [(p, c, ta, tb), (c, q, ta, tb)]
-                elif k < 0.30 and (tb - ta) * w > 2.4:
-                    c = ta + (tb - ta) * g.uniform(0.4, 0.6)
-                    pieces = [(p, q, ta, c), (p, q, c, tb)]
-                for a1, b1, c1, d1 in pieces:
-                    h = out + float(g.uniform(-rough, rough * 0.4))
-                    gx, gt = gap / 2, gap / 2 / max(0.2, w)
-                    ends = [(a1 + gx, c1 + gt), (a1 + gx, d1 - gt), (b1 - gx, d1 - gt), (b1 - gx, c1 + gt)]
-                    mid = (a1 + b1) / 2
-                    n = side.normal(mid)
-                    quad = [side.at(np.clip(x, a1 + 1e-3, b1 - 1e-3), t) + n * h for x, t in ends]
-                    c = shade(tint, float(g.uniform(-0.10, 0.07)))
-                    if g.random() < odd:
-                        c = [shade(tint, -0.22), shade(tint, 0.16), mix(tint, PRIMER, 0.6)][int(g.integers(3))]
-                    parts.append(plate(quad, thick, bevel, c, mat, 1.0, int(g.integers(1 << 30))))
+        if close:
+            for a, b, c, d in around(x0, x1, ta, tb, holes):
+                if (d - c) * side.width((a + b) / 2) > 0.12 and b - a > 0.12:
+                    lay(a, b, c, d)
+        else:
+            for a, b in spans(x0, x1, [(h[0], h[1]) for h in holes if h[2] < tb - 1e-3 and h[3] > ta + 1e-3]):
+                lay(a, b, ta, tb)
     return parts
 
 
-def trench(side: Side, x0, x1, t0, t1, seed=1, depth=0.5, pitch=1.6, busy=1.0) -> list:
-    """An open strip between plates: ribs across it, pipes along it, boxes, valves and vents."""
+def quilt(q, nu, nv, tint=HULL, thick=0.4, gap=0.07, seed=1, mat='paint', rough=0.03, odd=0.0, bevel=0.06) -> list:
+    """A quadrangle covered with nu by nv plates; its corners are given in order round its outer face,
+    nu goes along the first side."""
+    a, b, c, d = (np.asarray(k, float) for k in q)
+    g = rng(seed)
+    at = lambda u, v: (a + (b - a) * u) * (1 - v) + (d + (c - d) * u) * v
+    n = unit(np.cross(b - a, d - a))
+    cut = lambda k: np.r_[0, (np.arange(1, k) + g.uniform(-0.16, 0.16, k - 1)) / k, 1]
+    long, high = float(np.linalg.norm(b - a) + np.linalg.norm(c - d)) / 2, float(np.linalg.norm(d - a) + np.linalg.norm(c - b)) / 2
+    gu, gv = gap / 2 / max(0.3, long), gap / 2 / max(0.3, high)
+    p = []
+    vs = cut(nv)
+    for v0, v1 in zip(vs[:-1], vs[1:]):
+        us = cut(nu)
+        for u0, u1 in zip(us[:-1], us[1:]):
+            c0 = shade(tint, float(g.uniform(-0.08, 0.06)))
+            if g.random() < odd:
+                c0 = [shade(tint, -0.2), shade(tint, 0.14), mix(tint, PRIMER, 0.5)][int(g.integers(3))]
+            h = n * float(g.uniform(-rough, rough * 0.4))
+            quad = [at(u0 + gu, v0 + gv) + h, at(u1 - gu, v0 + gv) + h, at(u1 - gu, v1 - gv) + h, at(u0 + gu, v1 - gv) + h]
+            p.append(plate(quad, thick, bevel, c0, mat, 1.0, int(g.integers(1 << 30))))
+    return p
+
+
+def trench(side: Side, x0, x1, t0, t1, seed=1, depth=0.5, pitch=1.6, busy=1.0, tints=None) -> list:
+    """An open strip between plates: ribs across it, pipes along it, boxes, valves and vents. `tints`: four
+    colours to use for them instead of the usual ones."""
+    boxes = tints or ('#667072', '#4d5557', '#7b8280', '#59513c')
+    pipes = (tints[2], tints[3]) if tints else ('#6d7672', '#7a6b4a')
     g = rng(seed)
     parts = []
     n = max(1, round((x1 - x0) / pitch))
@@ -241,13 +349,13 @@ def trench(side: Side, x0, x1, t0, t1, seed=1, depth=0.5, pitch=1.6, busy=1.0) -
         t = t0 + (t1 - t0) * (0.12 + 0.76 * (k + g.uniform(0.1, 0.9)) / max(2, int(4 * busy)))
         r = float(g.choice([0.06, 0.09, 0.13]))
         run = [side.at(x, t, -depth + r + 0.12 + 0.05 * float(g.random())) for x in np.linspace(x0, x1, max(2, int((x1 - x0) / 7)))]
-        parts.append(pipe(run, r, seg=7).mat(*[('paint_worn', '#6d7672'), ('galv', None), ('paint_worn', '#7a6b4a'), ('steel_dark', None)][int(g.integers(4))]))
+        parts.append(pipe(run, r, seg=7).mat(*[('paint_worn', pipes[0]), ('galv', None), ('paint_worn', pipes[1]), ('steel_dark', None)][int(g.integers(4))]))
     w = side.width((x0 + x1) / 2) * (t1 - t0)
     for i in range(int((x1 - x0) / pitch * 1.4 * busy)):
         x = float(g.uniform(x0 + 0.5, x1 - 0.5))
         t = t0 + (t1 - t0) * float(g.uniform(0.15, 0.85))
         a, b, c = float(g.uniform(0.4, 1.3)), float(g.uniform(0.25, 0.55)) * w, float(g.uniform(0.18, 0.48))
-        parts.append(on(slab(-a / 2, -b / 2, 0, a / 2, b / 2, c, 0.03).mat('paint_worn', ['#667072', '#4d5557', '#7b8280', '#59513c'][int(g.integers(4))]), side, x, t, -depth))
+        parts.append(on(slab(-a / 2, -b / 2, 0, a / 2, b / 2, c, 0.03).mat('paint_worn', boxes[int(g.integers(4))]), side, x, t, -depth))
     return parts
 
 
