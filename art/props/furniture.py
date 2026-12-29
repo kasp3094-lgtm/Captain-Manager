@@ -721,7 +721,7 @@ def bin_(tint='#5f6a6e', r=0.15, h=0.36, full=1):
 
 @prop('radio', solid=None)
 def radio(tint='#565849'):
-    """A field receiver doing duty as the mess deck's wireless."""
+    """A field receiver doing duty as the mess deck's wireless. It needs no aerial: the ship's net is everywhere."""
     m = box(0.34, 0.16, 0.19, 0.010, 2).mat('paint_worn', tint).worn(1.0)
     m += slab(-0.150, -0.086, 0.030, -0.010, -0.079, 0.160, 0.003).mat('perf', '#3a4036')
     m += slab(0.010, -0.0855, 0.105, 0.150, -0.079, 0.160, 0.002).mat('steel_dark')
@@ -731,7 +731,6 @@ def radio(tint='#565849'):
     for x, r in ((0.040, 0.017), (0.085, 0.012), (0.125, 0.017)):
         m += knob(r, 0.022).at(x, -0.080, 0.062)
     m += pipe([(-0.13, 0, 0.185), (-0.13, 0, 0.235), (0.13, 0, 0.235), (0.13, 0, 0.185)], 0.006, 0.02, 6).mat('steel')
-    m += pipe([(0.145, 0.05, 0.19), (0.150, 0.055, 0.62)], 0.0024, 0, 5).mat('steel')
     return m
 
 
