@@ -1,14 +1,14 @@
 # The symbol of every room, for the lit signs by the doors and for the ship map.
 
 rooms:
-  bridge: helm
+  bridge: command
   cic: radar
   captains-quarters: star
   xo-cabin: bed
   wardroom: cup
   observation: lookout
   ready-room: table
-  comms-room: aerial
+  comms-room: signal
   stateroom-1: bed
   stateroom-2: bed
   stateroom-3: bed
@@ -57,9 +57,9 @@ rooms:
 
 # The drawings, as SVG paths in a box of 24 by 24: `line` is drawn with a thick pen, `fill` is filled in.
 symbols:
-  helm:
-    line: 'M12 6.4a5.6 5.6 0 1 0 .01 0Z M14.2 12L21.6 12 M13.56 13.56L18.79 18.79 M12 14.2L12 21.6 M10.44 13.56L5.21 18.79 M9.8 12L2.4 12 M10.44 10.44L5.21 5.21 M12 9.8L12 2.4 M13.56 10.44L18.79 5.21'
-    fill: 'M12 10a2 2 0 1 0 .01 0Z'
+  command: # the captain in the chair, with the consoles round it
+    line: 'M2.85 14.16A9.2 9.2 0 0 1 4.75 7.54 M7.12 5.4A9.2 9.2 0 0 1 16.88 5.4 M19.25 7.54A9.2 9.2 0 0 1 21.15 14.16 M7.6 12.4v4.2a4.4 4.4 0 0 0 8.8 0v-4.2'
+    fill: 'M12 10.2a2.3 2.3 0 1 0 .01 0Z'
   radar:
     line: 'M12 3.2a8.8 8.8 0 1 0 .01 0Z M12 8a4 4 0 1 0 .01 0Z M12 12l6.2-6.2'
     fill: 'M7.6 15.2a1.5 1.5 0 1 0 .01 0Z'
@@ -68,9 +68,9 @@ symbols:
   table:
     line: 'M6 8.7h12v6.6H6Z'
     fill: 'M8 3.6a1.6 1.6 0 1 0 .01 0Z M12 3.6a1.6 1.6 0 1 0 .01 0Z M16 3.6a1.6 1.6 0 1 0 .01 0Z M8 17.2a1.6 1.6 0 1 0 .01 0Z M12 17.2a1.6 1.6 0 1 0 .01 0Z M16 17.2a1.6 1.6 0 1 0 .01 0Z'
-  aerial:
-    line: 'M12 9.5V21 M8 21h8 M8.3 13a5.3 5.3 0 0 1 0-7.5 M15.7 5.5a5.3 5.3 0 0 1 0 7.5 M5.3 16a9.5 9.5 0 0 1 0-13.5 M18.7 2.5a9.5 9.5 0 0 1 0 13.5'
-    fill: 'M12 7.4a1.9 1.9 0 1 0 .01 0Z'
+  signal:
+    line: 'M8.3 15.75a5.3 5.3 0 0 1 0-7.5 M15.7 8.25a5.3 5.3 0 0 1 0 7.5 M5.3 18.75a9.5 9.5 0 0 1 0-13.5 M18.7 5.25a9.5 9.5 0 0 1 0 13.5'
+    fill: 'M12 10.1a1.9 1.9 0 1 0 .01 0Z'
   bed:
     line: 'M3 5.5v13.5 M3 15.5h18 M21 19v-4.5a3.5 3.5 0 0 0-3.5-3.5H10.5v4.5'
     fill: 'M6.8 9.5a2 2 0 1 0 .01 0Z'

@@ -342,47 +342,66 @@ def bench_console(w=2.0, seed=1, pics='comms|trace|status', body='#525c5f', top=
 
 @prop('status_board', solid=None, lit='atlas', density=18)
 def status_board(w=2.6, h=1.35, seed=2):
-    """The damage board: the ship in section, deck by deck, with a lamp in every compartment."""
+    """The damage board: the ship in section, bow to the left, with a lamp in every compartment on her port side."""
+    from rooms.base import deck_z, ship
+    from ships.patrol import BODY, END, FORK, pod_hull
+
     g = rng(seed)
     m = slab(-w / 2, -0.10, 0, w / 2, 0, h, 0.012).mat('paint_worn', '#3f474a').worn(1.0)
     m += slab(-w / 2 + 0.04, -0.104, 0.04, w / 2 - 0.04, -0.098, h - 0.16, 0).mat('paint', '#16201f')
     m += decal('sign:board-damage', h=0.07).at(0, -0.1015, h - 0.115)
-    x0, x1, z0, z1 = -w / 2 + 0.12, w / 2 - 0.12, 0.13, h - 0.24
-    dh = (z1 - z0) / 4
-    spans = [(0.10, 0.76), (0.12, 1.0), (0.12, 1.0), (0.12, 1.0)]
-    ink = '#8f9a90'
+    x0, x1, z0, z1 = -w / 2 + 0.12, w / 2 - 0.12, 0.13, h - 0.20
+    ink, faint = '#8f9a90', '#56605a'
+    hull = [(x, BODY.ring(x)[:, 2]) for x in BODY.xs]
+    top, foot = [(x, q.max()) for x, q in hull], [(x, q.min()) for x, q in hull]
+    pod = [(one[0], one[3], one[2]) for one in pod_hull(-1).st]  # how far aft, its top, its foot
+    bow, stern = hull[0][0], pod[-1][0]
+    low, high = min(z for _, z in foot), max(z for _, z in top)
 
-    def line(a, b, c, d, y=-0.1052):
-        return slab(min(a, c), y, min(b, d), max(a, c), -0.1035, max(b, d), 0).mat('paint', ink)
+    def across(aft):
+        return x0 + (x1 - x0) * (aft - bow) / (stern - bow)
 
+    def height(up):
+        return z0 + (z1 - z0) * (up - low) / (high - low)
+
+    def line(a, b, c, d, y=-0.1052, colour=ink):
+        return slab(min(a, c), y, min(b, d), max(a, c), -0.1035, max(b, d), 0).mat('paint', colour)
+
+    def stroke(points, colour=ink):
+        out = Mesh()
+        points = [(across(x), height(z)) for x, z in points]
+        for (a, b), (c, d) in zip(points, points[1:]):
+            L = math.hypot(c - a, d - b)
+            out += slab(0, -0.1052, -0.002, L, -0.1035, 0.002, 0).ry(-math.degrees(math.atan2(d - b, c - a))).at(a, 0, b).mat('paint', colour)
+        return out
+
+    m += stroke([*top, *foot[::-1], top[0]])
+    m += stroke([(FORK, np.interp(FORK, *zip(*top))), (FORK, np.interp(FORK, *zip(*foot)))], faint)  # where the bow forks
+    m += stroke([(END, pod[-2][1]), (stern, pod[-1][1]), (stern, pod[-1][2]), (END, pod[-2][2])])  # a drive pod
     # Every compartment an outline with its number and a lamp: green when all is well; a few are
     # being looked at, and a few have a card hung over them.
-    for k, (a, b) in enumerate(spans):
-        top, foot = z1 - dh * k, z1 - dh * (k + 1)
-        xa, xb = x0 + (x1 - x0) * a, x0 + (x1 - x0) * b
-        n = int((b - a) * 13)
-        cuts = np.sort(np.r_[0, np.cumsum(g.uniform(0.6, 1.5, n))])
-        cuts = xa + (xb - xa) * cuts / cuts[-1]
-        m += line(xa, top - 0.002, xb, top + 0.002) + line(xa, foot - 0.002, xb, foot + 0.002)
-        for i, c in enumerate(cuts):
-            m += line(c - 0.0014, foot, c + 0.0014, top)
-            if i == n:
-                break
-            mid, wide = (c + cuts[i + 1]) / 2, min(0.040, (cuts[i + 1] - c) * 0.3)
-            m += line(mid - wide, foot + dh * 0.24, mid + wide, foot + dh * 0.30)
-            m += line(mid - wide * 0.55, foot + dh * 0.12, mid + wide * 0.55, foot + dh * 0.16)
+    how, decks = ship()
+    dh = height(how['deckHeight']) - height(0)
+    for deck, plan in decks.items():
+        floor, taken = height(deck_z(deck)), []
+        port = [q['rect'] for q in plan['rooms'] if q['rect'][1] + q['rect'][3] > 10.5]
+        for x, y, long, deep in sorted(port, key=lambda q: -q[1] - q[3]):
+            if any(x < b and x + long > a for a, b in taken):
+                continue  # it lies further in, behind another one
+            taken.append((x, x + long))
+            a, b = across(x), across(x + long)
+            m += line(a, floor - 0.0016, b, floor + 0.0016) + line(a, floor + dh - 0.0016, b, floor + dh + 0.0016)
+            m += line(a - 0.0014, floor, a + 0.0014, floor + dh) + line(b - 0.0014, floor, b + 0.0014, floor + dh)
+            mid, wide = (a + b) / 2, min(0.040, (b - a) * 0.3)
+            m += line(mid - wide, floor + dh * 0.24, mid + wide, floor + dh * 0.30)
+            m += line(mid - wide * 0.55, floor + dh * 0.12, mid + wide * 0.55, floor + dh * 0.16)
             r = g.random()
             col, s = ('#ff9a2c', 2.4) if r < 0.07 else ('#1c2a26', 0.3) if r < 0.15 else ('#58d894', g.uniform(0.7, 1.2))
-            z = foot + dh * 0.62
+            z = floor + dh * 0.62
             m += cyl(0.0135, 0.006, 12, 0.002).rx(90).at(mid, -0.103, z).mat('steel_dark')
             m += cyl(0.0095, 0.004, 12, 0).rx(90).at(mid, -0.1085, z).glow(col, s, 'always')
             if g.random() < 0.05:
                 m += slab(mid - 0.026, -0.112, z - 0.075, mid + 0.026, -0.1105, z + 0.002, 0.001).mat('plastic', '#a8872f')
-    # The bow, and the keel under everything.
-    nose = [(x0 + (x1 - x0) * 0.12, z1 - dh), (x0 + 0.02, z1 - dh * 2.1), (x0, z1 - dh * 2.5), (x0 + 0.02, z1 - dh * 2.9), (x0 + (x1 - x0) * 0.12, z0)]
-    for (a, b), (c, d) in zip(nose, nose[1:]):
-        L = math.hypot(c - a, d - b)
-        m += slab(0, -0.1052, -0.002, L, -0.1035, 0.002, 0).ry(-math.degrees(math.atan2(d - b, c - a))).at(a, 0, b).mat('paint', ink)
     # Phones and valves tags hung along the bottom.
     for i in range(6):
         x = -w / 2 + 0.35 + i * 0.09

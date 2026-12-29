@@ -36,56 +36,63 @@ shots:
           text: 'The Republic. Forty worlds, one law, and one navy to keep it.',
         }
     outside:
-      # Its warships in line ahead, over the night side of a world, as the sun comes up.
+      # Its warships in line ahead, leaning into a turn over the night side of a world, as the sun comes up:
+      # they are dark shapes before it, so they have to show their whole shape.
       ships:
         - {
             model: patrol,
-            at: [128, -38, -36],
+            at: [132, 0, -38],
             yaw: -20,
             pitch: 6,
+            roll: 32,
             drift: [-13.1, 1.5, 4.8],
             burn: 1,
           }
         - {
             model: patrol,
-            at: [-87, -14, 42],
+            at: [-83, 24, 40],
             yaw: -20,
             pitch: 6,
+            roll: 32,
             drift: [-13.1, 1.5, 4.8],
             burn: 1,
           }
         - {
             model: patrol,
-            at: [-302, 10, 120],
+            at: [-298, 48, 118],
             yaw: -20,
             pitch: 6,
-            drift: [-13.1, 1.5, 4.8],
-            burn: 1,
-            far: true,
-          }
-        - {
-            model: patrol,
-            at: [-517, 34, 198],
-            yaw: -20,
-            pitch: 6,
+            roll: 32,
             drift: [-13.1, 1.5, 4.8],
             burn: 1,
             far: true,
           }
         - {
             model: patrol,
-            at: [-732, 58, 277],
+            at: [-513, 72, 196],
             yaw: -20,
             pitch: 6,
+            roll: 32,
             drift: [-13.1, 1.5, 4.8],
             burn: 1,
             far: true,
           }
         - {
             model: patrol,
-            at: [-947, 82, 355],
+            at: [-728, 96, 274],
             yaw: -20,
             pitch: 6,
+            roll: 32,
+            drift: [-13.1, 1.5, 4.8],
+            burn: 1,
+            far: true,
+          }
+        - {
+            model: patrol,
+            at: [-943, 120, 352],
+            yaw: -20,
+            pitch: 6,
+            roll: 32,
             drift: [-13.1, 1.5, 4.8],
             burn: 1,
             far: true,
@@ -94,7 +101,7 @@ shots:
       planetTo: { yaw: 209.3, pitch: 27, far: 1.34 }
       from: { yaw: 206, pitch: -17, far: 330, view: 38 }
       to: { yaw: 211, pitch: -18, far: 380, view: 38 }
-      fill: 0.2
+      fill: 0.42
 
   - id: reach
     seconds: 14
@@ -193,8 +200,8 @@ shots:
             far: true,
           }
         - { model: sable-wren, at: [60, 14, 20], yaw: -20, drift: [-7, 0, 1], burn: 0.7 }
-      from: { yaw: 10, pitch: 6, far: 260, view: 36 }
-      to: { yaw: 2, pitch: 4, far: 235, view: 36 }
+      from: { yaw: 10, pitch: 6, far: 205, view: 36 }
+      to: { yaw: 2, pitch: 4, far: 185, view: 36 }
 
   - id: kestrel
     seconds: 7.5
@@ -301,7 +308,8 @@ shots:
     outside:
       ships:
         - { model: fort-marrow, at: [340, -20, -60], yaw: 60 }
-        - { model: patrol, at: [46, 2, 0], drift: [-9, 0, 0], burn: 0.7 }
+        # She draws clear of the fort's name as the line comes up.
+        - { model: patrol, at: [16, 2, 0], drift: [-9, 0, 0], burn: 0.7 }
       from: { yaw: 53, pitch: 9, far: 235, at: [30, 4, 0], view: 40 }
       to: { yaw: 47, pitch: 8, far: 235, at: [8, 4, 0], view: 40 }
 
@@ -314,5 +322,5 @@ shots:
       # One ship where the first picture had many, and a small cold sun.
       ships:
         - { model: patrol, yaw: -55, pitch: 14, drift: [-15, 6.5, 21.5], burn: 1 }
-      from: { yaw: 206, pitch: -16, far: 150, view: 40 }
-      to: { yaw: 209, pitch: -17, far: 170, view: 40 }
+      from: { yaw: 206, pitch: -16, far: 130, view: 40 }
+      to: { yaw: 209, pitch: -17, far: 150, view: 40 }

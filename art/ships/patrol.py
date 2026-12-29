@@ -240,9 +240,14 @@ DOOR = area('low', -1, 28.9, 40.3, -0.7, 3.5)
 # ---- Wings, pods, stern --------------------------------------------------------------------------
 
 
+def pod_hull(s) -> Hull:
+    """The body of a drive pod: 1 is the starboard one."""
+    return Hull([(56, 1.3, 3.4, 6.2, 0.5, 0.5), (65, 3.3, 1.4, 8.4, 1.5, 1.5), (95, 3.5, 1.2, 8.6, 1.6, 1.6), (104, 2.8, 1.9, 7.9, 1.3, 1.3)], s * POD)
+
+
 def pod(s) -> list:
     """A drive pod: its field coils glow along its sides, its mouth is the drive itself."""
-    h = Hull([(56, 1.3, 3.4, 6.2, 0.5, 0.5), (65, 3.3, 1.4, 8.4, 1.5, 1.5), (95, 3.5, 1.2, 8.6, 1.6, 1.6), (104, 2.8, 1.9, 7.9, 1.3, 1.3)], s * POD)
+    h = pod_hull(s)
     p = [h.core(0.45, DEEP)]
     for k, f in enumerate(('stbd', 'stbd_up', 'deck', 'port_up', 'port', 'port_low', 'belly', 'stbd_low')):
         flat = f in ('stbd', 'port')
@@ -378,6 +383,29 @@ def hull() -> list:
         p.append(lip(side, t(1), TIP, END, 0.34, 0.30, PALE))
         p.append(lip(side, t(0), TIP, END, 0.34, 0.30, DARK))
     return p
+
+
+def cut(z) -> list:
+    """Her hull at a height, metres above the lowest deck: shapes of [aft, to starboard] to lay over each other. For
+    the deck plans (tools/ships.py --decks), whose outline the map draws."""
+    def edge(s0, s1):  # her starboard side, from the bow aft
+        out = []
+        for s in np.linspace(s0, s1, 80):
+            half = BODY.ring(s)[:7]
+            at = [a + (b - a) * (z - a[2]) / (b[2] - a[2]) for a, b in zip(half, half[1:]) if (a[2] > z) != (b[2] > z)]
+            if at:
+                out.append(max(at, key=lambda c: c[1])[:2])
+        return np.array(out)
+
+    half = [edge(FORK, END)]
+    shapes = [np.vstack([half[0], half[0][::-1] * (1, -1)])]
+    prong = edge(TIP, FORK)
+    if len(prong) > 1:
+        half.append(np.vstack([prong, (FORK + 0.2, prong[-1, 1]), (FORK + 0.2, 3.2), (prong[0, 0], 3.8)]))
+    if 2 < z < 8:
+        x, w = np.array([56, 65, 95, 104]), np.array([1.3, 3.3, 3.5, 2.8])
+        half.append(np.vstack([np.c_[x, POD + w], np.c_[x, POD - w][::-1]]))
+    return shapes + [q * (1, way) for q in half[1:] for way in (1, -1)]
 
 
 def patrol():

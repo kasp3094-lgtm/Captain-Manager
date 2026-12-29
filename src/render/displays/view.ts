@@ -25,17 +25,18 @@ import { clock, DAY } from '../../sim/schedule';
 import type { Outside, Placed } from '../outside';
 import { FILM, GLINT, quad } from '../post';
 import type { ShipMaterials } from '../shipMaterial';
+import { sizeOf } from './lines';
 import { INK, Pen, thousands, type At } from './pen';
 import { brackets, inkOf } from './pictures';
-import type { Outline, Readings } from './readings';
+import type { Readings } from './readings';
 
 const TURN = Math.PI / 180;
-/** The camera behind the mast: where it is and what it looks at (metres from the ship's middle: aft, up, to
+/** The head over the brow: where it is and what it looks at (metres from the ship's middle: aft, up, to
  * port), and how much it sees from top to bottom, degrees. It turns slowly from side to side. */
 const UPPER = {
-  eye: [-4, 25, 5],
-  to: [-62, -12, -8],
-  view: 42,
+  eye: [-31, 13, 3],
+  to: [-78, -10, -1],
+  view: 46,
   sway: 5,
   every: 90,
 } as const;
@@ -187,8 +188,8 @@ export class View {
   /** The long lens on somebody. */
   private follow(one: Contact, now: Readings, time: number): void {
     const { outside, pen, size } = this;
-    const outline = outside.outlineOf(one.model!);
-    const long = outline ? lengthOf(outline) : 80;
+    const lines = outside.linesOf(one.model!);
+    const long = lines ? sizeOf(lines.side)[0] : 80;
     const [vx, vy] = [one.drift[0] / 3600 + now.orders.leg.speed, one.drift[1] / 3600];
     const drifts = one.loud <= 0;
     // What drifts turns over once in a few hours; a ship keeps its bow where it goes.
@@ -267,9 +268,4 @@ export class View {
 
 function same(a: readonly Placed[], b: readonly Placed[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
-}
-
-export function lengthOf(outline: Outline): number {
-  const xs = outline.map(([x]) => x);
-  return Math.max(...xs) - Math.min(...xs);
 }

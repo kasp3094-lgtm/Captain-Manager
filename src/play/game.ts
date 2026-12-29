@@ -110,9 +110,9 @@ const FIGURES = 0.25;
 /** The title view glides back and forth in this many seconds. */
 const GLIDE = 70;
 const TITLE_VIEW = 42;
-/** The tablet's first view of the ship, how much of a part's surroundings shows (metres), and how high
- * its hull and deckhouse reach. */
-const SHIP_VIEW: View = { yaw: 40, pitch: 13, wide: 122, at: [0, -2.5, 0] };
+/** The tablet's first view of the ship, how much of a part's surroundings shows (metres), and between
+ * which heights a part is on her side, not on her roof or underneath. */
+const SHIP_VIEW: View = { yaw: 40, pitch: 15, wide: 146, at: [0, -2.5, 0] };
 const PART_WIDE = 52;
 const HULL_HIGH = [-1, 13.5] as const;
 
@@ -480,7 +480,7 @@ export class Game implements GameControls {
   private drawScope(): void {
     const situation = this.events.director.outside?.situation ?? null;
     this.scope?.draw(this.readings(), situation, STILL.matches ? 1 : this.time, (model) =>
-      this.showcase.outside.outlineOf(model),
+      this.showcase.outside.linesOf(model),
     );
   }
 
@@ -900,7 +900,7 @@ export class Game implements GameControls {
     shipUi.set({ ...shipUi.get(), part: part?.id ?? null });
     showcase.look(
       part && middle
-        ? viewOf(part.at, middle, HULL_HIGH, PART_WIDE, (yaw) => showcase.nearest(yaw))
+        ? viewOf(part, middle, HULL_HIGH, PART_WIDE, (yaw) => showcase.nearest(yaw))
         : null,
     );
   };

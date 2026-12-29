@@ -1,7 +1,7 @@
 """The big displays on the bridge and in the combat centre: sensors where another ship would have windows.
 Armoured glass over lit plates in bolted frames, and banks of equipment under them to work them from. What
 they show is drawn while the game runs (src/render/displays/); content/ship/displays.yaml lists them. And
-the directors the lookouts aim the lenses on the mast with."""
+the directors the lookouts aim the lenses in the hull with."""
 import math
 
 from kit.graphics import decal, display
@@ -277,7 +277,7 @@ def display_bank(w=3.4, seed=1, pics='sensors|trace', body='#4d5759'):
 
 @prop('optic_director', solid=[[-0.32, -0.26, 0, 0.32, 0.20, 1.5]], spots=[{'x': 0.0, 'y': -0.62, 'turn': 180, 'pose': 'stand'}])
 def optic_director(pic='optics', seed=1, tilt=20.0, tint='#4a5356'):
-    """Where a lookout works one of the lenses on the mast: a hooded display in a yoke on a post, turned
+    """Where a lookout works one of the lenses in the hull: a hooded display in a yoke on a post, turned
     with two grips, and the switches for lens, filter and heat under it."""
     post = [(0, 0), (0.21, 0), (0.21, 0.014), (0.085, 0.034), (0.066, 0.06), (0.058, 0.80), (0.082, 0.82), (0.082, 0.88), (0, 0.88)]
     m = lathe(post, 20, 40).mat('paint_worn', tint).worn(0.9)

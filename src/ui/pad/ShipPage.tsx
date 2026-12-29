@@ -231,8 +231,9 @@ function Callouts({
   const marks = useStore(shipUi, (state) => state.marks);
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   const known = new Map(parts.map((part) => [part.id, part]));
-  // Only what is in the picture.
-  const shown = marks.filter(({ id, x, y }) => {
+  // Only what is in the picture; and close to one part, nothing that is behind the hull.
+  const shown = marks.filter(({ id, x, y, hidden }) => {
+    if (chosen && hidden && id !== chosen) return false;
     const [px, py] = [x * innerWidth, y * innerHeight];
     return known.has(id) && px > free.left && px < free.right && py > free.top && py < free.bottom;
   });

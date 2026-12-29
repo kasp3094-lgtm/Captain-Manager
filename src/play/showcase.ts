@@ -135,10 +135,17 @@ export class Showcase {
   }
 }
 
+/** What `viewOf` has to know of a part: where it is, and from where to look if its own side won't do. */
+interface Part {
+  readonly at: readonly [number, number, number];
+  readonly from?: readonly [yaw: number, pitch: number] | undefined;
+}
+
 /** A good place to look at a part of a ship from: its own side, a little from ahead, from above or below
- * if that is where it sits. `middle` is the ship's own middle [aft, up, port]. */
+ * if that is where it sits. `middle` is the ship's own middle [aft, up, port]; `high`: from where to where
+ * a part is on her side, not on her roof or underneath. */
 export function viewOf(
-  [aft, up, port]: readonly [number, number, number],
+  { at: [aft, up, port], from }: Part,
   middle: readonly [number, number, number],
   high: readonly [number, number],
   wide: number,
@@ -146,8 +153,8 @@ export function viewOf(
 ): View {
   const side = Math.abs(port) > 3;
   const stern = aft > middle[0] * 1.75;
-  const yaw = stern ? 305 : side ? (port > 0 ? 28 : 152) : nearest(38);
-  const pitch = up > high[1] ? 26 : up < high[0] ? -24 : 10;
+  const yaw = from?.[0] ?? (stern ? 305 : side ? (port > 0 ? 28 : 152) : nearest(38));
+  const pitch = from?.[1] ?? (up > high[1] ? 26 : up < high[0] ? -24 : 10);
   // Not quite in the middle of the picture: some of the ship round it says where it is.
   const share = 0.8;
   return {

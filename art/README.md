@@ -103,7 +103,7 @@ Ships seen from outside (`ships/`) are built at once for the game, and looked at
 5199` running:
 
 ```sh
-python art/tools/ships.py patrol                                                       # draft light
+python art/tools/ships.py patrol --q draft                                             # draft light
 node art/tools/look.mjs /tmp/c.png "ships=patrol&yaw=38&pitch=14&far=165"              # from port, ahead
 node art/tools/look.mjs /tmp/d.png "ships=patrol|sable-wren@0,-20,160,90&yaw=60&far=320"   # two of them
 ```
@@ -113,6 +113,33 @@ astern; `far` is in metres; a ship stands at `@aft,up,port` of the middle, turne
 
 Judge every picture as a stranger would: *does this look like a photo of a real thing, or like a
 toy made of blocks?* If a part looks wrong, zoom in on it with `--at`.
+
+## Making a ship
+
+Technology out there is far beyond an ocean navy's: **no masts, aerials, dishes, towers, railings, rungs or
+rocket bells**. The shape has to say whose ship it is before you can read its number, and everything it
+senses, sends or shoots with is let into the armour. Our own designs only: the feel of the great films, never
+their ships, names or badges.
+
+| Whose | Shape | Colours and light |
+|---|---|---|
+| Republic (`patrol.py`, the wreck and the fort in `frontier.py`) | flat, wide, forked daggers; a low citadel with a slit for eyes; drives in pods on swept wings | blue-grey steel, a navy band with an ochre line; blue light |
+| Hegemony (`frontier.py`) | tall, narrow axes with two long jaws ahead, tapering aft | near black, three pale bars; one red seam |
+| Traders (`others.py`) | six-sided cargo pods locked together round a spine, drives that don't match | patched paint in the colours of former owners; warm windows |
+
+- **Build it at its real size**, x aft, y to starboard, z up from the lowest deck; `finish()` makes the model an
+  eighth of that. For something very large, build it smaller and let it grow (`grown()` in `frontier.py`), so
+  that its plates don't become too many.
+- **Start with the hull**: a `Hull` (eight corners at every station) or a `Shell` (any corners). Its `core()` is the
+  dark inside; `plates()` lays the armour on a facet, with holes for what goes in; `ends()` closes bow and stern.
+- **Then let things in**: `trench()` with machinery at the bottom, `vent()`, `hatch()`, `lens()`, `flat_array()`,
+  `gallery()` (a row of lit slits), `mouth()` for a drive (a flat, rounded opening with the glow deep inside). What
+  has to stand out stays low: `turret()`, `collar()`, `jets()`.
+- **Big, middle, small**: one shape you'd know from afar, a few large steps and gaps in it, and small detail only
+  along seams and in trenches. Leave calm surfaces between.
+- Lamps in the group `day` burn as hard as the engines do; `night` ones are always lit.
+- When our own hull changes, so do the outlines on the deck plans (`tools/ships.py --decks`), the places of her parts
+  in `content/vessels.yaml`, and her drawings in `graphics/lib.mjs`.
 
 ## Making a prop
 
@@ -294,10 +321,12 @@ Mellon's recordings. Neither is needed to build the ship. See `CREDITS.md`.
 | `people/items.py`, `lying.py` | What people hold or eat from, and people in bed under a blanket |
 | `people/motion.py`, `moves.py` | Recorded movement, and the pieces of it the game uses |
 | `people/parts.py`, `lod.py`, `build.py` | Fixes every piece to the body, makes lighter copies for afar, writes the files |
-| `ships/hull.py` | Parts for ships seen from outside: a hull from stations, plating, hatches, thrusters, masts |
+| `ships/hull.py` | Parts for ships seen from outside: a hull from stations, its plating, what is let into it (trenches, vents, hatches, lenses, flat arrays) and the little that stands out of it (turrets, collars) |
+| `ships/outline.py` | The lines round a ship from port and from above, for the displays |
 | `ships/*.py` | The ships themselves: ours, those we meet (`others.py`), and the big things on the frontier that show in the opening film (`frontier.py`); `__init__.py` lists them |
 | `tools/build.py`, `plan.py`, `moving.py` | Build for the game |
-| `tools/ships.py` | Lights and builds the ships seen from outside |
+| `tools/ships.py` | Lights and builds the ships seen from outside; `--decks` says how our hull runs round each deck, for the plans |
+| `tools/painting.py` | Makes the oil painting of our ship out of a picture of her |
 | `tools/preview.py` | Pictures of props and rooms while you work |
 | `tools/holes.py` | Finds gaps in walls and floors |
 | `tools/lamps.py` | Finds lamps that shine into their own shade |

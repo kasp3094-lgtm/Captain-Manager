@@ -14,13 +14,15 @@ import {
   type Contact,
 } from '../../sim/contacts';
 import { clock, DAY } from '../../sim/schedule';
+import type { Outline, ShipLines } from '../merge';
 import { apart, placeBlocks, type Area, type Line } from './layout';
+import { drawShape, sizeOf, tellingOf } from './lines';
 import { INK, thousands, type At, type Lettering, type Pen } from './pen';
-import type { Outline, Readings } from './readings';
+import type { Readings } from './readings';
 
 export type Draw = (pen: Pen, now: Readings, time: number, shapes: Shapes) => void;
-/** The outline of a model, once it is here. */
-export type Shapes = (model: string) => Outline | null;
+/** The lines round a model, once it is here. */
+export type Shapes = (model: string) => ShipLines | null;
 
 const SIDE_INK: Readonly<Record<Side, string>> = {
   friendly: INK.friendly,
@@ -182,26 +184,6 @@ export function brackets(
     );
 }
 
-/** A ship's outline, as large as it goes into a box; bow to the left. */
-function drawShape(
-  pen: Pen,
-  line: Outline,
-  [x, y, w, h]: readonly [number, number, number, number],
-  colour: string,
-  fill: string | null,
-) {
-  const xs = line.map(([a]) => a);
-  const zs = line.map(([, b]) => b);
-  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-  const k = Math.min(w / (x1 - x0), h / (z1 - z0));
-  const at = ([a, b]: readonly [number, number]): At => [
-    x + w / 2 + (a - (x0 + x1) / 2) * k,
-    y + h / 2 - (b - (z0 + z1) / 2) * k,
-  ];
-  pen.shape(line.map(at), fill, colour, 2.5);
-  return at;
-}
-
 /** The contact the sensors are watching. */
 export const contact: Draw = (pen, now, time, shapes) => {
   const one = now.watched;
@@ -235,11 +217,15 @@ export const contact: Draw = (pen, now, time, shapes) => {
   });
 
   // Its shape, measured by laser, and what its drive gives off.
-  const outline = one.model ? shapes(one.model) : null;
+  const lines = one.model ? shapes(one.model) : null;
   const [x, y, w, h] = [618, 96, 316, 168] as const;
   pen.box(x, y, w, h, INK.dark);
-  if (outline) {
-    drawShape(pen, outline, [x + 18, y + 14, w - 36, h - 28], ink, `${ink}22`);
+  if (lines) {
+    const line = tellingOf(lines);
+    const [long, across] = sizeOf(line);
+    const metre = Math.min((w - 36) / long, (h - 28) / across);
+    const corner: At = [x + (w - long * metre) / 2, y + (h - across * metre) / 2];
+    drawShape(pen, line, corner, metre, { ink, fill: `${ink}22`, width: 2.5 });
     const sweep = x + ((time * 46) % w);
     pen.line(
       [
@@ -574,14 +560,36 @@ const COLUMNS: readonly (readonly [PartGroup, string])[] = [
 export const ship: Draw = (pen, now, _, shapes) => {
   const { ours, name, readiness } = now;
   pen.head(name, `Readiness ${Math.round(readiness)}%`, readiness >= 40 ? INK.good : INK.note);
-  const outline = shapes(ours.model);
-  if (outline) {
-    const at = drawShape(pen, outline, [40, 84, pen.w - 80, 196], INK.plain, `${INK.friendly}14`);
-    for (const part of ours.parts) {
-      const [x, y] = at([part.at[0], part.at[1]]);
-      pen.dot(x, y, 9, INK.back);
-      pen.dot(x, y, 6, INK.good);
-    }
+  const lines = shapes(ours.model);
+  if (lines) {
+    // From above and from port, side by side and as large as each other.
+    const room = [(pen.w - 56 - 40) / 2, 196] as const;
+    const metre = Math.min(room[0] / sizeOf(lines.above)[0], room[1] / sizeOf(lines.above)[1]);
+    const how = { ink: INK.plain, fill: `${INK.friendly}14`, width: 2.5 };
+    const draw = (line: Outline, x: number, places: readonly (readonly [number, number])[]) => {
+      const [long, across] = sizeOf(line);
+      const corner: At = [x + (room[0] - long * metre) / 2, 84 + (room[1] - across * metre) / 2];
+      const at = drawShape(pen, line, corner, metre, how);
+      for (const place of places) {
+        const [a, b] = at(place);
+        pen.dot(a, b, 8, INK.back);
+        pen.dot(a, b, 5.5, INK.good);
+      }
+    };
+    // Only what can be seen from there.
+    const places = ours.parts.map(({ at }) => at);
+    const above = places.filter(([, up]) => up > 0);
+    draw(
+      lines.above,
+      28,
+      above.map(([aft, , port]) => [aft, -port] as const),
+    );
+    const side = places.filter(([, , port]) => port >= 0);
+    draw(
+      lines.side,
+      28 + room[0] + 40,
+      side.map(([aft, up]) => [aft, up] as const),
+    );
   }
   COLUMNS.forEach(([group, title], i) => {
     const x = 28 + i * 262;

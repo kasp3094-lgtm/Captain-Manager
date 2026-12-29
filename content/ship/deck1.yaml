@@ -1,10 +1,27 @@
-# Deck 1: Command. The superstructure, shorter and narrower than the decks below.
+# Deck 1: Command. The citadel on top of the hull, shorter and narrower than the decks below.
 # Coordinates and codes are explained in ship.yaml. `height` is floor to ceiling (default 2.8);
 # `windows` are [from, to] along the hull side.
 
 deck: 1
 name: Command
-hull: [[0, 8.5], [8, 1], [64, 1], [64, 16], [8, 16]]
+hull:
+  [
+    [42.7, 17.7],
+    [61.8, 17.6],
+    [79, 15.9],
+    [83, 12],
+    [83, 5],
+    [79, 1.2],
+    [77.6, 0.7],
+    [58, -0.6],
+    [8.2, -0.2],
+    [0.6, 1.4],
+    [-0.9, 3.8],
+    [-0.9, 13.2],
+    [0.5, 15.6],
+    [1.9, 16.2],
+    [10.7, 17.3],
+  ]
 
 rooms:
   - id: bridge

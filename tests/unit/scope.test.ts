@@ -15,7 +15,7 @@ import {
   type Area,
   type Paper,
 } from '../../src/render/displays/layout';
-import type { Outline } from '../../src/render/displays/readings';
+import type { Outline, ShipLines } from '../../src/render/merge';
 import { Scope } from '../../src/render/displays/scope';
 import { heldIn } from '../../src/sim/contacts';
 import { expectClear, paper } from './support/paper';
@@ -120,21 +120,22 @@ describe('what is written beside a sign', () => {
   });
 });
 
-/** As long and as high as the ships are. */
-const SIZES: Readonly<Record<string, readonly [number, number]>> = {
-  patrol: [112, 32],
-  'sable-wren': [75, 14],
-  runner: [28, 6],
-  cutter: [8, 3],
+/** As long, wide and high as the ships are. */
+const SIZES: Readonly<Record<string, readonly [number, number, number]>> = {
+  patrol: [131, 54, 22],
+  'sable-wren': [74, 18, 11],
+  runner: [29, 15, 6],
+  cutter: [8, 3, 3],
 };
-const shapes = (model: string): Outline => {
-  const [long, high] = SIZES[model] ?? [90, 57];
-  return [
-    [0, 0],
-    [long, 0],
-    [long, high],
-    [0, high],
-  ];
+const box = (long: number, across: number): Outline => [
+  [0, 0],
+  [long, 0],
+  [long, across],
+  [0, across],
+];
+const shapes = (model: string): ShipLines => {
+  const [long, wide, high] = SIZES[model] ?? [90, 57, 40];
+  return { side: box(long, high), above: box(long, wide) };
 };
 
 describe('the scope', () => {

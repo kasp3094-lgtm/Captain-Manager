@@ -22,6 +22,9 @@ const PartSchema = z.strictObject({
   name: z.string().min(1),
   group: z.enum(PART_GROUPS),
   at: PlaceSchema,
+  /** Where the tablet shows it from, if its own side won't do: degrees round the ship (0 from port, 90 from
+   * ahead, 180 from starboard, 270 from astern) and up. */
+  from: z.tuple([z.number().min(0).max(360), z.number().min(-80).max(80)]).optional(),
   /** The room it is worked from. */
   room: Id,
   /** How it stands, in a word or three. */

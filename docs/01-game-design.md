@@ -30,7 +30,7 @@ You play in first person, inside a fully walkable ship rendered in simple, reada
 
 *"Everyone on this ship looks at you."*
 
-Grounded military drama with warmth and gallows humour. Touchstones: *Master and Commander*, *Das Boot*, *The Expanse*, *Battlestar Galactica* (2004), *Honor Harrington*; in games, *FTL*, *Frostpunk*, *Sunless Sea*, *Papers, Please* and the crew conversations in *Mass Effect*.
+Grounded military drama with warmth and gallows humour. Touchstones: *Master and Commander*, *Das Boot*, *The Expanse*, *Battlestar Galactica* (2004), *Honor Harrington*; for ships seen from outside, *Star Wars* and *Star Trek*; in games, *FTL*, *Frostpunk*, *Sunless Sea*, *Papers, Please* and the crew conversations in *Mass Effect*.
 
 Writing rules:
 
@@ -247,6 +247,11 @@ In the spirit of naval command games like *Fleet Command*, the captain commands 
 ## 11. Art direction
 
 - **Style.** Military and grounded: a hard-used warship, thirty-eight years in service and never pretty. Everything aboard is issue: steel, canvas, rubber, stencilled letters, solid old machines with switches and gauges. (The first version of this document asked for a low-poly look; the second for a warm, lived-in one. You asked for "much more military and grounded", in the spirit of *Battlestar Galactica*: "rough but functional, everyone is some kind of uniform", in December 2026. We take the spirit and draw our own designs.) The guide is [`art/README.md`](../art/README.md).
+- **Ships from outside.** No ocean navy in space: no masts, aerials, dishes, towers, railings or rocket bells. Technology is far beyond that; what a ship senses, sends and shoots with lies flush in its armour, and the shape alone says whose it is. Up close it is still a hard-used machine, with plates, seams, soot and patched paint. (You asked for that in December 2026: "it doesn't need a mast … think like Star Wars and Star Trek, technology is too advanced for that". We take the idea; the ships are our own.)
+  - *The Republic*: flat, wide daggers with a forked bow, blue-grey steel, a navy band with an ochre line, blue light. The *Kestrel* has her railgun in one prong and a long lens in the other, the main array between them, a low citadel with a slit for eyes, and a drive pod on either wing.
+  - *The Hegemony*: tall, narrow black axes with two long jaws ahead, a red seam and three pale bars. Seen from ahead, almost nothing.
+  - *Traders and miners*: six-sided cargo pods locked together round a spine, in the colours of everybody who ever owned them.
+  - *Fort Marrow*: a citadel driven through its rock like a blade, with a harbour in its side.
 - **Zones.** The whole ship is painted in greys; a line of paint along the walls and the tint of the steel tell you where you are. Command: blue-grey, with old wood only in the captain's cabin and the wardroom. Habitation: grey-green. Weapons: gunmetal with dull red. Engineering: warm grey with ochre. Medical: pale, tiled. The number of the deck is painted large at the ends of every main passage.
 - **Day and night.** Guarded tubes over the places where people work, caged lamps at the hatches, warm bulbs only at desks and bunks. From 2200 to 0600 most tubes go off and the red night lamps come on; the rest is desk lamps, screens and the strips along the passages.
 - **Realism through detail.** Frames with lightening holes, stiffened plate, pipes, ducts and cable trays, frame numbers, compartment numbers, readiness lights, pressure hatches with a wheel, shoring timber and repair lockers in the passages, notices and photographs on the walls. No fire extinguishers (your wish), nor anything red that looks like one.

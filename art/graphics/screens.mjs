@@ -1,7 +1,7 @@
 // What the ship's screens show. They are picture tubes, thirty years old: one colour each (green for
 // the watch, amber for the machinery, pale for everything that is read), letters from a character
 // generator, lines drawn by a beam. Each is 512 x 320, drawn in greys here and coloured by `screen`.
-import { line, profile, ridge, rng, svg, times } from './lib.mjs';
+import { along, down, line, profile, ridge, rng, svg, times } from './lib.mjs';
 
 const items = [];
 const W = 512,
@@ -120,7 +120,7 @@ const own = (x, y, a = 0) =>
   ];
   screen(
     'status',
-    `${head('SHIP STATUS', 'CONDITION 3')}${profile('none', 30, 40, 4.55, `stroke="${C.ink}" stroke-width=".55"`)}${[22, 46, 66].map((f) => `<path d="M${30 + f * 4.55} 62V122" stroke="${C.dim}" stroke-width="2"/>`).join('')}<circle cx="372" cy="106" r="11" fill="none" stroke="${C.hot}" stroke-width="3"/>${rows
+    `${head('SHIP STATUS', 'CONDITION 3')}${profile('none', 30, 40, 4.55, `stroke="${C.ink}" stroke-width=".55"`)}${[22, 46, 66].map((f) => `<path d="M${30 + along(f) * 4.55} ${40 + down(f === 66 ? 10 : 13) * 4.55}V${40 + down(0) * 4.55}" stroke="${C.dim}" stroke-width="2"/>`).join('')}<circle cx="372" cy="97" r="11" fill="none" stroke="${C.hot}" stroke-width="3"/>${rows
       .map(([n, v], i) => {
         const x = 24 + (i % 2) * 244,
           y = 182 + Math.floor(i / 2) * 47;
@@ -496,7 +496,17 @@ const own = (x, y, a = 0) =>
   );
   screen(
     'ship',
-    `${head('THE SHIP', 'STATE AT 0600')}${profile('none', 16, 56, 4.8, `stroke="${C.ink}" stroke-width=".55"`)}${[0, 1, 2, 3].map((i) => `<path d="M${60 + i * 10} ${82 + i * 17}H${430}" stroke="${C.dim}" stroke-width="1.600"/>`).join('')}${[
+    `${head('THE SHIP', 'STATE AT 0600')}${profile('none', 16, 56, 4.8, `stroke="${C.ink}" stroke-width=".55"`)}${[
+      [10.5, 2, 84],
+      [7, -4, 92],
+      [3.5, -4, 92],
+      [0, 6, 90],
+    ]
+      .map(
+        ([up, from, to]) =>
+          `<path d="M${16 + along(from) * 4.8} ${56 + down(up) * 4.8}H${16 + along(to) * 4.8}" stroke="${C.dim}" stroke-width="1.600"/>`,
+      )
+      .join('')}${[
       ['ABOARD', '100'],
       ['WATCH', '31'],
       ['ASLEEP', '28'],

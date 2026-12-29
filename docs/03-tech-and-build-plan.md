@@ -116,7 +116,7 @@ The deck-plan format is fixed (schema in `src/content/ship.ts`); the others show
 ```yaml
 deck: 2
 name: Habitation
-hull: [[0, 8.5], [10, 0], [82, 0], [82, 17], [10, 17]]   # outline for the map
+hull: [[62.6, 19.3], [84.4, 18], [93.1, 15.7], …]   # her outline at this height, for the map (art/tools/ships.py --decks)
 rooms:
   - id: junior-berthing-a
     name: Junior enlisted berthing A

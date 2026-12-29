@@ -9,7 +9,7 @@ import {
   full,
   letters,
   line,
-  profile,
+  painted,
   ridge,
   rng,
   shipName,
@@ -261,7 +261,7 @@ photo(
 );
 photo(
   14,
-  `<rect width="138" height="90" fill="#6a7478"/>${profile('#d0d5d4', 8, 26, 1.22)}<path d="M0 70h138v20H0z" fill="#4a5256"/>${times(6, (i) => `<circle cx="${14 + i * 22}" cy="66" r="1.800" fill="#ffe0a0"/>`)}`,
+  `<image href="${painted}" x="-16" y="-3" width="200" height="96" style="filter:grayscale(1) contrast(1.15)"/><path d="M0 78h138v12H0z" fill="#2c3234"/>${times(6, (i) => `<circle cx="${14 + i * 22}" cy="77" r="1.5" fill="#ffe0a0"/>`)}`,
   `${shipName}, refit, year 22`,
 );
 photo(
@@ -341,7 +341,8 @@ const kid = (i, body, note) =>
   );
 kid(
   1,
-  `${crayon('M40 110l30 -26h110l34 26 -34 24H70z', '#5a6f8a', 7)}${crayon('M214 100l26 -8M214 110l32 0M214 120l26 8', '#e0702a', 7)}${crayon('M90 110a8 8 0 1 0 .1 0M126 110a8 8 0 1 0 .1 0M160 110a8 8 0 1 0 .1 0', '#3a8ac0')}${crayon('M30 40l4 8 8 1 -6 6 2 8 -8 -4 -8 4 2 -8 -6 -6 8 -1z', '#e6b52a')}${crayon('M240 40l4 8 8 1 -6 6 2 8 -8 -4 -8 4 2 -8 -6 -6 8 -1z', '#e6b52a')}${crayon('M20 24q8 0 8 8M120 26q8 0 8 8', '#e6b52a')}`,
+  // From above, as on the badge: two points in front, a big engine on either side.
+  `${crayon('M38 84L150 58V42H214V60L196 70V124L214 134V152H150V136L38 110L104 104V90Z', '#5a6f8a', 7)}${crayon('M218 46l24 -5M218 52l28 2M218 138l28 2M218 146l24 7', '#e0702a', 7)}${crayon('M128 90a7 7 0 1 0 .1 0M150 90a7 7 0 1 0 .1 0M172 90a7 7 0 1 0 .1 0', '#3a8ac0')}${crayon('M30 34l4 8 8 1 -6 6 2 8 -8 -4 -8 4 2 -8 -6 -6 8 -1z', '#e6b52a')}${crayon('M88 20l4 8 8 1 -6 6 2 8 -8 -4 -8 4 2 -8 -6 -6 8 -1z', '#e6b52a')}${crayon('M20 150q8 0 8 8M250 90q8 0 8 8', '#e6b52a')}`,
   'MUMMYS SHIP',
 );
 kid(

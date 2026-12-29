@@ -8,10 +8,12 @@ import type { Situation } from '../../content/events';
 import type { Side } from '../../content/vessels';
 import { bearingOf, placeAt, rangeOf, spokenBearing, type Contact } from '../../sim/contacts';
 import { clock, DAY } from '../../sim/schedule';
+import type { Outline } from '../merge';
 import { placeBlocks, ringsFor, spread, type Area, type Line, type Place } from './layout';
+import { drawShape, sizeOf, tellingOf } from './lines';
 import { INK, loadLetters, Pen, thousands, type At, type Lettering } from './pen';
 import { brackets, chance, inkOf, wayOf, type Shapes } from './pictures';
-import type { Outline, Readings } from './readings';
+import type { Readings } from './readings';
 
 /** The green of the consoles, this strong. */
 const green = (strength: number): string => `rgb(126 226 168 / ${strength})`;
@@ -124,15 +126,19 @@ export class Scope {
     pen.sign(x, y, 8, 'friendly', 0, 2.2);
     pen.dot(x, y, 2.4, INK.friendly);
 
+    const shapeOf = (model: string) => {
+      const lines = shapes(model);
+      return lines && tellingOf(lines);
+    };
     const named: Named[] = [
       {
         ...{ at: [x, y], side: 'friendly', name: now.name },
-        ...{ notes: situation ? [situation.ours] : [], shape: shapes(now.ours.model) },
+        ...{ notes: situation ? [situation.ours] : [], shape: shapeOf(now.ours.model) },
       },
       ...held.map(({ one, note }, i): Named => ({
         ...{ at: spots[i]!, side: one.side, name: one.name },
         notes: [note, `${spokenBearing(one)}°  ${kilometres(rangeOf(one))} km`],
-        shape: one.model ? shapes(one.model) : null,
+        shape: one.model ? shapeOf(one.model) : null,
       })),
     ];
     const signs = named.map(({ at: [a, b] }): Area => [a - CLEAR, b - CLEAR, a + CLEAR, b + CLEAR]);
@@ -156,14 +162,14 @@ export class Scope {
     const longest = Math.max(...named.map(({ shape }) => (shape ? sizeOf(shape)[0] : 0)), 1);
     const metre = Math.min(SHAPE, LONGEST / longest);
     const sized = named.map((one) => {
-      const [long, high] = one.shape ? sizeOf(one.shape) : [0, 0];
+      const [long, across] = one.shape ? sizeOf(one.shape) : [0, 0];
       const wide = Math.max(
         pen.measure(one.name.toUpperCase(), NAME),
         ...one.notes.map((note) => pen.measure(note.toUpperCase(), SMALL)),
         long * metre,
       );
       const down = 17 + one.notes.length * 18;
-      return { ...one, w: wide, h: one.shape ? down + 8 + high * metre : down + 5 };
+      return { ...one, w: wide, h: one.shape ? down + 8 + across * metre : down + 5 };
     });
     const of = JSON.stringify(sized.map(({ at, w, h }) => [...at, w, h].map(Math.round)));
     if (this.plan?.of !== of) {
@@ -184,7 +190,8 @@ export class Scope {
       if (!shape) return;
       const [long] = sizeOf(shape);
       const top = area[1] + 25 + notes.length * 18;
-      drawShape(pen, shape, hand === 'left' ? edge - long * metre : edge, top, metre, ink);
+      const left = hand === 'left' ? edge - long * metre : edge;
+      drawShape(pen, shape, [left, top], metre, { ink, fill: `${ink}20`, width: 1.15 });
     });
   }
 
@@ -400,21 +407,6 @@ function drawArrow(pen: Pen, { r, far }: Frame, one: Contact, [x, y]: At): Line[
   pen.line([[x, y], end], ink, 1.6);
   pen.shape([head(7, 0), head(-4, 4.4), head(-4, -4.4)], ink);
   return [[[x, y], end]];
-}
-
-/** How long and how high a shape is, metres. */
-function sizeOf(shape: Outline): [long: number, high: number] {
-  const long = shape.map(([a]) => a);
-  const high = shape.map(([, b]) => b);
-  return [Math.max(...long) - Math.min(...long), Math.max(...high) - Math.min(...high)];
-}
-
-/** A ship from port, its bow to the left. */
-function drawShape(pen: Pen, shape: Outline, x: number, y: number, metre: number, ink: string) {
-  const bow = Math.min(...shape.map(([a]) => a));
-  const top = Math.max(...shape.map(([, b]) => b));
-  const line = shape.map(([a, b]): At => [x + (a - bow) * metre, y + (top - b) * metre]);
-  pen.shape(line, `${ink}20`, ink, 1.15);
 }
 
 /** 17,800; 160; 0.5: as exact as it matters. */

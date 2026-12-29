@@ -104,9 +104,33 @@ export const area = (pts, h, fill, extra = '') =>
   `<path d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}L${pts.at(-1)[0]} ${h}L0 ${h}Z" fill="${fill}" ${extra}/>`;
 export const line = (pts, stroke, width = 2, extra = '') =>
   `<path d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}" fill="none" stroke="${stroke}" stroke-width="${width}" ${extra}/>`;
-/** The ship in profile, bow to the left, in a 100 x 24 box. */
+/** Our ship is drawn 100 wide: how far along something is, metres aft of where the plans begin (her frames), and how far
+ * down, metres above her lowest deck. */
+export const along = (aft) => (aft + 26.9) * 0.7628;
+export const down = (up) => 12 - (up - 6.65) * 0.7628;
+const drawn = (paths, fill, x, y, k, extra) =>
+  `<g transform="translate(${x} ${y}) scale(${k})" stroke-linejoin="round" ${extra}><path d="${paths[0]}" fill="${fill}"/><path d="${paths[1]}" fill="none"/></g>`;
+/** The ship from port, bow to the left, in a box of 100 x 24. Her outline is the model's own (art/ships/outline.py);
+ * the lines on it show if there is a stroke. */
 export const profile = (fill, x, y, k, extra = '') =>
-  `<g transform="translate(${x} ${y}) scale(${k})" ${extra}><path d="M0 13L9 7.5 24 7 28 2.5 60 2.5 63 6 84 6 86 4.5 93 4.5 96 7 96 17 93 19.5 86 19.5 84 18 12 18Z" fill="${fill}"/><path d="M40 2.5v-2.3M46 2.5v-1.5" stroke="${fill}" stroke-width=".7"/><path d="M96 8.5l4 -1.2v3.6l-4 -1zM96 14l4 -1v3.6l-4 -1.2z" fill="${fill}"/></g>`;
+  drawn(
+    [
+      'M0 12.4 16.7 9.6 22 6.8 24 5.4 39.7 4.7 50.3 4.2 54.8 3.6 56 5 66.3 5.3 71.4 6.1 84.6 7.8 94.2 10.7 100 11.2 99.9 15.6 94.4 16 84.5 18.3 66.1 18.8 64.8 20.4 60.1 19.7 59.9 18.8 26.2 18.4 3.7 14.9 0 14.5Z',
+      'M1 13.4H63M34.6 4.9V18.6M38.2 4.7V18.6M19.2 9.5 21.9 7M100 11.2 93 10.6H69.9L63 13.4 69.9 16.1H93',
+    ],
+    ...[fill, x, y, k, extra],
+  );
+/** The ship from above, bow to the left: 100 long and 40 wide, her middle 20 down. */
+export const plan = (fill, x, y, k, extra = '') =>
+  drawn(
+    [
+      'M0 15.3 2.2 14 27.5 9.4 57.9 6.2 65.5 4.2 63.1 2.9V1.5L69.9 0H92.4L100 .5V4.5L90 5.2 93.8 11.8V28.2L90 34.8 100 35.5V39.5L92.4 40H69.9L63.1 38.5V37.1L65.5 35.8 57.9 33.8 27.5 30.6 2.2 26 0 24.7V23.4L16.5 22.4V17.6L0 16.6Z',
+      'M20.8 15.5V24.5M34.6 8.8V31.2M38.2 8.4V31.6M65.5 4.2 90 5.2M65.5 35.8 90 34.8M24 15H84M24 25H84',
+    ],
+    ...[fill, x, y, k, extra],
+  );
+/** The ship herself in oil: a picture of her from the game, painted over by art/tools/painting.py. */
+export const painted = `data:image/jpeg;base64,${readFileSync(new URL('kestrel.jpg', import.meta.url)).toString('base64')}`;
 /** The navy's crest: a hovering falcon over a star, in a ring. */
 export const crest = (fill, bg, size) =>
   `<svg viewBox="-50 -50 100 100" width="${size}" height="${size}"><circle r="48" fill="${bg}" stroke="${fill}" stroke-width="3"/><circle r="42.5" fill="none" stroke="${fill}" stroke-width="1"/><path d="M0-30L4-18 10-16 34-25 27-11 38-13 28-2 34 0 15 8 8 20 13 32 0 26-13 32-8 20-15 8-34 0-28-2-38-13-27-11-34-25-10-16-4-18Z" fill="${fill}"/><path d="M0-24l2 5h-4z" fill="${bg}"/><path d="M0 1l2 5.500 5.800.300-4.500 3.700 1.500 5.700-4.800-3.200-4.800 3.200 1.500-5.700-4.500-3.700 5.800-.300z" fill="${bg}"/></svg>`;

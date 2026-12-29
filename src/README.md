@@ -111,7 +111,8 @@ Coordinates on the plan: x runs from the bow aft, y from starboard to port, z up
 | `render/machines.ts` | Machines that move by themselves in a room (the railgun's loader), and the light that falls on moving parts |
 | `render/displays/displays.ts` | The big displays on the bridge and in the combat centre: which of them is drawn anew when |
 | `render/displays/pictures.ts` | What they show: the plot, the contact, the listening array, the course, our own ship |
-| `render/displays/view.ts` | What is outside, as the camera on the mast and the long lens see it |
+| `render/displays/view.ts` | What is outside, as the camera over the brow and the long lens see it |
+| `render/displays/lines.ts` | Ships as a line round them, from port or from above: how large they are, which side shows more, the drawing |
 | `render/displays/sheets.ts` | The chart of the Republic and the typed orders in the opening film |
 | `render/displays/scope.ts` | The scope on the decision screen: rings, beam, noise, contacts and what stands beside them |
 | `render/displays/layout.ts` | How far the scope reaches, and where the writing on it and on the bridge's plot goes, clear of everything else (pure) |

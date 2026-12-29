@@ -26,6 +26,7 @@ Working rules for Claude Code, and anyone else, building this game.
 - Names marked *(placeholder)* can change. No code may depend on a specific character or ship name.
 - The repo is public: only commit assets whose licence allows redistribution (CC0, CC-BY, or our own), and record every third-party asset in `CREDITS.md`.
 - No fire extinguishers aboard, nor red things that look like them (the owner asked for that). People are always dressed.
+- Ships have no masts, aerials, dishes, towers or railings (the owner asked for that: technology is far beyond an ocean navy's). `art/README.md` ("Making a ship") says how each side's ships look; the feel of the great films, but our own designs.
 
 ## Commands
 

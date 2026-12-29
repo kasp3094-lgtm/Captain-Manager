@@ -51,12 +51,13 @@ describe('the ship from outside', () => {
 
   it('shows a part from the side it is on', () => {
     const middle = [47, 9, 0] as const;
-    const look = (at: readonly [number, number, number]) =>
-      viewOf(at, middle, [-1, 13.5], 50, (yaw) => yaw);
+    const look = (at: readonly [number, number, number], from?: readonly [number, number]) =>
+      viewOf({ at, from }, middle, [-1, 13.5], 50, (yaw) => yaw);
     expect(look([45, 5, -10]).yaw).toBeGreaterThan(90); // starboard
     expect(look([35, 3, 10]).yaw).toBeLessThan(90); // port
     expect(look([44, 17, 0]).pitch).toBeGreaterThan(15); // on the roof
     expect(look([57, -4, 0]).pitch).toBeLessThan(0); // underneath
+    expect(look([45, 5, -10], [80, 33])).toMatchObject({ yaw: 80, pitch: 33 }); // where it says
   });
 });
 

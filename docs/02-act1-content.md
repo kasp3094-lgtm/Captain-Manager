@@ -130,10 +130,11 @@ Hot-rack pairs always come from different watch sections (A+B, B+C, A+C; 8 racks
 
 ### 3.5 Exterior and weapons
 
-- One keel-mounted railgun (long range, slow reload, heavy damage).
-- Eight missile cells (limited reloads, so munitions are a resource).
-- Two point-defence turrets.
-- Sensor mast, comms array, drive section, the boarding cutter in its bay.
+- A flat dagger of a hull, 131 m long, with a forked bow and a drive pod on either wing. No mast, aerials or dishes: everything lies flush in the armour. The four decks run through the middle of it, behind metres of plate, tanks and machinery.
+- One railgun in the starboard prong of the bow (long range, slow reload, heavy damage).
+- Eight missile cells under flush lids on the starboard side (limited reloads, so munitions are a resource).
+- Two point-defence turrets, above and below.
+- The main array between the prongs, five optical heads under the brow of the citadel, a long lens in the port prong, a tight beam to base; the boarding cutter behind its door to port.
 - Light armour. No energy shields: the setting stays grounded.
 
 ### 3.6 Realism checklist

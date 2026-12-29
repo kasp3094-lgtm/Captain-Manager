@@ -118,7 +118,7 @@ export class Displays {
     }
     const { pen, texture } = this.sheets.find((one) => one.id === id)!;
     pen.start(this.quality.scale, INK.back);
-    DRAWN[id]!(pen, now, this.time, (model) => this.outside().outlineOf(model));
+    DRAWN[id]!(pen, now, this.time, (model) => this.outside().linesOf(model));
     texture.needsUpdate = true;
   }
 

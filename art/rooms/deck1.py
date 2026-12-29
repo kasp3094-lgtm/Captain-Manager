@@ -279,7 +279,7 @@ def wardroom():
 
 @room('observation')
 def observation():
-    """The lookout: two directors that aim the lenses on the mast, a hard bench, a log to fill in. People
+    """The lookout: two directors that aim the lenses in the hull, a hard bench, a log to fill in. People
     come here off watch all the same, because it has the biggest window aboard."""
     r = plan('observation')
     shell(r, COMMAND, 71, lights=[(61.2, 5.5, True, 1.0), (62.9, 5.5, True, 1.0)], strength=6.5, dead=(1,))

@@ -8,36 +8,41 @@
 ours: # Her name and class are in ship/ship.yaml.
   model: patrol
   facts:
-    - [Length, 112 m]
+    - [Length, 131 m]
     - [Decks, '4']
     - [In service, 38 years]
     - [Home port, Fort Marrow] # placeholder
 
   # What the tablet points out. `group` is the button that shows it; `room` is where it is worked from:
-  # the tablet says who is on watch there. `stock`: what is left of what it takes.
+  # the tablet says who is on watch there. `stock`: what is left of what it takes. `from`: where the tablet
+  # looks at it from, if its own side won't do: degrees round her (0 from port, 90 from ahead, 180 from
+  # starboard, 270 from astern), and up.
   parts:
     - id: railgun
       name: Railgun
       group: weapons
-      at: [-7.5, 4.9, -5.4]
+      at: [-27.2, 4.9, -5.4]
+      from: [112, 8]
       room: railgun-room
       state: Standing by
       stock: { name: Slugs, have: 60, of: 60 }
       about: >-
-        One barrel, as long as the bow. It reaches further than anything else aboard and hits harder,
-        but it is slow. The loader feeds it by itself.
+        One barrel, built into the starboard prong of the bow. It reaches further than anything else aboard
+        and hits harder, but it is slow. The loader feeds it by itself.
     - id: missiles
       name: Missile cells
       group: weapons
-      at: [45.6, 5.3, -10.2]
+      at: [49.0, 7.4, -15.4]
+      from: [165, 42]
       room: missile-magazine
       state: Standing by
       stock: { name: Missiles, have: 8, of: 8 }
-      about: Eight cells in the starboard side. There are no reloads until we are back in port.
+      about: Eight cells under flush lids to starboard. There are no reloads until we are back in port.
     - id: turret-upper
       name: Upper turret
       group: weapons
-      at: [44.1, 17.2, 0]
+      at: [44.1, 17.7, 0]
+      from: [35, 8]
       room: pd-control
       state: On automatic
       stock: { name: Rounds, have: 2400, of: 2400 }
@@ -46,54 +51,59 @@ ours: # Her name and class are in ship/ship.yaml.
       name: Lower turret
       group: weapons
       at: [57.0, -4.3, 0]
+      from: [30, -10]
       room: pd-control
       state: On automatic
       stock: { name: Rounds, have: 2400, of: 2400 }
       about: The other half of the point defence. Together the two turrets leave no blind side.
-    - id: mast
-      name: Sensor mast
+    - id: array
+      name: Main array
       group: sensors
-      at: [28.3, 24.6, 0]
+      at: [-5.6, 5.6, 0]
+      from: [88, 14]
       room: bridge
       state: Passive, listening
       about: >-
-        Search radar, flat arrays on four sides, and the passive array that hears a drive a day away.
-        While it only listens, nobody knows we are here.
+        The blue comb between the prongs, and flat arrays let into the armour on either side. It can hear a
+        drive a day away. While it only listens, nobody knows we are here.
     - id: optics
       name: Optical heads
       group: sensors
-      at: [6.1, 12.6, 0]
+      at: [0.4, 13.0, 0]
+      from: [64, 14]
       room: bridge
       state: Tracking ahead
-      about: Five cameras behind armour. The bridge has no windows; what its big display shows comes from here.
+      about: >-
+        Five heads under the brow, and the long lens in the port prong. The bridge has no windows; what its
+        big display shows comes from here.
     - id: comms
-      name: Comms array
+      name: Tight beam
       group: sensors
-      at: [58.0, 19.6, 0]
+      at: [58.0, 15.5, 0]
       room: comms-room
       state: Link to Fort Marrow
-      about: The big dish keeps the tight beam to base. Everything we send goes through here.
+      about: It finds the base from here without moving a part. Everything we send goes through it.
     - id: bay
       name: Cutter bay
       group: boats
-      at: [34.6, 2.6, 10.3]
+      at: [34.6, 1.4, 13.8]
       room: hangar
       state: Cutter ready
       about: The boarding cutter takes a party of eight. The bay opens to port.
     - id: reactor
       name: Reactor
       group: drive
-      at: [75.0, 14.2, 7.4]
+      at: [80.0, 13.6, 0]
       room: reactor
       state: Cruise power
-      about: One reactor, amidships. The panels aft shed its heat; folded in, we run cold for a few hours.
+      about: One reactor. The fins in the roof aft shed its heat; with them shut we run cold for a few hours.
     - id: drives
       name: Main drives
       group: drive
-      at: [102.4, 4.7, 4.0]
+      at: [104.6, 4.9, 23.4]
       room: drive-room
       state: Cruising
-      about: Two of them, older than most of the crew. She is quick for her age.
+      about: A pod on either wing, both older than most of the crew. She is quick for her age.
 
 # Whom we meet, and who shows in the opening film. `hull` is how they are built (art/ships/others.py and
 # frontier.py); the model is named after the `id`, since a ship with a `port` has her name and her port

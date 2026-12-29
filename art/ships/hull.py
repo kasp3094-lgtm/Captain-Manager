@@ -115,7 +115,8 @@ class Hull:
         return Side([s[0] for s in self.st], [r[i] for r in rings], [r[(i + 1) % 8] for r in rings])
 
     def core(self, inset=0.55, tint='#3a4042', mat='hull') -> Mesh:
-        """The dark structure the armour stands on."""
+        """The dark structure the armour stands on. Its skin looks inwards: from outside you see past the near
+        side of it, so that trenches and vents may lie deeper than it does."""
         rings = []
         for k, s in enumerate(self.st):
             x = s[0] + (inset if k == 0 else -inset if k == len(self.st) - 1 else 0)
@@ -159,7 +160,7 @@ class Shell:
         return np.array([[np.interp(x, self.xs, k[:, i, a]) for a in range(3)] for i in range(k.shape[1])])
 
     def core(self, inset=0.55, tint='#3a4042', mat='hull', x0=None, x1=None, corners=None) -> Mesh:
-        """The dark structure the armour stands on, from station x0 to x1; `corners`: only those."""
+        """The dark structure the armour stands on (see Hull.core), from station x0 to x1; `corners`: only those."""
         x0, x1 = self.xs[0] if x0 is None else x0, self.xs[-1] if x1 is None else x1
         at = sorted({x0, x1, *(x for x in self.xs if x0 < x < x1), *np.arange(x0 + 3, x1 - 1, 3.0)})
         rings = []

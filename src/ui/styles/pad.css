@@ -401,6 +401,10 @@
   min-height: 0;
   width: 100%;
   margin: 1rem 0;
+  /* Her bow, her wings and her drives go on beyond the picture. */
+  mask:
+    linear-gradient(to right, transparent, #000 5%, #000 95%, transparent) intersect,
+    linear-gradient(transparent, #000 9%, #000 91%, transparent);
 }
 .map .map-room {
   cursor: default;

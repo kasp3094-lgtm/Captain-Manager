@@ -4,11 +4,15 @@
 import {
   INK,
   PAPER,
+  along,
   area,
   crest,
+  down,
   full,
   letters,
   line,
+  painted,
+  plan,
   profile,
   ridge,
   rng,
@@ -90,7 +94,7 @@ bill(
   'signals',
   PAPER.grey,
   INK.red,
-  `<g transform="translate(210 232)" fill="none" stroke="${INK.red}">${[44, 82, 120, 158].map((r, i) => `<path d="M${-r * 0.82} ${-r * 0.57 - 34}A${r} ${r} 0 0 1 ${r * 0.82} ${-r * 0.57 - 34}" stroke-width="${15 - i * 2.5}"/>`).join('')}<path d="M0-30L-46 88M0-30L46 88M-28 40H28M-16 8H16" stroke-width="10"/><circle cy="-34" r="13" fill="${INK.red}"/></g>`,
+  `<g transform="translate(210 208)" fill="none" stroke="${INK.red}">${[44, 82, 120, 158].map((r, i) => `<path d="M${-r * 0.82} ${-r * 0.57 - 10}A${r} ${r} 0 0 1 ${r * 0.82} ${-r * 0.57 - 10}" stroke-width="${15 - i * 2.5}"/>`).join('')}</g><g transform="translate(244 196) rotate(90)">${plan(INK.red, 0, 0, 1.7, `stroke="${PAPER.grey}" stroke-width=".7"`)}</g>`,
   ['THEY HEAR', 'WHAT WE SEND'],
   ['Ask the bridge before you transmit.'],
 );
@@ -116,7 +120,7 @@ bill(
     'recruit',
     INK.blue,
     PAPER.buff,
-    `<circle cx="210" cy="520" r="330" fill="#22333f"/><path d="M12 262a330 330 0 0 1 396 0" fill="none" stroke="${PAPER.buff}" stroke-width="4" opacity=".55"/>${stars(g, W, 220, 90, PAPER.buff)}${profile(PAPER.buff, 34, 118, 3.5)}<path d="M210 26l9 26h27l-22 16 8 26-22-16-22 16 8-26-22-16h27z" fill="${PAPER.buff}"/>`,
+    `<circle cx="210" cy="520" r="330" fill="#22333f"/><path d="M12 262a330 330 0 0 1 396 0" fill="none" stroke="${PAPER.buff}" stroke-width="4" opacity=".55"/>${stars(g, W, 220, 90, PAPER.buff)}<g transform="translate(246 92) rotate(90)">${plan(PAPER.buff, 0, 0, 1.8, `stroke="${INK.blue}" stroke-width=".6"`)}</g><path d="M210 26l7 20h21l-17 12.500 6 20-17-12.500-17 12.500 6-20-17-12.500h21z" fill="${PAPER.buff}"/>`,
     ['SOMEBODY HAS', 'TO STAND', 'THE WATCH'],
     ['See the recruiting petty officer, Dock 2.'],
   );
@@ -155,15 +159,16 @@ chart(
   'recognition',
   'WHO IS THAT?',
   [
-    ['HEGEMONY PICKET', '70 m · 2 mounts · fast', 'M0 12L10 7 30 6 34 3 46 3 49 6 66 6 70 9 70 15 66 18 12 17Z', 1.9],
-    ['HEGEMONY DESTROYER', '180 m · keel gun · 24 cells', 'M0 13L14 8 40 8 44 2 62 2 65 6 96 6 98 3 108 3 110 7 120 9 120 17 110 20 14 18Z', 2.5],
-    ['HEGEMONY TENDER', '140 m · unarmed. Look twice', 'M0 11Q6 3 22 3H64V6H70V2H92V6H98V20H92V24H70V18H64V20H22Q6 20 0 11Z', 2.3],
-    ['ORE HAULER', '300 m · slow · bad radio', 'M0 10H8V6H16V10H18V3H42V10H44V3H68V10H70V3H94V10H96V3H120V20H96V13H94V20H70V13H68V20H44V13H42V20H18V13H16V17H8V13H0Z', 2.7],
-    ['MINING TUG', '30 m · everywhere', 'M0 8H8L12 3H26V8H36V6H42V18H36V16H26V20H12L8 15H0Z', 1.5],
+    // name, what to know, how wide and high its drawing is, how large it is drawn
+    ['HEGEMONY CRUISER', '230 m · keel gun · 24 cells', [100, 39], 1.5, 'M12.6 39 39.4 37.3 100 28V14.3L33.1 3.1 11.5 0 0 .8 12.4 7.7 22.1 20.3 21.7 21 11.4 21.1 11.5 22.8 21.5 23 17.2 32.1 7.9 38.4Z'],
+    ['HEGEMONY PICKET', '70 m · 2 mounts · fast', [60, 22], 1.8, 'M0 3 15 0 54 7 60 9V14L54 16 18 22 4 21 14 14.500 17 12 15.500 9.500 5 8Z'],
+    ['HEGEMONY TENDER', '140 m · unarmed. Look twice', [86, 34], 1.6, 'M3 7 18 2 62 0 80 7 86 10V20L80 23 58 34 28 33 14 27 5 25 17 20 20 16 17 12 5 11Z'],
+    ['ORE HAULER', '186 m · slow · bad radio', [100, 20], 2.7, `M0 8.500 5 4H12V8.500H86V4H97L100 6.500V13.500L97 16H86V11.500H12V16H5L0 11.500Z${times(5, (i) => `M${15 + i * 14} 4.500 ${18 + i * 14} 0H${25 + i * 14}L${28 + i * 14} 4.500V15.500L${25 + i * 14} 20H${18 + i * 14}L${15 + i * 14} 15.500Z`)}`],
+    ['MINING TUG', '34 m · everywhere', [44, 22], 1.6, 'M0 1H11L16 5H22L25 2H39V8H44V14H39V20H25L22 17H16L11 21H0V18.500H9L12 14V8L9 3.500H0Z'],
   ]
-    .map(([a, b, d, k], i) => {
+    .map(([a, b, [w, h], k, d], i) => {
       const y = 84 + i * 96;
-      return `<g transform="translate(${W / 2 - (d.includes('120') ? 60 : d.includes('98') ? 49 : d.includes('70 9') ? 35 : 21) * k} ${y + 4}) scale(${k})"><path d="${d}" fill="${K}"/></g>${letters(28, y + 76, a, 20, K, 'start', 180)}${cond(396, y + 76, b, 17, K, 'end')}<path d="M12 ${y + 86}H408" stroke="${K}" stroke-width="1.500"/>`;
+      return `<g transform="translate(${W / 2 - (w / 2) * k} ${y + 28 - (h / 2) * k}) scale(${k})"><path d="${d}" fill="${K}"/></g>${letters(28, y + 76, a, 20, K, 'start', 180)}${cond(396, y + 76, b, 17, K, 'end')}<path d="M12 ${y + 86}H408" stroke="${K}" stroke-width="1.500"/>`;
     })
     .join('') + '', // prettier-ignore
   PAPER.buff,
@@ -235,10 +240,17 @@ chart(
     PAPER.buff,
   );
 }
+/** Her decks: how high above the lowest, and the frames they run from and to. */
+const DECKS = [
+  [10.5, 2, 84],
+  [7, -4, 92],
+  [3.5, -4, 92],
+  [0, 6, 90],
+];
 chart(
   'section',
   'KNOW YOUR WAY IN THE DARK',
-  `${profile('#aeb0a8', 28, 96, 3.62)}${profile('none', 28, 96, 3.62, `stroke="${K}" stroke-width=".900"`)}${[0, 1, 2, 3].map((i) => `<path d="M${64 + i * 6} ${119 + i * 12}H372" stroke="${K}" stroke-width="1.600"/>`).join('')}${[22, 46, 66].map((f) => `<path d="M${28 + f * 3.62} 106V160" stroke="${INK.red}" stroke-width="5"/>${cond(28 + f * 3.62, 186, `FR ${f}`, 16, K, 'middle')}`).join('')}${[
+  `${profile('#aeb0a8', 28, 96, 3.62)}${profile('none', 28, 96, 3.62, `stroke="${K}" stroke-width=".900"`)}${DECKS.map(([up, from, to]) => `<path d="M${28 + along(from) * 3.62} ${96 + down(up) * 3.62}H${28 + along(to) * 3.62}" stroke="${K}" stroke-width="1.600"/>`).join('')}${[22, 46, 66].map((f) => `<path d="M${28 + along(f) * 3.62} ${96 + down(f === 66 ? 10 : 13.5) * 3.62}V${96 + down(0) * 3.62}" stroke="${INK.red}" stroke-width="5"/>${cond(28 + along(f) * 3.62, 190, `FR ${f}`, 16, K, 'middle')}`).join('')}${[
     ['1', 'COMMAND', 'Stairs at 22. Lift at 46.'],
     ['2', 'HABITATION', 'Stairs at 22 and 66.'],
     ['3', 'WEAPONS', 'Boarding airlock at 38, port.'],
@@ -285,8 +297,6 @@ add(
 // ---- The paintings: three aboard, all older than anyone who looks at them.
 const grad = (id, stops, x2 = 0, y2 = 1) =>
   `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
-const rad = (id, stops, cx = '50%', cy = '50%', r = '50%') =>
-  `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
 {
   const g = rng(51);
   add(
@@ -328,33 +338,7 @@ const rad = (id, stops, cx = '50%', cy = '50%', r = '50%') =>
     560,
   );
 }
-{
-  const g = rng(55);
-  add(
-    'art:ship',
-    full(
-      'background:linear-gradient(#141e29,#33454f)',
-      `${svg(
-        1000,
-        480,
-        `${stars(g, 1000, 300, 120)}<defs>${rad(
-          'pl',
-          [
-            [0, '#b39a76', 1],
-            [0.7, '#7a553b', 1],
-            [1, '#33201b', 1],
-          ],
-          '30%',
-          '25%',
-          '90%',
-        )}<filter id="oil3"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="3" seed="6"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter></defs><g filter="url(#oil3)"><circle cx="850" cy="470" r="300" fill="url(#pl)"/>${profile('#9ba2a2', 90, 150, 7.2)}${profile('#5f696c', 90, 158, 7.2, 'opacity=".45"')}</g>`,
-      )}`,
-    ),
-    1000,
-    480,
-    520,
-  );
-}
+add('art:ship', full(`background:url(${painted}) center/cover`, ''), ...[1000, 480, 520]);
 
 // ---- The Reach, on paper, with a patrol's worth of pencil on it.
 {

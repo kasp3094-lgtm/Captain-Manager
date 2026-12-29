@@ -147,11 +147,16 @@ function whoIsIn(crew: readonly CrewCard[], here: boolean): string {
   return more > 0 ? `${names.join(', ')} and ${more} more` : names.join(', ');
 }
 
+/** How much of the ship shows round her rooms, in metres: ahead and astern, and to either side. Her bow and
+ * her drives run out of the picture; with all of her in it, nobody could read the rooms' names. */
+const ROUND = [6, 10.5] as const;
+
 /** The same frame for every deck, so they lie on top of each other when switching. */
 function frameOf(ship: Ship): string {
-  const points = ship.decks.flatMap((deck) => deck.hull);
-  const xs = points.map(([x]) => x);
-  const ys = points.map(([, y]) => y);
-  const [left, top] = [Math.min(...xs) - 0.8, Math.min(...ys) - 0.8];
-  return `${left} ${top} ${Math.max(...xs) + 0.8 - left} ${Math.max(...ys) + 0.8 - top}`;
+  const rooms = ship.decks.flatMap((deck) => deck.rooms.map(({ rect }) => rect));
+  const left = Math.min(...rooms.map(([x]) => x)) - ROUND[0];
+  const top = Math.min(...rooms.map(([, y]) => y)) - ROUND[1];
+  const right = Math.max(...rooms.map(([x, , width]) => x + width)) + ROUND[0];
+  const bottom = Math.max(...rooms.map(([, y, , height]) => y + height)) + ROUND[1];
+  return `${left} ${top} ${right - left} ${bottom - top}`;
 }

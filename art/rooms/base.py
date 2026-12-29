@@ -46,10 +46,9 @@ def plan(room_id: str) -> Room:
                 x, y, w, h = q['rect']
                 r = Room(room_id, x + WALL, y + WALL, x + w - WALL, y + h - WALL, deck_z(d), q.get('height', 2.8), q['name'])
                 r.deck, r.plan = d, q
-                # Which walls face space: starboard side of starboard rooms, port side of port rooms.
-                hull = k['hull']
-                ys = [p[1] for p in hull]
-                r.hull_side = 'stbd' if y < 3 else 'port' if y + h > max(ys) - 3 else None
+                # Which walls face the armour: starboard side of starboard rooms, port side of port rooms.
+                port = max(o['rect'][1] + o['rect'][3] for o in k['rooms'])
+                r.hull_side = 'stbd' if y < 3 else 'port' if y + h > port - 2.5 else None
                 # A door listed on the room next door goes through this room's wall too.
                 others = [d for o in k['rooms'] if o['id'] != room_id and o['type'] != 'passage' for d in o.get('doors', [])]
                 through = [d for d in others if on_edge(q['rect'], d[0], d[1])]

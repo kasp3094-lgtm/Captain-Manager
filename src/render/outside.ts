@@ -28,6 +28,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
+import type { ShipLines } from './merge';
 import type { LightRefiner } from './refine';
 import { RoomView, type RoomLoader } from './room';
 import type { ShipMaterials, SunUniforms } from './shipMaterial';
@@ -194,10 +195,10 @@ export class Outside {
     return this.wanted === ships;
   }
 
-  /** The line round a model seen from port, metres aft of its bow and up; null until it is here. */
-  outlineOf(model: string): readonly (readonly [number, number])[] | null {
+  /** The line round a model, from port and from above; null until it is here. */
+  linesOf(model: string): ShipLines | null {
     this.prepare([model]);
-    return this.vessels.get(model)?.room.head.outline ?? null;
+    return this.vessels.get(model)?.room.head.lines ?? null;
   }
 
   /** Whether every ship that belongs in the picture is in it. */

@@ -20,6 +20,15 @@ export interface PlacedProp {
   readonly tag?: string;
 }
 
+/** A line round a ship: metres aft of its bow, and how far up or to starboard. */
+export type Outline = readonly (readonly [number, number])[];
+
+/** Ships as seen from port (up: above the lowest deck) and from above. */
+export interface ShipLines {
+  readonly side: Outline;
+  readonly above: Outline;
+}
+
 /** What the game needs to know about a room once it is put together. */
 export interface RoomInfo {
   readonly id: string;
@@ -44,8 +53,8 @@ export interface RoomInfo {
   readonly screens?: readonly Screen[];
   /** Ships seen from outside: boxes that stand for the hull, metres aft, up and to port, low to high. */
   readonly boxes?: readonly (readonly [number, number, number, number, number, number])[];
-  /** Ships: the line round them from port, metres aft of the bow and above the lowest deck. */
-  readonly outline?: readonly (readonly [number, number])[];
+  /** Ships: the line round them. */
+  readonly lines?: ShipLines;
   readonly clocks?: readonly WallClock[];
   readonly machines?: readonly MachinePlan[];
   /** How far the eye opens in this room, by day and by night (1 = an evenly lit room). */

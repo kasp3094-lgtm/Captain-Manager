@@ -413,21 +413,29 @@ def candles(n=3, seed=1):
 
 @prop('ship_model', solid=None)
 def ship_model(w=0.42):
-    """The ship herself, in brass and wood, on a stand."""
-    k = w / 82
-    m = slab(-w * 0.28, -0.05, 0, w * 0.28, 0.05, 0.022, 0.005).mat('wood', '#5a3420')
-    for x in (-w * 0.18, w * 0.18):
-        m += pipe([(x, 0, 0.022), (x, 0, 0.075)], 0.004, 0, 6).mat('brass')
-    rings = []
-    for f, a, b in ((0, 0.02, 0.05), (0.06, 0.35, 0.5), (0.14, 0.85, 0.85), (0.3, 1, 1), (0.85, 1, 1), (0.95, 0.9, 0.92), (1, 0.7, 0.75)):
-        q = oval(8.5 * k * a, 6.5 * k * b, 16, 3.2)
-        rings.append(np.stack([np.full(16, (f - 0.5) * w), q[:, 0], q[:, 1] + 0.105], 1))
-    m += loft(rings, True, 45).mat('paint_worn', '#7d858a').worn(0.4)
-    m += slab(-w * 0.38, -6.5 * k, 0.105 + 5 * k, w * 0.27, 6.5 * k, 0.105 + 9.5 * k, 0.004).mat('paint', '#8d959a')
+    """The ship herself on a stand of wood and brass, `w` metres long, turned from the lines of the real one."""
+    from ships.patrol import BODY, END, FORK, POD, TIP, pod_hull
+
+    def skin(q):  # the real one's cores are turned inside out: what is let into her hull shows through them
+        q.t, q.n = q.t[:, ::-1], -q.n
+        return q
+
+    long, middle = 131.2, 38.6  # metres, and how far aft of the plans' beginning her middle is
+    steel, dark, navy = '#8a9398', '#4a5257', '#24395a'
+    m = skin(BODY.core(0, steel, 'paint_worn', FORK, END))
+    for half in (range(7), range(7, 14)):
+        m += skin(BODY.core(0, dark, 'paint_worn', TIP, FORK, half))
+    m += skin(BODY.core(-0.22, navy, 'paint_worn', 18.4, 23.2))
+    m += slab(-0.7, -5.4, -0.55, 0.7, 5.4, 0.55, 0.1).ry(-52).at(1.0, 0, 12.7).mat('steel_dark')  # the slit of her eyes
     for s in (-1, 1):
-        m += cyl(2.4 * k, w * 0.09, 14, 0.002).ry(90).at(w * 0.46, s * 4.6 * k, 0.105).mat('steel_dark')
-        m += cyl(1.8 * k, 0.002, 12, 0).ry(90).at(w * 0.55, s * 4.6 * k, 0.105).glow('#8fd0ff', 1.2, 'always')
-    m += pipe([(-w * 0.45, 0, 0.105), (-w * 0.56, 0, 0.105)], 1.0 * k, 0, 8).mat('steel')
+        m += skin(pod_hull(s).core(0, steel, 'paint_worn'))
+        m += box(20, 7.3, 2.6, 0.3).at(79.5, s * POD, 3.6).mat('steel_dark')  # the coils along a pod
+        m += slab(-0.2, -2.1, -1.9, 0.2, 2.1, 1.9, 0.1).at(104.2, s * POD, 4.9).glow('#8fd0ff', 1.2, 'always')
+    k = w / long
+    m = m.at(-middle, 0, -6.6).scale(k).at(0, 0, 0.105)
+    m += slab(-w * 0.28, -0.05, 0, w * 0.28, 0.05, 0.022, 0.005).mat('wood', '#5a3420')
+    for x in (-w * 0.16, w * 0.16):
+        m += pipe([(x, 0, 0.022), (x, 0, 0.10)], 0.004, 0, 6).mat('brass')
     m += slab(-0.05, -0.053, 0.006, 0.05, -0.0495, 0.017, 0).mat('brass')
     return m
 
